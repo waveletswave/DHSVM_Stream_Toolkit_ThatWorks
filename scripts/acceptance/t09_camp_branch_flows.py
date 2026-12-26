@@ -157,7 +157,9 @@ def new_network(folder, cut, soil, mask, engine):
         raise SystemExit(f"{engine}: channel cells outside the old basin")
     rule = {"soil": cut_depths, "bank": bank_cut_depths}[cut]
     cells["cut_depth"] = rule(network, soil)
-    write_streams(network, soil, CELL**2, folder)
+    limited = write_streams(network, soil, CELL**2, folder)
+    if limited:                 # the record is for channels as they are
+        raise SystemExit(f"{engine}: {limited[0]}")
     reaches = network.reaches
     (folder / "state" / STATE).write_text("".join(
         f"{r.reach_id} {r.width * r.length * INITIAL_DEPTH:.6f}\n"
