@@ -21,6 +21,9 @@ import yaml
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
+from casewright.grid import (check_discretization, check_routing_resolution,
+                             crs_problem)
+
 SCHEMA_VERSION = 1
 MODELS = ("dhsvm", "ef5")
 PLANNED_MODELS = ("wflow_sbm",)
@@ -111,7 +114,8 @@ def parse_config(data, base_dir, source="configuration"):
                                 "dem", "period", "models"))
     case = check.section(data, "case", ("name", "output_dir"))
     basin = check.section(data, "basin", ("polygon", "huc"))
-    grid = check.section(data, "grid", ("crs", "resolution"))
+    grid = check.section(data, "grid", ("crs", "resolution", "discretization",
+                                        "routing_resolution"))
     dem = check.section(data, "dem", ("path",))
     period = check.section(data, "period",
                            ("start", "end", "timestep_minutes"))
@@ -119,6 +123,8 @@ def parse_config(data, base_dir, source="configuration"):
     if "huc" in basin:
         check.problem("basin.huc", "HUC codes are not supported yet; "
                                    "give basin.polygon")
+    check.option(grid, "grid.discretization", check_discretization)
+    check.option(grid, "grid.routing_resolution", check_routing_resolution)
     values = dict(
         name=check.name(case, "case.name"),
         output_dir=check.path(case, "case.output_dir"),
@@ -176,6 +182,15 @@ class _Checker:
         self.known_keys(f"{name}.", value, known)
         return value
 
+    def option(self, section, key, check):
+        """Report a value that ``check`` refuses; the key may be absent."""
+        name = key.rpartition(".")[2]
+        if name in section:
+            try:
+                check(section[name])
+            except ValueError as exc:
+                self.problem(key, str(exc))
+
     def _get(self, section, key):
         value = section.get(key.rpartition(".")[2])
         if value is None and not isinstance(section, _Absent):
@@ -225,14 +240,9 @@ class _Checker:
         except CRSError:
             self.problem(key, f"not a coordinate system: {value!r}")
             return None
-        if not crs.is_projected:
-            self.problem(key, f"{value} is not projected; longitude/latitude "
-                              "grids are not supported yet")
-            return None
-        unit, factor = crs.linear_units_factor
-        if factor != 1.0:
-            self.problem(key, f"{value} is in {unit}; only metres are "
-                              "supported yet")
+        problem = crs_problem(crs)
+        if problem:
+            self.problem(key, f"{value} {problem}")
             return None
         return crs
 
