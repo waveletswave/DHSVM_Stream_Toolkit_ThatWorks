@@ -150,13 +150,13 @@ reference reach, hence the larger differences.
 
 | finding | evidence | fixed in |
 |---|---|---|
-| The DEM is clipped before routing, so the main stem (92% of the basin) leaves the grid at (400, 250), 1.5 km before the mouth at (418, 262). Three outlets in place of one | source: `run_hydrology_grass.sh:40-46`; run | T08 |
+| The DEM is clipped before routing, so the main stem (92% of the basin) leaves the grid at (400, 250), 2.4 km along the river before the mouth at (418, 262). Three outlets in place of one | source: `run_hydrology_grass.sh:40-46`; run | T08 |
 | The outlet check reports and does not stop | source: `network_files.py:24-28` | T08 |
 | Soil and vegetation class 0 outside the basin: DHSVM looks up every cell and reads outside its table. Vegetation class 0 stops the model; soil class 0 changed no output on this case | source: `bins.py:47-52`, `InitTerrainMaps.c:318-322`, `613-618`, `664-668`; run | T12, T14 |
 | The cut depth is the placeholder depth of the class table, 0.03 to 0.10 m. The year hardly changes; the winter flow drops by 5 to 8% | source: `channelclass_standalone.py:115-127`; run | T09 |
 | `slope.py` compares its result with a QGIS reference file that a new basin does not have, and stops without it | source: `slope.py:43-54`; run | T08 |
 | Channel slope is the mean hillslope: 5 to 6 times drop over length on reaches above 50 km2 (median) | source: `segments_from_raster.py:195-201`; run | T09 |
-| Soil depth caps elevation at 1500 m and slope at 30 degrees. On Chiwawa 41% of the cells lie above the first and about 25% beyond the second; the median depth comes out at 2.3 m against PNNL's 1.4 m | source: `soildepth.py:50-52`; run | T13 |
+| Soil depth caps elevation at 1500 m and slope at 30 degrees. On Chiwawa 41% of the cells lie above the first and about 26% beyond the second; the median depth comes out at 2.3 m against PNNL's 1.4 m | source: `soildepth.py:50-52`; run | T13 |
 
 Camp Branch shows the same two defects: two outlets, the second with 15.6% of
 the flow (`docs/audit/tier_e_network_orientation_2026_09_22.md`), and a cut
@@ -203,7 +203,8 @@ The plan uses `chrimerss/EF5@ac5b513` only.
   from temperature, which needs the latitude. So this package supplies PET.
 - **Three mistakes pass without an error**, and each needs a check: GRASS
   direction codes passed off as EF5's own (flow is 0); a missing forcing file
-  (read as 0); and the impervious fraction `im`, which is a percentage when
+  (read as 0; `missingQPE` counts precipitation files only, a missing PET file
+  shows in the log alone, source: `Simulator.cpp:898-918`); and the impervious fraction `im`, which is a percentage when
   given as one number and a fraction when given as a grid (source:
   `CRESTModel.cpp:304-307`).
 
@@ -223,6 +224,11 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | Reach IDs are at most 65535 (`unsigned short`) | source: `channel.h:16` |
 | No record in `stream.map.dat` has length 0; the outflow would be NaN | reported: wader `DHSVM-NET-007` |
 | Relative paths in the input file start at the folder DHSVM is started from | reported: wader |
+| 24 hours are a multiple of the time step, and the start falls on a step counted from midnight | source: `Calendar.c:403-414` |
+| `Model End` is the start of the last step: the loop runs while the time is before or equal to it. `period.end` is the end of that step, so `period.end` minus one step is written | source: `MainDHSVM.c:266-267`; reported: exactly eight 3-hour records and the end of the day as `Model End` stop DHSVM with status 23 |
+| A forcing record carries the time at which its step starts | reported: review of #33, with `InitNewMonth.c:270-272` |
+| The model clock is the standard time of `Time Zone Meridian`; the clock of this package is UTC | source: `CalcSolar.c:62-76` |
+| The path of the initial state folder, with its closing `/`, has at most 85 characters | source: `InitModelState.c:77-80`, `settings.h:94` |
 | No road files in v0.1: a misplaced parenthesis keeps this version from reading road classes | source: `DHSVMChannel.c:107-108`; reported |
 
 DHSVM has no dynamic vegetation in this version. Land-use change over time
@@ -252,6 +258,7 @@ public descriptions, not on a systematic review.
 | question | needed for |
 |---|---|
 | Default cut depth, after the Camp Branch comparison | T09 |
+| Forcing and DHSVM input file of Camp Branch and Arrowwood, and an Arrowwood DEM: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
 | Sources for soil, land cover and LAI. Candidates: POLARIS or gNATSGO, Annual NLCD | T12, T14 |
 | Terms of the EF5 parameter data sets | T20 |

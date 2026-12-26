@@ -158,11 +158,21 @@ def _parameters(options):
 
 
 def _source(path, described):
-    with open(path, "rb") as f:
-        checksum = hashlib.file_digest(f, "sha256").hexdigest()
     title, version, licence = described
     return Source(title or path.name, version or "not stated",
-                  licence or "not stated", sha256=checksum)
+                  licence or "not stated", sha256=_checksum(path))
+
+
+def _checksum(path):
+    """sha256 of a file, or of the names and contents of a folder."""
+    if path.is_dir():
+        total = hashlib.sha256()
+        for item in sorted(p for p in path.rglob("*") if p.is_file()):
+            total.update(f"{item.relative_to(path)}\0{_checksum(item)}\n"
+                         .encode())
+        return total.hexdigest()
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def _crop(case):

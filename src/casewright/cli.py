@@ -70,18 +70,9 @@ def _init(args):
     return 0
 
 
-def _load(path):
-    """A configuration whose input files are there, or ConfigError."""
-    config = load_config(path)
-    missing = config.missing_inputs()
-    if missing:
-        raise ConfigError(path, missing)
-    return config
-
-
 def _build(args):
     try:
-        config = _load(args.config)
+        config = load_config(args.config, check_files=True)
         folder = config.output_dir / "standard_case"
         if folder.exists():             # before the work, not after it
             raise CaseError(f"{folder} exists; a case is never overwritten")
@@ -99,7 +90,7 @@ def _build(args):
 
 def _validate(args):
     try:
-        config = _load(args.config)
+        config = load_config(args.config, check_files=True)
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 1

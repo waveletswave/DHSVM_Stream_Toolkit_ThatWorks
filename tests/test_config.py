@@ -91,6 +91,8 @@ def test_template_is_a_valid_configuration(tmp_path):
     ("period.end", "2015-10-01T00:00", "must be later than period.start"),
     ("period.timestep_minutes", 7, "not a whole number of 7-minute steps"),
     ("period.timestep_minutes", 0.5, "must be a whole number"),
+    ("period.timestep_minutes", 1e20, "timestep_minutes: too large"),
+    ("dem.path", "~no-such-user/dem.tif", "dem.path: not a usable path"),
     ("models", [], "models: must be a list"),
     ("models", "dhsvm", "models: must be a list"),
     ("models", ["DHSVM"], "unknown model 'DHSVM'"),
@@ -101,6 +103,48 @@ def test_one_mistake_gives_one_problem(key, value, said, tmp_path):
     found = problems(changed(key, value), tmp_path)
     assert len(found) == 1, found
     assert said in found[0]
+
+
+def test_dhsvm_starts_on_a_step_of_the_day(tmp_path):
+    data = changed("period.start", "2015-10-01T01:00")
+    data["period"]["end"] = "2015-10-02T01:00"
+    assert "steps after midnight" in problems(data, tmp_path)[0]
+    data = changed("period.timestep_minutes", 2880)
+    data["period"]["end"] = "2015-10-03T00:00"
+    assert "a step that divides 24 hours" in problems(data, tmp_path)[0]
+
+
+def test_dhsvm_steps_are_not_asked_of_ef5(tmp_path):
+    data = changed("period.start", "2015-10-01T01:00")
+    data["period"]["end"] = "2015-10-02T01:00"
+    data["models"] = ["ef5"]
+    assert parse_config(data, tmp_path).period.steps == 8
+
+
+def test_midnight_is_on_the_clock_of_the_start(tmp_path):
+    data = changed("period.start", "2015-10-01T00:00-08:00")
+    data["period"]["end"] = "2015-10-02T00:00-08:00"
+    start = parse_config(data, tmp_path).period.start
+    assert start == datetime(2015, 10, 1, 8, tzinfo=timezone.utc)
+
+
+def test_missing_files_are_reported_with_the_other_problems(tmp_path):
+    data = changed("grid.resolution", 0)
+    data["case"]["output_dir"] = "file"
+    (tmp_path / "file").touch()
+    with pytest.raises(ConfigError) as exc:
+        parse_config(data, tmp_path, check_files=True)
+    assert [p.split(":")[0] for p in exc.value.problems] == [
+        "grid.resolution", "dem.path", "basin.polygon", "case.output_dir"]
+
+
+def test_a_vector_folder_is_a_polygon_file(tmp_path):
+    """A file geodatabase is a folder."""
+    data = changed("basin.polygon", "basin.gdb")
+    data["dem"]["path"] = "dem.tif"
+    (tmp_path / "basin.gdb").mkdir()
+    (tmp_path / "dem.tif").touch()
+    parse_config(data, tmp_path, check_files=True)
 
 
 def test_every_problem_is_reported_at_once(tmp_path):
@@ -136,6 +180,8 @@ def test_times_are_read_as_utc(written, hour, tmp_path):
     ("case: {name: a, name: b}\n", "repeated key"),
     ("case: [\n", "not valid YAML"),
     ("period: {start: 2015-02-30}\n", "not valid YAML"),
+    ("grid: {resolution: 030}\n", "'030' is not read as a decimal"),
+    ("grid: {resolution: 1:30}\n", "'1:30' is not read as a decimal"),
     ("", "must hold a mapping"),
     ("- 1\n", "must hold a mapping"),
 ])

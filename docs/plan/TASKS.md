@@ -86,6 +86,9 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   soil depth of its cell; the Camp Branch flows with the old and new cut depth
   are compared, year and November to March, and the default is confirmed by
   the maintainer from that comparison.
+- That comparison needs the Camp Branch forcing, which is not in the
+  repository. If it comes late, the rest of T09 is merged with 0.95 x soil
+  depth as a provisional default, and the comparison follows before T18.
 - The lower limit for bank height in `DHSVM-NET-010` (0.15 m) is a plausibility
   value of wader, not a limit of DHSVM. If a small headwater reach falls below
   it, report that to wader; do not deepen the channel to pass.
@@ -100,6 +103,11 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   March: within 5% at the outlet and at the 259 and 113 km2 points, within 10%
   at the 30 km2 point, **with both engines**, reported side by side with
   outlet position and reach count.
+- The limits hold for a cut depth of 0.95 x soil depth, as in PNNL's network,
+  whatever T09 chooses as the default. Another default is reported next to
+  it, without a limit: a channel depth from hydraulic geometry gave -7.0 and
+  -7.3% for November to March at the outlet with a correct network (reported,
+  review of #33).
 
 ## M2
 
@@ -126,11 +134,16 @@ every request parameter.
   right, shown by the daily temperature maximum falling in the local afternoon
   or by agreement with a station series. A shift in time leaves totals
   unchanged, so the total alone is not enough.
+- One hour of rain at a known time arrives in the right DHSVM step. AORC
+  stamps an hour of rain with its end, DHSVM with its start.
 
 **T16 State files and model configuration for any period.**
 - Accepted when: start, end and time step agree with the forcing file; nothing
-  in the output is specific to Camp Branch. Say how long a warm-up is needed:
-  a cold start gave 0.09 m3/s in the first month on Chiwawa, against 10.19.
+  in the output is specific to Camp Branch. Say how long a warm-up is needed.
+  First month on Chiwawa: 10.19 m3/s for PNNL's case, 0.73 with only a cold
+  start, 10.11 with only the pipeline's soil depth, 0.20 with both, 0.09 with
+  the whole input set of the earlier pipeline (reported, review of #33; the
+  first and last also in `docs/audit/chiwawa_ef5_2026_12_25.md`).
 
 ## M3
 
@@ -152,8 +165,11 @@ comparison, sources and parameters.
 first, because it is rain-dominated; Chiwawa needs EF5's Snow-17.
 - Accepted when a period with real forcing runs on Camp Branch, and:
   `missingQPE` in `results.json` is 0; the log walks every basin cell; the
-  precipitation total EF5 read equals the input. Ending normally is not
-  enough: EF5 reads a missing file as 0.
+  precipitation and the PET total EF5 read equal the input (columns of
+  `ts.*.crest.csv`); the log has no `Missing PET file`. Ending normally is not
+  enough: EF5 reads a missing file as 0, and `missingQPE` does not count PET.
+- One hour of rain at a known time arrives in the right EF5 step; EF5 names a
+  file by the end of its interval.
 
 **T21 wader: first EF5 rules.**
 - Accepted when: the three silent mistakes of section 3.4 are found.
