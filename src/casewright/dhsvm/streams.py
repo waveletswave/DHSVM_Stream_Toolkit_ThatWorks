@@ -10,11 +10,13 @@ at e6f333d). Reaches whose bank heights agree to the centimetre and whose
 Manning's n is the same share a class.
 
 The width in stream.map.dat is not used for routing. With the length it
-gives the part of the cell that the channel takes from the soil
-(DHSVMChannel.c:285-286). Where that is more than the cell, DHSVM computes a
-negative share of soil (CutBankGeometry.c:115) and goes on with it, unless it
-was built with assertions (line 114). So the width of a record is limited
-to MAX_SHARE of its cell.
+gives the part of the cell that is channel: that share of the rain on the
+cell goes straight into the channel (MassEnergyBalance.c:466-468), and the
+soil layers lose it down to the cut depth (DHSVMChannel.c:285-286). Where it
+is more than the cell, DHSVM computes a negative share of soil
+(CutBankGeometry.c:115) and goes on with it, unless it was built with
+assertions (line 114). So the width of a record is limited to MAX_SHARE of
+its cell.
 
 Numbers are written without exponents: DHSVM's reader does not know signed
 ones (tableio.lex:67).
