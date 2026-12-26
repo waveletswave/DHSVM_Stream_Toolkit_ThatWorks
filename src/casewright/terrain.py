@@ -6,11 +6,12 @@ import geopandas as gpd
 import numpy as np
 import rasterio
 from pyproj import Proj, Transformer
-from rasterio.transform import from_origin
+from rasterio.transform import Affine, array_bounds, from_origin
 from rasterio.warp import Resampling, reproject, transform_bounds
 
 from casewright.basin import (OutletError, derive_basin, describe_outlets,
-                              outlet_problems, polygon_cells)
+                              distance_problems, outlet_problems,
+                              polygon_cells)
 from casewright.grid import RegularGrid
 from casewright.network import build_network
 from casewright.routing import route
@@ -18,6 +19,8 @@ from casewright.standard_case import Field, Parameter, Source, StandardCase
 
 MARGIN = 1      # cells of terrain kept around the basin in the case
 AREA_ERROR = 0.01   # largest error in area from the coordinate system
+# Wider than the land surface of the Earth, in m
+LOWEST, HIGHEST = -500.0, 9000.0
 
 
 class InputError(Exception):
@@ -30,30 +33,39 @@ def read_dem(path, crs, resolution):
     A DEM that has the coordinate system and cell size already is taken as
     it is, on its own cells. Any other is resampled to cells whose edges are
     multiples of the cell size, by bilinear interpolation (which averages
-    when the new cells are larger). Cells without data are NaN.
+    when the new cells are larger). Cells without data are NaN. A raster
+    stored from south to north is turned.
     """
     with rasterio.open(path) as src:
         if src.crs is None:
             raise InputError(f"{path}: names no coordinate system")
         values = src.read(1, masked=True).astype("float32").filled(np.nan)
-        same = src.crs == crs and np.allclose(src.res, resolution, rtol=1e-4)
-        if same:
-            grid = RegularGrid.from_transform(crs, src.transform, src.shape)
-            return values, grid, "as in the source"
-        west, south, east, north = transform_bounds(src.crs, crs, *src.bounds,
-                                                    densify_pts=99)
+        t = src.transform
+        if t.b or t.d or t.a <= 0:
+            raise InputError(f"{path}: the raster is rotated or mirrored; "
+                             "warp it to a north-up raster first")
+        turned = ""
+        if t.e > 0:
+            values = values[::-1].copy()
+            t = Affine(t.a, 0, t.c, 0, -t.e, t.f + t.e * src.height)
+            turned = ", turned north up"
+        if src.crs == crs and np.allclose(src.res, resolution, rtol=1e-4):
+            return (values, RegularGrid.from_transform(crs, t, src.shape),
+                    "as in the source" + turned)
+        west, south, east, north = transform_bounds(
+            src.crs, crs, *array_bounds(*src.shape, t), densify_pts=99)
         west, north = (np.floor(west / resolution) * resolution,
                        np.ceil(north / resolution) * resolution)
         shape = (int(np.ceil((north - south) / resolution)),
                  int(np.ceil((east - west) / resolution)))
         transform = from_origin(west, north, resolution, resolution)
         out = np.full(shape, np.nan, dtype="float32")
-        reproject(values, out, src_transform=src.transform, src_crs=src.crs,
+        reproject(values, out, src_transform=t, src_crs=src.crs,
                   src_nodata=np.nan, dst_transform=transform, dst_crs=crs,
                   dst_nodata=np.nan, resampling=Resampling.bilinear,
                   tolerance=0)
     return (out, RegularGrid.from_transform(crs, transform, shape),
-            f"resampled to {resolution:g} m, bilinear")
+            f"resampled to {resolution:g} m, bilinear{turned}")
 
 
 def read_polygon(path, crs):
@@ -65,6 +77,18 @@ def read_polygon(path, crs):
                                                 "MultiPolygon")).all():
         raise InputError(f"{path}: must hold polygons only")
     return list(table.to_crs(crs).geometry)
+
+
+def check_elevations(dem, inside, path):
+    """Stop at elevations in the basin that cannot be metres."""
+    values = dem[inside]
+    wrong = values[(values < LOWEST) | (values > HIGHEST)]
+    if wrong.size:
+        raise InputError(
+            f"{path}: {wrong.size} cells of the basin have elevations from "
+            f"{wrong.min():g} to {wrong.max():g}, which cannot be metres. "
+            "Does the file declare its value for missing data, and is its "
+            "unit the metre?")
 
 
 def check_true_to_area(geometries, crs):
@@ -97,12 +121,16 @@ def terrain_case(config, crop=True, grass="grass"):
     dem, grid, dem_method = read_dem(config.dem_path, config.crs,
                                      config.resolution)
     inside = polygon_cells(polygon, grid)
+    check_elevations(dem, inside, config.dem_path)
     flow = route(dem, grid, options.channel_area, options.engine, grass)
     basin = derive_basin(flow, inside, grid, options.min_overlap)
+    check_elevations(dem, basin.mask, config.dem_path)
     network = build_network(flow, basin.mask, dem, grid, ("dem",))
 
     problems = outlet_problems(network.outlets, flow.filled, basin.mask,
                                basin.area, options.other_outlets_limit)
+    problems += distance_problems(basin.outlet, inside, flow.filled,
+                                  options.max_outlet_distance)
     notes = [f"routing: {flow.engine}",
              f"basin: {basin.mask.sum()} cells, {basin.area / 1e6:.2f} km2; "
              f"the polygon has {basin.polygon_area / 1e6:.2f} km2, overlap "
@@ -152,6 +180,8 @@ def _parameters(options):
         "routing.min_overlap": Parameter(options.min_overlap, "1", chosen),
         "routing.other_outlets_limit": Parameter(
             options.other_outlets_limit, "1", chosen),
+        "routing.max_outlet_distance": Parameter(
+            options.max_outlet_distance, "cells", chosen),
         "routing.on_outlet_problem": Parameter(options.on_outlet_problem, "",
                                                chosen),
     }
