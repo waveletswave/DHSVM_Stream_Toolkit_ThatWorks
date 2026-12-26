@@ -21,14 +21,16 @@ from casewright.terrain import terrain_case
 CELL = 10.0
 
 
-def forked(shortest=0.0):
+def forked(shortest=0.0, to="south"):
     """A river in column 10 that flows south, one metre per cell. A channel
     enters it from both sides in almost every row, so that each of its
-    reaches is one cell long."""
+    reaches is one cell long. ``to`` turns it."""
     rows, cols = np.mgrid[0:41, 0:21].astype(float)
     dem = 200 - rows + 8 * np.abs(cols - 10)
     dem[20, :10] = 180 + (10 - np.arange(10)) * 0.5
     dem[22, 11:] = 178 + (np.arange(11, 21) - 10) * 0.5
+    dem = {"south": dem, "north": dem[::-1], "east": dem.T,
+           "west": dem.T[:, ::-1]}[to].copy()
     grid = RegularGrid(CRS.from_epsg(32617), 5e5, 4e6, CELL, CELL, *dem.shape)
     flow = route(dem.astype("float32"), grid, 800.0)
     mask = np.ones(dem.shape, dtype=bool)
@@ -114,10 +116,13 @@ def test_cut_depth_is_a_part_of_the_soil_depth():
 
 
 # --------------------------- short reaches -----------------------------
-def test_short_reaches_are_joined_to_the_one_above():
-    _, flow, before = forked()
-    _, _, after = forked(shortest=50.0)
-    assert before.reaches.length.min() < 50
+@pytest.mark.parametrize("to", ["south", "north", "east", "west"])
+@pytest.mark.parametrize("shortest", [25.0, 50.0, 300.0])
+def test_short_reaches_are_joined_to_the_one_above(to, shortest):
+    """In every direction of flow: reaches are visited in another order."""
+    _, flow, before = forked(to=to)
+    _, _, after = forked(shortest, to)
+    assert before.reaches.length.min() < shortest
     assert len(after.reaches) < len(before.reaches)
     # the same cells, each once, and the same outlet and total length
     where = ["row", "col", "length", "azimuth"]
@@ -130,7 +135,7 @@ def test_short_reaches_are_joined_to_the_one_above():
         before.reaches.length.sum())
     # what is still short starts at a channel head
     heads = ~after.reaches.reach_id.isin(after.reaches.downstream_id)
-    assert (heads | (after.reaches.length >= 50)).all()
+    assert (heads | (after.reaches.length >= shortest)).all()
     # every reach is one unbroken way, and enters a later one
     for _, part in after.channel_cells.groupby("reach_id"):
         cells = part.sort_values("sequence")[["row", "col"]].to_numpy()
@@ -149,7 +154,7 @@ def test_stream_files(tmp_path):
     network.reaches.loc[1, "bank_height"] = 0.5
     soil = soil_of(network)
     network.channel_cells["cut_depth"] = cut_depths(network, soil)
-    write_streams(network, soil, tmp_path, save={1: "head"})
+    write_streams(network, soil, CELL**2, tmp_path, save={1: "head"})
     text = {name: (tmp_path / f"stream.{name}.dat").read_text()
             for name in ("class", "network", "map")}
     assert not any("e+" in t or "e-" in t for t in text.values())
@@ -164,7 +169,28 @@ def test_stream_files(tmp_path):
     assert len(cells) == len(network.channel_cells)
     assert {c[4] for c in cells} == {"0.9500"}
     with pytest.raises(StreamFileError, match=r"no reach \[999\]"):
-        write_streams(network, soil, tmp_path, save={999: "x"})
+        write_streams(network, soil, CELL**2, tmp_path, save={999: "x"})
+
+
+def test_a_channel_takes_at_most_most_of_its_cell(tmp_path):
+    """DHSVM would go on with a negative share of soil."""
+    _, _, network = forked()
+    sized(network)
+    soil = soil_of(network)
+    network.channel_cells["cut_depth"] = 0.5
+    assert write_streams(network, soil, CELL**2, tmp_path) == []
+    network.reaches.loc[network.reaches.index[-3:], "width"] = 12.0
+    wide = network.channel_cells.reach_id.isin(network.reaches.reach_id[-3:])
+    notes = write_streams(network, soil, CELL**2, tmp_path)
+    assert len(notes) == 1
+    assert notes[0].startswith(f"{wide.sum()} of {len(wide)} channel cells")
+    assert "up to 1.20 times" in notes[0]
+    rows = np.loadtxt(tmp_path / "stream.map.dat", skiprows=1)
+    share = rows[:, 3] * rows[:, 5] / CELL**2
+    assert share.max() == pytest.approx(0.9, abs=1e-3)
+    assert (share > 0.89).sum() == wide.sum()
+    classes = np.loadtxt(tmp_path / "stream.class.dat", skiprows=1)
+    assert classes[:, 1].max() == 12.0
 
 
 def test_a_cut_depth_beyond_the_soil_is_refused(tmp_path):
@@ -172,12 +198,12 @@ def test_a_cut_depth_beyond_the_soil_is_refused(tmp_path):
     sized(network)
     soil = soil_of(network)
     with pytest.raises(StreamFileError, match="cut_depth is missing"):
-        write_streams(network, soil, tmp_path)
+        write_streams(network, soil, CELL**2, tmp_path)
     for depth in (1.001, 0.0, 0.00001, np.nan):
         network.channel_cells["cut_depth"] = 0.5
         network.channel_cells.loc[3, "cut_depth"] = depth
         with pytest.raises(StreamFileError, match="1 channel cells have"):
-            write_streams(network, soil, tmp_path)
+            write_streams(network, soil, CELL**2, tmp_path)
     assert not list(tmp_path.iterdir())
 
 
@@ -200,7 +226,8 @@ def test_camp_branch(engine, tmp_path):
         case.parameters["channels.hydraulic_geometry"].reason
     soil = np.full(case.grid.shape, 0.8, dtype="float32")
     cells["cut_depth"] = cut_depths(case.network, soil)
-    write_streams(case.network, soil, tmp_path / "dhsvm")
+    assert write_streams(case.network, soil, case.grid.dx * case.grid.dy,
+                         tmp_path / "dhsvm") == []
     assert len((tmp_path / "dhsvm" / "stream.network.dat").read_text()
                .splitlines()) == len(reaches)
 
