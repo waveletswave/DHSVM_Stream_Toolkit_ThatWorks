@@ -86,13 +86,6 @@ class Config:
     period: Period
     models: tuple
 
-    def missing_inputs(self):
-        """Return a problem for each input file that does not exist."""
-        inputs = (("basin.polygon", self.basin_polygon),
-                  ("dem.path", self.dem_path))
-        return [f"{key}: no such file: {path}"
-                for key, path in inputs if not path.is_file()]
-
 
 def template_text():
     """Return the commented example configuration."""
@@ -100,10 +93,10 @@ def template_text():
         encoding="utf-8")
 
 
-def load_config(path):
+def load_config(path, check_files=False):
     """Read a configuration file and return a Config, or raise ConfigError.
 
-    Input files are not opened; see Config.missing_inputs.
+    With ``check_files`` the files it names must be there; none is opened.
     """
     path = Path(path)
     try:
@@ -115,10 +108,11 @@ def load_config(path):
     except (yaml.YAMLError, ValueError) as exc:
         # ValueError: PyYAML lets an impossible date such as 2015-02-30 out
         raise ConfigError(path, [f"not valid YAML: {exc}"]) from exc
-    return parse_config(data, base_dir=path.resolve().parent, source=path)
+    return parse_config(data, base_dir=path.resolve().parent, source=path,
+                        check_files=check_files)
 
 
-def parse_config(data, base_dir, source="configuration"):
+def parse_config(data, base_dir, source="configuration", check_files=False):
     """Check loaded YAML data and return a Config, or raise ConfigError."""
     if not isinstance(data, dict):
         raise ConfigError(source, ["the file must hold a mapping of sections"])
@@ -171,13 +165,29 @@ def parse_config(data, base_dir, source="configuration"):
         period=check.period(period),
         models=check.models(data),
     )
+    if values["period"] and "dhsvm" in (values["models"] or ()):
+        check.dhsvm_steps(values["period"])
+    if check_files:
+        check.files(values)
     if check.problems:
         raise ConfigError(source, check.problems)
     return Config(**values)
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
-    """SafeLoader that rejects a repeated key instead of keeping the last."""
+    """SafeLoader that rejects a repeated key instead of keeping the last,
+    and numbers that YAML 1.1 reads in another base than they look: 030 is
+    24 there, and 1:30 is 90."""
+
+    def construct_yaml_int(self, node):
+        text = node.value.lstrip("+-")
+        if ":" in text or (text.startswith("0") and text.strip("0_")
+                           and text[1:2].isdigit()):
+            raise yaml.constructor.ConstructorError(
+                None, None, f"{node.value!r} is not read as a decimal "
+                "number; write it without the leading zero or the colon",
+                node.start_mark)
+        return super().construct_yaml_int(node)
 
     def construct_mapping(self, node, deep=False):
         seen = set()
@@ -190,6 +200,10 @@ class _UniqueKeyLoader(yaml.SafeLoader):
                         key_node.start_mark)
                 seen.add(key)
         return super().construct_mapping(node, deep=deep)
+
+
+_UniqueKeyLoader.add_constructor("tag:yaml.org,2002:int",
+                                 _UniqueKeyLoader.construct_yaml_int)
 
 
 class _Checker:
@@ -255,7 +269,24 @@ class _Checker:
         value = self._text(section, key)
         if value is None:
             return None
-        return (self.base_dir / Path(value).expanduser()).resolve()
+        try:
+            return (self.base_dir / Path(value).expanduser()).resolve()
+        except (RuntimeError, OSError, ValueError) as exc:
+            self.problem(key, f"not a usable path: {value!r}: {exc}")
+            return None
+
+    def files(self, values):
+        """Report inputs that are missing and an output folder that cannot
+        be one."""
+        dem, polygon = values["dem_path"], values["basin_polygon"]
+        if dem and not dem.is_file():
+            self.problem("dem.path", f"no such file: {dem}")
+        # some vector formats are folders, such as a file geodatabase
+        if polygon and not polygon.exists():
+            self.problem("basin.polygon", f"no such file: {polygon}")
+        output = values["output_dir"]
+        if output and output.exists() and not output.is_dir():
+            self.problem("case.output_dir", f"is a file: {output}")
 
     def positive(self, section, key):
         value = self._get(section, key)
@@ -323,7 +354,7 @@ class _Checker:
             return None
         if value.tzinfo is None:
             return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
+        return value
 
     def period(self, section):
         start = self.time(section, "period.start")
@@ -338,12 +369,34 @@ class _Checker:
         if end <= start:
             self.problem("period.end", "must be later than period.start")
             return None
-        step = timedelta(minutes=minutes)
+        try:
+            step = timedelta(minutes=minutes)
+        except OverflowError:
+            self.problem("period.timestep_minutes", f"too large: {minutes:g}")
+            return None
+        self.start_as_written = start
+        start, end = (t.astimezone(timezone.utc) for t in (start, end))
         if (end - start) % step:
             self.problem("period", "start to end is not a whole number of "
                                    f"{minutes:g}-minute steps")
             return None
         return Period(start, end, step)
+
+    def dhsvm_steps(self, period):
+        """DHSVM stops unless a day is a whole number of steps and one of
+        them starts at midnight (Calendar.c:403-414 at e6f333d). Midnight is
+        taken on the clock that period.start is written in."""
+        day, step = timedelta(days=1), period.timestep
+        if day % step:
+            self.problem("period.timestep_minutes",
+                         "DHSVM needs a step that divides 24 hours")
+            return
+        start = self.start_as_written
+        midnight = start.replace(hour=0, minute=0, second=0, microsecond=0)
+        if (start - midnight) % step:
+            self.problem("period.start", "DHSVM needs a start that is a "
+                                         "whole number of steps after "
+                                         "midnight")
 
     def models(self, data):
         value = data.get("models")

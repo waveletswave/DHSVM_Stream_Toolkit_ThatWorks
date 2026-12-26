@@ -2,7 +2,7 @@
 # basin_edge.py  -  is "route first, clip afterwards" enough?
 #
 # Two tests on Chiwawa, where the main stem runs along the basin edge
-# 1.5 km above the mouth. Each lists where channels (0.405 km2 and more)
+# 2.4 km above the mouth. Each lists where channels (0.405 km2 and more)
 # leave the basin; one exit, at the mouth, is right.
 #
 # margin   the DEM keeps 0, 1, 2, ... cells around the basin; the rest is
