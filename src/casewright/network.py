@@ -12,12 +12,57 @@ class NetworkError(Exception):
     """No usable channel network."""
 
 
-def build_network(flow, mask, elevation, grid, sources):
+def merge_short(parts, area, grid, shortest):
+    """Join reaches shorter than ``shortest`` (m) to the largest reach above
+    them; the other reaches that met there then enter the joined one.
+
+    A short reach that starts at a channel head has nothing above it and
+    stays. No channel cell is lost. Changes ``parts``, the segments of
+    segments.build_segments.
+    """
+    def length(part):
+        steps = zip(part["cells"], part["cells"][1:] + [part["succ"]])
+        return sum(grid.dx if b is None else
+                   np.hypot((a[1] - b[1]) * grid.dx, (a[0] - b[0]) * grid.dy)
+                   for a, b in steps)
+
+    above = {i: [] for i in range(len(parts))}
+    for i, part in enumerate(parts):
+        if part["down"] >= 0:
+            above[part["down"]].append(i)
+    gone = set()
+    # From upstream to downstream. A reach that was joined to the one below
+    # it is then never visited again; visited later, and short itself, it
+    # took the reaches above it along, and their cells were in no reach.
+    order = sorted(above, key=lambda i: area[parts[i]["cells"][-1]])
+    for i in order:
+        part = parts[i]
+        while length(part) < shortest:
+            # those that enter at the first cell, not further down
+            top = [j for j in above[i]
+                   if parts[j]["succ"] == part["cells"][0]]
+            if not top:
+                break
+            main = max(top, key=lambda j: area[parts[j]["cells"][-1]])
+            part["cells"] = parts[main]["cells"] + part["cells"]
+            above[i].remove(main)
+            for j in above[main]:
+                parts[j]["down"] = i
+            above[i] = above[i] + above[main]
+            gone.add(main)
+    new = {old: i for i, old in enumerate(
+        k for k in range(len(parts)) if k not in gone)}
+    parts[:] = [dict(parts[k], down=new.get(parts[k]["down"], -1))
+                for k in new]
+
+
+def build_network(flow, mask, elevation, grid, sources, shortest=0.0):
     """Split the channel cells inside ``mask`` into reaches.
 
     A reach starts at a channel head or below a confluence; IDs run from
     upstream to downstream. A reach whose last cell drains to no channel
-    cell of the basin is an outlet.
+    cell of the basin is an outlet. Reaches shorter than ``shortest`` (m)
+    are joined to the one above, see merge_short.
     """
     channels = flow.channels & mask
     if not channels.any():
@@ -25,6 +70,8 @@ def build_network(flow, mask, elevation, grid, sources):
                            "drainage area at which channels start")
     codes = to_grass(flow.direction)
     parts, _ = segments.build_segments(channels, codes)
+    if shortest > 0:
+        merge_short(parts, flow.drainage_area, grid, shortest)
     unknown = np.full(grid.shape, np.nan)           # slope comes later
     reaches, cells = segments.segment_attributes(
         parts, channels, codes, elevation, unknown, flow.drainage_area,

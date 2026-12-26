@@ -23,6 +23,7 @@ from rasterio.errors import CRSError
 
 from casewright.basin import (MAX_OUTLET_DISTANCE, MIN_OVERLAP,
                               OTHER_OUTLETS_LIMIT)
+from casewright.channels import REGIONS, HydraulicGeometry
 from casewright.grid import (check_discretization, check_routing_resolution,
                              crs_problem)
 from casewright.routing import ENGINES
@@ -71,6 +72,17 @@ class Routing:
 
 
 @dataclass(frozen=True)
+class Channels:
+    """How channel reaches get their properties; see channels.py."""
+
+    region: str                 # a key of REGIONS, or "configuration"
+    geometry: HydraulicGeometry
+    manning_n: float
+    min_slope: float
+    shortest_reach: float       # m; 0 keeps every reach
+
+
+@dataclass(frozen=True)
 class Config:
     """A checked configuration. Paths are absolute."""
 
@@ -83,6 +95,7 @@ class Config:
     dem_path: Path
     dem_source: tuple
     routing: Routing
+    channels: Channels
     period: Period
     models: tuple
 
@@ -124,7 +137,8 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
 
     check = _Checker(base_dir)
     check.known_keys("", data, ("schema_version", "case", "basin", "grid",
-                                "dem", "routing", "period", "models"))
+                                "dem", "routing", "channels", "period",
+                                "models"))
     case = check.section(data, "case", ("name", "output_dir"))
     basin = check.section(data, "basin", ("polygon", "huc", *_SOURCE))
     grid = check.section(data, "grid", ("crs", "resolution", "discretization",
@@ -133,6 +147,11 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     routing = check.section(data, "routing", (
         "channel_area_m2", "engine", "min_overlap", "other_outlets_limit",
         "max_outlet_distance", "on_outlet_problem"))
+    channels = data.get("channels", {})
+    if "channels" in data:
+        channels = check.section(data, "channels", (
+            "hydraulic_geometry", "manning_n", "min_slope",
+            "shortest_reach_m"))
     period = check.section(data, "period",
                            ("start", "end", "timestep_minutes"))
 
@@ -162,6 +181,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
             check.positive(routing, "routing.max_outlet_distance"),
             on_outlet_problem=check.choice(
                 routing, "routing.on_outlet_problem", ("stop", "report"))),
+        channels=check.channels(channels),
         period=check.period(period),
         models=check.models(data),
     )
@@ -307,6 +327,37 @@ class _Checker:
                               f"got {value!r}")
             return None
         return float(value)
+
+    def channels(self, section):
+        region = section.get("hydraulic_geometry", "conterminous_us")
+        key = "channels.hydraulic_geometry"
+        geometry = None
+        if isinstance(region, dict):
+            pairs = [region.get("width"), region.get("depth")]
+            if set(region) == {"width", "depth"} and all(
+                    isinstance(p, list) and len(p) == 2 and all(
+                        type(v) in (int, float) and math.isfinite(v)
+                        for v in p) and p[0] > 0 for p in pairs):
+                geometry = HydraulicGeometry(*map(tuple, pairs),
+                                             source="configuration")
+                region = "configuration"
+        elif isinstance(region, str):
+            geometry = REGIONS.get(region)
+        if geometry is None:
+            self.problem(key, "must be one of " + ", ".join(REGIONS)
+                              + ", or {width: [a, b], depth: [a, b]} for "
+                              f"a x A^b with A in km2; got {region!r}")
+        values = dict(manning_n=0.045, min_slope=1e-4)
+        for name in values:
+            if name in section:
+                values[name] = self.positive(section, f"channels.{name}")
+        # five decimals are written, and DHSVM refuses a slope of 0
+        if values["min_slope"] is not None and values["min_slope"] < 1e-5:
+            self.problem("channels.min_slope", "must be at least 0.00001")
+        shortest = section.get("shortest_reach_m", 0)
+        if shortest != 0:
+            shortest = self.positive(section, "channels.shortest_reach_m")
+        return Channels(region, geometry, shortest_reach=shortest, **values)
 
     def choice(self, section, key, options):
         """One of ``options``; the first when the key is absent."""

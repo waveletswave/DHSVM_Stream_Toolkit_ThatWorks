@@ -372,14 +372,13 @@ def _write_network(case, path):
     cells = network.channel_cells
     where = {}
     for reach, part in cells.sort_values("sequence").groupby("reach_id"):
-        where[reach] = list(zip(*grid.centres(part.row, part.col)))
-    lines = []
-    for reach, down in zip(network.reaches.reach_id,
-                           network.reaches.downstream_id):
-        points = where[reach] + (where[down][:1] if down else [])
-        if len(points) == 1:            # an outlet reach of a single cell
-            points = points * 2
-        lines.append(LineString(points))
+        points = list(zip(*grid.centres(part.row, part.col)))
+        # the last step ends at the cell of the next reach, or leaves
+        last, angle = part.iloc[-1], np.radians(part.iloc[-1].azimuth)
+        points.append((points[-1][0] + last.length * np.sin(angle),
+                       points[-1][1] + last.length * np.cos(angle)))
+        where[reach] = points
+    lines = [LineString(where[reach]) for reach in network.reaches.reach_id]
     geometry = {"reaches": lines}
     for name in ("channel_cells", "outlets"):
         table = getattr(network, name)

@@ -108,7 +108,8 @@ leaves the region.
    engines, and outlet position, reach count and flow difference are reported
    side by side.
 5. **Channel slope** is drop over length, with a floor. Width and depth follow
-   drainage area through hydraulic geometry, with cited coefficients.
+   drainage area through hydraulic geometry: Bieger et al. (2015), by
+   physiographic region, doi:10.1111/jawr.12282.
 6. **Cut depth** is separate from channel depth. The default is 0.95 x soil
    depth, configurable, computed from the soil depth map DHSVM finally reads.
    See the caution in section 3.3.
@@ -181,8 +182,9 @@ PNNL's network is the reference here, and 85% of its own channel cells have a
 cut depth of exactly 0.95 x soil depth. The comparison shows that the cut
 depth causes the winter difference. It does not show that 0.95 x soil depth is
 closer to real channels. On Camp Branch the default would change the cut depth
-from 0.10 m to 2.0 to 3.1 m (median 2.6 m), with an effect nobody has measured
-yet; T09 measures it. The alternative is the channel depth from hydraulic
+from 0.10 m to 2.0 to 3.1 m (median 2.6 m). T09 measured the effect: the volume
+changes by less than 1%, but low flows rise and peaks fall by about a tenth
+(`docs/audit/channels_2026_12_26.md`). The alternative is the channel depth from hydraulic
 geometry, capped at 0.95 x soil depth.
 
 ### 3.4 EF5/CREST
@@ -220,6 +222,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | The cut depth does not exceed the soil depth of its cell. DHSVM would replace it by 0.95 x soil depth, with a warning only | source: `channel_grid.c:294-301` |
 | A channel cell drains the soil only while the water table is above the cut depth | source: `RouteSubSurface.c:272-275` |
 | Routing uses bank height, roughness, slope and length of a reach. Class width is not used | source: `channel.c:311-314` |
+| Width x length of a record in `stream.map.dat` is at most the area of the cell. Beyond it the share of soil is negative, and a Release build goes on with wrong flows | source: `DHSVMChannel.c:285-286`, `CutBankGeometry.c:114-115`; run |
 | The output directory exists, ends with `/`, and its path has at most 80 characters: `failure_summary.txt` is appended in a 100-byte buffer | source: `InitDump.c:70`, `97`; run |
 | Reach IDs are at most 65535 (`unsigned short`) | source: `channel.h:16` |
 | No record in `stream.map.dat` has length 0; the outflow would be NaN | reported: wader `DHSVM-NET-007` |

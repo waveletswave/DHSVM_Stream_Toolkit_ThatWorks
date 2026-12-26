@@ -1,6 +1,7 @@
 """Terrain and channel network of a standard case, from a configuration."""
 
 import hashlib
+from functools import partial
 
 import geopandas as gpd
 import numpy as np
@@ -12,9 +13,10 @@ from rasterio.warp import Resampling, reproject, transform_bounds
 from casewright.basin import (OutletError, derive_basin, describe_outlets,
                               distance_problems, outlet_problems,
                               polygon_cells)
+from casewright.channels import reach_slopes
 from casewright.grid import RegularGrid
 from casewright.network import build_network
-from casewright.routing import route
+from casewright.routing import downstream_cell, route
 from casewright.standard_case import Field, Parameter, Source, StandardCase
 
 MARGIN = 1      # cells of terrain kept around the basin in the case
@@ -125,7 +127,9 @@ def terrain_case(config, crop=True, grass="grass"):
     flow = route(dem, grid, options.channel_area, options.engine, grass)
     basin = derive_basin(flow, inside, grid, options.min_overlap)
     check_elevations(dem, basin.mask, config.dem_path)
-    network = build_network(flow, basin.mask, dem, grid, ("dem",))
+    network = build_network(flow, basin.mask, dem, grid, ("dem",),
+                            config.channels.shortest_reach)
+    note = _add_channel_properties(network, flow, dem, config.channels)
 
     problems = outlet_problems(network.outlets, flow.filled, basin.mask,
                                basin.area, options.other_outlets_limit)
@@ -138,13 +142,15 @@ def terrain_case(config, crop=True, grass="grass"):
              f"network: {len(network.reaches)} reaches, "
              f"{len(network.channel_cells)} channel cells",
              *describe_outlets(network.outlets, grid)]
+    notes += note
     if basin.touches_edge:
         notes.append("note: the basin touches the edge of the DEM; its "
                      "boundary there is the edge and not a divide")
     if problems and options.on_outlet_problem == "stop":
         raise OutletError("\n".join(
             ["the channel network breaks the outlet rule:"]
-            + [f"  - {p}" for p in problems + notes[3:]]
+            + [f"  - {p}" for p in
+               problems + describe_outlets(network.outlets, grid)]
             + ["set routing.on_outlet_problem to report to go on anyway"]))
     notes += [f"outlet rule broken, allowed: {p}" for p in problems]
 
@@ -166,12 +172,38 @@ def terrain_case(config, crop=True, grass="grass"):
         sources={"dem": _source(config.dem_path, config.dem_source),
                  "basin": _source(config.basin_polygon,
                                   config.basin_source)},
-        parameters=_parameters(options),
+        parameters=_parameters(options, config.channels),
         software={"routing": flow.engine})
     return (_crop(case) if crop else case), notes
 
 
-def _parameters(options):
+def _add_channel_properties(network, flow, dem, options):
+    """Add slope, width, bank height and Manning's n to the reaches."""
+    reaches = network.reaches
+    reaches["slope"] = reach_slopes(
+        network, dem, partial(downstream_cell, flow.direction),
+        options.min_slope)
+    area = reaches.drainage_area.to_numpy()
+    reaches["width"] = options.geometry.width_at(area)
+    reaches["bank_height"] = options.geometry.depth_at(area)
+    reaches["manning_n"] = options.manning_n
+    low, high = (1e6 * v for v in options.geometry.areas)
+    outside = int(((area < low) | (area > high)).sum())
+    flat = int((reaches.slope == options.min_slope).sum())
+    notes = [f"channels: bank height {reaches.bank_height.min():.2f} to "
+             f"{reaches.bank_height.max():.2f} m, slope "
+             f"{reaches.slope.min():.5f} to {reaches.slope.max():.5f}"]
+    if flat:
+        notes.append(f"note: {flat} reaches do not descend in the DEM and "
+                     f"get the smallest slope, {options.min_slope:g}")
+    if outside:
+        notes.append(f"note: {outside} reaches drain less or more than the "
+                     f"data behind the hydraulic geometry ({low / 1e6:g} to "
+                     f"{high / 1e6:g} km2); their size is extrapolated")
+    return notes
+
+
+def _parameters(options, channels):
     chosen = "configuration"
     return {
         "routing.engine": Parameter(options.engine, "", chosen),
@@ -183,6 +215,16 @@ def _parameters(options):
         "routing.max_outlet_distance": Parameter(
             options.max_outlet_distance, "cells", chosen),
         "routing.on_outlet_problem": Parameter(options.on_outlet_problem, "",
+                                               chosen),
+        "channels.hydraulic_geometry": Parameter(
+            {"region": channels.region,
+             "width": list(channels.geometry.width),
+             "depth": list(channels.geometry.depth)},
+            "m, drainage area in km2", channels.geometry.source),
+        "channels.manning_n": Parameter(channels.manning_n, "s m-1/3",
+                                        chosen),
+        "channels.min_slope": Parameter(channels.min_slope, "m m-1", chosen),
+        "channels.shortest_reach_m": Parameter(channels.shortest_reach, "m",
                                                chosen),
     }
 
