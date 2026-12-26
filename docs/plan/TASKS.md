@@ -88,15 +88,15 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   soil depth of its cell; the Camp Branch flows with the old and new cut depth
   are compared, year and November to March, and the default is confirmed by
   the maintainer from that comparison.
-- That comparison needs the Camp Branch forcing, which is not in the
-  repository. If it comes late, the rest of T09 is merged with 0.95 x soil
-  depth as a provisional default, and the comparison follows before T18.
+- The comparison is in `docs/audit/channels_2026_12_26.md`: volumes differ by
+  0.2% (year) and 0.7% (November to March); with the old 0.10 m low flows are
+  11% lower and the highest hours 12% higher.
 - The lower limit for bank height in `DHSVM-NET-010` (0.15 m) is a plausibility
   value of wader, not a limit of DHSVM. If a small headwater reach falls below
   it, report that to wader; do not deepen the channel to pass. This happens
   on Camp Branch and, with GRASS, on Chiwawa: see
   `docs/audit/channels_2026_12_26.md`.
-- Status: PR #45; the Camp Branch comparison waits for the forcing.
+- Status: PR #45; the default waits for the maintainer's confirmation.
 
 **T10 EF5 terrain files and uniform-rain test.** Section 3.4.
 - Accepted when: every basin cell reaches the outlet (the log says
