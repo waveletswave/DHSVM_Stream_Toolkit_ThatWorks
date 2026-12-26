@@ -14,7 +14,7 @@ task without a status is open.
 |---|---|---|---|
 | 12/26 | M0 freeze and skeleton | T01-T05 | |
 | 12/26-28 | M1 standard case, terrain, network | T06-T11 | if T08 or T11 fails, fix the network before M2 |
-| 12/29-31 | M2 soil, vegetation, forcing, state, configuration | T12-T16 | if forcing fails the conservation test, v0.1 supports local station files only |
+| 12/29-31 | M2 soil, vegetation, forcing, state, configuration | T12-T16 | if forcing fails the conservation test, v0.1 supports local files only, stations and grids |
 | 1/1-2 | M3 DHSVM end to end | T17-T19 | if it does not run, M4 keeps only the uniform-rain test |
 | 1/3-4 | M4 EF5/CREST | T20-T22 | |
 | 1/5 | M5 gauge comparison, documentation, release | T23-T25 | |
@@ -135,8 +135,17 @@ as in T12. Burn severity classes follow the existing RdNBR scripts in
 - Accepted when: root fractions sum to 1; monthly LAI is in a plausible range,
   with its source; every cell of the grid has a valid class.
 
-**T15 Forcing: local station files first, then AORC.** Cache keys contain
-every request parameter.
+**T15 Forcing: point stations and grids; local files first, then AORC.** Cache
+keys contain every request parameter. PLAN.md 2.5.
+- Both forms are read from local files: one or more point stations, each with
+  its position and elevation, and a gridded product (time, y, x). The standard
+  case says which form it holds, and each adapter writes what its model reads.
+- A station elevation given by the user is kept as given. It is reported when
+  it differs much from the DEM at the station, never changed.
+- Accepted for both forms: a uniform field given as a grid and the same series
+  given as one station give the same DHSVM streamflow when lapse rates are 0.
+- A grid coarser than the basin works: a basin with no cell centre inside it
+  still gets the cells around it.
 - Accepted when: precipitation totals agree with the source to 0.1%; timing is
   right, shown by the daily temperature maximum falling in the local afternoon
   or by agreement with a station series. A shift in time leaves totals

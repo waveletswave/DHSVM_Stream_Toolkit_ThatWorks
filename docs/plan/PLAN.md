@@ -123,6 +123,36 @@ therefore has no checker of its own, only tests of its generation steps
 (units, missing data, conservation of totals, encodings). wader rules are
 cited by full name, such as `DHSVM-NET-006`.
 
+### 2.5 Forcing: point stations and grids
+
+The maintainer asked on 2026-12-26 that both forms are supported. The standard
+case holds one of two layouts: series by station, with position and elevation,
+or series by grid cell (time, y, x), with the grid's own elevation.
+
+DHSVM gets both as stations, one entry and one file for each station or grid
+cell, with `Outside = TRUE`. DHSVM has a mode of its own for gridded forcing
+(`Gridded Met data = TRUE`), which is not used in v0.1. All from the source
+at `e6f333d`, not run:
+
+- It takes only cells whose centre lies inside the basin mask and stops when
+  there is none, which a small basin with a coarse product would meet
+  (`InitMetSources.c:338-348`, `381-382`).
+- Its `Outside` option, meant to include the cells around the basin, asks for
+  `lon >= LonWest && lon <= LonWest`, and opens a file name that was never set
+  (`InitMetSources.c:361-362`).
+- It gives each cell the DEM elevation at its centre instead of the elevation
+  the product was made for, so temperature is lapsed from the wrong height
+  (`InitInterpolationWeights.c:36-38`).
+
+In station mode the elevation is the one in the input file
+(`InitMetSources.c:185`). With `Outside = FALSE` DHSVM leaves out, without a
+warning, stations outside the grid of the model (`InitMetSources.c:194-199`).
+Interpolation weights are whole numbers out of 255 (`CalcWeights.c:136`), so
+T15 checks the basin rain with many cells.
+
+EF5 reads grids, so point stations are interpolated for it, and the manifest
+says how.
+
 ## 3. Measurements behind the plan
 
 Made on 2026-12-23 and 2026-12-25 with the pipeline at `d806329`. Unless a
