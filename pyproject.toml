@@ -29,6 +29,7 @@ dependencies = [
     "shapely>=2.0",
     "pandas>=2.0",
     "PyYAML>=6.0",
+    "netCDF4>=1.6",
 ]
 
 [project.optional-dependencies]
