@@ -1,0 +1,59 @@
+# Where the code comes from
+
+This repository is MIT licensed ([LICENSE](LICENSE)). Some files adapt scripts
+from [pnnl/DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), which is under a
+BSD 2-clause licence, copyright Battelle Memorial Institute 2020. That licence
+was added upstream on 2026-12-19 (`d9a7d10`); its full text, with the notice
+and the disclaimer it asks to keep, is in
+[LICENSES/DHSVM-PNNL.txt](LICENSES/DHSVM-PNNL.txt) and covers the adapted parts
+of the files below.
+
+This list was made on 2026-12-26 by comparing the files with the PNNL
+repository and from the notes in their headers. It is not legal advice.
+
+## Adapted from DHSVM-PNNL
+
+Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
+
+| file here | upstream | what is adapted |
+|---|---|---|
+| `standalone_CA/pipeline/soildepth.py`, `standalone_CA/diagnostics/iso_check_soildepth.py`, `qgis_CA/soildepthscript.py`, `scripts/legacy/*/soildepthscript.py` | `soildepthscript.py` | the depth formula, its weights, caps and powers |
+| `scripts/diagnostics/soildepth_sensitivity.py`, `standalone_CA/diagnostics/iso_check2_soildepth.py` | `soildepthscript.py`, through the files above | repeat or vary the same formula |
+| `standalone_CA/pipeline/channelclass_standalone.py`, `qgis_CA/channelclass.py`, `scripts/legacy/*/channelclass.py` | `channelclass.py` | slope and area classes, and the table of widths and depths |
+| `qgis_CA/_archive/rowcolmap.py`, `scripts/legacy/qgis/rowcolmap_legacy_bottom_left.py`, `scripts/legacy/standalone/rowcolmap.py` | `rowcolmap.py` | cell numbering of the stream lines |
+| `qgis_CA/_archive/roadaspect.py`, `scripts/legacy/qgis/rowcolmap_robust.py` | `roadaspect.py`, `rowcolmap.py` | the same, with aspect and length |
+| `qgis_CA/prep_dhsvm_inputs.py`, `scripts/legacy/*/prep_dhsvm_inputs.py`, `scripts/legacy/createstreamnetwork_legacy_*.py`, `scripts/legacy/standalone_CA_pre_tierE/stream_network.py`, `scripts/legacy/standalone_CA_pre_tierE/vector_attrs.py` | `createstreamnetwork.py`, `streammapfile.py` | the sequence of steps, the attribute names and the stream file layout |
+| `qgis_CA/generate_dhsvm_states.py`, `scripts/legacy/*/generate_dhsvm_states.py`, `standalone_CA/pipeline/states.py` | `DHSVM/program/MakeModelStateBin.c`, `DHSVM/program/MakeChannelState.scr` | what the state files hold; rewritten in Python |
+| `standalone_CA/run/CA.dhs.template` | `TestCase/*/INPUT*` | the DHSVM input file with its comments; values edited for Camp Branch |
+
+## Written for this repository
+
+| file here | note |
+|---|---|
+| `standalone_CA/pipeline/segments_from_raster.py`, `network_files.py` | network built from the stream and direction rasters; writes DHSVM's file formats, and takes the class table from `channelclass_standalone.py` |
+| `standalone_CA/pipeline/slope_fill.py`, `slope.py`, `hydrology.py`, `clip.py`, `bins.py`, `paths.py`, `compare*.py`, `run_*.sh` | call GRASS as a program where they need it |
+| `standalone_CA/diagnostics/drop_analysis.py`, `check_network_orientation.py`, and the remaining diagnostics | drop analysis after Broscoe (1959) and Tarboton et al. (1991), with pyflwdir |
+| `standalone_CA/prep/`, `standalone_CA/run/*.py`, `standalone_CA/tests/` | |
+| `qgis_CA/` and `scripts/legacy/`, files not listed above | burn severity, vegetation maps, area block, plots |
+| `scripts/diagnostics/` | `cross_engine/compare_engines.py` imports and runs a WW-DHSVM checkout (Zhi Li, UConn) |
+| `src/casewright/` | nothing adapted so far |
+
+## When adapted code moves into the package
+
+The classification table (T07) and the soil depth formula (T13) will be the
+first. In the same pull request: name the upstream file in the header of the
+new file, add the file to the table above, and add
+`LICENSES/DHSVM-PNNL.txt` to `license-files` in `pyproject.toml`, so that the
+notice travels with the wheel.
+
+## Data in the repository
+
+`standalone_CA/tests/fixtures/CA_28m/`: Camp Branch rasters derived from the
+USGS 3DEP elevation model, and this pipeline's own output. PNNL's Chiwawa case
+is not distributed here; scripts fetch it from upstream.
+
+## Ideas
+
+The validation checks and several tasks in `docs/plan/` started from a task
+list that Aayushman Subedi drew up for WW-DHSVM in November 2026. The tasks are
+rewritten in our own words for this code base.
