@@ -208,6 +208,10 @@ The plan uses `chrimerss/EF5@ac5b513` only.
   shows in the log alone, source: `Simulator.cpp:898-918`); and the impervious fraction `im`, which is a percentage when
   given as one number and a fraction when given as a grid (source:
   `CRESTModel.cpp:304-307`).
+- **A forcing file carries the end of its interval**: EF5 moves the file time
+  on by one step before the first reading (source: `Simulator.cpp:117-119,
+  840-853`; run with daily PET). With `FREQ=1m` a run that starts on 1 June
+  reads July's PET (source).
 
 ## 4. Rules for writing DHSVM files
 

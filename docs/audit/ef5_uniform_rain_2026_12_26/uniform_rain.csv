@@ -1,0 +1,5 @@
+basin,engine,basin_cells,outlet_row,outlet_col,every_cell_reaches_outlet,outlet_volume_over_rain
+Chiwawa,pyflwdir 0.6.0,55056,418,262,yes,0.9996
+Chiwawa,GRASS 8.3.2,55033,418,262,yes,0.9996
+Camp Branch,pyflwdir 0.6.0,4276,88,88,yes,0.9976
+Camp Branch,GRASS 8.3.2,4297,88,88,yes,0.9964

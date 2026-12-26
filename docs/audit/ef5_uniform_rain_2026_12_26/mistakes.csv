@@ -1,0 +1,4 @@
+mistake,before_the_run,ef5_exit_status,from_the_log
+grass_codes,flow directions: only 1 of 4276 basin cells lead to the gauge. Is the encoding the one that ESRIDDM=false declares?,0,only 1 of 4276 cells reach the gauge
+no_rain,"precip: 1 files are missing, which EF5 reads as zeros; the first is P_2023060101.asc",0,"1 steps without a precip file, read as zeros"
+no_pet,"pet: 1 files are missing, which EF5 reads as zeros; the first is PET_20230610.asc",0,"1 steps without a PET file, read as zeros"

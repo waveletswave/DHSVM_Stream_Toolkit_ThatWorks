@@ -100,6 +100,7 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
 - Accepted when: every basin cell reaches the outlet (the log says
   `Walked N (out of N) nodes`), and the outlet volume is within 1% of the
   rain, on Chiwawa and Camp Branch.
+- Status: PR #46, `docs/audit/ef5_uniform_rain_2026_12_26.md`.
 
 **T11 Chiwawa interior benchmark.** Section 3.1, same setup and points.
 - Accepted when, against PNNL's network, for the year and for November to
