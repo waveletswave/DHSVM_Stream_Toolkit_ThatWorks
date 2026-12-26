@@ -8,8 +8,16 @@ import argparse
 import sys
 from pathlib import Path
 
+from pyogrio.errors import DataSourceError
+from rasterio.errors import RasterioIOError
+
 from casewright import __version__
+from casewright.basin import BasinError, OutletError
 from casewright.config import ConfigError, load_config, template_text
+from casewright.network import NetworkError
+from casewright.routing import RoutingError
+from casewright.standard_case import CaseError, write_case
+from casewright.terrain import InputError, terrain_case
 
 
 def main(argv=None):
@@ -38,6 +46,15 @@ def _parser():
         "validate", help="check a configuration and the files it names")
     validate.add_argument("config", type=Path, help="configuration file")
     validate.set_defaults(run=_validate)
+
+    build = commands.add_parser(
+        "build", help="build the standard case: terrain and channel network",
+        description="Route the DEM, derive the basin and its channel "
+                    "network, and write them as a standard case to the "
+                    "folder standard_case in case.output_dir. Soil, "
+                    "vegetation, forcing and model input are not made yet.")
+    build.add_argument("config", type=Path, help="configuration file")
+    build.set_defaults(run=_build)
     return parser
 
 
@@ -53,12 +70,36 @@ def _init(args):
     return 0
 
 
+def _load(path):
+    """A configuration whose input files are there, or ConfigError."""
+    config = load_config(path)
+    missing = config.missing_inputs()
+    if missing:
+        raise ConfigError(path, missing)
+    return config
+
+
+def _build(args):
+    try:
+        config = _load(args.config)
+        folder = config.output_dir / "standard_case"
+        if folder.exists():             # before the work, not after it
+            raise CaseError(f"{folder} exists; a case is never overwritten")
+        case, notes = terrain_case(config)
+        write_case(case, folder)
+    except (ConfigError, CaseError, InputError, RoutingError, BasinError,
+            NetworkError, OutletError, RasterioIOError,
+            DataSourceError) as exc:
+        print(f"casewright: {exc}", file=sys.stderr)
+        return 1
+    print("\n".join(notes))
+    print(f"wrote {folder}")
+    return 0
+
+
 def _validate(args):
     try:
-        config = load_config(args.config)
-        missing = config.missing_inputs()
-        if missing:
-            raise ConfigError(args.config, missing)
+        config = _load(args.config)
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 1
