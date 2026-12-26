@@ -182,8 +182,9 @@ PNNL's network is the reference here, and 85% of its own channel cells have a
 cut depth of exactly 0.95 x soil depth. The comparison shows that the cut
 depth causes the winter difference. It does not show that 0.95 x soil depth is
 closer to real channels. On Camp Branch the default would change the cut depth
-from 0.10 m to 2.0 to 3.1 m (median 2.6 m), with an effect nobody has measured
-yet; T09 measures it. The alternative is the channel depth from hydraulic
+from 0.10 m to 2.0 to 3.1 m (median 2.6 m). T09 measured the effect: the volume
+changes by less than 1%, but low flows rise and peaks fall by about a tenth
+(`docs/audit/channels_2026_12_26.md`). The alternative is the channel depth from hydraulic
 geometry, capped at 0.95 x soil depth.
 
 ### 3.4 EF5/CREST
