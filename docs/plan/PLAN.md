@@ -123,6 +123,45 @@ therefore has no checker of its own, only tests of its generation steps
 (units, missing data, conservation of totals, encodings). wader rules are
 cited by full name, such as `DHSVM-NET-006`.
 
+### 2.5 Forcing: point stations and grids
+
+The maintainer asked on 2026-12-26 that both forms are supported. The standard
+case holds one of two layouts: series by station, with position and elevation,
+or series by grid cell (time, y, x), with the grid's own elevation.
+
+DHSVM gets both as stations, one entry and one file for each station or grid
+cell, with `Outside = TRUE`. DHSVM has a mode of its own for gridded forcing
+(`Gridded Met data = TRUE`), which is not used in v0.1. All from the source
+at `e6f333d`, not run:
+
+- It takes only cells whose centre lies inside the basin mask and stops when
+  there is none, which a small basin with a coarse product would meet
+  (`InitMetSources.c:338-348`, `381-382`).
+- Its `Outside` option, meant to include the cells around the basin, asks for
+  `lon >= LonWest && lon <= LonWest`, and opens a file name that was never set
+  (`InitMetSources.c:361-362`).
+- It gives each cell the DEM elevation at its centre instead of the elevation
+  the product was made for, so temperature is lapsed from the wrong height
+  (`InitInterpolationWeights.c:36-38`).
+
+In station mode the elevation is the one in the input file
+(`InitMetSources.c:185`). With `Outside = FALSE` DHSVM leaves out, without a
+warning, stations outside the grid of the model (`InitMetSources.c:194-199`).
+Interpolation weights are whole numbers out of 255 (`CalcWeights.c:136`), so
+T15 checks the basin rain with many cells.
+
+A station for every grid cell has limits (reported: review of #41 to #48,
+measured on Chiwawa). DHSVM keeps every station file open, so with the usual
+limit of 1,024 open files 1,010 stations run and 1,100 stop with "Cannot open
+file". Five days take 3 s with 13 stations, 5 s with 100 and 32 s with 1,000.
+872 cells of AORC touch the Chiwawa basin. So T15 writes only the cells the
+basin needs, counts them first, and above a limit joins cells or stops. It
+also sets `Interpolation` on purpose: with `INVDIST` the nearest AORC cell has
+about a third of the weight, with `NEAREST` all of it.
+
+EF5 reads grids, so point stations are interpolated for it, and the manifest
+says how.
+
 ## 3. Measurements behind the plan
 
 Made on 2026-12-23 and 2026-12-25 with the pipeline at `d806329`. Unless a
@@ -233,6 +272,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | Relative paths in the input file start at the folder DHSVM is started from | reported: wader |
 | 24 hours are a multiple of the time step, and the start falls on a step counted from midnight | source: `Calendar.c:403-414` |
 | `Model End` is the start of the last step: the loop runs while the time is before or equal to it. `period.end` is the end of that step, so `period.end` minus one step is written | source: `MainDHSVM.c:266-267`; reported: exactly eight 3-hour records and the end of the day as `Model End` stop DHSVM with status 23 |
+| `Precipitation Multiplier` in `[CONSTANTS]` is not a key of DHSVM. It reads `Precipitation Multiplier Map`, a number or a map; without it no correction is made. `CA.dhs.template` has the first, from PNNL's input file, so its 0.00015 does nothing. Under the name that is read, 0.00015 raised the rain of a month on Chiwawa from 65.8 to 73.6 mm | source: `InitConstants.c:605`, `730-735`, `LapseT.c:73-74`; reported: review of #41 to #48 |
 | A forcing record carries the time at which its step starts | reported: review of #33, with `InitNewMonth.c:270-272` |
 | The model clock is the standard time of `Time Zone Meridian`; the clock of this package is UTC | source: `CalcSolar.c:62-76` |
 | The path of the initial state folder, with its closing `/`, has at most 85 characters | source: `InitModelState.c:77-80`, `settings.h:94` |
@@ -264,7 +304,6 @@ public descriptions, not on a systematic review.
 
 | question | needed for |
 |---|---|
-| Default cut depth, after the Camp Branch comparison | T09 |
 | Forcing and DHSVM input file of Camp Branch and Arrowwood, and an Arrowwood DEM: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
 | Sources for soil, land cover and LAI. Candidates: POLARIS or gNATSGO, Annual NLCD | T12, T14 |

@@ -157,7 +157,9 @@ def distance_problems(outlet, inside, elevation, limit=MAX_OUTLET_DISTANCE):
     return [f"the outlet, row {outlet[0]} column {outlet[1]}, is {cells} "
             f"cells from the lowest place of the polygon, row {row} column "
             f"{col}, and {higher:.2f} m higher; {limit} cells are allowed. "
-            "Is the DEM clipped to the basin? Use one that reaches beyond it"]
+            "Is the DEM clipped to the basin? Use one that reaches beyond "
+            "it. If the polygon is off by more than that, as it may be on "
+            "fine cells, raise routing.max_outlet_distance"]
 
 
 def describe_outlets(outlets, grid):

@@ -147,8 +147,9 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     routing = check.section(data, "routing", (
         "channel_area_m2", "engine", "min_overlap", "other_outlets_limit",
         "max_outlet_distance", "on_outlet_problem"))
-    channels = data.get("channels", {})
-    if "channels" in data:
+    # optional; with every line below it commented out YAML gives None
+    channels = {}
+    if data.get("channels") is not None:
         channels = check.section(data, "channels", (
             "hydraulic_geometry", "manning_n", "min_slope",
             "shortest_reach_m"))

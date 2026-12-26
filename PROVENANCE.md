@@ -55,6 +55,10 @@ is not distributed here; scripts fetch it from upstream.
 
 ## Ideas
 
-The validation checks and several tasks in `docs/plan/` started from a task
-list that Aayushman Subedi drew up for WW-DHSVM in November 2026. The tasks are
-rewritten in our own words for this code base.
+The checker this package relies on, [wader](https://github.com/waveletswave/wader),
+is a separate project by the same author, started on 2026-10-30.
+
+A few acceptance criteria in `docs/plan/TASKS.md` (T14 to T16: root fractions,
+LAI range, rain totals within 0.1%, matching time steps) follow a task list
+that Aayushman Subedi wrote in November 2026 for checking WW-DHSVM cases. The
+wording is our own.

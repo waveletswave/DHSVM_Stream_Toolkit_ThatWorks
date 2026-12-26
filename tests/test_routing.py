@@ -135,6 +135,15 @@ def test_grass_codes():
     assert esri[0, 1] == 64 and esri[0, 0] == 0
 
 
+@needs_grass
+def test_grass_takes_a_numpy_number_as_threshold():
+    """Its text would be np.float64(500.0), which GRASS refuses."""
+    dem = two_valleys()
+    grid = make_grid(dem.shape)
+    a, b = (route(dem, grid, t, "grass") for t in (500.0, np.float64(500.0)))
+    assert np.array_equal(a.channels, b.channels)
+
+
 def test_wrong_requests():
     dem = two_valleys()
     grid = make_grid(dem.shape)
@@ -303,6 +312,7 @@ def test_distance_to_the_lowest_place():
     assert distance_problems((5, 6), inside, dem) == []
     said, = distance_problems((4, 6), inside, dem)
     assert "is 4 cells from" in said and "4.00 m higher" in said
+    assert "routing.max_outlet_distance" in said
 
 
 def write_dem(path, dem, transform, **profile):
