@@ -9,6 +9,13 @@ Manning's n of its class; the width of a class is not used (channel.c:304-319
 at e6f333d). Reaches whose bank heights agree to the centimetre and whose
 Manning's n is the same share a class.
 
+The width in stream.map.dat is not used for routing. With the length it
+gives the part of the cell that the channel takes from the soil
+(DHSVMChannel.c:285-286). Where that is more than the cell, DHSVM computes a
+negative share of soil (CutBankGeometry.c:115) and goes on with it, unless it
+was built with assertions (line 114). So the width of a record is limited
+to MAX_SHARE of its cell.
+
 Numbers are written without exponents: DHSVM's reader does not know signed
 ones (tableio.lex:67).
 """
@@ -20,6 +27,7 @@ import numpy as np
 from casewright.dhsvm.stream_files import check, write_network
 
 MAX_ID = 65535      # unsigned short, channel.h:16
+MAX_SHARE = 0.9     # of a cell, for a channel; a choice, see above
 NEEDED = {"reaches": ("slope", "width", "bank_height", "manning_n"),
           "channel_cells": ("cut_depth",)}
 
@@ -28,10 +36,13 @@ class StreamFileError(Exception):
     """The network cannot be written for DHSVM."""
 
 
-def write_streams(network, soil_depth, folder, save=None):
-    """Write the three files into ``folder``. ``soil_depth`` is the map that
-    DHSVM will read, on the grid of the case; ``save`` names reaches whose
-    flow DHSVM writes, {reach_id: name}, besides the outlets."""
+def write_streams(network, soil_depth, cell_area, folder, save=None):
+    """Write the three files into ``folder``; return notes for the user.
+
+    ``soil_depth`` is the map that DHSVM will read, on the grid of the case,
+    and ``cell_area`` the area of one of its cells, m2. ``save`` names
+    reaches whose flow DHSVM writes, {reach_id: name}, besides the outlets.
+    """
     folder = Path(folder)
     for table, columns in NEEDED.items():
         for column in columns:
@@ -72,15 +83,27 @@ def write_streams(network, soil_depth, folder, save=None):
     write_network(segs, folder / "stream.network.dat")
     if save:
         _add_names(folder / "stream.network.dat", save)
-    width = reaches.set_index("reach_id").width
+    rows = cells.sort_values(["reach_id", "sequence"])
+    width = rows.reach_id.map(reaches.set_index("reach_id").width)
+    widest = MAX_SHARE * cell_area / rows.length
+    notes = []
+    if (width > widest).any():
+        notes.append(
+            f"{int((width > widest).sum())} of {len(rows)} channel cells "
+            f"would be larger than {MAX_SHARE:.0%} of their grid cell, up "
+            f"to {(width * rows.length).max() / cell_area:.2f} times its "
+            "area. Their width in stream.map.dat is limited; the width "
+            "of the reach, which stream.class.dat lists, is not")
+    rows = rows.assign(width=np.minimum(width, widest))
     with open(folder / "stream.map.dat", "w") as f:
         f.write("#  Col   Row    ID     Length  CutDepth     Width"
                 "     Aspect\n")
-        rows = cells.sort_values(["reach_id", "sequence"])
         for c in rows.itertuples():
             f.write(f"{c.col:6d}{c.row:6d}{c.reach_id:6d}{c.length:11.4f}"
-                    f"{c.cut_depth:10.4f}{width[c.reach_id]:10.4f}"
+                    f"{c.cut_depth:10.4f}{c.width:10.4f}"
                     f"{int(round(c.azimuth)) % 360:11d}\n")
+
+    return notes
 
 
 def _add_names(path, save):
