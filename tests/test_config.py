@@ -75,6 +75,7 @@ def test_template_is_a_valid_configuration(tmp_path):
     ("grid.crs", "EPSG:2264", "only metres are supported"),
     ("grid.discretization", "unstructured_mesh",
      "unstructured meshes are not supported yet"),
+    ("grid.discretization", ["regular_grid"], "unknown discretization ["),
     ("grid.discretization", "hexagons", "unknown discretization 'hexagons'"),
     ("grid.routing_resolution", 30, "a routing grid that differs"),
     ("routing", REMOVE, "routing: section is missing"),

@@ -126,13 +126,37 @@ class Source:
     sha256: str = ""
 
 
+def _plain(value):
+    if isinstance(value, np.generic):
+        value = value.item()
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float) and np.isfinite(value):
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, dict) and all(isinstance(k, str) for k in value):
+        return {k: _plain(v) for k, v in value.items()}
+    raise CaseError(f"parameter value {value!r}: must be text, a finite "
+                    "number, or lists and dictionaries of them with text as "
+                    "keys")
+
+
 @dataclass(frozen=True)
 class Parameter:
-    """A value that was chosen, with the reason for it."""
+    """A value that was chosen, with the reason for it.
+
+    The value must come back from JSON as it went in: numpy numbers become
+    Python's, tuples become lists, and anything else that JSON cannot hold
+    is refused.
+    """
 
     value: object
     units: str
     reason: str
+
+    def __post_init__(self):
+        object.__setattr__(self, "value", _plain(self.value))
 
 
 @dataclass(frozen=True)
@@ -181,11 +205,14 @@ class StandardCase:
             inside = self.fields["basin_mask"].values == 1
             if not inside.any():
                 found.append("basin_mask: no cell is inside the basin")
-            if np.isnan(self.fields["elevation"].values[inside]).any():
-                found.append("elevation: cells inside the basin have no data")
+            for name, item in self.fields.items():
+                found += _basin_problems(name, item.values[inside])
         if self.network is not None:
             found += self._source_problems("network", self.network)
-            found += _network_problems(self.network, self.grid)
+            mask = self.fields.get("basin_mask")
+            usable = mask is not None and mask.values.shape == self.grid.shape
+            found += _network_problems(self.network, self.grid,
+                                       mask.values == 1 if usable else None)
         return found
 
     def _source_problems(self, name, item):
@@ -219,6 +246,19 @@ def _field_problems(name, item, grid):
     return []
 
 
+def _basin_problems(name, values):
+    """What is wrong with the cells inside the basin."""
+    if values.dtype.kind == "f" and np.isnan(values).any():
+        return [f"{name}: {int(np.isnan(values).sum())} cells inside the "
+                "basin have no data"]
+    if name == "flow_direction" and (values == NO_DIRECTION).any():
+        return [f"flow_direction: {int((values == NO_DIRECTION).sum())} "
+                "cells inside the basin have no data"]
+    if name == "drainage_area" and (values <= 0).any():
+        return ["drainage_area: must be above 0 inside the basin"]
+    return []
+
+
 def _table_problems(name, table):
     found = []
     columns = TABLES[name]
@@ -241,7 +281,7 @@ def _table_problems(name, table):
     return found
 
 
-def _network_problems(network, grid):
+def _network_problems(network, grid, mask):
     found = []
     for name in TABLES:
         found += _table_problems(name, getattr(network, name))
@@ -266,6 +306,40 @@ def _network_problems(network, grid):
             found.append(f"{name}: a cell lies outside the grid")
     if cells.duplicated(["row", "col"]).any():
         found.append("channel_cells: a cell belongs to two reaches")
+    # the rest reads the tables together and needs them sound so far
+    return found or _order_problems(network, mask)
+
+
+def _order_problems(network, mask):
+    """Checks that hold for every model: water runs down the network, on
+    reaches that have a length, and leaves it at the last cell."""
+    found = []
+    reaches, cells = network.reaches, network.channel_cells
+    for name, table in (("reaches", reaches), ("channel_cells", cells)):
+        if (table.length <= 0).any():
+            found.append(f"{name}.length: must be above 0")
+    order = dict(zip(reaches.reach_id, reaches.routing_order))
+    wrong = [r for r, down in zip(reaches.reach_id, reaches.downstream_id)
+             if down and order[down] <= order[r]]
+    if wrong:           # reaches in a circle cannot pass either
+        found.append(f"reaches.routing_order: does not rise from reach "
+                     f"{wrong[0]} to the one it drains into "
+                     f"({len(wrong)} such reaches)")
+    steps = cells.sort_values(["reach_id", "sequence"])
+    if (steps.sequence != steps.groupby("reach_id").cumcount()).any():
+        found.append("channel_cells.sequence: must count from 0 in each "
+                     "reach")
+    last = steps.groupby("reach_id").last()
+    for item in network.outlets.itertuples():
+        end = last.loc[item.reach_id]
+        if (item.row, item.col) != (end.row, end.col):
+            found.append(f"outlets: row {item.row} column {item.col} is not "
+                         f"the last cell of reach {item.reach_id}")
+    if mask is not None:
+        outside = int((~mask[cells.row, cells.col]).sum())
+        if outside:
+            found.append(f"channel_cells: {outside} cells lie outside the "
+                         "basin")
     return found
 
 

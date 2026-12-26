@@ -31,7 +31,7 @@ def check_discretization(kind):
     """Stop unless ``kind`` is the discretization this version has."""
     if kind == REGULAR:
         return
-    if kind in RESERVED:
+    if isinstance(kind, str) and kind in RESERVED:
         raise UnsupportedOption(f"discretization {kind!r}: {RESERVED[kind]} "
                                 "are not supported yet")
     raise ValueError(f"unknown discretization {kind!r}; expected {REGULAR}")

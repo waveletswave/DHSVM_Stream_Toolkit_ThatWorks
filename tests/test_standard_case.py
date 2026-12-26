@@ -214,6 +214,18 @@ def table(name, column, values):
     (table("channel_cells", "reach_id", [1, 1, 1, 3]), "does not match"),
     (table("channel_cells", "col", [0, 0, 5, 1]), "outside the grid"),
     (table("channel_cells", "row", [0, 0, 1, 2]), "belongs to two reaches"),
+    (put("flow_direction", at(0, 0, 255)), "flow_direction: 1 cells inside"),
+    (put("drainage_area", at(0, 0, np.nan)), "drainage_area: 1 cells"),
+    (put("drainage_area", at(0, 0, -1.0)), "drainage_area: must be above 0"),
+    (put("elevation_routing", at(0, 0, np.nan)), "elevation_routing: 1 c"),
+    (table("reaches", "downstream_id", [2, 1, 0]), "routing_order: does not"),
+    (table("reaches", "routing_order", [1, 3, 2]), "rise from reach 2"),
+    (table("reaches", "length", [0.0, 1.0, 1.0]), "reaches.length: must be"),
+    (table("channel_cells", "length", [1.0, -1.0, 1.0, 1.0]),
+     "channel_cells.length: must be above 0"),
+    (table("channel_cells", "sequence", [0, 2, 0, 0]), "count from 0"),
+    (table("outlets", "row", [1]), "not the last cell of reach 3"),
+    (put("basin_mask", at(0, 0, 0)), "1 cells lie outside the basin"),
 ])
 def test_a_wrong_case_is_not_written(edit, said, tmp_path):
     wrong = case()
@@ -221,6 +233,22 @@ def test_a_wrong_case_is_not_written(edit, said, tmp_path):
     with pytest.raises(CaseError, match=said):
         write_case(wrong, tmp_path / "a")
     assert not list(tmp_path.iterdir())
+
+
+def test_parameters_come_back_as_they_are(tmp_path):
+    first = case()
+    first.parameters = {
+        "numpy": Parameter(np.int64(50), "1", ""),
+        "nested": Parameter({"a": (1, np.float32(0.5)), "b": None}, "", "")}
+    assert type(first.parameters["numpy"].value) is int
+    write_case(first, tmp_path / "a")
+    same(first, read_case(tmp_path / "a"))
+
+
+@pytest.mark.parametrize("value", [{1: "a"}, float("nan"), np.ones(2), {1}])
+def test_parameters_that_json_would_change_are_refused(value):
+    with pytest.raises(CaseError, match="parameter value"):
+        Parameter(value, "", "")
 
 
 def test_an_existing_case_is_never_overwritten(tmp_path):
