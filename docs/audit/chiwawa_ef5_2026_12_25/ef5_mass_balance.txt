@@ -1,0 +1,12 @@
+== ef5_fork ac5b513 2026-10-18
+ok   interflow N-S 2 min: outlet/rain = 1.0000, peak 109.4 m3/s, final 0.00 m3/s
+ok   interflow E-W 60 min: outlet/rain = 0.9999, peak 85.1 m3/s, final 0.00 m3/s
+ok   overland N-S 15 min: outlet/rain = 0.9997, peak 4299.1 m3/s, final 0.02 m3/s
+ok   overland E-W 60 min: outlet/rain = 0.9997, peak 3055.5 m3/s, final 0.02 m3/s
+0 of 4 mass-balance cases failed
+== ef5_official d71621b 2019-08-29
+FAIL interflow N-S 2 min: outlet/rain = 0.0380, peak 22.5 m3/s, final 0.00 m3/s
+FAIL interflow E-W 60 min: outlet/rain = 0.9706, peak 531.4 m3/s, final 0.00 m3/s
+FAIL overland N-S 15 min: outlet/rain = 1.0931, peak 4825.0 m3/s, final 0.02 m3/s
+FAIL overland E-W 60 min: outlet/rain = 1.2151, peak 4167.6 m3/s, final 0.02 m3/s
+4 of 4 mass-balance cases failed

@@ -1,0 +1,17 @@
+item,value
+basin cells,55046
+basin area km2,445.87
+lowest elevation m,643.28
+cells at the lowest elevation,8
+share above 1500 m %,40.6
+share steeper than 30 deg (GRASS slope) %,25.6
+"Toolkit soil depth, median m",2.3
+"Toolkit soil depth, min m",2.0
+"Toolkit soil depth, max m",5.3
+"PNNL soil depth, median m",1.37
+"PNNL soil depth, min m",0.97
+"PNNL soil depth, max m",1.52
+"Camp Branch cut depth, now, max m",0.1
+"Camp Branch cut depth, 0.95 x soil depth, min m",1.98
+"Camp Branch cut depth, 0.95 x soil depth, median m",2.61
+"Camp Branch cut depth, 0.95 x soil depth, max m",3.09

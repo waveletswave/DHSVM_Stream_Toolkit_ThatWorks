@@ -1,0 +1,5 @@
+variant,segments,map_records,outlets,main_outlet_row,main_outlet_col,main_outlet_z_m,main_outlet_km2,other_outlets_km2,cut_depth_min_m,cut_depth_max_m,slope_over_drop_slope,slope_reaches,p250_segment,p250_km2,p110_segment,p110_km2,p30_segment,p30_km2
+asis,339,3530,3,400,250,670.63,411.3,18.8,0.03,0.1,5.5,35,328,251.5,303,108.8,265,31.6
+outlet,353,3660,1,418,262,643.28,445.8,0.0,0.03,0.1,5.2,36,341,258.3,317,113.0,281,32.8
+cut,353,3660,1,418,262,643.28,445.8,0.0,0.92,1.44,5.2,36,341,258.3,317,113.0,281,32.8
+pyflwdir,481,3964,1,418,262,643.28,446.6,0.0,0.92,1.44,6.1,28,465,262.3,420,113.2,409,27.8

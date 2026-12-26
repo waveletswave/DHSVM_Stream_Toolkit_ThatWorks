@@ -1,0 +1,6 @@
+case,dhsvm_exit,completed,mean_outflow_m3s,same_as_pnnl,message
+pnnl,0,True,10.19,,
+pnnl_veg0,1,False,,,Cannot allocate enough memory in function: InitVegMap
+pnnl_soil0,0,True,10.19,True,
+toolkit,1,False,,,Cannot allocate enough memory in function: InitVegMap
+toolkit_class1,0,True,0.09,False,
