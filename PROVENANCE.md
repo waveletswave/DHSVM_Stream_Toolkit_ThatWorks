@@ -37,6 +37,7 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `standalone_CA/prep/`, `standalone_CA/run/*.py`, `standalone_CA/tests/` | |
 | `qgis_CA/` and `scripts/legacy/`, files not listed above | burn severity, vegetation maps, area block, plots |
 | `scripts/diagnostics/` | `cross_engine/compare_engines.py` imports and runs a WW-DHSVM checkout (Zhi Li, UConn) |
+| `src/casewright/ef5/uniform_rain.py` | its control file follows `tests/mass_balance/basin_test.py` of chrimerss/EF5, public domain |
 | `src/casewright/`, files not listed above | `segments.py` and `dhsvm/stream_files.py` are moved from `standalone_CA/pipeline/` |
 
 ## When adapted code moves into the package
