@@ -96,6 +96,8 @@ def test_template_is_a_valid_configuration(tmp_path):
      "shortest_reach_m: must be a positive number"),
     ("channels", {"depth": 1}, "channels.depth: unknown key"),
     ("channels", None, "channels: "),
+    ("routing.max_outlet_distance", 0,
+     "max_outlet_distance: must be a positive number"),
     ("dem.licence", 3, "dem.licence: must be text"),
     ("grid.resolution", 0, "grid.resolution: must be a positive number"),
     ("grid.resolution", True, "grid.resolution: must be a positive number"),

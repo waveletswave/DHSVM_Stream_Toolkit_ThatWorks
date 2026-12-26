@@ -29,6 +29,7 @@ routing:
   # Optional, with their defaults:
   # min_overlap: 0.9           # of derived basin and polygon
   # other_outlets_limit: 0.01  # all outlets but the largest, share of basin
+  # max_outlet_distance: 3     # cells, from the lowest place of the polygon
   # on_outlet_problem: stop    # or report, to go on with a broken network
 
 # Optional, with defaults. Width and bank height of the channels follow

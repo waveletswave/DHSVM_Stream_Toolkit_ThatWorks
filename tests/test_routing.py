@@ -13,15 +13,18 @@ import yaml
 from rasterio.crs import CRS
 from shapely.geometry import box
 
-from casewright.basin import (BasinError, derive_basin, outlet_problems,
-                              polygon_cells)
+from casewright.basin import (BasinError, OutletError, derive_basin,
+                              distance_problems, outlet_distance,
+                              outlet_problems, polygon_cells)
 from casewright.cli import main
+from casewright.config import load_config
 from casewright.grid import RegularGrid
 from casewright.network import NetworkError, build_network
 from casewright.routing import (Flow, RoutingError, drainage_area, from_grass,
                                 route, to_grass)
 from casewright.standard_case import read_case
-from casewright.terrain import InputError, check_true_to_area, read_dem
+from casewright.terrain import (InputError, check_true_to_area, read_dem,
+                                terrain_case)
 
 CAMP_BRANCH = Path(__file__).parent / "fixtures" / "camp_branch"
 CLIPPED = (Path(__file__).resolve().parents[1] / "standalone_CA" / "tests"
@@ -287,6 +290,96 @@ def test_dem_in_another_projection_is_resampled(tmp_path):
     x, y = new.centres(r, c)
     expected = 500 + ((grid.north - y) / 10 - 0.5) * 2 + (x - 5e5) / 10 - 0.5
     assert values[r, c] == pytest.approx(expected, abs=0.01)
+
+
+def test_distance_to_the_lowest_place():
+    """The nearest of several lowest cells counts, diagonals as one step."""
+    dem = np.full((9, 9), 5.0)
+    dem[8, 8] = dem[0, 0] = 1.0
+    dem[4, 0] = 0.5                     # lower, and outside the polygon
+    inside = np.ones((9, 9), dtype=bool)
+    inside[4, 0] = False
+    assert outlet_distance((5, 6), inside, dem) == (3, (8, 8))
+    assert distance_problems((5, 6), inside, dem) == []
+    said, = distance_problems((4, 6), inside, dem)
+    assert "is 4 cells from" in said and "4.00 m higher" in said
+
+
+def write_dem(path, dem, transform, **profile):
+    with rasterio.open(path, "w", driver="GTiff", height=dem.shape[0],
+                       width=dem.shape[1], count=1, dtype=dem.dtype,
+                       crs=UTM, transform=transform, **profile) as dst:
+        dst.write(dem, 1)
+
+
+@both_engines
+def test_a_clipped_dem_does_not_move_the_outlet(engine, tmp_path):
+    """The river leaves a wide basin through a corridor of three cells. On
+    a DEM clipped to it GRASS leads the river out where the corridor starts,
+    18 cells above the mouth; the overlap is still 94%."""
+    rows, cols = np.mgrid[0:60, 0:41].astype(float)
+    dem = (300 - rows * 2 + np.abs(cols - 20) * 3).astype("float32")
+    mask = np.zeros(dem.shape, dtype=bool)
+    mask[1:40, 2:39] = mask[40:58, 20:23] = True
+    dem[~mask] = -9999
+    grid = make_grid(dem.shape)
+    write_dem(tmp_path / "dem.tif", dem, grid.transform, nodata=-9999)
+    x, y = grid.centres(np.array([1, 40, 58]), np.array([2, 20, 23]))
+    x, y = x - 5, y + 5
+    right = x[0] + 370
+    gpd.GeoSeries([box(x[0], y[1], right, y[0]).union(
+        box(x[1], y[2], x[2], y[1]))], crs=UTM).to_file(tmp_path / "b.gpkg")
+    path = configuration(tmp_path, engine=engine, channel_area_m2=3000)
+    data = yaml.safe_load(path.read_text())
+    data["basin"]["polygon"] = str(tmp_path / "b.gpkg")
+    data["dem"]["path"] = str(tmp_path / "dem.tif")
+    data["grid"]["resolution"] = 10
+    path.write_text(yaml.safe_dump(data))
+    if engine == "pyflwdir":
+        assert terrain_case(load_config(path))[0].network.outlets.row[0] == 57
+        return
+    with pytest.raises(OutletError, match="18 cells from the lowest place"):
+        terrain_case(load_config(path))
+    data["routing"]["on_outlet_problem"] = "report"
+    path.write_text(yaml.safe_dump(data))
+    _, notes = terrain_case(load_config(path))
+    assert any("allowed: the outlet" in note for note in notes)
+
+
+@pytest.mark.parametrize("change", ["undeclared nodata", "centimetres"])
+def test_elevations_that_cannot_be_metres(change, tmp_path):
+    with rasterio.open(CAMP_BRANCH / "dem.tif") as src:
+        dem, transform = src.read(1), src.transform
+    if change == "centimetres":
+        dem = dem * 100
+    else:
+        dem[60, 60] = -9999
+    write_dem(tmp_path / "dem.tif", dem, transform)
+    path = configuration(tmp_path)
+    data = yaml.safe_load(path.read_text())
+    data["dem"]["path"] = str(tmp_path / "dem.tif")
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(InputError, match="cannot be metres"):
+        terrain_case(load_config(path))
+
+
+def test_a_dem_stored_south_up_is_turned(tmp_path):
+    with rasterio.open(CAMP_BRANCH / "dem.tif") as src:
+        dem, t = src.read(1), src.transform
+    write_dem(tmp_path / "dem.tif", dem[::-1], rasterio.Affine(
+        t.a, 0, t.c, 0, -t.e, t.f + t.e * dem.shape[0]))
+    values, grid, method = read_dem(tmp_path / "dem.tif", UTM, t.a)
+    assert (values == dem).all() and method.endswith("turned north up")
+    assert (grid.north, grid.west) == pytest.approx((t.f, t.c))
+    # and before it is resampled
+    turned, _, _ = read_dem(tmp_path / "dem.tif", UTM, 40.0)
+    direct, _, _ = read_dem(CAMP_BRANCH / "dem.tif", UTM, 40.0)
+    assert np.allclose(turned, direct, atol=1e-3, equal_nan=True)
+    # one that runs from east to west is refused
+    write_dem(tmp_path / "dem2.tif", dem, rasterio.Affine(
+        -t.a, 0, t.c + t.a * dem.shape[1], 0, t.e, t.f))
+    with pytest.raises(InputError, match="rotated or mirrored"):
+        read_dem(tmp_path / "dem2.tif", UTM, t.a)
 
 
 # ----------------------------- the command -----------------------------

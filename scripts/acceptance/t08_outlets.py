@@ -27,7 +27,8 @@ import numpy as np
 from rasterio.crs import CRS
 from scipy.ndimage import binary_dilation, binary_erosion
 
-from casewright.basin import (BasinError, derive_basin, outlet_problems,
+from casewright.basin import (BasinError, derive_basin, distance_problems,
+                              outlet_distance, outlet_problems,
                               polygon_cells)
 from casewright.grid import RegularGrid
 from casewright.network import build_network
@@ -86,12 +87,15 @@ def outlet_lines(name, dem, grid, mask, threshold, margin):
             network = build_network(flow, basin.mask, dem, grid, ("dem",))
             broken = outlet_problems(network.outlets, flow.filled,
                                      basin.mask, basin.area)
+            broken += distance_problems(basin.outlet, polygon, flow.filled)
             row, col = basin.outlet
             yield dict(
                 line, result="outlet rule broken" if broken else "ok",
                 outlet_row=row - margin, outlet_col=col - margin,
                 outlets=len(network.outlets), reaches=len(network.reaches),
                 km2=f"{basin.area / 1e6:.2f}",
+                cells_from_lowest_place=outlet_distance(
+                    basin.outlet, polygon, flow.filled)[0],
                 overlap_with_polygon=f"{basin.overlap:.3f}",
                 overlap_with_true_mask=f"{overlap(basin.mask, mask):.4f}")
 

@@ -74,6 +74,8 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   basin of the same size, still gives the right basin; a polygon that is no
   basin stops. The overlap limit is explained in
   `docs/audit/routing_2026_12_26.md`.
+- Test: on a DEM clipped to the basin, an outlet more than 3 cells from the
+  lowest place of the polygon stops the run.
 - Test: a network that breaks the outlet rule stops, and runs when the
   configuration allows it. The number of outlets alone is not enough: a fully
   reversed network has one outlet too, at a headwater.
