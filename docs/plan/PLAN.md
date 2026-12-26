@@ -1,0 +1,261 @@
+# Plan for casewright v0.1
+
+A preprocessor for distributed hydrological models: from a basin boundary, a
+grid and a period to a case the model runs, for more than one model. Release
+target 2027-01-05. Tasks and acceptance: [TASKS.md](TASKS.md). Working rules:
+[AGENTS.md](../../AGENTS.md).
+
+This file and TASKS.md are the current plan. Change them by pull request when
+a decision or a measurement changes them. Versions checked on 2026-12-25:
+Toolkit `d806329`, wader `8f14c04`, DHSVM-PNNL `e6f333d`, EF5
+`chrimerss/EF5@ac5b513`, pyflwdir 0.5.12 and 0.6.0, GRASS 8.3.2.
+
+## 1. Scope
+
+| part | models | v0.1 |
+|---|---|---|
+| A, regular grids | DHSVM; EF5/CREST; then wflow_sbm and two or three of VIC, LISFLOOD, WRF-Hydro, mHM, PCR-GLOBWB | DHSVM complete, EF5/CREST; wflow_sbm only if time is left |
+| B, unstructured meshes | chosen when A is done | no code; the standard case leaves room for it |
+
+Part A is finished when a named list of models runs, because "works for every
+grid model" cannot be tested. Out of scope: semi-distributed models, and
+models that couple three-dimensional groundwater (ParFlow).
+
+Not in v0.1: roads, impervious area, shading and stream temperature,
+calibration, a graphical interface, automatic downloads outside the United
+States (local files work everywhere).
+
+Reading an input and running to the end shows that formats and links are
+right. Simulation skill is not something v0.1 promises.
+
+## 2. Design
+
+```
+data sources     DEM, soil, land cover, forcing (downloaded or local files)
+    |
+standard case    one model-neutral data set; every variable has units,
+    |            coordinate system, source and licence
+adapters         dhsvm, ef5, later wflow_sbm and others
+    |
+checks           own tests for the generation steps; wader for the finished
+                 case; a short run of the real model
+```
+
+A new model needs an adapter and its rules in the checker, and no change to
+terrain, soil or forcing code. An adapter declares the variables it needs,
+writes the files, names the wader rule set that applies, and comes with a
+small case that runs.
+
+### 2.1 The standard case
+
+Contents: grid and mask; the original DEM and, separately, the DEM used for
+routing; flow direction and drainage area; tables of reaches, channel cells
+and outlets; layered soil texture and soil depth; vegetation class, cover,
+monthly LAI and root depth; forcing; PET and how it was computed; and a
+manifest with data versions, download dates, checksums, licences, software
+versions, parameter values and the reason for each. Rasters and forcing are
+NetCDF; the network is a vector file with tables.
+
+Room to leave now, because it is costly to add later:
+
+- **Spatial discretization** is a layer of its own. Other code does not assume
+  a regular grid; part B attaches here.
+- **Grid coordinates** may be projected or longitude/latitude. Cell areas are
+  not assumed equal.
+- **Flow direction** has one encoding inside (ESRI); adapters convert.
+- **Channels** can be vector reaches (DHSVM) or raster routing (EF5).
+- **Resolution** of land surface and routing may differ, with a stored
+  mapping between the two.
+- **Vegetation** has a time dimension, for fire and land-use change.
+
+v0.1 implements what DHSVM and EF5 use. The rest is defined, and stops with a
+clear error when asked for.
+
+### 2.2 Flow-direction encodings
+
+| encoding | E | NE | N | NW | W | SW | S | SE | evidence |
+|---|---|---|---|---|---|---|---|---|---|
+| GRASS | 8 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | `segments_from_raster.py` reads these |
+| EF5, `ESRIDDM=false` | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | source: `Defines.h:30-38` |
+| ESRI, pyflwdir D8, EF5 `ESRIDDM=true` | 1 | 128 | 64 | 32 | 16 | 8 | 4 | 2 | source: `BasicGrids.cpp:1385-1417` |
+| PCRaster LDD (wflow) | 6 | 9 | 8 | 7 | 4 | 1 | 2 | 3 | reported: pyflwdir `core_ldd.py` |
+
+Inside, the ESRI encoding is used because half of its values are above 8, so a
+mix-up with a 1-to-8 encoding shows. In GRASS a negative code means that flow
+leaves the region.
+
+### 2.3 Terrain and network
+
+1. **Route first, clip afterwards.** Directions are computed on the unclipped
+   DEM, with terrain beyond the basin on every side.
+2. **The polygon picks the outlet; the flow directions define the basin.** The
+   outlet is the cell with the largest drainage area inside the polygon, and
+   the basin is every cell upstream of it. Clipping by the polygon itself cuts
+   the main stem again if the polygon is off by one cell (section 3.2).
+   Because the polygon may touch a larger river below the mouth, the derived
+   area is compared with the polygon's, and a difference of more than a few
+   percent stops the run.
+3. **Outlet rule.** Every outlet is reported with its position and drainage
+   area. The run stops if the largest outlet is not at the lowest place in the
+   basin (cells tied for the lowest elevation all count), or if the other
+   outlets together drain more than 1% of the basin, unless the configuration
+   allows it. The 1% is a choice, not a measurement.
+4. **Engine.** pyflwdir is the default: it installs with pip, so CI can test
+   the whole chain. GRASS is optional for users and is the tested reference:
+   outlet acceptance (T08) and both flow benchmarks (T11, T18) run with both
+   engines, and outlet position, reach count and flow difference are reported
+   side by side.
+5. **Channel slope** is drop over length, with a floor. Width and depth follow
+   drainage area through hydraulic geometry, with cited coefficients.
+6. **Cut depth** is separate from channel depth. The default is 0.95 x soil
+   depth, configurable, computed from the soil depth map DHSVM finally reads.
+   See the caution in section 3.3.
+7. Writers put a valid soil and vegetation class outside the basin too.
+
+### 2.4 Checks
+
+[wader](https://github.com/waveletswave/wader) is an independent checker for
+finished cases: it generates nothing and depends on no generator. This package
+therefore has no checker of its own, only tests of its generation steps
+(units, missing data, conservation of totals, encodings). wader rules are
+cited by full name, such as `DHSVM-NET-006`.
+
+## 3. Measurements behind the plan
+
+Made on 2026-12-23 and 2026-12-25 with the pipeline at `d806329`. Unless a
+line says otherwise they come from the record
+`docs/audit/chiwawa_ef5_2026_12_25.md` and its scripts in
+`scripts/diagnostics/chiwawa_ef5/`, which are added by their own pull request.
+Rows and columns count from 0.
+
+### 3.1 The earlier pipeline on Chiwawa
+
+PNNL's Chiwawa case: 90 m cells, 55,046 basin cells, 445.87 km2, one year
+from 1970-10-01, first five days dropped. Only the stream files and
+`Channel.State` change; the reference is a run on PNNL's network. Volume
+difference in percent, year / November to March; each column adds one change
+to the one before:
+
+| point | as is | outlet fixed | and cut depth | and pyflwdir |
+|---|---|---|---|---|
+| basin outlet | -96.8 / -96.2 | -1.9 / -8.0 | -1.4 / +0.8 | -0.4 / +1.0 |
+| interior, 259 km2 | -1.5 / -7.1 | -1.5 / -7.5 | -1.2 / +0.2 | +0.9 / +2.3 |
+| interior, 113 km2 | -0.3 / -4.3 | -0.3 / -4.8 | -0.1 / +0.7 | 0.0 / +0.5 |
+| interior, 30 km2 | +3.5 / -5.2 | +3.5 / -6.4 | +3.7 / +3.5 | -5.9 / -0.7 |
+
+At the 30 km2 point the matched reaches drain 6 to 10% more or less than the
+reference reach, hence the larger differences.
+
+| finding | evidence | fixed in |
+|---|---|---|
+| The DEM is clipped before routing, so the main stem (92% of the basin) leaves the grid at (400, 250), 1.5 km before the mouth at (418, 262). Three outlets in place of one | source: `run_hydrology_grass.sh:40-46`; run | T08 |
+| The outlet check reports and does not stop | source: `network_files.py:24-28` | T08 |
+| Soil and vegetation class 0 outside the basin: DHSVM looks up every cell and reads outside its table. Vegetation class 0 stops the model; soil class 0 changed no output on this case | source: `bins.py:47-52`, `InitTerrainMaps.c:318-322`, `613-618`, `664-668`; run | T12, T14 |
+| The cut depth is the placeholder depth of the class table, 0.03 to 0.10 m. The year hardly changes; the winter flow drops by 5 to 8% | source: `channelclass_standalone.py:115-127`; run | T09 |
+| `slope.py` compares its result with a QGIS reference file that a new basin does not have, and stops without it | source: `slope.py:43-54`; run | T08 |
+| Channel slope is the mean hillslope: 5 to 6 times drop over length on reaches above 50 km2 (median) | source: `segments_from_raster.py:195-201`; run | T09 |
+| Soil depth caps elevation at 1500 m and slope at 30 degrees. On Chiwawa 41% of the cells lie above the first and about 25% beyond the second; the median depth comes out at 2.3 m against PNNL's 1.4 m | source: `soildepth.py:50-52`; run | T13 |
+
+Camp Branch shows the same two defects: two outlets, the second with 15.6% of
+the flow (`docs/audit/tier_e_network_orientation_2026_09_22.md`), and a cut
+depth of 0.10 m. pyflwdir gives one outlet that all 4,334 cells reach.
+
+### 3.2 Routing before clipping is not enough
+
+With the basin mask moved by one or two cells in twelve ways and routing done
+on the whole DEM, clipping by the mask cut the main stem in 5 of 12 cases, for
+GRASS and pyflwdir alike. One cell to the north is enough: the river leaves at
+(400, 250) with 425 km2, returns, and leaves again at (418, 262). With the
+basin derived from the outlet there was one outlet in all twelve, and the
+basin matched PNNL's mask to 99.4% or better. That test used pyflwdir only.
+
+With the polygon as the basin, 54,950 of 55,046 cells (99.83%) reach the
+mouth, so "every cell drains to the outlet" can hold only for a derived basin.
+
+### 3.3 What the cut-depth result does not show
+
+PNNL's network is the reference here, and 85% of its own channel cells have a
+cut depth of exactly 0.95 x soil depth. The comparison shows that the cut
+depth causes the winter difference. It does not show that 0.95 x soil depth is
+closer to real channels. On Camp Branch the default would change the cut depth
+from 0.10 m to 2.0 to 3.1 m (median 2.6 m), with an effect nobody has measured
+yet; T09 measures it. The alternative is the channel depth from hydraulic
+geometry, capped at 0.95 x soil depth.
+
+### 3.4 EF5/CREST
+
+| | `HyDROSLab/EF5` | `chrimerss/EF5` |
+|---|---|---|
+| last commit | 2019-08-29 (`d71621b`) | 2026-10-18 (`ac5b513`) |
+| GCC 13 | builds only without `-Werror` | builds |
+| mass-balance test, outlet / rain, four cases | 0.04 to 1.22 | 0.9997 to 1.0000 |
+| licence | public domain | public domain |
+
+The plan uses `chrimerss/EF5@ac5b513` only.
+
+- **DHSVM's UTM grid works as it is** with `PROJ=LAEA` and the outlet given by
+  `CELLX` and `CELLY`. Uniform rain on an impervious basin: all cells reach
+  the outlet, and the outlet volume is 0.9996 (Chiwawa) and 0.996 (Camp
+  Branch) of the rain. Limits: no gauge in longitude and latitude, and no PET
+  from temperature, which needs the latitude. So this package supplies PET.
+- **Three mistakes pass without an error**, and each needs a check: GRASS
+  direction codes passed off as EF5's own (flow is 0); a missing forcing file
+  (read as 0); and the impervious fraction `im`, which is a percentage when
+  given as one number and a fraction when given as a grid (source:
+  `CRESTModel.cpp:304-307`).
+
+## 4. Rules for writing DHSVM files
+
+| rule | evidence |
+|---|---|
+| The downstream ID of an outlet reach is 0, never -1: integers in table files have no sign | source: `tableio.lex:66`; run: -1 is read as segment 1 |
+| No signed exponents (`1.0e-5`) in table files; the sign is matched before the letter | source: `tableio.lex:67` |
+| A binary map holds exactly rows x columns values of its type. A short file stops DHSVM, a long one is not noticed | source: `FileIOBin.c:92-94` |
+| Every cell of the grid, inside the basin or not, has a soil and vegetation class that exists | source: `InitTerrainMaps.c:318-322`, `613-618`, `664-668` |
+| In the basin, soil is deeper than the total root depth of the vegetation class | source: `CheckOut.c:137-145` |
+| The cut depth does not exceed the soil depth of its cell. DHSVM would replace it by 0.95 x soil depth, with a warning only | source: `channel_grid.c:294-301` |
+| A channel cell drains the soil only while the water table is above the cut depth | source: `RouteSubSurface.c:272-275` |
+| Routing uses bank height, roughness, slope and length of a reach. Class width is not used | source: `channel.c:311-314` |
+| The output directory exists, ends with `/`, and its path has at most 80 characters: `failure_summary.txt` is appended in a 100-byte buffer | source: `InitDump.c:70`, `97`; run |
+| Reach IDs are at most 65535 (`unsigned short`) | source: `channel.h:16` |
+| No record in `stream.map.dat` has length 0; the outflow would be NaN | reported: wader `DHSVM-NET-007` |
+| Relative paths in the input file start at the folder DHSVM is started from | reported: wader |
+| No road files in v0.1: a misplaced parenthesis keeps this version from reading road classes | source: `DHSVMChannel.c:107-108`; reported |
+
+DHSVM has no dynamic vegetation in this version. Land-use change over time
+means consecutive runs linked by state files; that is left for v0.2.
+
+## 5. Reference basins
+
+| basin | role |
+|---|---|
+| Camp Branch (CA) and Arrowwood (AR), North Carolina | small, rain-dominated, observed; regression against earlier results |
+| Chiwawa, Washington | large, snow-dominated, with PNNL's network and run, and USGS gauge 12456500 about 0.1 km from the model outlet (440 km2 against 446 km2) |
+
+A flat basin is left for v0.2. For gauge data use `api.waterdata.usgs.gov`;
+the old WaterServices interface ends on 2027-02-22.
+
+## 6. Related tools
+
+HydroMT builds wflow and other models; MAF covers MESH, SUMMA and HYPE;
+SYMFLUENCE covers many models but not DHSVM; EF5-builder-toolkit and AQUAH
+prepare EF5 or CREST. Supporting several models is therefore not new by
+itself. What this package adds is DHSVM, and finished cases that an
+independent checker and the real model have both been through. This rests on
+public descriptions, not on a systematic review.
+
+## 7. Open questions
+
+| question | needed for |
+|---|---|
+| Unclipped DEM of Camp Branch: the original file, or a new download from 3DEP | T08 |
+| Default cut depth, after the Camp Branch comparison | T09 |
+| `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
+| Sources for soil, land cover and LAI. Candidates: POLARIS or gNATSGO, Annual NLCD | T12, T14 |
+| Terms of the EF5 parameter data sets | T20 |
+| Authorship and acknowledgements | T25 |
+| Package name; `casewright` is a working name | T25 |
+
+T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
+Results made with the earlier pipeline stay reproducible from the tag
+`toolkit-2026.9.0`.

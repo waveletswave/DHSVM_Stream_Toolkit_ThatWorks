@@ -1,0 +1,167 @@
+# Tasks
+
+Each task is one pull request; how a task runs is in
+[AGENTS.md](../../AGENTS.md), and the reasons are in [PLAN.md](PLAN.md)
+(section numbers below refer to it). Tasks marked **wader** are done in the
+[wader](https://github.com/waveletswave/wader) repository, all others here.
+
+Status: `open`, `PR #n`, `done`. Update it in the pull request of the task.
+
+## Milestones
+
+| dates | milestone | tasks | gate |
+|---|---|---|---|
+| 12/26 | M0 freeze and skeleton | T01-T05 | |
+| 12/26-28 | M1 standard case, terrain, network | T06-T11 | if T08 or T11 fails, fix the network before M2 |
+| 12/29-31 | M2 soil, vegetation, forcing, state, configuration | T12-T16 | if forcing fails the conservation test, v0.1 supports local station files only |
+| 1/1-2 | M3 DHSVM end to end | T17-T19 | if it does not run, M4 keeps only the uniform-rain test |
+| 1/3-4 | M4 EF5/CREST | T20-T22 | |
+| 1/5 | M5 gauge comparison, documentation, release | T23-T25 | |
+
+Each milestone ends with a check report that someone outside the work can
+read.
+
+When time is short, drop in this order: T22; T23; downloads (local files
+only); the real-forcing run of T20, keeping T10. Never drop T04, T05, T08, T17
+or T18. The runs with a second routing engine in T08, T11 and T18 are part of
+those tasks: drop other tasks before them.
+
+## M0
+
+| task | what | accepted when | status |
+|---|---|---|---|
+| T01 | Tag `d806329` | the tag `toolkit-2026.9.0` is on GitHub | done |
+| T02 | Package skeleton: command line, YAML configuration, CI | `pip install` in a clean environment gives a working command; the 31 earlier tests pass | PR #32 |
+| T03 | Plan, tasks, AGENTS.md, PROVENANCE.md, PNNL notice | any task can be taken up from the repository alone | PR #33 |
+| T04 | **wader**: classes valid in every cell (`DHSVM-MAP-002`) | finds class 0 outside the basin | open |
+| T05 | **wader**: outlet rule (extends `DHSVM-NET-006`) | finds the early exit on Chiwawa; the repaired network passes | open |
+
+T04 and T05 come before T08. If they are late, T08 is accepted with this
+package's own outlet check and checked again when the rules exist.
+
+## M1
+
+**T06 Standard case: grid, terrain, network, manifest.** Section 2.1. Defines
+the variables, their units and metadata, writing and reading.
+- Accepted when: a case survives writing and reading unchanged; each reserved
+  but unimplemented option (longitude/latitude grid, different routing
+  resolution, unstructured mesh) stops with an error that names it.
+
+**T07 Move the network code, unchanged.** `segments_from_raster.py`,
+`channelclass_standalone.py`, `network_files.py`, as importable modules
+without path settings read at import. Needs no GRASS: the regression fixture
+starts from the five GRASS rasters. The class table is adapted from PNNL; see
+PROVENANCE.md.
+- Accepted when: the three Camp Branch stream files are byte-identical to
+  `standalone_CA/tests/fixtures/CA_28m/expected/`.
+
+**T08 Routing engines, route before clipping, outlet rule.** Sections 2.3,
+3.1, 3.2. An interface with two engines, pyflwdir (default) and GRASS. The
+polygon picks the outlet and the basin is derived from the flow directions.
+The comparison in `slope.py` with a reference file becomes an optional test.
+Needs the unclipped Camp Branch DEM.
+- Accepted when, **with both engines**: Chiwawa has one outlet, at (418, 262);
+  Camp Branch has one, at (68, 68), its lowest place.
+- Test: the Chiwawa mask moved one cell north still gives one outlet at
+  (418, 262).
+- Test: a polygon that touches a larger river stops on the area comparison.
+  The threshold is set and explained in this task.
+- Test: a network that breaks the outlet rule stops, and runs when the
+  configuration allows it. The number of outlets alone is not enough: a fully
+  reversed network has one outlet too, at a headwater.
+
+**T09 Channel slope, width and depth, cut depth, shortest reach.** Sections
+2.3 and 3.3.
+- Accepted when: `DHSVM-NET-010` gives no warning; no cut depth exceeds the
+  soil depth of its cell; the Camp Branch flows with the old and new cut depth
+  are compared, year and November to March, and the default is confirmed by
+  the maintainer from that comparison.
+- The lower limit for bank height in `DHSVM-NET-010` (0.15 m) is a plausibility
+  value of wader, not a limit of DHSVM. If a small headwater reach falls below
+  it, report that to wader; do not deepen the channel to pass.
+
+**T10 EF5 terrain files and uniform-rain test.** Section 3.4.
+- Accepted when: every basin cell reaches the outlet (the log says
+  `Walked N (out of N) nodes`), and the outlet volume is within 1% of the
+  rain, on Chiwawa and Camp Branch.
+
+**T11 Chiwawa interior benchmark.** Section 3.1, same setup and points.
+- Accepted when, against PNNL's network, for the year and for November to
+  March: within 5% at the outlet and at the 259 and 113 km2 points, within 10%
+  at the 30 km2 point, **with both engines**, reported side by side with
+  outlet position and reach count.
+
+## M2
+
+**T12 Soil map and hydraulic parameters.** The issue lists candidate sources
+and the maintainer chooses.
+- Accepted when: every class has parameters with a source; every cell of the
+  grid, outside the basin too, has a valid class.
+
+**T13 Soil depth.** The PNNL terrain formula with configurable parameters.
+Bedrock-depth data serve as a comparison only. Adapted from PNNL; see
+PROVENANCE.md.
+- Accepted when: soil is deeper than the roots in every basin cell; cut depths
+  are recomputed from the new map.
+
+**T14 Vegetation: class map, parameter table, LAI, fire scenarios.** Sources
+as in T12. Burn severity classes follow the existing RdNBR scripts in
+`qgis_CA/`.
+- Accepted when: root fractions sum to 1; monthly LAI is in a plausible range,
+  with its source; every cell of the grid has a valid class.
+
+**T15 Forcing: local station files first, then AORC.** Cache keys contain
+every request parameter.
+- Accepted when: precipitation totals agree with the source to 0.1%; timing is
+  right, shown by the daily temperature maximum falling in the local afternoon
+  or by agreement with a station series. A shift in time leaves totals
+  unchanged, so the total alone is not enough.
+
+**T16 State files and model configuration for any period.**
+- Accepted when: start, end and time step agree with the forcing file; nothing
+  in the output is specific to Camp Branch. Say how long a warm-up is needed:
+  a cold start gave 0.09 m3/s in the first month on Chiwawa, against 10.19.
+
+## M3
+
+**T17 wader: rules for soil, vegetation, forcing and configuration.**
+- Accepted when: every rule has a case that passes and one that fails.
+
+**T18 DHSVM end to end: Chiwawa, Camp Branch, Arrowwood.**
+- Accepted when: one command writes the whole input set; wader reports no
+  error; DHSVM ends normally with a mass-balance error of the same size as in
+  existing runs. **Both engines**, compared as in T11.
+
+**T19 Check report.** One per case: outlets, network, wader findings, flow
+comparison, sources and parameters.
+- Accepted when: someone who has not seen the work can read it on its own.
+
+## M4
+
+**T20 EF5 adapter: precipitation, PET, parameters, control file.** Camp Branch
+first, because it is rain-dominated; Chiwawa needs EF5's Snow-17.
+- Accepted when a period with real forcing runs on Camp Branch, and:
+  `missingQPE` in `results.json` is 0; the log walks every basin cell; the
+  precipitation total EF5 read equals the input. Ending normally is not
+  enough: EF5 reads a missing file as 0.
+
+**T21 wader: first EF5 rules.**
+- Accepted when: the three silent mistakes of section 3.4 are found.
+
+**T22 wflow_sbm, if time is left.** HydroMT-wflow serves as a comparison, run
+only.
+- Accepted when: the same standard case is read and runs for a period.
+
+## M5
+
+**T23 Chiwawa against USGS 12456500.** Choose complete years within
+1991-2013, where the gauge record and the forcing of the case overlap.
+- Reported, not a pass condition: nothing is calibrated.
+
+**T24 Documentation: quick start, adding a model.**
+- Accepted when: a new environment gets through the quick start by following
+  the text.
+
+**T25 Release v0.1.0.**
+- Accepted when: authorship and acknowledgements are confirmed, and the
+  maintainer says yes.
