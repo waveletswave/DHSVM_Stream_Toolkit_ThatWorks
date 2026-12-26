@@ -1,0 +1,144 @@
+"""The configuration: what is accepted, and what each mistake is told."""
+
+import copy
+from datetime import datetime, timedelta, timezone
+
+import pytest
+import yaml
+
+from casewright.config import (ConfigError, load_config, parse_config,
+                               template_text)
+
+GOOD = {
+    "schema_version": 1,
+    "case": {"name": "chiwawa", "output_dir": "out"},
+    "basin": {"polygon": "basin.gpkg"},
+    "grid": {"crs": "EPSG:32610", "resolution": 90},
+    "dem": {"path": "/data/dem.tif"},
+    "period": {"start": "2015-10-01T00:00", "end": "2015-10-02T00:00",
+               "timestep_minutes": 180},
+    "models": ["dhsvm", "ef5"],
+}
+REMOVE = object()
+
+
+def changed(key, value):
+    data = copy.deepcopy(GOOD)
+    *parents, last = key.split(".")
+    target = data
+    for parent in parents:
+        target = target[parent]
+    if value is REMOVE:
+        del target[last]
+    else:
+        target[last] = value
+    return data
+
+
+def problems(data, tmp_path):
+    with pytest.raises(ConfigError) as exc:
+        parse_config(data, tmp_path)
+    return exc.value.problems
+
+
+def test_good_configuration(tmp_path):
+    config = parse_config(GOOD, tmp_path)
+    assert config.output_dir == (tmp_path / "out").resolve()
+    assert config.basin_polygon == (tmp_path / "basin.gpkg").resolve()
+    assert str(config.dem_path) == "/data/dem.tif"
+    assert config.crs.to_epsg() == 32610
+    assert config.resolution == 90.0
+    assert config.models == ("dhsvm", "ef5")
+    assert config.period.start == datetime(2015, 10, 1, tzinfo=timezone.utc)
+    assert config.period.timestep == timedelta(hours=3)
+    assert config.period.steps == 8
+
+
+def test_template_is_a_valid_configuration(tmp_path):
+    path = tmp_path / "casewright.yaml"
+    path.write_text(template_text(), encoding="utf-8")
+    assert load_config(path).period.steps == 366 * 24
+
+
+@pytest.mark.parametrize("key, value, said", [
+    ("case.name", REMOVE, "case.name: is missing"),
+    ("case.name", "a/b", "case.name: may hold only"),
+    ("case.name", 12, "case.name: must be text"),
+    ("case.outputdir", "x", "case.outputdir: unknown key"),
+    ("soil", {}, "soil: unknown key"),
+    ("basin", REMOVE, "basin: section is missing"),
+    ("basin", "basin.gpkg", "basin: must be a mapping"),
+    ("basin.huc", "170200110101", "basin.huc: HUC codes are not supported"),
+    ("grid.crs", "EPSG:999999", "grid.crs: not a coordinate system"),
+    ("grid.crs", "EPSG:4326", "longitude/latitude grids are not supported"),
+    ("grid.crs", "EPSG:2264", "only metres are supported"),
+    ("grid.resolution", 0, "grid.resolution: must be a positive number"),
+    ("grid.resolution", True, "grid.resolution: must be a positive number"),
+    ("grid.resolution", float("nan"), "must be a positive number"),
+    ("grid.resolution", "90 m", "must be a positive number"),
+    ("period.start", 20151001, "period.start: must be a date and time"),
+    ("period.end", "2015-10-01T00:00", "must be later than period.start"),
+    ("period.timestep_minutes", 7, "not a whole number of 7-minute steps"),
+    ("period.timestep_minutes", 0.5, "must be a whole number"),
+    ("models", [], "models: must be a list"),
+    ("models", "dhsvm", "models: must be a list"),
+    ("models", ["DHSVM"], "unknown model 'DHSVM'"),
+    ("models", ["wflow_sbm"], "wflow_sbm is planned but not supported yet"),
+    ("models", ["ef5", "ef5"], "ef5 is listed twice"),
+])
+def test_one_mistake_gives_one_problem(key, value, said, tmp_path):
+    found = problems(changed(key, value), tmp_path)
+    assert len(found) == 1, found
+    assert said in found[0]
+
+
+def test_every_problem_is_reported_at_once(tmp_path):
+    data = changed("grid.resolution", -1)
+    del data["dem"]
+    data["models"] = ["swat"]
+    assert len(problems(data, tmp_path)) == 3
+
+
+@pytest.mark.parametrize("version", [REMOVE, 2, "1", True])
+def test_other_schema_versions_are_refused(version, tmp_path):
+    found = problems(changed("schema_version", version), tmp_path)
+    assert found[0].startswith("schema_version: must be 1")
+
+
+@pytest.mark.parametrize("written, hour", [
+    ("2015-10-01", 0),                    # YAML date
+    ("2015-10-01T06:00", 6),              # text to YAML
+    ("2015-10-01 06:00:00", 6),           # YAML timestamp
+    ("2015-10-01T06:00:00Z", 6),
+    ("2015-10-01T00:00:00-08:00", 8),     # converted to UTC
+])
+def test_times_are_read_as_utc(written, hour, tmp_path):
+    data = changed("period.start", yaml.safe_load(written))
+    data["period"]["timestep_minutes"] = 60
+    start = parse_config(data, tmp_path).period.start
+    assert start == datetime(2015, 10, 1, hour, tzinfo=timezone.utc)
+    assert start.utcoffset() == timedelta(0)
+
+
+@pytest.mark.parametrize("text, said", [
+    ("schema_version: 1\nschema_version: 1\n", "repeated key"),
+    ("case: {name: a, name: b}\n", "repeated key"),
+    ("case: [\n", "not valid YAML"),
+    ("period: {start: 2015-02-30}\n", "not valid YAML"),
+    ("", "must hold a mapping"),
+    ("- 1\n", "must hold a mapping"),
+])
+def test_unusable_files(text, said, tmp_path):
+    path = tmp_path / "bad.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ConfigError, match=said):
+        load_config(path)
+
+
+def test_relative_paths_start_at_the_file(tmp_path, monkeypatch):
+    folder = tmp_path / "case"
+    folder.mkdir()
+    (folder / "c.yaml").write_text(yaml.safe_dump(GOOD), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    config = load_config("case/c.yaml")
+    assert config.basin_polygon == (folder / "basin.gpkg").resolve()

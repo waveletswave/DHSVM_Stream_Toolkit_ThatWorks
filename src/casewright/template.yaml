@@ -1,0 +1,26 @@
+# casewright configuration. Edit the values, then run
+#   casewright validate <this file>
+# Relative paths are resolved from the folder that holds this file.
+
+schema_version: 1
+
+case:
+  name: my_basin            # letters, digits, "-" and "_"; used in file names
+  output_dir: output        # every generated file goes here
+
+basin:
+  polygon: data/basin.gpkg  # basin boundary, any vector format GDAL reads
+
+grid:
+  crs: EPSG:32617           # projected, in metres
+  resolution: 30            # cell size, in the units of the crs
+
+dem:
+  path: data/dem.tif        # should reach beyond the basin on every side
+
+period:                     # UTC, unless a value carries its own offset
+  start: 2015-10-01T00:00
+  end: 2016-10-01T00:00     # the end of the last time step
+  timestep_minutes: 60
+
+models: [dhsvm]             # any of: dhsvm, ef5

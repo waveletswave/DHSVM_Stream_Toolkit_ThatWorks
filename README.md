@@ -11,8 +11,21 @@ The repository holds two implementations of the same preprocessing logic:
 
 The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` and calls GRASS GIS for the slope and hydrology stages, instead of the QGIS Python API, so it runs headless and is scriptable into batch jobs.
 
+## The new preprocessor (`casewright`, in development)
+
+`casewright` is the next version of this toolkit: an installable package that will turn one configuration file into input for more than one distributed model, DHSVM and EF5/CREST first. So far it holds the command line and the configuration; it does not generate model input yet, so use the standalone pipeline for that. Python 3.11 or later:
+
+```bash
+pip install .
+casewright init my_basin.yaml       # write a commented example configuration
+casewright validate my_basin.yaml   # check it, and the files it names
+```
+
+The scripts below stay where they are and keep working until the package replaces them. Their state before this work is the tag `toolkit-2026.9.0`.
+
 ## Repository layout
 
+- `src/casewright/`, `tests/`: the new package and its tests.
 - `standalone_CA/`: the current pipeline (CLI / HPC). See below.
 - `qgis_CA/`: the original QGIS Python Console scripts and its own `README.md`.
 - `scripts/`: archived material. `legacy/` holds earlier QGIS and standalone versions of the scripts, and `diagnostics/` holds one-off analysis utilities. `README_legacy_v0.md` documents the older layout.

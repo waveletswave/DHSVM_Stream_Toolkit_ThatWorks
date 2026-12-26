@@ -43,3 +43,4 @@ Reprojected_Watersheds/
 *.egg-info/
 .pytest_cache/
 build/
+dist/
