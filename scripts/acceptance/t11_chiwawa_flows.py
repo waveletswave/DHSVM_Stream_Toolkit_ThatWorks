@@ -99,7 +99,10 @@ def networks():
         for cut, rule in CUTS.items():
             network.channel_cells["cut_depth"] = rule(network, soil)
             name = f"{engine}_{cut}"
-            write_streams(network, soil, OUT / name, save=points)
+            limited = write_streams(network, soil, KM2 * 1e6, OUT / name,
+                                    save=points)
+            if limited:         # the record is for channels as they are
+                raise SystemExit(f"{name}: {limited[0]}")
             write_input(name, network)
             depth = network.channel_cells.cut_depth
             outlet = network.outlets.iloc[0]
