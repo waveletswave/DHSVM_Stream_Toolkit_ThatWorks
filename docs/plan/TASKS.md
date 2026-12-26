@@ -96,7 +96,7 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   it, report that to wader; do not deepen the channel to pass. This happens
   on Camp Branch and, with GRASS, on Chiwawa: see
   `docs/audit/channels_2026_12_26.md`.
-- Status: PR #45; the default waits for the maintainer's confirmation.
+- Status: PR #45. The maintainer confirmed 0.95 x soil depth on 2026-12-26.
 
 **T10 EF5 terrain files and uniform-rain test.** Section 3.4.
 - Accepted when: every basin cell reaches the outlet (the log says
