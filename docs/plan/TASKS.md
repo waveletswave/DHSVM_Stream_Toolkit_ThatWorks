@@ -56,6 +56,7 @@ starts from the five GRASS rasters. The class table is adapted from PNNL; see
 PROVENANCE.md.
 - Accepted when: the three Camp Branch stream files are byte-identical to
   `standalone_CA/tests/fixtures/CA_28m/expected/`.
+- Status: PR #42.
 
 **T08 Routing engines, route before clipping, outlet rule.** Sections 2.3,
 3.1, 3.2. An interface with two engines, pyflwdir (default) and GRASS. The
