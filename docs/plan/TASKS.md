@@ -31,8 +31,8 @@ those tasks: drop other tasks before them.
 | task | what | accepted when | status |
 |---|---|---|---|
 | T01 | Tag `d806329` | the tag `toolkit-2026.9.0` is on GitHub | open |
-| T02 | Package skeleton: command line, YAML configuration, CI | `pip install` in a clean environment gives a working command; the 31 earlier tests pass | open |
-| T03 | Plan, tasks, AGENTS.md, PROVENANCE.md, PNNL notice | any task can be taken up from the repository alone | open |
+| T02 | Package skeleton: command line, YAML configuration, CI | `pip install` in a clean environment gives a working command; the 31 earlier tests pass | PR #32 |
+| T03 | Plan, tasks, AGENTS.md, PROVENANCE.md, PNNL notice | any task can be taken up from the repository alone | PR #33 |
 | T04 | **wader**: classes valid in every cell (`DHSVM-MAP-002`) | finds class 0 outside the basin | open |
 | T05 | **wader**: outlet rule (extends `DHSVM-NET-006`) | finds the early exit on Chiwawa; the repaired network passes | open |
 
