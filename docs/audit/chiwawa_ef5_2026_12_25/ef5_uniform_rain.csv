@@ -1,0 +1,6 @@
+case,exit,basin_cells,cells_to_outlet,outlet_volume_over_rain,peak_m3s,missing_rain_messages
+chiwawa_esri,0,55046,55046,0.9996,362.7,239
+chiwawa_own,0,55046,55046,0.9996,362.7,239
+chiwawa_grass,0,55046,1,0.0000,0.0,239
+chiwawa_norain,0,55046,55046,0.0000,0.0,240
+camp_branch_esri,0,4334,4334,0.9963,7.1,239
