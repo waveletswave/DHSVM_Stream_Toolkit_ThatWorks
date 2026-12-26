@@ -21,7 +21,8 @@ import yaml
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
-from casewright.basin import MIN_OVERLAP, OTHER_OUTLETS_LIMIT
+from casewright.basin import (MAX_OUTLET_DISTANCE, MIN_OVERLAP,
+                              OTHER_OUTLETS_LIMIT)
 from casewright.channels import REGIONS, HydraulicGeometry
 from casewright.grid import (check_discretization, check_routing_resolution,
                              crs_problem)
@@ -66,6 +67,7 @@ class Routing:
     engine: str
     min_overlap: float
     other_outlets_limit: float
+    max_outlet_distance: float  # cells, from the polygon's lowest place
     on_outlet_problem: str      # "stop" or "report"
 
 
@@ -144,7 +146,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     dem = check.section(data, "dem", ("path", *_SOURCE))
     routing = check.section(data, "routing", (
         "channel_area_m2", "engine", "min_overlap", "other_outlets_limit",
-        "on_outlet_problem"))
+        "max_outlet_distance", "on_outlet_problem"))
     channels = data.get("channels", {})
     if "channels" in data:
         channels = check.section(data, "channels", (
@@ -174,6 +176,9 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
                                     MIN_OVERLAP),
             other_outlets_limit=check.share(
                 routing, "routing.other_outlets_limit", OTHER_OUTLETS_LIMIT),
+            max_outlet_distance=MAX_OUTLET_DISTANCE
+            if "max_outlet_distance" not in routing else
+            check.positive(routing, "routing.max_outlet_distance"),
             on_outlet_problem=check.choice(
                 routing, "routing.on_outlet_problem", ("stop", "report"))),
         channels=check.channels(channels),
