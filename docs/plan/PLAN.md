@@ -89,19 +89,21 @@ leaves the region.
 1. **Route first, clip afterwards.** Directions are computed on the unclipped
    DEM, with terrain beyond the basin on every side.
 2. **The polygon picks the outlet; the flow directions define the basin.** The
-   outlet is the cell with the largest drainage area inside the polygon, and
-   the basin is every cell upstream of it. Clipping by the polygon itself cuts
-   the main stem again if the polygon is off by one cell (section 3.2).
-   Because the polygon may touch a larger river below the mouth, the derived
-   area is compared with the polygon's, and a difference of more than a few
-   percent stops the run.
+   outlet is the cell in the polygon whose upstream area overlaps the polygon
+   best (intersection over union), and the basin is every cell upstream of it.
+   An overlap below 90% stops the run. Clipping by the polygon itself cuts the
+   main stem again if the polygon is off by one cell (section 3.2), and the
+   largest drainage area in the polygon is often that of another river near
+   the mouth (`docs/audit/routing_2026_12_26.md`).
 3. **Outlet rule.** Every outlet is reported with its position and drainage
    area. The run stops if the largest outlet is not at the lowest place in the
-   basin (cells tied for the lowest elevation all count), or if the other
+   basin (on the DEM with depressions filled, so that a quarry or a lake bed
+   does not count; cells tied for the lowest elevation all do), or if the other
    outlets together drain more than 1% of the basin, unless the configuration
    allows it. The 1% is a choice, not a measurement.
 4. **Engine.** pyflwdir is the default: it installs with pip, so CI can test
-   the whole chain. GRASS is optional for users and is the tested reference:
+   the whole chain. It fills the depressions; the directions are the steepest
+   descent on the filled surface, because pyflwdir's own favour diagonals. GRASS is optional for users and is the tested reference:
    outlet acceptance (T08) and both flow benchmarks (T11, T18) run with both
    engines, and outlet position, reach count and flow difference are reported
    side by side.
@@ -158,7 +160,8 @@ reference reach, hence the larger differences.
 
 Camp Branch shows the same two defects: two outlets, the second with 15.6% of
 the flow (`docs/audit/tier_e_network_orientation_2026_09_22.md`), and a cut
-depth of 0.10 m. pyflwdir gives one outlet that all 4,334 cells reach.
+depth of 0.10 m. On the clipped DEM pyflwdir gives one outlet that all 4,334
+cells reach; for the unclipped DEM see `docs/audit/routing_2026_12_26.md`.
 
 ### 3.2 Routing before clipping is not enough
 
@@ -248,7 +251,6 @@ public descriptions, not on a systematic review.
 
 | question | needed for |
 |---|---|
-| Unclipped DEM of Camp Branch: the original file, or a new download from 3DEP | T08 |
 | Default cut depth, after the Camp Branch comparison | T09 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
 | Sources for soil, land cover and LAI. Candidates: POLARIS or gNATSGO, Annual NLCD | T12, T14 |

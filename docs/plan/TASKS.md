@@ -61,17 +61,24 @@ PROVENANCE.md.
 **T08 Routing engines, route before clipping, outlet rule.** Sections 2.3,
 3.1, 3.2. An interface with two engines, pyflwdir (default) and GRASS. The
 polygon picks the outlet and the basin is derived from the flow directions.
-The comparison in `slope.py` with a reference file becomes an optional test.
-Needs the unclipped Camp Branch DEM.
+The package has no comparison with a reference slope, unlike `slope.py`.
+The unclipped Camp Branch DEM was rebuilt from 3DEP
+(`tests/fixtures/camp_branch/`).
 - Accepted when, **with both engines**: Chiwawa has one outlet, at (418, 262);
-  Camp Branch has one, at (68, 68), its lowest place.
+  Camp Branch has one, at its lowest place, in the cell with its centre at
+  x 268520.3, y 3894493.6 (EPSG:32617), which is (68, 68) on the clipped
+  grid. On a DEM with other cells, one cell away is right too.
 - Test: the Chiwawa mask moved one cell north still gives one outlet at
   (418, 262).
-- Test: a polygon that touches a larger river stops on the area comparison.
-  The threshold is set and explained in this task.
+- Test: a polygon that touches a larger river, or a neighbouring river with a
+  basin of the same size, still gives the right basin; a polygon that is no
+  basin stops. The overlap limit is explained in
+  `docs/audit/routing_2026_12_26.md`.
 - Test: a network that breaks the outlet rule stops, and runs when the
   configuration allows it. The number of outlets alone is not enough: a fully
   reversed network has one outlet too, at a headwater.
+- Check again with wader when T05 is there.
+- Status: PR #43.
 
 **T09 Channel slope, width and depth, cut depth, shortest reach.** Sections
 2.3 and 3.3.

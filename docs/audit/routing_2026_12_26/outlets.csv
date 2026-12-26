@@ -1,0 +1,61 @@
+basin,engine,polygon,result,outlet_row,outlet_col,outlets,reaches,km2,overlap_with_polygon,overlap_with_true_mask
+Chiwawa,pyflwdir 0.6.0,moved -1 -1,ok,417,261,1,506,445.74,0.981,0.9993
+Chiwawa,pyflwdir 0.6.0,moved -1 +0,ok,418,262,1,506,445.95,0.986,0.9998
+Chiwawa,pyflwdir 0.6.0,moved -1 +1,ok,418,262,1,506,445.95,0.975,0.9998
+Chiwawa,pyflwdir 0.6.0,moved +0 -1,ok,417,261,1,506,445.74,0.983,0.9993
+Chiwawa,pyflwdir 0.6.0,moved +0 +0,ok,418,262,1,506,445.95,1.000,0.9998
+Chiwawa,pyflwdir 0.6.0,moved +0 +1,ok,419,263,1,506,445.99,0.983,0.9997
+Chiwawa,pyflwdir 0.6.0,moved +1 -1,ok,418,262,1,506,445.95,0.975,0.9998
+Chiwawa,pyflwdir 0.6.0,moved +1 +0,ok,418,262,1,506,445.95,0.986,0.9998
+Chiwawa,pyflwdir 0.6.0,moved +1 +1,ok,419,263,1,506,445.99,0.981,0.9997
+Chiwawa,pyflwdir 0.6.0,moved -2 +0,ok,417,261,1,506,445.74,0.972,0.9993
+Chiwawa,pyflwdir 0.6.0,moved +2 +0,ok,419,264,1,506,446.02,0.972,0.9997
+Chiwawa,pyflwdir 0.6.0,moved +0 -2,ok,417,261,1,506,445.74,0.967,0.9993
+Chiwawa,pyflwdir 0.6.0,moved +0 +2,ok,419,264,1,506,446.02,0.967,0.9997
+Chiwawa,pyflwdir 0.6.0,one cell larger,ok,419,263,1,506,445.99,0.970,0.9997
+Chiwawa,pyflwdir 0.6.0,one cell smaller,ok,417,261,1,506,445.74,0.969,0.9993
+Chiwawa,GRASS 8.3.2,moved -1 -1,ok,418,261,1,353,445.54,0.979,0.9937
+Chiwawa,GRASS 8.3.2,moved -1 +0,ok,418,262,1,353,445.77,0.984,0.9942
+Chiwawa,GRASS 8.3.2,moved -1 +1,ok,418,262,1,353,445.77,0.973,0.9942
+Chiwawa,GRASS 8.3.2,moved +0 -1,ok,418,261,1,353,445.54,0.982,0.9937
+Chiwawa,GRASS 8.3.2,moved +0 +0,ok,418,262,1,353,445.77,0.994,0.9942
+Chiwawa,GRASS 8.3.2,moved +0 +1,ok,419,263,1,353,445.79,0.982,0.9942
+Chiwawa,GRASS 8.3.2,moved +1 -1,ok,418,262,1,353,445.77,0.974,0.9942
+Chiwawa,GRASS 8.3.2,moved +1 +0,ok,418,262,1,353,445.77,0.985,0.9942
+Chiwawa,GRASS 8.3.2,moved +1 +1,ok,419,263,1,353,445.79,0.980,0.9942
+Chiwawa,GRASS 8.3.2,moved -2 +0,ok,418,261,1,353,445.54,0.971,0.9937
+Chiwawa,GRASS 8.3.2,moved +2 +0,ok,419,264,1,353,445.82,0.973,0.9941
+Chiwawa,GRASS 8.3.2,moved +0 -2,ok,417,260,1,353,445.36,0.966,0.9934
+Chiwawa,GRASS 8.3.2,moved +0 +2,ok,419,264,1,353,445.82,0.966,0.9941
+Chiwawa,GRASS 8.3.2,one cell larger,ok,419,263,1,353,445.79,0.970,0.9942
+Chiwawa,GRASS 8.3.2,one cell smaller,ok,418,261,1,353,445.54,0.968,0.9937
+Camp Branch,pyflwdir 0.6.0,moved -1 -1,ok,66,67,1,39,3.37,0.938,0.9663
+Camp Branch,pyflwdir 0.6.0,moved -1 +0,ok,67,68,1,39,3.38,0.940,0.9693
+Camp Branch,pyflwdir 0.6.0,moved -1 +1,ok,68,68,1,39,3.39,0.922,0.9712
+Camp Branch,pyflwdir 0.6.0,moved +0 -1,ok,66,67,1,39,3.37,0.956,0.9663
+Camp Branch,pyflwdir 0.6.0,moved +0 +0,ok,68,68,1,39,3.39,0.971,0.9712
+Camp Branch,pyflwdir 0.6.0,moved +0 +1,ok,68,68,1,39,3.39,0.943,0.9712
+Camp Branch,pyflwdir 0.6.0,moved +1 -1,ok,66,67,1,39,3.37,0.951,0.9663
+Camp Branch,pyflwdir 0.6.0,moved +1 +0,ok,68,68,1,39,3.39,0.968,0.9712
+Camp Branch,pyflwdir 0.6.0,moved +1 +1,ok,69,69,1,39,3.41,0.949,0.9739
+Camp Branch,pyflwdir 0.6.0,moved -2 +0,ok,66,67,1,39,3.37,0.909,0.9663
+Camp Branch,pyflwdir 0.6.0,moved +2 +0,ok,68,68,1,39,3.39,0.933,0.9712
+Camp Branch,pyflwdir 0.6.0,moved +0 -2,stopped,,,,,,,
+Camp Branch,pyflwdir 0.6.0,moved +0 +2,ok,69,69,1,39,3.41,0.918,0.9739
+Camp Branch,pyflwdir 0.6.0,one cell larger,ok,69,69,1,39,3.41,0.924,0.9739
+Camp Branch,pyflwdir 0.6.0,one cell smaller,ok,66,67,1,39,3.37,0.930,0.9663
+Camp Branch,GRASS 8.3.2,moved -1 -1,stopped,,,,,,,
+Camp Branch,GRASS 8.3.2,moved -1 +0,ok,67,68,1,25,3.39,0.939,0.9678
+Camp Branch,GRASS 8.3.2,moved -1 +1,ok,68,68,1,25,3.41,0.923,0.9705
+Camp Branch,GRASS 8.3.2,moved +0 -1,stopped,,,,,,,
+Camp Branch,GRASS 8.3.2,moved +0 +0,ok,68,68,1,25,3.41,0.971,0.9705
+Camp Branch,GRASS 8.3.2,moved +0 +1,ok,68,68,1,25,3.41,0.948,0.9705
+Camp Branch,GRASS 8.3.2,moved +1 -1,stopped,,,,,,,
+Camp Branch,GRASS 8.3.2,moved +1 +0,ok,68,68,1,25,3.41,0.971,0.9705
+Camp Branch,GRASS 8.3.2,moved +1 +1,ok,68,68,1,25,3.41,0.948,0.9705
+Camp Branch,GRASS 8.3.2,moved -2 +0,stopped,,,,,,,
+Camp Branch,GRASS 8.3.2,moved +2 +0,ok,68,68,1,25,3.41,0.939,0.9705
+Camp Branch,GRASS 8.3.2,moved +0 -2,stopped,,,,,,,
+Camp Branch,GRASS 8.3.2,moved +0 +2,ok,68,68,1,25,3.41,0.918,0.9705
+Camp Branch,GRASS 8.3.2,one cell larger,ok,68,68,1,25,3.41,0.922,0.9705
+Camp Branch,GRASS 8.3.2,one cell smaller,stopped,,,,,,,

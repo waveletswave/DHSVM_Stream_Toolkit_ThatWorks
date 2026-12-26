@@ -21,13 +21,16 @@ import yaml
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
+from casewright.basin import MIN_OVERLAP, OTHER_OUTLETS_LIMIT
 from casewright.grid import (check_discretization, check_routing_resolution,
                              crs_problem)
+from casewright.routing import ENGINES
 
 SCHEMA_VERSION = 1
 MODELS = ("dhsvm", "ef5")
 PLANNED_MODELS = ("wflow_sbm",)
 
+_SOURCE = ("source", "version", "licence")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
@@ -55,15 +58,29 @@ class Period:
 
 
 @dataclass(frozen=True)
+class Routing:
+    """How the terrain is routed; see routing.py and basin.py."""
+
+    channel_area: float         # m2, drainage area where a channel starts
+    engine: str
+    min_overlap: float
+    other_outlets_limit: float
+    on_outlet_problem: str      # "stop" or "report"
+
+
+@dataclass(frozen=True)
 class Config:
     """A checked configuration. Paths are absolute."""
 
     name: str
     output_dir: Path
     basin_polygon: Path
+    basin_source: tuple         # title, version, licence; "" if not given
     crs: CRS
     resolution: float
     dem_path: Path
+    dem_source: tuple
+    routing: Routing
     period: Period
     models: tuple
 
@@ -111,12 +128,15 @@ def parse_config(data, base_dir, source="configuration"):
 
     check = _Checker(base_dir)
     check.known_keys("", data, ("schema_version", "case", "basin", "grid",
-                                "dem", "period", "models"))
+                                "dem", "routing", "period", "models"))
     case = check.section(data, "case", ("name", "output_dir"))
-    basin = check.section(data, "basin", ("polygon", "huc"))
+    basin = check.section(data, "basin", ("polygon", "huc", *_SOURCE))
     grid = check.section(data, "grid", ("crs", "resolution", "discretization",
                                         "routing_resolution"))
-    dem = check.section(data, "dem", ("path",))
+    dem = check.section(data, "dem", ("path", *_SOURCE))
+    routing = check.section(data, "routing", (
+        "channel_area_m2", "engine", "min_overlap", "other_outlets_limit",
+        "on_outlet_problem"))
     period = check.section(data, "period",
                            ("start", "end", "timestep_minutes"))
 
@@ -129,9 +149,20 @@ def parse_config(data, base_dir, source="configuration"):
         name=check.name(case, "case.name"),
         output_dir=check.path(case, "case.output_dir"),
         basin_polygon=check.path(basin, "basin.polygon"),
+        basin_source=check.source(basin, "basin"),
         crs=check.crs(grid, "grid.crs"),
         resolution=check.positive(grid, "grid.resolution"),
         dem_path=check.path(dem, "dem.path"),
+        dem_source=check.source(dem, "dem"),
+        routing=Routing(
+            channel_area=check.positive(routing, "routing.channel_area_m2"),
+            engine=check.choice(routing, "routing.engine", ENGINES),
+            min_overlap=check.share(routing, "routing.min_overlap",
+                                    MIN_OVERLAP),
+            other_outlets_limit=check.share(
+                routing, "routing.other_outlets_limit", OTHER_OUTLETS_LIMIT),
+            on_outlet_problem=check.choice(
+                routing, "routing.on_outlet_problem", ("stop", "report"))),
         period=check.period(period),
         models=check.models(data),
     )
@@ -230,6 +261,30 @@ class _Checker:
             self.problem(key, f"must be a positive number, got {value!r}")
             return None
         return float(value)
+
+    def share(self, section, key, default):
+        """A number from 0 up to, but not including, 1; may be absent."""
+        value = section.get(key.rpartition(".")[2], default)
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not 0 <= value < 1):
+            self.problem(key, "must be a number from 0 to below 1, "
+                              f"got {value!r}")
+            return None
+        return float(value)
+
+    def choice(self, section, key, options):
+        """One of ``options``; the first when the key is absent."""
+        value = section.get(key.rpartition(".")[2], options[0])
+        if value not in options:
+            self.problem(key, "must be one of " + ", ".join(options)
+                              + f", got {value!r}")
+        return value
+
+    def source(self, section, name):
+        """Title, version and licence of an input; "" where not given."""
+        return tuple(
+            (self._text(section, f"{name}.{key}") or "") if key in section
+            else "" for key in _SOURCE)
 
     def crs(self, section, key):
         value = self._text(section, key)

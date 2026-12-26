@@ -8,6 +8,8 @@ the design and the measurements behind it are in
 ## The two parts of the repository
 
 - `src/casewright/` and `tests/`: the new preprocessor. New work goes here.
+  `scripts/acceptance/` holds checks that need data or programs that are not
+  in the repository.
 - `standalone_CA/`, `qgis_CA/`, `scripts/`: the earlier pipeline. It stays in
   place until the release and is not edited, except to fix a record. The tag
   `toolkit-2026.9.0` marks it as it was before the new work.
@@ -39,7 +41,7 @@ Pushing a tag and publishing a release need the maintainer's explicit yes.
 
 ```bash
 python -m pip install -e ".[dev]"
-python -m pytest                      # all tests; needs no GRASS and no network
+python -m pytest                      # all tests; the GRASS ones skip without GRASS
 python -m pycodestyle src tests       # style of the new package
 ```
 

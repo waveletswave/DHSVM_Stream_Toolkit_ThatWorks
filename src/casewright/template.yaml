@@ -8,7 +8,8 @@ case:
   name: my_basin            # letters, digits, "-" and "_"; used in file names
   output_dir: output        # every generated file goes here
 
-basin:
+basin:                      # the polygon picks the outlet; the basin is
+                            # then every cell upstream of it
   polygon: data/basin.gpkg  # basin boundary, any vector format GDAL reads
 
 grid:
@@ -17,6 +18,18 @@ grid:
 
 dem:
   path: data/dem.tif        # should reach beyond the basin on every side
+  # source, version and licence are optional here and in basin; they are
+  # copied into the case
+  source: USGS 3DEP
+  licence: public domain
+
+routing:
+  channel_area_m2: 50000    # a channel starts where this area drains
+  engine: pyflwdir          # or grass, if GRASS GIS is installed
+  # Optional, with their defaults:
+  # min_overlap: 0.9           # of derived basin and polygon
+  # other_outlets_limit: 0.01  # all outlets but the largest, share of basin
+  # on_outlet_problem: stop    # or report, to go on with a broken network
 
 period:                     # UTC, unless a value carries its own offset
   start: 2015-10-01T00:00

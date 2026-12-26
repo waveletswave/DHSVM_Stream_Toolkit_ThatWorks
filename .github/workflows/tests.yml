@@ -2,8 +2,10 @@
 #
 # pytest: the tests of casewright and of the standalone pipeline (synthetic
 # networks and the CA 28 m regression against the audited stream files).
-# rasterio and geopandas install from wheels, so no system GDAL is needed;
-# the GRASS stages are not exercised here.
+# rasterio and geopandas install from wheels, so no system GDAL is needed.
+# GRASS is installed for the second routing engine of casewright; with
+# CASEWRIGHT_NEED_GRASS set its tests fail instead of skipping if it is
+# missing. The GRASS stages of the standalone pipeline are not exercised.
 #
 # install: what a user gets. The wheel goes into an environment without the
 # development tools, and the command runs outside the checkout, so a file
@@ -26,6 +28,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install GRASS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends grass-core
       - name: Install
         run: |
           python -m pip install --upgrade pip
@@ -33,6 +39,8 @@ jobs:
       - name: Style of the new package
         run: python -m pycodestyle src tests
       - name: Test
+        env:
+          CASEWRIGHT_NEED_GRASS: "1"
         run: python -m pytest
 
   install:

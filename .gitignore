@@ -44,3 +44,6 @@ Reprojected_Watersheds/
 .pytest_cache/
 build/
 dist/
+
+# Small fixtures of the package tests
+!tests/fixtures/**/*.tif
