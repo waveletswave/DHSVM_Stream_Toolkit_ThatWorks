@@ -1,0 +1,7 @@
+run,reaches,channel_cells,cut_min,cut_median,cut_max,mass_error_mm
+old,22,231,0.1,0.1,0.1,-0.05
+old_soil,22,231,1.98,2.61,3.09,-0.068
+old_bank,22,231,0.11,0.19,0.35,-0.035
+new_soil,39,284,1.94,2.56,3.13,-0.051
+new_bank,39,284,0.11,0.18,0.37,-0.015
+grass_soil,25,244,1.97,2.59,3.09,-0.073
