@@ -133,16 +133,49 @@ def test_short_reaches_are_joined_to_the_one_above(to, shortest):
             == before.outlets[["row", "col"]].to_numpy()).all()
     assert after.reaches.length.sum() == pytest.approx(
         before.reaches.length.sum())
-    # what is still short starts at a channel head
-    heads = ~after.reaches.reach_id.isin(after.reaches.downstream_id)
-    assert (heads | (after.reaches.length >= shortest)).all()
+    # what is still short starts at a channel head: no channel cell flows
+    # into its first cell
+    cells = after.channel_cells
+    fed = {downstream_cell(flow.direction, int(r), int(c))
+           for r, c in zip(cells.row, cells.col)}
+    first = cells[cells.sequence == 0].set_index("reach_id")
+    for reach in after.reaches.itertuples():
+        start = first.loc[reach.reach_id]
+        assert reach.length >= shortest or (start.row, start.col) not in fed
     # every reach is one unbroken way, and enters a later one
-    for _, part in after.channel_cells.groupby("reach_id"):
-        cells = part.sort_values("sequence")[["row", "col"]].to_numpy()
+    for _, part in cells.groupby("reach_id"):
+        way = part.sort_values("sequence")[["row", "col"]].to_numpy()
         assert [downstream_cell(flow.direction, *map(int, c))
-                for c in cells[:-1]] == [tuple(c) for c in cells[1:]]
+                for c in way[:-1]] == [tuple(c) for c in way[1:]]
     down = after.reaches.downstream_id
     assert ((down == 0) | (down > after.reaches.reach_id)).all()
+    # a reach took those above it only until it was long enough: without
+    # the last one it took, the one at its top, it is shorter than the limit
+    was = {(r, c): i for r, c, i in zip(before.channel_cells.row,
+                                        before.channel_cells.col,
+                                        before.channel_cells.reach_id)}
+    joined = 0
+    for _, part in cells.groupby("reach_id"):
+        part = part.sort_values("sequence")
+        pieces = np.array([was[cell] for cell in zip(part.row, part.col)])
+        if len(set(pieces)) > 1:
+            joined += 1
+            assert part.length[pieces != pieces[0]].sum() < shortest
+    assert joined
+
+
+def test_a_row_of_short_reaches_does_not_become_one():
+    """The river has 41 reaches of one cell, 10 m each. With a limit of 25 m
+    three of them make a reach, counted from the outlet; the two that are
+    left at the channel head stay short."""
+    def river(network):
+        cells = network.channel_cells
+        return sorted(cells[cells.col == 10].groupby("reach_id").length.sum())
+
+    _, _, before = forked()
+    _, _, after = forked(shortest=25.0)
+    assert river(before) == pytest.approx([10] * 41)
+    assert river(after) == pytest.approx([20] + [30] * 13)
 
 
 # ---------------------------- stream files -----------------------------

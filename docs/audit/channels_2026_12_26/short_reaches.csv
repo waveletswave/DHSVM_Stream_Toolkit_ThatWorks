@@ -1,0 +1,21 @@
+basin,engine,shortest_reach_m,reaches,channel_cells,outlets,longest_reach_km,enter_below_the_start,farthest_km
+Chiwawa,pyflwdir 0.6.0,0,506,4113,1,4.90,0,0.00
+Chiwawa,pyflwdir 0.6.0,180,481,4113,1,4.90,25,2.77
+Chiwawa,pyflwdir 0.6.0,500,426,4113,1,5.29,83,4.85
+Chiwawa,pyflwdir 0.6.0,1000,366,4113,1,5.29,143,4.85
+Chiwawa,pyflwdir 0.6.0,2000,320,4113,1,5.29,189,4.85
+Chiwawa,GRASS 8.3.2,0,353,3660,1,4.98,0,0.00
+Chiwawa,GRASS 8.3.2,180,346,3660,1,4.98,8,2.35
+Chiwawa,GRASS 8.3.2,500,316,3660,1,4.98,40,3.21
+Chiwawa,GRASS 8.3.2,1000,273,3660,1,5.51,83,4.98
+Chiwawa,GRASS 8.3.2,2000,235,3660,1,5.51,123,4.98
+Camp Branch,pyflwdir 0.6.0,0,39,284,1,0.63,0,0.00
+Camp Branch,pyflwdir 0.6.0,60,36,284,1,0.63,3,0.50
+Camp Branch,pyflwdir 0.6.0,100,33,284,1,0.69,6,0.59
+Camp Branch,pyflwdir 0.6.0,200,30,284,1,0.69,9,0.59
+Camp Branch,pyflwdir 0.6.0,400,27,284,1,0.84,12,0.54
+Camp Branch,GRASS 8.3.2,0,25,244,1,1.09,0,0.00
+Camp Branch,GRASS 8.3.2,60,22,244,1,1.09,3,0.57
+Camp Branch,GRASS 8.3.2,100,20,244,1,1.09,5,0.59
+Camp Branch,GRASS 8.3.2,200,20,244,1,1.09,5,0.59
+Camp Branch,GRASS 8.3.2,400,17,244,1,1.09,8,0.66

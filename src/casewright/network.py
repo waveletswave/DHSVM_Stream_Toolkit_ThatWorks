@@ -16,9 +16,9 @@ def merge_short(parts, area, grid, shortest):
     """Join reaches shorter than ``shortest`` (m) to the largest reach above
     them; the other reaches that met there then enter the joined one.
 
-    A short reach that starts at a channel head has nothing above it and
-    stays. No channel cell is lost. Changes ``parts``, the segments of
-    segments.build_segments.
+    A reach takes those above it only until it is long enough. A short reach
+    that starts at a channel head has nothing above it and stays. No channel
+    cell is lost. Changes ``parts``, the segments of segments.build_segments.
     """
     def length(part):
         steps = zip(part["cells"], part["cells"][1:] + [part["succ"]])
@@ -31,11 +31,16 @@ def merge_short(parts, area, grid, shortest):
         if part["down"] >= 0:
             above[part["down"]].append(i)
     gone = set()
-    # From upstream to downstream. A reach that was joined to the one below
-    # it is then never visited again; visited later, and short itself, it
-    # took the reaches above it along, and their cells were in no reach.
-    order = sorted(above, key=lambda i: area[parts[i]["cells"][-1]])
+    # From the outlets upwards, without the reaches that one below has taken.
+    # Such a reach, visited again and short itself, took the reaches above it
+    # along, and their cells were in no reach. From upstream to downstream no
+    # cell is lost either, but a short reach then takes all that the reach
+    # above it has gathered, and a row of short reaches becomes one reach.
+    order = sorted(above, key=lambda i: area[parts[i]["cells"][-1]],
+                   reverse=True)
     for i in order:
+        if i in gone:
+            continue
         part = parts[i]
         while length(part) < shortest:
             # those that enter at the first cell, not further down
@@ -43,7 +48,9 @@ def merge_short(parts, area, grid, shortest):
                    if parts[j]["succ"] == part["cells"][0]]
             if not top:
                 break
-            main = max(top, key=lambda j: area[parts[j]["cells"][-1]])
+            # the largest by drainage area; of equal ones the longest
+            main = max(top, key=lambda j: (area[parts[j]["cells"][-1]],
+                                           length(parts[j])))
             part["cells"] = parts[main]["cells"] + part["cells"]
             above[i].remove(main)
             for j in above[main]:
