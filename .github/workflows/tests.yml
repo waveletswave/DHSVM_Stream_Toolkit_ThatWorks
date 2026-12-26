@@ -1,7 +1,13 @@
-# Runs the standalone pipeline tests on every push and pull request:
-# the synthetic network tests and the CA 28 m regression against the
-# audited stream files. rasterio and geopandas install from wheels, so no
-# system GDAL is needed; the GRASS stages are not exercised here.
+# Two jobs on every push and pull request.
+#
+# pytest: the tests of casewright and of the standalone pipeline (synthetic
+# networks and the CA 28 m regression against the audited stream files).
+# rasterio and geopandas install from wheels, so no system GDAL is needed;
+# the GRASS stages are not exercised here.
+#
+# install: what a user gets. The wheel goes into an environment without the
+# development tools, and the command runs outside the checkout, so a file
+# missing from the package or an undeclared dependency shows up.
 name: tests
 
 on:
@@ -14,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,5 +30,30 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
+      - name: Style of the new package
+        run: python -m pycodestyle src tests
       - name: Test
         run: python -m pytest
+
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build the wheel and install it alone
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/dist" .
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install "$RUNNER_TEMP"/dist/casewright-*.whl
+      - name: Run the command outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          export PATH="$RUNNER_TEMP/clean/bin:$PATH"
+          casewright --version
+          casewright init case/casewright.yaml && exit 1  # no such folder
+          mkdir -p case/data
+          casewright init case/casewright.yaml
+          touch case/data/basin.gpkg case/data/dem.tif
+          casewright validate case/casewright.yaml

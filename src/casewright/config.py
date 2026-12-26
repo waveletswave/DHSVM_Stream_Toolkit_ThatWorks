@@ -1,0 +1,297 @@
+"""Read and check the YAML configuration of a case.
+
+The file is checked as a whole: every problem is collected and reported with
+the key it belongs to, so one run is enough to fix a file. Unknown keys are
+errors, because a misspelt key would otherwise leave a default in force
+without a word. A request the package understands but cannot serve yet is an
+error that says so.
+
+A section is added here by the task that adds the code reading it; a key that
+nothing reads would promise something the package does not do.
+"""
+
+import math
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from importlib import resources
+from pathlib import Path
+
+import yaml
+from rasterio.crs import CRS
+from rasterio.errors import CRSError
+
+SCHEMA_VERSION = 1
+MODELS = ("dhsvm", "ef5")
+PLANNED_MODELS = ("wflow_sbm",)
+
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+
+
+class ConfigError(Exception):
+    """The configuration cannot be used; ``problems`` lists every reason."""
+
+    def __init__(self, source, problems):
+        self.source = source
+        self.problems = list(problems)
+        super().__init__("\n".join([f"{source}:"] +
+                                   [f"  - {p}" for p in self.problems]))
+
+
+@dataclass(frozen=True)
+class Period:
+    """A simulation period in UTC; ``end`` closes the last time step."""
+
+    start: datetime
+    end: datetime
+    timestep: timedelta
+
+    @property
+    def steps(self):
+        return (self.end - self.start) // self.timestep
+
+
+@dataclass(frozen=True)
+class Config:
+    """A checked configuration. Paths are absolute."""
+
+    name: str
+    output_dir: Path
+    basin_polygon: Path
+    crs: CRS
+    resolution: float
+    dem_path: Path
+    period: Period
+    models: tuple
+
+    def missing_inputs(self):
+        """Return a problem for each input file that does not exist."""
+        inputs = (("basin.polygon", self.basin_polygon),
+                  ("dem.path", self.dem_path))
+        return [f"{key}: no such file: {path}"
+                for key, path in inputs if not path.is_file()]
+
+
+def template_text():
+    """Return the commented example configuration."""
+    return (resources.files("casewright") / "template.yaml").read_text(
+        encoding="utf-8")
+
+
+def load_config(path):
+    """Read a configuration file and return a Config, or raise ConfigError.
+
+    Input files are not opened; see Config.missing_inputs.
+    """
+    path = Path(path)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ConfigError(path, [f"cannot read the file: {exc}"]) from exc
+    try:
+        data = yaml.load(text, Loader=_UniqueKeyLoader)
+    except (yaml.YAMLError, ValueError) as exc:
+        # ValueError: PyYAML lets an impossible date such as 2015-02-30 out
+        raise ConfigError(path, [f"not valid YAML: {exc}"]) from exc
+    return parse_config(data, base_dir=path.resolve().parent, source=path)
+
+
+def parse_config(data, base_dir, source="configuration"):
+    """Check loaded YAML data and return a Config, or raise ConfigError."""
+    if not isinstance(data, dict):
+        raise ConfigError(source, ["the file must hold a mapping of sections"])
+    version = data.get("schema_version")
+    if type(version) is not int or version != SCHEMA_VERSION:
+        # another version may name its keys differently: stop here
+        raise ConfigError(source, [
+            f"schema_version: must be {SCHEMA_VERSION}, got {version!r}"])
+
+    check = _Checker(base_dir)
+    check.known_keys("", data, ("schema_version", "case", "basin", "grid",
+                                "dem", "period", "models"))
+    case = check.section(data, "case", ("name", "output_dir"))
+    basin = check.section(data, "basin", ("polygon", "huc"))
+    grid = check.section(data, "grid", ("crs", "resolution"))
+    dem = check.section(data, "dem", ("path",))
+    period = check.section(data, "period",
+                           ("start", "end", "timestep_minutes"))
+
+    if "huc" in basin:
+        check.problem("basin.huc", "HUC codes are not supported yet; "
+                                   "give basin.polygon")
+    values = dict(
+        name=check.name(case, "case.name"),
+        output_dir=check.path(case, "case.output_dir"),
+        basin_polygon=check.path(basin, "basin.polygon"),
+        crs=check.crs(grid, "grid.crs"),
+        resolution=check.positive(grid, "grid.resolution"),
+        dem_path=check.path(dem, "dem.path"),
+        period=check.period(period),
+        models=check.models(data),
+    )
+    if check.problems:
+        raise ConfigError(source, check.problems)
+    return Config(**values)
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that rejects a repeated key instead of keeping the last."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = (key_node.tag, key_node.value)
+            if isinstance(key_node, yaml.ScalarNode):
+                if key in seen:
+                    raise yaml.constructor.ConstructorError(
+                        None, None, f"repeated key {key_node.value!r}",
+                        key_node.start_mark)
+                seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
+class _Checker:
+    """Collects problems; each method returns the value, or None if bad."""
+
+    def __init__(self, base_dir):
+        self.base_dir = Path(base_dir)
+        self.problems = []
+
+    def problem(self, key, text):
+        self.problems.append(f"{key}: {text}")
+
+    def known_keys(self, prefix, mapping, known):
+        for key in mapping:
+            if key not in known:
+                self.problem(f"{prefix}{key}", "unknown key; expected one of "
+                                               + ", ".join(known))
+
+    def section(self, data, name, known):
+        """Return a section; report it and return {} if it is unusable."""
+        value = data.get(name)
+        if not isinstance(value, dict):
+            self.problem(name, "section is missing" if value is None
+                         else "must be a mapping")
+            return _Absent()
+        self.known_keys(f"{name}.", value, known)
+        return value
+
+    def _get(self, section, key):
+        value = section.get(key.rpartition(".")[2])
+        if value is None and not isinstance(section, _Absent):
+            self.problem(key, "is missing")
+        return value
+
+    def _text(self, section, key):
+        value = self._get(section, key)
+        if value is None:
+            return None
+        if not isinstance(value, str) or not value.strip():
+            self.problem(key, f"must be text, got {value!r}")
+            return None
+        return value
+
+    def name(self, section, key):
+        value = self._text(section, key)
+        if value is not None and not _NAME.fullmatch(value):
+            self.problem(key, 'may hold only letters, digits, "-" and "_", '
+                              "and must start with a letter or digit; "
+                              f"got {value!r}")
+            return None
+        return value
+
+    def path(self, section, key):
+        value = self._text(section, key)
+        if value is None:
+            return None
+        return (self.base_dir / Path(value).expanduser()).resolve()
+
+    def positive(self, section, key):
+        value = self._get(section, key)
+        if value is None:
+            return None
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value <= 0):
+            self.problem(key, f"must be a positive number, got {value!r}")
+            return None
+        return float(value)
+
+    def crs(self, section, key):
+        value = self._text(section, key)
+        if value is None:
+            return None
+        try:
+            crs = CRS.from_user_input(value)
+        except CRSError:
+            self.problem(key, f"not a coordinate system: {value!r}")
+            return None
+        if not crs.is_projected:
+            self.problem(key, f"{value} is not projected; longitude/latitude "
+                              "grids are not supported yet")
+            return None
+        unit, factor = crs.linear_units_factor
+        if factor != 1.0:
+            self.problem(key, f"{value} is in {unit}; only metres are "
+                              "supported yet")
+            return None
+        return crs
+
+    def time(self, section, key):
+        value = self._get(section, key)
+        if value is None:
+            return None
+        if isinstance(value, str):
+            try:
+                value = datetime.fromisoformat(value)
+            except ValueError:
+                pass
+        if isinstance(value, date) and not isinstance(value, datetime):
+            value = datetime(value.year, value.month, value.day)
+        if not isinstance(value, datetime):
+            self.problem(key, "must be a date and time such as "
+                              f"2015-10-01T00:00, got {value!r}")
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    def period(self, section):
+        start = self.time(section, "period.start")
+        end = self.time(section, "period.end")
+        minutes = self.positive(section, "period.timestep_minutes")
+        if minutes is not None and not minutes.is_integer():
+            self.problem("period.timestep_minutes",
+                         f"must be a whole number, got {minutes!r}")
+            minutes = None
+        if None in (start, end, minutes):
+            return None
+        if end <= start:
+            self.problem("period.end", "must be later than period.start")
+            return None
+        step = timedelta(minutes=minutes)
+        if (end - start) % step:
+            self.problem("period", "start to end is not a whole number of "
+                                   f"{minutes:g}-minute steps")
+            return None
+        return Period(start, end, step)
+
+    def models(self, data):
+        value = data.get("models")
+        if not isinstance(value, list) or not value:
+            self.problem("models", "must be a list with at least one of "
+                                   + ", ".join(MODELS))
+            return None
+        for i, model in enumerate(value):
+            if model in PLANNED_MODELS:
+                self.problem("models", f"{model} is planned but not "
+                                       "supported yet")
+            elif model not in MODELS:
+                self.problem("models", f"unknown model {model!r}; expected "
+                                       "one of " + ", ".join(MODELS))
+            elif model in value[:i]:
+                self.problem("models", f"{model} is listed twice")
+        return tuple(value)
+
+
+class _Absent(dict):
+    """An unusable section, already reported: its keys are not reported."""
