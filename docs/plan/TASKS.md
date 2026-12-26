@@ -146,6 +146,9 @@ keys contain every request parameter. PLAN.md 2.5.
   given as one station give the same DHSVM streamflow when lapse rates are 0.
 - A grid coarser than the basin works: a basin with no cell centre inside it
   still gets the cells around it.
+- Only the cells the basin needs are written, and they are counted first:
+  DHSVM stops above about 1,000 station files. `Interpolation` is set on
+  purpose. PLAN.md 2.5.
 - Accepted when: precipitation totals agree with the source to 0.1%; timing is
   right, shown by the daily temperature maximum falling in the local afternoon
   or by agreement with a station series. A shift in time leaves totals
@@ -156,6 +159,8 @@ keys contain every request parameter. PLAN.md 2.5.
 **T16 State files and model configuration for any period.**
 - Accepted when: start, end and time step agree with the forcing file; nothing
   in the output is specific to Camp Branch. Say how long a warm-up is needed.
+  No `Precipitation Multiplier` line: DHSVM does not read that key (PLAN.md,
+  section 4).
   First month on Chiwawa: 10.19 m3/s for PNNL's case, 0.73 with only a cold
   start, 10.11 with only the pipeline's soil depth, 0.20 with both, 0.09 with
   the whole input set of the earlier pipeline (reported, review of #33; the
@@ -186,6 +191,10 @@ first, because it is rain-dominated; Chiwawa needs EF5's Snow-17.
   enough: EF5 reads a missing file as 0, and `missingQPE` does not count PET.
 - One hour of rain at a known time arrives in the right EF5 step; EF5 names a
   file by the end of its interval.
+- Before the run: every basin cell has a value in every precipitation and PET
+  grid. A grid that covers half of Camp Branch ends with status 0 and half of
+  the rain (reported: review of #41 to #48, `PrecipReader.cpp:80-104`). A
+  folder with a space in its path is refused: EF5 cannot read it.
 
 **T21 wader: first EF5 rules.**
 - Accepted when: the three silent mistakes of section 3.4 are found.

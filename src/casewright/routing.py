@@ -196,7 +196,7 @@ def _route_grass(elevation, grid, threshold, grass):
         done = subprocess.run(
             [program, "-c", str(folder / "dem.tif"), str(folder / "location"),
              "--exec", "bash", str(folder / "route.sh"), str(folder),
-             repr(cells)], capture_output=True, text=True)
+             repr(float(cells))], capture_output=True, text=True)
         if done.returncode:
             raise RoutingError(f"GRASS stopped with status {done.returncode}:"
                                f"\n{(done.stdout + done.stderr)[-2000:]}")

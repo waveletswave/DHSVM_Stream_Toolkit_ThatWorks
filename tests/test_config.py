@@ -61,6 +61,12 @@ def test_template_is_a_valid_configuration(tmp_path):
     assert load_config(path).period.steps == 366 * 24
 
 
+def test_an_optional_section_with_nothing_in_it():
+    """`channels:` with every line below it commented out."""
+    assert parse_config(changed("channels", None), ".") == \
+        parse_config(GOOD, ".")
+
+
 @pytest.mark.parametrize("key, value, said", [
     ("case.name", REMOVE, "case.name: is missing"),
     ("case.name", "a/b", "case.name: may hold only"),
@@ -96,7 +102,7 @@ def test_template_is_a_valid_configuration(tmp_path):
     ("channels", {"shortest_reach_m": -5},
      "shortest_reach_m: must be a positive number"),
     ("channels", {"depth": 1}, "channels.depth: unknown key"),
-    ("channels", None, "channels: "),
+    ("channels", "bieger", "channels: must be a mapping"),
     ("routing.max_outlet_distance", 0,
      "max_outlet_distance: must be a positive number"),
     ("dem.licence", 3, "dem.licence: must be text"),
