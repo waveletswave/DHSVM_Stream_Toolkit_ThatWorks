@@ -265,7 +265,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | The cut depth does not exceed the soil depth of its cell. DHSVM would replace it by 0.95 x soil depth, with a warning only | source: `channel_grid.c:294-301` |
 | A channel cell drains the soil only while the water table is above the cut depth | source: `RouteSubSurface.c:272-275` |
 | Routing uses bank height, roughness, slope and length of a reach. Class width is not used | source: `channel.c:311-314` |
-| Width x length of a record in `stream.map.dat` is at most the area of the cell. Beyond it the share of soil is negative, and a Release build goes on with wrong flows | source: `DHSVMChannel.c:285-286`, `CutBankGeometry.c:114-115`; run |
+| Width x length of a record in `stream.map.dat` is at most the area of the cell. It is the share of the cell that is channel: of its rain that much goes straight into the channel. Beyond 1 the share of soil is negative, and a Release build goes on with wrong flows | source: `DHSVMChannel.c:285-286`, `CutBankGeometry.c:114-115`, `MassEnergyBalance.c:466-468`; run |
 | The output directory exists, ends with `/`, and its path has at most 80 characters: `failure_summary.txt` is appended in a 100-byte buffer | source: `InitDump.c:70`, `97`; run |
 | Reach IDs are at most 65535 (`unsigned short`) | source: `channel.h:16` |
 | No record in `stream.map.dat` has length 0; the outflow would be NaN | reported: wader `DHSVM-NET-007` |
