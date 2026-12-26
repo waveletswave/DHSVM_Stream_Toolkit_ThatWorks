@@ -20,6 +20,7 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `standalone_CA/pipeline/soildepth.py`, `standalone_CA/diagnostics/iso_check_soildepth.py`, `qgis_CA/soildepthscript.py`, `scripts/legacy/*/soildepthscript.py` | `soildepthscript.py` | the depth formula, its weights, caps and powers |
 | `scripts/diagnostics/soildepth_sensitivity.py`, `standalone_CA/diagnostics/iso_check2_soildepth.py` | `soildepthscript.py`, through the files above | repeat or vary the same formula |
 | `standalone_CA/pipeline/channelclass_standalone.py`, `qgis_CA/channelclass.py`, `scripts/legacy/*/channelclass.py` | `channelclass.py` | slope and area classes, and the table of widths and depths |
+| `src/casewright/dhsvm/channel_classes.py` | `channelclass.py`, through `standalone_CA/pipeline/channelclass_standalone.py` | the same |
 | `qgis_CA/_archive/rowcolmap.py`, `scripts/legacy/qgis/rowcolmap_legacy_bottom_left.py`, `scripts/legacy/standalone/rowcolmap.py` | `rowcolmap.py` | cell numbering of the stream lines |
 | `qgis_CA/_archive/roadaspect.py`, `scripts/legacy/qgis/rowcolmap_robust.py` | `roadaspect.py`, `rowcolmap.py` | the same, with aspect and length |
 | `qgis_CA/prep_dhsvm_inputs.py`, `scripts/legacy/*/prep_dhsvm_inputs.py`, `scripts/legacy/createstreamnetwork_legacy_*.py`, `scripts/legacy/standalone_CA_pre_tierE/stream_network.py`, `scripts/legacy/standalone_CA_pre_tierE/vector_attrs.py` | `createstreamnetwork.py`, `streammapfile.py` | the sequence of steps, the attribute names and the stream file layout |
@@ -36,15 +37,14 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `standalone_CA/prep/`, `standalone_CA/run/*.py`, `standalone_CA/tests/` | |
 | `qgis_CA/` and `scripts/legacy/`, files not listed above | burn severity, vegetation maps, area block, plots |
 | `scripts/diagnostics/` | `cross_engine/compare_engines.py` imports and runs a WW-DHSVM checkout (Zhi Li, UConn) |
-| `src/casewright/` | nothing adapted so far |
+| `src/casewright/`, files not listed above | `segments.py` and `dhsvm/stream_files.py` are moved from `standalone_CA/pipeline/` |
 
 ## When adapted code moves into the package
 
-The classification table (T07) and the soil depth formula (T13) will be the
-first. In the same pull request: name the upstream file in the header of the
-new file, add the file to the table above, and add
-`LICENSES/DHSVM-PNNL.txt` to `license-files` in `pyproject.toml`, so that the
-notice travels with the wheel.
+The channel classes (T07) were the first; the soil depth formula (T13) is
+next. In the same pull request: name the upstream file in the header of the
+new file and add the file to the table above. `LICENSES/DHSVM-PNNL.txt` is in
+`license-files` in `pyproject.toml`, so the notice travels with the wheel.
 
 ## Data in the repository
 
