@@ -82,6 +82,8 @@ def test_template_is_a_valid_configuration(tmp_path):
     ("routing.engine", "taudem", "routing.engine: must be one of pyflwdir"),
     ("routing.min_overlap", 5, "must be a number from 0 to below 1"),
     ("routing.on_outlet_problem", "ignore", "must be one of stop, report"),
+    ("routing.max_outlet_distance", 0,
+     "max_outlet_distance: must be a positive number"),
     ("dem.licence", 3, "dem.licence: must be text"),
     ("grid.resolution", 0, "grid.resolution: must be a positive number"),
     ("grid.resolution", True, "grid.resolution: must be a positive number"),

@@ -20,6 +20,10 @@ MIN_OVERLAP = 0.90
 # Drainage area of all outlets but the largest, as a share of the basin.
 # A choice, not a measurement (PLAN.md, section 2.3).
 OTHER_OUTLETS_LIMIT = 0.01
+# Farthest outlet from the lowest place of the polygon, in cells. Polygons
+# moved by up to two cells gave at most 2; the wrong outlet of a clipped DEM
+# was 15 cells away (docs/audit/routing_2026_12_26.md).
+MAX_OUTLET_DISTANCE = 3
 
 
 class BasinError(Exception):
@@ -125,6 +129,35 @@ def outlet_problems(outlets, elevation, mask, basin_area,
             f"{len(order) - 1} other outlets drain {others / basin_area:.1%} "
             f"of the basin, more than {limit:.0%}")
     return found
+
+
+def outlet_distance(outlet, inside, elevation):
+    """Cells from ``outlet`` to the lowest place of the polygon ``inside``,
+    diagonal steps counting as one, and that place (row, col). Of several
+    cells at the lowest elevation the nearest counts. ``elevation`` is the
+    filled DEM, as in outlet_problems."""
+    values = np.where(inside, elevation, np.nan)
+    places = np.argwhere(values == np.nanmin(values))
+    distance = np.abs(places - np.array(outlet)).max(axis=1)
+    nearest = distance.argmin()
+    return int(distance[nearest]), tuple(int(v) for v in places[nearest])
+
+
+def distance_problems(outlet, inside, elevation, limit=MAX_OUTLET_DISTANCE):
+    """Return what is wrong with the place of the outlet in the polygon.
+
+    The derived basin cannot show this: all of it drains down to its outlet,
+    wherever that is. On a DEM clipped to the basin a river that touches the
+    edge may be led out there, far above the mouth.
+    """
+    cells, (row, col) = outlet_distance(outlet, inside, elevation)
+    if cells <= limit:
+        return []
+    higher = float(elevation[outlet]) - float(elevation[row, col])
+    return [f"the outlet, row {outlet[0]} column {outlet[1]}, is {cells} "
+            f"cells from the lowest place of the polygon, row {row} column "
+            f"{col}, and {higher:.2f} m higher; {limit} cells are allowed. "
+            "Is the DEM clipped to the basin? Use one that reaches beyond it"]
 
 
 def describe_outlets(outlets, grid):
