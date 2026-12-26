@@ -114,6 +114,7 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   it, without a limit: a channel depth from hydraulic geometry gave -7.0 and
   -7.3% for November to March at the outlet with a correct network (reported,
   review of #33).
+- Status: PR #47, `docs/audit/chiwawa_flows_2026_12_26.md`.
 
 ## M2
 
