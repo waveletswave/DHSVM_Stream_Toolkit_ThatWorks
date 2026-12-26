@@ -17,7 +17,8 @@ def merge_short(parts, area, grid, shortest):
     them; the other reaches that met there then enter the joined one.
 
     A short reach that starts at a channel head has nothing above it and
-    stays. Changes ``parts``, the segments of segments.build_segments.
+    stays. No channel cell is lost. Changes ``parts``, the segments of
+    segments.build_segments.
     """
     def length(part):
         steps = zip(part["cells"], part["cells"][1:] + [part["succ"]])
@@ -30,7 +31,12 @@ def merge_short(parts, area, grid, shortest):
         if part["down"] >= 0:
             above[part["down"]].append(i)
     gone = set()
-    for i, part in enumerate(parts):
+    # From upstream to downstream. A reach that was joined to the one below
+    # it is then never visited again; visited later, and short itself, it
+    # took the reaches above it along, and their cells were in no reach.
+    order = sorted(above, key=lambda i: area[parts[i]["cells"][-1]])
+    for i in order:
+        part = parts[i]
         while length(part) < shortest:
             # those that enter at the first cell, not further down
             top = [j for j in above[i]
