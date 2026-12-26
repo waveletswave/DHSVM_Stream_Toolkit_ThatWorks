@@ -108,7 +108,8 @@ leaves the region.
    engines, and outlet position, reach count and flow difference are reported
    side by side.
 5. **Channel slope** is drop over length, with a floor. Width and depth follow
-   drainage area through hydraulic geometry, with cited coefficients.
+   drainage area through hydraulic geometry: Bieger et al. (2015), by
+   physiographic region, doi:10.1111/jawr.12282.
 6. **Cut depth** is separate from channel depth. The default is 0.95 x soil
    depth, configurable, computed from the soil depth map DHSVM finally reads.
    See the caution in section 3.3.

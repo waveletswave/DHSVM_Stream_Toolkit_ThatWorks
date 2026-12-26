@@ -1,0 +1,5 @@
+variant,engine,reaches,channel_cells,outlet_row,outlet_col,outlet_km2,p250_km2,p110_km2,p30_km2,cut_depth_min_m,cut_depth_median_m,cut_depth_max_m,bank_height_min_m,bank_height_max_m,slope_min,slope_median,slopes_at_floor
+pyflwdir_soil,pyflwdir 0.6.0,506,4113,418.0,262.0,446.0,258.6,113.3,29.7,0.92,1.30,1.44,0.18,1.38,0.00010,0.13987,24
+pyflwdir_bank,pyflwdir 0.6.0,506,4113,418.0,262.0,446.0,258.6,113.3,29.7,0.18,0.29,1.38,0.18,1.38,0.00010,0.13987,24
+grass_soil,GRASS 8.3.2,353,3660,418.0,262.0,445.8,257.3,112.5,31.0,0.92,1.44,1.44,0.08,1.38,0.00010,0.12714,9
+grass_bank,GRASS 8.3.2,353,3660,418.0,262.0,445.8,257.3,112.5,31.0,0.08,0.33,1.38,0.08,1.38,0.00010,0.12714,9

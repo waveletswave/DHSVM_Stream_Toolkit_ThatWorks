@@ -31,6 +31,17 @@ routing:
   # other_outlets_limit: 0.01  # all outlets but the largest, share of basin
   # on_outlet_problem: stop    # or report, to go on with a broken network
 
+# Optional, with defaults. Width and bank height of the channels follow
+# drainage area (Bieger et al., 2015); the regions are atlantic_plain,
+# appalachian_highlands, interior_plains, rocky_mountain_system,
+# intermontane_plateau, pacific_mountain_system and conterminous_us. Outside
+# the United States give {width: [a, b], depth: [a, b]} for a x A^b, A in km2.
+channels:
+  hydraulic_geometry: conterminous_us
+  # manning_n: 0.045
+  # min_slope: 0.0001        # for reaches that do not descend in the DEM
+  # shortest_reach_m: 0      # join shorter reaches to the one above; 0: none
+
 period:                     # UTC, unless a value carries its own offset
   start: 2015-10-01T00:00
   end: 2016-10-01T00:00     # the end of the last time step

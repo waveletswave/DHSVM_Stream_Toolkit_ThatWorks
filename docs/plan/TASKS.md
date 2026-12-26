@@ -91,7 +91,10 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   depth as a provisional default, and the comparison follows before T18.
 - The lower limit for bank height in `DHSVM-NET-010` (0.15 m) is a plausibility
   value of wader, not a limit of DHSVM. If a small headwater reach falls below
-  it, report that to wader; do not deepen the channel to pass.
+  it, report that to wader; do not deepen the channel to pass. This happens
+  on Camp Branch and, with GRASS, on Chiwawa: see
+  `docs/audit/channels_2026_12_26.md`.
+- Status: PR #45; the Camp Branch comparison waits for the forcing.
 
 **T10 EF5 terrain files and uniform-rain test.** Section 3.4.
 - Accepted when: every basin cell reaches the outlet (the log says
