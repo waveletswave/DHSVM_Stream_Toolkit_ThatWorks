@@ -444,7 +444,7 @@ def add_soil(case, options, cache=None):
             numbers, ("soil",), "the class at the centre of each cell; cells "
             "without one take that of the nearest cell that has one")
         case.soil = Soil(options.layers, options.classes, filled)
-        notes = [f"soil: {len(options.classes)} classes from "
+        notes = [f"soil: {_count(options.classes)} from "
                  f"{options.path.name}; "
                  + _shares(numbers, mask, options.classes)]
         if any(filled):
@@ -455,6 +455,10 @@ def add_soil(case, options, cache=None):
     notes[0] += "; layers " + ", ".join(f"{v:g}" for v in options.layers) \
         + " m"
     return notes + uncalibrated_notes(case.soil.classes)
+
+
+def _count(classes):
+    return f"{len(classes)} class" + ("es" if len(classes) != 1 else "")
 
 
 def _shares(numbers, mask, classes):
@@ -541,7 +545,7 @@ def _add_texture_classes(case, options, mask, cache):
         numbers, ("soil",), "USDA texture class of sand, silt and clay")
     case.soil = Soil(options.layers, classes, filled,
                      texture=_how_made(found, case.grid, mask))
-    notes = [f"soil: {len(classes)} classes from SOLUS100, fetched on "
+    notes = [f"soil: {_count(classes)} from SOLUS100, fetched on "
              f"{found.source.retrieved} and kept in {cache}; "
              + _shares(numbers, mask, classes)]
     return notes + _texture_notes(case, options)

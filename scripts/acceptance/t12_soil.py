@@ -298,7 +298,7 @@ def build(basin, name, soil):
         "basin_mask": Field(basin.mask.astype("uint8"), ("input",)),
         "elevation": Field(basin.dem.astype("float32"), ("input",))},
         {"input": Source("the DHSVM input of the case", "", "")})
-    notes = add_soil(case, config.soil)
+    notes = add_soil(case, config.soil, config.cache_dir)
     wrong = case.problems()
     if wrong:
         raise SystemExit(f"{basin.name}, {name}: {wrong[0]}")
