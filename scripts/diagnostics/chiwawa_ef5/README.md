@@ -20,6 +20,7 @@ wader checkout, case cache or EF5 build, set `WADER_DIR`, `WADER_CACHE` or
 `EF5_BIN`. Leave out `--official` to skip the comparison with
 `HyDROSLab/EF5`. A `wader/` folder that is already in `$CHI_WORK` is used as
 it is: delete it before `setup.sh` runs again when the pin has moved.
+`setup.sh` prints a warning when that folder is not at the pinned commit.
 
 `run_all.sh` ends the scoring with `score_runs.py --check`, which fails if a
 yearly or winter difference is more than 0.15 percentage points from the

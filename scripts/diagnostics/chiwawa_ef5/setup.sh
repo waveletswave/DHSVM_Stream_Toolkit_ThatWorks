@@ -53,7 +53,17 @@ if [ ! -x "$WORK/venv/bin/python" ]; then
 fi
 
 echo ">>> DHSVM and the Chiwawa case"
-[ -d "$WADER_DIR" ] || checkout https://github.com/waveletswave/wader.git "$WADER_COMMIT" "$WADER_DIR"
+if [ -d "$WADER_DIR" ]; then
+  # A folder that is there is used as it is, so that a working copy of wader
+  # can be tried. Say so when it is not the pinned version.
+  found="$(git -C "$WADER_DIR" rev-parse HEAD 2>/dev/null || echo "no git commit")"
+  if [ "$found" != "$WADER_COMMIT" ]; then
+    echo "warning: $WADER_DIR is at $found, not at the pinned $WADER_COMMIT." >&2
+    echo "         The records were made with the pinned version, which is fetched when this folder is not there." >&2
+  fi
+else
+  checkout https://github.com/waveletswave/wader.git "$WADER_COMMIT" "$WADER_DIR"
+fi
 "$WORK/venv/bin/pip" install -q -e "$WADER_DIR"
 bash "$WADER_DIR/scripts/build_dhsvm.sh"
 [ -f "$WADER_CACHE/cases/chiwawa-e6f333d/MANIFEST.json" ] ||
