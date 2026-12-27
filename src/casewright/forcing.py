@@ -561,8 +561,8 @@ def _grid(case, options, period, most):
 def _aorc(case, options, period, most, dem, cache, say):
     """Fetch the cells of AORC that the basin needs, and read them as a grid.
     What can stop the build is looked at before that: the number of cells
-    without fetching anything, and which cells have data in the first days
-    alone."""
+    and the DEM under them without fetching anything, and which cells have
+    data in the first days alone."""
     whole, moments = aorc.cells(), aorc.moments(period)
     cut = _cut(aorc.stamps(moments), options, period, whole.path)
     looked = []
@@ -579,12 +579,16 @@ def _aorc(case, options, period, most, dem, cache, say):
         first = moments[:aorc.PIECE[0]]
         return _has_data(weather(first, window), window,
                          slice(0, len(first) - 1))
+
+    def check(rows, cols):
+        _check_number(whole, rows, most)
+        aorc.check_dem(dem, rows, cols)
     rows, cols, _ = _cells_of_basin(
         whole, case, options, lambda window: np.ones(
             [part.stop - part.start for part in window], dtype=bool))
-    _check_number(whole, rows, most)
+    check(rows, cols)
     rows, cols, filled = _cells_of_basin(whole, case, options, has_data)
-    _check_number(whole, rows, most)
+    check(rows, cols)
     # the cells alone, where that takes fewer files; else what is there
     window = min(looked[-1], tuple(
         slice(int(v.min()), int(v.max()) + 1) for v in (rows, cols)),

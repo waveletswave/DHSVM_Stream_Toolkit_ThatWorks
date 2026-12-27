@@ -28,6 +28,7 @@ from casewright.downloads import DownloadError
 from casewright.forcing import ForcingError, add_forcing
 from casewright.standard_case import FORCING_VALUES, read_case, write_case
 from casewright.sun import curve_of_the_sun, sky_radiation
+from casewright.terrain import InputError
 
 UTC = timezone.utc
 HOUR = timedelta(hours=1)
@@ -446,6 +447,109 @@ def test_a_dem_that_ends_at_the_basin_is_told(server, tmp_path):
     assert "cells of AORC only in part" in said
     needed = case.forcing.needed
     assert np.isfinite(case.forcing.elevation[needed]).all()
+
+
+def with_border(path, value, wide=95, declared=None, land=0):
+    """The DEM of the tests, ``land`` m higher, with ``value`` in its
+    ``wide`` columns farthest west. The small case begins at column 100, so
+    its cells of AORC reach into them."""
+    with rasterio.open(write_dem(path)) as src:
+        values, profile = src.read(1) + land, src.profile
+    values[:, :wide] = value
+    with rasterio.open(path, "w", **{**profile, "nodata": declared}) as out:
+        out.write(values, 1)
+    return path
+
+
+def test_impossible_elevations_beside_the_basin_stop_the_build(server,
+                                                               tmp_path):
+    """A cell of AORC reaches beyond the basin, where nobody else looks at
+    the DEM. Values that stand for missing data there, which the file does not
+    declare, moved the height of the cell by hundreds of metres."""
+    dem = with_border(tmp_path / "dem.tif", -9999)
+    with pytest.raises(InputError) as said:
+        weathered(tmp_path, dem=dem)
+    text = str(said.value)
+    assert text.startswith(f"{dem}: ")
+    assert "-9999" in text and "cannot be metres" in text
+    assert "declare its value for missing data" in text
+    # and before anything is fetched
+    assert asked(server) == []
+    # a height in the wrong unit
+    dem = with_border(tmp_path / "feet.tif", 9500)
+    with pytest.raises(InputError, match="feet.tif: .* 9500.* cannot be met"):
+        weathered(tmp_path, dem=dem)
+    # where the file declares it, the cell has the mean of the rest
+    dem = with_border(tmp_path / "declared.tif", -9999, declared=-9999)
+    case, said = weathered(tmp_path, dem=dem)
+    assert "cells of AORC only in part" in said
+    needed, heights = case.forcing.needed, case.forcing.elevation
+    assert needed.any() and heights[needed].min() > 700
+
+
+def test_the_dem_under_a_cell_that_takes_over(own, server, tmp_path):
+    """Where a cell of AORC has no data its nearest neighbour serves, and
+    the DEM under that one is looked at as well."""
+    case, _ = weathered(tmp_path)
+    used = (case.forcing.y[case.forcing.needed.any(axis=1)] - 20) * 120
+    with rasterio.open(write_dem(tmp_path / "dem.tif")) as src:
+        values, profile = src.read(1), src.profile
+        lat, _ = Transformer.from_crs(src.crs, 4326).transform(*src.xy(
+            *(v.ravel() for v in np.indices(values.shape))))
+    # only the rows of AORC in use, and a cell of the DEM on either side
+    apart = np.abs((lat - 20) * 120 - used[:, None]).min(axis=0)
+    values[apart.reshape(values.shape) > 0.55] = -9999
+    dem = tmp_path / "strip.tif"
+    with rasterio.open(dem, "w", **{**profile, "nodata": None}) as out:
+        out.write(values, 1)
+    weathered(tmp_path, dem=dem)
+
+    def sea(around):
+        around[:, np.round(used).astype(int) - ROWS[0]] = NONE
+    for name in SCALE:
+        write_piece(own, 2016, name, 0, sea)
+    with pytest.raises(InputError, match="-9999, which cannot be metres"):
+        weathered(tmp_path / "sea", dem=dem, missing_in_basin="nearest")
+
+
+def test_impossible_elevations_farther_away_are_no_matter(server, tmp_path):
+    case, _ = weathered(tmp_path)
+    dem = with_border(tmp_path / "far.tif", -9999, wide=10)
+    other, _ = weathered(tmp_path, dem=dem)
+    needed = case.forcing.needed
+    assert (other.forcing.needed == needed).all()
+    assert (other.forcing.elevation[needed]
+            == case.forcing.elevation[needed]).all()
+
+
+def test_zeros_amid_high_land_are_no_elevations(server, tmp_path):
+    """A DEM that was moved to another grid often has 0 at its edges where
+    it has no data, and does not say so."""
+    dem = with_border(tmp_path / "zeros.tif", 0)
+    case, said = weathered(tmp_path, dem=dem)
+    note, = (line for line in said.splitlines() if "exactly 0 m" in line)
+    assert note.startswith(f"note: {dem}: ")
+    assert "value for missing data that the file does not declare" in note
+    # they do not count, as if the file declared them
+    declared, said = weathered(tmp_path, dem=with_border(
+        tmp_path / "declared.tif", 0, declared=0))
+    assert "exactly 0 m" not in said
+    needed, heights = case.forcing.needed, case.forcing.elevation
+    assert (heights[needed] == declared.forcing.elevation[needed]).all()
+    assert heights[needed].min() > 700
+
+
+def test_zeros_beside_low_land_are_the_sea(server, tmp_path):
+    dem = with_border(tmp_path / "coast.tif", 0, land=-850)
+    case, said = weathered(tmp_path, dem=dem)
+    assert "exactly 0 m" not in said
+    declared, _ = weathered(tmp_path, dem=with_border(
+        tmp_path / "declared.tif", 0, declared=0, land=-850))
+    needed, heights = case.forcing.needed, case.forcing.elevation
+    land = declared.forcing.elevation[needed]
+    assert 0 < land.min() and land.max() < 100
+    # the mean of land and sea
+    assert (heights[needed] < land - 1).any()
 
 
 def pressed(own, height):

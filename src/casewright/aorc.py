@@ -80,6 +80,7 @@ from casewright.downloads import (DownloadError, NotThereError, bucket_file,
                                   is_kept, kept)
 from casewright.standard_case import Source
 from casewright.sun import curve_of_the_sun
+from casewright.terrain import HIGHEST, LOWEST, InputError
 
 ADDRESS = "https://noaa-nws-aorc-v1-1-1km.s3.amazonaws.com"
 VERSION = "v1.1"
@@ -99,6 +100,9 @@ AT_ONCE = 8         # folders that are fetched side by side
 MB = 17             # what the variables of a piece have together, about
 POINTS = 40         # along each side of a cell, where the DEM is looked at
 APART = 100         # m; heights further apart than this are told
+# m; in a cell whose mean elevation is above this, places at exactly 0 m are
+# taken for places where the DEM has no data
+HIGH = 100
 # The unit that the store names, and the size of a step of its whole numbers
 VARIABLES = {
     "TMP_2maboveground": ("K", 0.1),
@@ -448,7 +452,8 @@ class Weather:
         self.parts, kept_cells = fetch(moments[0], moments[-1], window,
                                        folder, say)
         self.top, self.left = (axis.start for axis in kept_cells)
-        self.heights, self.covered = mean_elevation(
+        self.dem = dem
+        self.heights, self.covered, self.zeros, _ = mean_elevation(
             dem, self.y[window[0]], self.x[window[1]])
         self.wet = 0, 0, 0.0
 
@@ -580,6 +585,21 @@ class Weather:
             + f" and kept in {folder}; AORC names no elevation, and a cell "
             "has the mean of the DEM over it, " + (
                 low if low == high else f"{low} to {high}") + " m"]
+        zeros = self.zeros[at]
+        some = zeros > 0
+        if some.any():
+            low, high = (f"{v:,.0f}" for v in (heights[some].min(),
+                                               heights[some].max()))
+            notes.append(
+                f"note: {self.dem}: in {int(some.sum())} of the {len(rows)} "
+                "cells of AORC that serve the basin the elevation is exactly "
+                f"0 m in places, in up to {zeros.max():.0%} of the cell, "
+                "where the rest of it lies at "
+                + (low if low == high else f"{low} to {high}") + " m. That "
+                "looks like a value for missing data that the file does not "
+                "declare. The mean of the cell leaves these places out, but "
+                "the routing takes them for land. Declare the value in the "
+                "file if they are none")
         covered = self.covered[at]
         some = covered < 1
         if some.any():
@@ -614,23 +634,50 @@ def _percent(share):
     return f"{share:.1%}" if share >= 0.0005 else "less than 0.1%"
 
 
+def check_dem(path, rows, cols):
+    """Stop where the DEM has numbers under these cells of AORC that cannot
+    be elevations. The cells reach beyond the basin, for which terrain.py
+    looks at them."""
+    whole, top, left = cells(), rows.min(), cols.min()
+    *_, wrong = mean_elevation(path, whole.y[top:rows.max() + 1],
+                               whole.x[left:cols.max() + 1])
+    found = wrong[rows - top, cols - left]
+    found = found[found != 0]
+    if found.size:
+        raise InputError(
+            f"{path}: beside the basin, in {found.size} of the {len(rows)} "
+            "cells of AORC that serve it, this DEM has elevations such as "
+            f"{found[np.abs(found).argmax()]:g}, which cannot be metres. "
+            "Does the file declare its value for missing data, and is its "
+            "unit the metre?")
+
+
 def mean_elevation(path, y, x):
-    """The mean of a DEM over the cells of AORC with these centres, as (row,
-    column), and the share of each cell that the DEM covers. The DEM is
-    looked at in POINTS by POINTS places of a cell."""
+    """What a DEM has over the cells of AORC with these centres, each as
+    (row, column): the mean elevation; the share of the cell that counts in
+    it; the share that is exactly 0 m amid land above HIGH and does not count;
+    and the number farthest off that cannot be an elevation, 0 where there is
+    none. The DEM is looked at in POINTS by POINTS places of a cell."""
     steps = ((np.arange(POINTS) + 0.5) / POINTS - 0.5) / PER_DEGREE
     lon = (x[:, None] + steps).ravel()
-    total, count = np.zeros((2, len(y), len(x)))
+    total, count, zeros, wrong = np.zeros((4, len(y), len(x)))
     with rasterio.open(path) as src:
         move = Transformer.from_crs(4326, src.crs, always_xy=True).transform
         for i, middle in enumerate(y):
             values = _values_at(src, *move(*np.meshgrid(lon, middle + steps)))
             values = values.reshape(POINTS, len(x), POINTS)
-            has = np.isfinite(values)
-            count[i] = has.sum(axis=(0, 2))
+            has = (values >= LOWEST) & (values <= HIGHEST)
             total[i] = np.where(has, values, 0).sum(axis=(0, 2))
+            zeros[i] = (values == 0).sum(axis=(0, 2))
+            count[i] = has.sum(axis=(0, 2)) - zeros[i]
+            odd = np.where(has | np.isnan(values), 0, values)
+            low, high = odd.min(axis=(0, 2)), odd.max(axis=(0, 2))
+            wrong[i] = np.where(-low > high, low, high)
+    left_out = np.where(total > HIGH * count, zeros, 0)
+    count += zeros - left_out
     return (np.divide(total, count, out=np.full(count.shape, np.nan),
-                      where=count > 0), count / POINTS ** 2)
+                      where=count > 0), count / POINTS ** 2,
+            left_out / POINTS ** 2, wrong)
 
 
 def _values_at(src, x, y):

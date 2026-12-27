@@ -235,6 +235,11 @@ bucket on.
   100 m (standard deviation): 167 m on Camp Branch and 228 m on Chiwawa in
   2017. There the temperature is too low in valleys and too high on ridges. The
   numbers are not changed for it; section 7 says what it is worth in DHSVM.
+  A cell reaches up to 1 km beyond the basin, so the DEM is checked there too:
+  numbers that cannot be metres stop the build, and places at exactly 0 m in a
+  cell that otherwise lies above 100 m do not count and are told. Both are
+  values for missing data that a file does not declare, and they moved a cell
+  by hundreds of metres.
 - *Hours without data and hours from a coarser grid.* AORC has no value of any
   variable on June 18, 2024. A period over it stops, unless `fill_gaps_up_to`
   is 25. In 374 hours from 2016 to 2022, 315 of them in 2018, the first week of
