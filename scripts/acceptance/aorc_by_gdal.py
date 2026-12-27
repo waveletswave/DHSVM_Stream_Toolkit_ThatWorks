@@ -28,7 +28,8 @@ from osgeo import gdal
 
 BUCKET = "https://noaa-nws-aorc-v1-1-1km.s3.amazonaws.com"
 NO_VALUE = -32767
-AT_ONCE = ["NUM_THREADS=16"]
+# room for a year of a variable, unpacked, in up to four blocks of the bucket
+AT_ONCE = ["NUM_THREADS=16", f"CACHE_SIZE={61 * 2 * 144 * 128 * 256 * 4}"]
 SETTINGS = {"GDAL_HTTP_MAX_RETRY": "5", "GDAL_HTTP_RETRY_DELAY": "1",
             "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
             "CPL_VSIL_CURL_CHUNK_SIZE": "1048576"}

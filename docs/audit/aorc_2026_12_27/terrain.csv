@@ -1,0 +1,21 @@
+basin,days_of,cells_that_the_dem_covers,height_off_the_dem_sd_m,largest_m,metres_for_each_metre_of_the_dem,temperature_r2_with_the_dem,temperature_r2_with_the_height,height_since_2015_sd_m,degc_for_100_m_of_it,r2_of_that
+chiwawa,1979,857,33,130,1.04,0.82,0.84,1,nan,nan
+chiwawa,1995,857,34,133,1.04,0.8,0.82,2,nan,nan
+chiwawa,2010,857,34,132,1.04,0.82,0.84,1,nan,nan
+chiwawa,2015,857,33,131,1.04,0.81,0.83,0,nan,nan
+chiwawa,2016,857,233,725,0.62,0.73,0.95,270,-0.33,0.44
+chiwawa,2017,857,227,729,0.64,0.76,0.96,261,-0.32,0.4
+chiwawa,"2018, February and May",857,234,830,0.67,0.73,0.94,266,-0.33,0.41
+chiwawa,"2018, August and November",857,231,880,0.83,0.67,0.9,254,-0.39,0.34
+chiwawa,2020,857,222,893,0.84,0.72,0.92,238,-0.4,0.37
+chiwawa,2025,857,223,893,0.84,0.74,0.95,238,-0.39,0.37
+camp_branch,1979,9,16,22,1.05,0.86,0.87,1,nan,nan
+camp_branch,1995,9,16,22,1.05,0.86,0.86,1,nan,nan
+camp_branch,2010,9,16,22,1.05,0.85,0.86,1,nan,nan
+camp_branch,2015,9,16,22,1.05,0.85,0.86,0,nan,nan
+camp_branch,2016,9,158,284,0.12,0.85,0.91,124,-0.3,0.2
+camp_branch,2017,9,162,291,0.09,0.68,0.93,122,-0.31,0.23
+camp_branch,"2018, February and May",9,167,297,0.07,0.62,0.71,127,-0.33,0.2
+camp_branch,"2018, August and November",9,136,249,0.41,0.51,0.9,111,-0.37,0.28
+camp_branch,2020,9,184,331,-0.04,0.39,1.0,103,-0.39,0.24
+camp_branch,2025,9,184,329,-0.03,0.39,1.0,103,-0.4,0.29

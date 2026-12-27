@@ -53,6 +53,8 @@ that its notice stays with full or partial copies; it is in
 | file here | source | what is taken |
 |---|---|---|
 | `src/casewright/nlcd.py` | Jackson et al. (1996), Oecologia 108, 389-411, doi:10.1007/BF00333714, Table 1 | the number that says how fast the roots thin out with depth, for five of its vegetation types (`BETA`) |
+| `src/casewright/sun.py` | U.S. Naval Observatory, Computing Approximate Solar Coordinates, https://aa.usno.navy.mil/faq/sun_approx | the formulas for the place of the sun |
+| `src/casewright/aorc.py` | WMO-No. 8 (2018), Guide to Instruments and Methods of Observation, annex 4.B | the formula for the pressure of water vapour at saturation, over liquid water, and that for its pressure from specific humidity |
 
 ## Written for this repository
 

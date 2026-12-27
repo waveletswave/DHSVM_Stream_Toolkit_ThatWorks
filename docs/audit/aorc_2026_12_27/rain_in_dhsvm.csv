@@ -1,0 +1,3 @@
+basin,from,steps,stations,aorc_mm,dhsvm_mm,difference_pct,largest_difference_of_a_step_mm,of_the_4_byte_sum_from_the_exact_one_mm
+chiwawa,2016-10-01T08,2920,865,1262.003,1262.009,0.00047,4.1e-05,0.0013
+camp_branch,2016-10-01T05,8760,10,1187.585,1187.585,2.7e-06,4.2e-05,2.1e-05

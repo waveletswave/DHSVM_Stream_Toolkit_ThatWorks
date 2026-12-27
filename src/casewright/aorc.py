@@ -46,8 +46,8 @@ from different places, and together they can lie above saturation. Such a
 moment counts as saturated, and the build says how many there are.
 
 The place. The axes of the store count in steps of 0.008333 degrees, which is
-30 arc seconds rounded; at the far end of a row that is 170 m short. Here the
-cells are at whole multiples of 30 arc seconds.
+30 arc seconds rounded; at the far end of a row that is 0.0028 degrees short,
+about 200 m. Here the cells are at whole multiples of 30 arc seconds.
 
 The elevation. AORC does not say which elevation its temperature is for. By
 the methods (section 4.2.1) that is the average height of the terrain in the

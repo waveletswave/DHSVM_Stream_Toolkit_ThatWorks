@@ -140,8 +140,9 @@ cited by full name, such as `DHSVM-NET-006`.
 ### 2.5 Forcing: point stations and grids
 
 The maintainer asked on 2026-12-26 that both forms are supported, and
-confirmed the design with issue #55. Record:
-`docs/audit/forcing_2026_12_27.md`.
+confirmed the design with issue #55. Records:
+`docs/audit/forcing_2026_12_27.md` and, for AORC,
+`docs/audit/aorc_2026_12_27.md`.
 
 **Where the weather comes from**, `forcing.form` in the configuration:
 
@@ -149,7 +150,7 @@ confirmed the design with issue #55. Record:
 |---|---|
 | `stations` | a text table for each station, with its position and elevation; one list says what the columns hold, each with its unit |
 | `grid` | a NetCDF file with the variables as (time, y, x) on a regular grid of its own, and the elevation of its cells |
-| `aorc` | AORC, fetched for the basin. Second pull request of T15; refused until then |
+| `aorc` | AORC, NOAA's hourly weather on a grid of 30 arc seconds, fetched for the basin. It needs no file |
 
 There are six variables: air temperature, wind speed, relative humidity,
 shortwave and longwave radiation from the sky, and precipitation. The
@@ -183,13 +184,61 @@ clock helps.
 **Values.** A model reads -999 as a number. So a record that is missing or
 outside the range of its variable stops the build, with a count and the first
 of them. Gaps of up to `fill_gaps_up_to` records are filled on request, by a
-straight line in time. What a sensor reads just outside the range, such as a
-little below 0 at night, is set to the limit. Both are counted and printed.
+straight line in time. For the shortwave it is the share of the radiation at
+the top of the atmosphere that goes in a straight line, so a night in a gap
+stays dark and a day gets its noon. Cut out of a year of good hours and
+filled, a gap of one hour is 8 to 10 W/m2 off (root mean square) and one of 25
+hours 64 to 69; with a straight line of the shortwave itself it was 18 to 21
+and 332 to 339. What a sensor reads just outside the range, such as a little
+below 0 at night, is set to the limit. Both are counted and printed.
 
 **The cells of a grid.** The case takes those that are the nearest one to at
 least one cell of the basin. So a basin that no cell centre lies in gets the
 cells around it. A cell of the basin where the grid has no data stops the
 build, unless `missing_in_basin` is `nearest`.
+
+**AORC**, the Analysis of Record for Calibration, version 1.1 (Fall et al.
+2023, doi:10.1111/1752-1688.13143), has every hour from February 1979 on for
+the conterminous United States, in cells of 30 arc seconds, about 800 m. Every
+number of the two test cases was made a second time by other code, from the
+bucket on.
+
+- *What is fetched* (`casewright.aorc`). NOAA keeps a Zarr store for each year
+  in a public bucket, cut into pieces of 144 hours by 128 rows by 256 columns.
+  The pieces under the basin are fetched whole, eight variables with about 1 GB
+  for a year, and checked against the checksums of the bucket; the cells around
+  the basin are kept, 22 MB of a year for Camp Branch and 151 MB for Chiwawa. A
+  basin on an edge of the pieces needs two or four times as many. Before a
+  number is read, the layout of the store is compared with the one that is
+  known here.
+- *What an hour holds.* A stamp of AORC is the end of an hour of rain. For all
+  else it is a moment: its documentation says so for the temperature, and the
+  sun shows it for the shortwave. So an hour of the case has the rain of the
+  stamp at its end, and the mean of its two ends for the others. A period that
+  ends with a year needs the first record of the next one.
+- *The shortwave* between two moments follows the sun and not a straight line.
+  The mean of the two ends is multiplied by what the sun makes of such a mean
+  at the top of the atmosphere, and an hour with the sun up at neither end is
+  dark. Without it 6.6% of the hours with shortwave on Camp Branch lie above
+  the top of the atmosphere, and with it none.
+- *Relative humidity* is made from specific humidity, pressure and temperature,
+  over liquid water at all temperatures, as WMO defines it. The three can lie
+  above saturation together, in 4.8% of the hours on Camp Branch and 0.4% on
+  Chiwawa; that counts as 100%. DHSVM takes the number for one over ice in
+  frost (sections 4 and 7).
+- *The elevation.* AORC names none. A cell has the mean of the DEM over it,
+  which is what the documentation describes, and what the pressure of AORC
+  shows for the years until 2015. From 2016 on temperature, humidity, pressure
+  and longwave radiation come from a grid of 2.5 km, whose terrain is smoother.
+  The build compares the height that the mean pressure of each cell belongs to
+  with its elevation, and says how far they are apart where that is more than
+  100 m (standard deviation): 167 m on Camp Branch and 228 m on Chiwawa in
+  2017. There the temperature is too low in valleys and too high on ridges. The
+  numbers are not changed for it; section 7 says what it is worth in DHSVM.
+- *Hours without data and hours from a coarser grid.* AORC has no value of any
+  variable on June 18, 2024. A period over it stops, unless `fill_gaps_up_to`
+  is 25. In 374 hours from 2016 to 2022, 315 of them in 2018, the first week of
+  January among them, the pressure is that of a grid of 12 km.
 
 **For DHSVM** both forms become stations, one entry and one file for each,
 with `Outside = TRUE`. In that mode the elevation is the one in the input
@@ -218,16 +267,16 @@ A station for every cell has a limit. DHSVM keeps every station file open
 run and 1,100 stop with "Cannot open file" (run). It costs time as well: five
 days of Chiwawa take 3 s with 13 stations, 5 s with 100 and 32 s with 1,000
 (reported: review of #41 to #48). The build counts the cells before it reads
-a series and stops above 1,000. Chiwawa, 446 km2, needs 867 cells of AORC, so
-a basin a quarter larger does not fit. Joining cells is left for then.
+a series and stops above 1,000. Chiwawa, 446 km2, needs 865 cells of AORC, so
+a basin a sixth larger does not fit. Joining cells is left for then.
 
 A station may lie outside the grid of the model, but not in the row of cells
 just south of it. DHSVM takes it for one in the grid there, reads its maps
 past their end and stops with a segmentation fault (run). It misreads the
 column just east of the grid in the same way, and goes on. A station in
 either is written one cell further out, and
-`casewright.dhsvm.forcing.notes` says which. Of the 867 cells of AORC on
-Chiwawa two are.
+`casewright.dhsvm.forcing.notes` says which. On PNNL's grid of Chiwawa two of
+the cells of AORC are.
 
 EF5 reads grids, so point stations are interpolated for it, and the manifest
 says how (T20).
@@ -240,7 +289,8 @@ input:
   the same output files, byte for byte.
 - The same series given as a grid and as stations gives the same output, byte
   for byte: the 13 tables of Chiwawa from a grid in degrees, and one series
-  on grids of 28 cells of 1/16 degree and of 867 and 10 cells of AORC.
+  on grids of 28 cells of 1/16 degree and of 867 and 10 cells that lie as
+  those of AORC.
 - The mean precipitation of the basin in DHSVM differs by 0.01% from that of
   the source, and an hour of rain falls in the step that holds it, whether
   the clock of the model is UTC or not.
@@ -643,15 +693,18 @@ changes them without a word.
 
 ### 2.10 Data from public servers
 
-`casewright build` downloads SOLUS100 (T12) and Annual NLCD (T14); AORC
-(T15) follows. The same holds for all of them (`casewright.downloads`):
+`casewright build` downloads SOLUS100 (T12), Annual NLCD (T14) and AORC
+(T15). The same holds for all of them (`casewright.downloads`):
 
 - **Once.** What a request brings is kept in a folder of its own under
   `case.cache_dir`, by default `cache` beside the configuration. The name of
   the folder is made from every parameter of the request: product, version,
   address, files, and the part of the map. Its `record.json` says what was
   asked and when, what the server said of each of its files (size, checksum,
-  version, day of change), and the SHA-256 of what was kept.
+  version, day of change), and the SHA-256 of what was kept. The weather of
+  AORC has a folder for each 144 hours, so a download that broke off goes on
+  from there, and another period of the same basin fetches only the hours that
+  it lacks.
 - **The same case again.** A later build with the same request reads that
   folder and needs no network. Nothing is fetched again by itself, although
   the server may have other data by then: the build says on which day the
@@ -778,6 +831,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | In the soil table the conductivities and `Maximum Infiltration` are in m/s, `Bubbling Pressure` and `Capillary Drive` in m, `Bulk Density` in kg/m3. A lateral conductivity given as a map is divided by 1000 when read; the value of the table is not | source: `UnsaturatedFlow.c:173-177`, `CalcTransmissivity.c:41`, `MassEnergyBalance.c:492`, `Desorption.c:43-46`, `CalcKhDry.c:43`, `data.h:430-438`, `InitTerrainMaps.c:295-298` |
 | A state or a map with the date of a step holds the values at the end of that step. So a state from the middle of a run is one step ahead of its name, and a run that starts from it does that step twice. The one that DHSVM writes after the last step, with the date at which the period ends, has the right name; it is the only one that is written | source: `MainDHSVM.c:395-405`; run: the state with the date of a step has the bytes of the state at the end of a run that is one step longer, `docs/audit/input_set_2026_12_27.md` |
 | `Aggregated.Values` and the file of a pixel hold the last step twice, the second time under the date at which the period ends. A sum over all lines counts it twice. `Mass.Balance`, `Streamflow.Only` and `Stream.Flow` have each step once | source: `MainDHSVM.c:395-405`; run: `docs/audit/input_set_2026_12_27.md` |
+| In `Aggregated.Values`, the means of the basin, two names of the first line have no number, `NetShort.Story3` and `LongIn.Story3`: the loops go one layer beyond the two that these have, and with the compiler used here (gcc 13.3) nothing is written there. So the numbers after `NetShort.Story2` stand one or two places before their names; from the end of a line the names fit back to `PixelNetShort`. The same step too far divides `LongIn.Story1` and `PixelNetShort` by the number of basin cells twice, there and in `Mass.Balance`: 0.008 W/m2 at a noon with 201 W/m2 of sunlight. DHSVM only writes these means and does not use them | source: `ExecDump.c:1224-1227`, `1295-1301`, `Aggregate.c:214-224`, `data.h:281-286`; run: 62 names over 60 numbers, `docs/audit/aorc_2026_12_27.md` |
 | Two things are not in the state files. The flow of water in the soil between cells starts at 0, so in the first step nothing runs downhill. The canopy has 0 degC in the first step for the longwave radiation under it, so under a warmer one less snow melts and more of the water on it evaporates. A run is parted in a dry time | source: `InitModelState.c:407`, `InitTerrainMaps.c:583`, `591`, `RadiationBalance.c:56`, `217-241`; run: `docs/audit/input_set_2026_12_27.md` |
 | A state file has -9999 outside the basin, and in it for a canopy layer that the class of the cell does not have. DHSVM finds a map by its place in the file: with the state of a case with more layers it reads the wrong maps, without a message | source: `StoreModelState.c:189-196`, `211-218`, `InitModelState.c:97-99`, `FileIOBin.c:90-94`; run: PNNL's `Interception.State` for Chiwawa has -9999 in 12,207 of the 55,046 cells of the basin |
 | Every reach has a line in `Channel.State`. A missing one stops DHSVM with status 55, and one that is not in the network is passed over | source: `ChannelState.c:86-87` |
@@ -814,6 +868,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | A forcing record carries the time at which its step starts. DHSVM takes the record with the date of the step, passes over earlier ones, and stops when that date is missing. It pairs the record with the sun of the interval that starts there | source: `ReadMetRecord.c:60-82`, `InitNewMonth.c:270-277`, `CalcSolar.c:136-190`; run: an hour of rain, and a missing record, which ends the run with status 23, `docs/audit/forcing_2026_12_27.md` |
 | A forcing record has six numbers after its date: air temperature in degC, wind in m/s, relative humidity in %, shortwave and longwave radiation in W/m2, precipitation in m. That holds with `Precipitation Source = STATION`, `Wind Source = STATION`, `Sensible Heat Flux = FALSE`, `Precipitation Separation = FALSE` and neither lapse rate `VARIABLE`; with others DHSVM takes more or fewer | source: `ReadMetRecord.c:84-151` |
 | No number of a forcing record stands for a missing value. DHSVM cuts relative humidity to 0 to 100, shortwave to 0 to 1380 and negative precipitation to 0, with a warning in its log. A longwave outside 0 to 1800 gets the warning alone, and temperature and wind are not looked at. Of a -999 in one record only that in the temperature stops it | source: `ReadMetRecord.c:87-118`; run: `docs/audit/forcing_2026_12_27.md` |
+| Below 0 degC DHSVM takes the relative humidity as one over ice. The pressure of saturation that it multiplies it by has a factor there, 0.95 at -5 degC, 0.91 at -10 and 0.82 at -20. Relative humidity over liquid water, as WMO defines it (WMO-No. 8, annex 4.A) and as stations report it, so gives the air about that much less vapour. It is written to DHSVM as the case has it | source: `SatVaporPressure.c:66-76`, `MakeLocalMetData.c:315`, `322`; run: what it is worth, `docs/audit/aorc_2026_12_27.md` |
 | In a step in which DHSVM's own sun does not rise the shortwave of every station is set to 0. So a forcing read with the wrong clock also loses radiation: with one of PNNL's Chiwawa tables, whose stamps mark the end of an interval, 5% of the shortwave | source: `GetMetData.c:46-58`; run: `docs/audit/forcing_2026_12_27.md` |
 | DHSVM keeps the file of every station open, so at most 1,000 stations are written | source: `InitMetSources.c:192`; run: with 1,024 open files allowed 1,000 stations run and 1,100 stop with status 3, `docs/audit/forcing_2026_12_27.md` |
 | `Outside = TRUE`: with `FALSE` a station outside the grid of the DEM is left out without a message | source: `InitMetSources.c:194-202` |
@@ -860,6 +915,8 @@ public descriptions, not on a systematic review.
 | The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run; T23 |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets | T20 |
+| The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.4% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.3% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two | a comparison of years before and after 2016; any snow basin after 2015, T23 |
+| Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). Where it then leaves water on the ground was not looked at; the check of section 2.3 is for 8 | a case that sets 4 |
 | How a user repairs a DEM that stops the build for water that reaches no channel. A fill alone does not: it leaves flats | the user guide, T24 |
 | Shading. DHSVM reads maps of the shadows for each month and hour and one of the visible sky; its repository has programs that make them (`DHSVM/program/make_shade_maps_bin.c`). v0.1 leaves them out, and on Chiwawa that is worth 7% of the flow of the year and 27% of its highest flows (section 2.9) | a basin with deep valleys, after v0.1 |

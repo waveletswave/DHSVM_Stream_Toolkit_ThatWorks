@@ -222,8 +222,16 @@ files, then AORC, fetched for the basin and cached.
 - AORC, second pull request: cache keys contain every request parameter; a
   second build from the cache gives identical files. AORC stamps an hour of
   rain with its end.
-- Status: PR #63 for the first part, `docs/audit/forcing_2026_12_27.md`.
-  The download is open.
+- Accepted when, with AORC: every number of the case is the one that other
+  code makes from the bucket, the rain of the year agrees with it to 0.1% in
+  every cell and in the mean of the basin in DHSVM, the mean day is warmest in
+  the local afternoon in every cell of both basins, and the example of
+  `casewright init` with nothing changed builds and runs for the boundary and
+  the DEM of Camp Branch.
+- Reported, without a limit: how far the terrain behind AORC is from the DEM,
+  and what that and the humidity in frost are worth in DHSVM.
+- Status: PR #63 for the first part, `docs/audit/forcing_2026_12_27.md`;
+  PR #67 for AORC, `docs/audit/aorc_2026_12_27.md`.
 
 **T16 State files and model configuration for any period.**
 - Accepted when: start, end and time step agree with the forcing file; nothing
@@ -338,6 +346,11 @@ only.
 **T23 Chiwawa against USGS 12456500.** Choose complete years within
 1991-2013, where the gauge record and the forcing of the case overlap.
 - Reported, not a pass condition: nothing is calibrated.
+- AORC has these years too, on the terrain of the DEM. From 2016 on it does
+  not stand there (`docs/audit/aorc_2026_12_27.md`), so later years are not
+  mixed with them. With its 865 stations a year of Chiwawa takes DHSVM about 30
+  minutes and the build 0.8 GB of memory, so many years are built and run in
+  parts.
 
 **T24 Documentation: quick start, adding a model.**
 - Accepted when: a new environment gets through the quick start by following

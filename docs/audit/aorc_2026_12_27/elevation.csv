@@ -1,0 +1,3 @@
+basin,cells,cells_that_the_dem_covers,elevation_m,largest_difference_m,mean_difference_m
+chiwawa,865,857,"655 to 2,499",1.5,0.26
+camp_branch,10,9,"890 to 1,507",0.2,0.08

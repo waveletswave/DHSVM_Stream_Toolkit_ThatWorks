@@ -1,0 +1,21 @@
+basin,days_of,cells,records,above_the_sky_at_the_moment_pct,above_the_sky_hour_that_ends_pct,above_the_sky_hour_that_starts_pct
+chiwawa,1979,865,252118,0.16,8.6,12.3
+chiwawa,1995,865,252132,0.2,7.56,9.93
+chiwawa,2010,865,252121,0.5,8.11,11.87
+chiwawa,2015,865,252116,0.44,8.13,10.09
+chiwawa,2016,865,251249,0.16,7.0,11.73
+chiwawa,2017,865,251977,0.79,8.39,9.95
+chiwawa,"2018, February and May",865,129750,0.0,7.43,11.47
+chiwawa,"2018, August and November",865,122318,1.03,10.19,14.19
+chiwawa,2020,865,251233,0.19,8.38,11.35
+chiwawa,2025,865,252049,0.82,7.85,11.22
+camp_branch,1979,10,2940,0.0,9.21,9.28
+camp_branch,1995,10,2940,0.0,7.88,8.93
+camp_branch,2010,10,2940,0.0,9.59,8.42
+camp_branch,2015,10,2940,0.0,9.59,9.97
+camp_branch,2016,10,2940,0.0,8.87,8.56
+camp_branch,2017,10,2940,0.0,8.22,8.25
+camp_branch,"2018, February and May",10,1500,0.0,6.04,8.11
+camp_branch,"2018, August and November",10,1440,0.0,9.09,8.39
+camp_branch,2020,10,2940,0.0,8.05,8.25
+camp_branch,2025,10,2940,0.0,7.33,7.22
