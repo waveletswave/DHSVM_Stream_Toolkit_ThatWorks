@@ -358,6 +358,22 @@ def test_the_formula_says_what_it_could_not_see(tmp_path):
     assert made.problems() == []
 
 
+def test_a_few_cells_of_a_large_basin_are_not_none_of_it(tmp_path):
+    """A share below 0.05% is not printed as 0.0%. PNNL's Chiwawa DEM has 12
+    such cells among 55,046."""
+    z = plane(100, 100, east=6.0)
+    mask = np.zeros(z.shape)
+    mask[1:-1, 1:-1] = 1
+    mask[0, [30, 60]] = 1           # two basin cells at the edge of the DEM
+    made = terrain(z, mask)
+    notes = add_soil_depth(made, options(tmp_path))
+    assert made.soil.depth.basin[
+        "cells_with_a_neighbour_without_elevation"] == 2
+    (note,) = [note for note in notes if "neighbour" in note]
+    assert note.startswith("note: 2 cells of the basin (less than 0.1%) "
+                           "have a neighbour without elevation.")
+
+
 def test_soil_no_deeper_than_its_layers_stops(tmp_path):
     """DHSVM stops at the first such cell (CheckOut.c:139-146)."""
     z = plane(6, 7, east=30.0, base=1400.0)     # 45 degrees, to 1580 m

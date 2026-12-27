@@ -61,7 +61,7 @@ What DHSVM does with the depth (source, at e6f333d):
   number passes that test, so the standard case refuses one.
 - A channel cell drains its soil down to the cut depth. A cut depth below
   the soil is replaced by 0.95 x the soil depth with a line of text
-  (channel_grid.c:297-305).
+  (channel_grid.c:297-301).
 """
 
 import math
@@ -286,6 +286,13 @@ def _is_number(value):
             and math.isfinite(value))
 
 
+def _share(count, of):
+    """A share of the cells for a message; a few cells of many are not
+    0.0%."""
+    share = count / of
+    return "less than 0.1%" if 0 < share < 0.0005 else f"{share:.1%}"
+
+
 # ----------------------------- the case --------------------------------
 def add_soil_depth(case, options):
     """Give ``case`` the depth of its soil from the checked options of the
@@ -309,7 +316,7 @@ def add_soil_depth(case, options):
     if shallow.size:
         raise SoilDepthError(
             f"soil depth: {shallow.size} cells of the basin "
-            f"({shallow.size / inside.size:.1%}) have soil that is not "
+            f"({_share(shallow.size, inside.size)}) have soil that is not "
             f"deeper than the soil layers, which add up to {total:g} m; the "
             f"shallowest has {shallow.min():g} m. A model has no room there "
             "for the soil below the layers, and DHSVM stops. Give deeper "
@@ -378,7 +385,7 @@ def _from_formula(case, options, mask):
     lack = counted["cells_with_a_neighbour_without_elevation"]
     if lack:
         notes.append(
-            f"note: {lack} cells of the basin ({lack / mask.sum():.1%}) "
+            f"note: {lack} cells of the basin ({_share(lack, mask.sum())}) "
             "have a neighbour without elevation. Their slope is computed as "
             "if that neighbour were as high as the cell, which is too "
             "gentle where the terrain goes on. A DEM that reaches beyond "
@@ -422,7 +429,7 @@ def _from_file(case, options, mask):
     if filled[1] and options.missing_in_basin == "stop":
         raise SoilDepthError(
             f"{path}: {filled[1]} cells of the basin, "
-            f"{filled[1] / mask.sum():.1%} of it, have no depth. Set "
+            f"{_share(filled[1], mask.sum())} of it, have no depth. Set "
             "soil.depth.missing_in_basin to nearest to give them the depth "
             "of the nearest cell that has one")
     notes = [f"soil depth: from {path.name}"]
