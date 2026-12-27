@@ -1,0 +1,5 @@
+basin,engine,reaches,channel_km,judged,least_margin_judged_m,below_if_all_were_judged,least_margin_all_m
+Chiwawa,pyflwdir,506,437.05,125,0.38,0,0.15
+Chiwawa,GRASS,353,394.71,96,0.38,0,0.06
+Camp Branch,pyflwdir,39,9.28,0,,0,0.10
+Camp Branch,GRASS,25,8.01,0,,0,0.11

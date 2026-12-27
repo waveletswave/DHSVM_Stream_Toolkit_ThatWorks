@@ -34,11 +34,13 @@ those tasks: drop other tasks before them.
 | T01 | Tag `d806329` | the tag `toolkit-2026.9.0` is on GitHub | done |
 | T02 | Package skeleton: command line, YAML configuration, CI | `pip install` in a clean environment gives a working command; the 31 earlier tests pass | done |
 | T03 | Plan, tasks, AGENTS.md, PROVENANCE.md, PNNL notice | any task can be taken up from the repository alone | done |
-| T04 | **wader**: classes valid in every cell (`DHSVM-MAP-002`) | finds class 0 outside the basin | open |
-| T05 | **wader**: outlet rule (extends `DHSVM-NET-006`) | finds the early exit on Chiwawa; the repaired network passes | open |
+| T04 | **wader**: classes valid in every cell (`DHSVM-MAP-002`) | finds class 0 outside the basin | done |
+| T05 | **wader**: outlet rule (extends `DHSVM-NET-006`) | finds the early exit on Chiwawa; the repaired network passes | done |
 
 T04 and T05 come before T08. If they are late, T08 is accepted with this
-package's own outlet check and checked again when the rules exist.
+package's own outlet check and checked again when the rules exist. They are in
+wader since `ecd5ca3`; what they find on the cases of this repository is in
+`docs/audit/wader_recheck_2026_12_26.md`.
 
 ## M1
 
@@ -47,7 +49,7 @@ the variables, their units and metadata, writing and reading.
 - Accepted when: a case survives writing and reading unchanged; each reserved
   but unimplemented option (longitude/latitude grid, different routing
   resolution, unstructured mesh) stops with an error that names it.
-- Status: PR #41.
+- Status: done (PR #41).
 
 **T07 Move the network code, unchanged.** `segments_from_raster.py`,
 `channelclass_standalone.py`, `network_files.py`, as importable modules
@@ -56,7 +58,7 @@ starts from the five GRASS rasters. The class table is adapted from PNNL; see
 PROVENANCE.md.
 - Accepted when: the three Camp Branch stream files are byte-identical to
   `standalone_CA/tests/fixtures/CA_28m/expected/`.
-- Status: PR #42.
+- Status: done (PR #42).
 
 **T08 Routing engines, route before clipping, outlet rule.** Sections 2.3,
 3.1, 3.2. An interface with two engines, pyflwdir (default) and GRASS. The
@@ -79,8 +81,10 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
 - Test: a network that breaks the outlet rule stops, and runs when the
   configuration allows it. The number of outlets alone is not enough: a fully
   reversed network has one outlet too, at a headwater.
-- Check again with wader when T05 is there.
-- Status: PR #43.
+- Checked again with wader `ecd5ca3`, which has the rule of T05:
+  `DHSVM-NET-006` passes with both engines on both basins
+  (`docs/audit/wader_recheck_2026_12_26.md`).
+- Status: done (PR #43).
 
 **T09 Channel slope, width and depth, cut depth, shortest reach.** Sections
 2.3 and 3.3.
@@ -91,18 +95,23 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
 - The comparison is in `docs/audit/channels_2026_12_26.md`: volumes differ by
   0.2% (year) and 0.7% (November to March); with the old 0.10 m low flows are
   11% lower and the highest hours 12% higher.
-- The lower limit for bank height in `DHSVM-NET-010` (0.15 m) is a plausibility
-  value of wader, not a limit of DHSVM. If a small headwater reach falls below
-  it, report that to wader; do not deepen the channel to pass. This happens
-  on Camp Branch and, with GRASS, on Chiwawa: see
-  `docs/audit/channels_2026_12_26.md`.
-- Status: PR #45. The maintainer confirmed 0.95 x soil depth on 2026-12-26.
+- The lower limit for bank height in `DHSVM-NET-010` is a plausibility
+  value of wader, not a limit of DHSVM. If a reach falls below it, report
+  that to wader; do not deepen the channel to pass. With wader `8f14c04`,
+  where the limit was 0.15 m for every reach, this happened on Camp Branch
+  and, with GRASS, on Chiwawa (`docs/audit/channels_2026_12_26.md`). wader
+  `ecd5ca3` judges a bank height by the size of the stream, and all four
+  networks pass without a warning. It does not judge a reach with less than
+  10 km of channel upstream, so on Camp Branch no bank height is judged
+  (`docs/audit/wader_recheck_2026_12_26.md`).
+- Status: done (PR #45). The maintainer confirmed 0.95 x soil depth on
+  2026-12-26.
 
 **T10 EF5 terrain files and uniform-rain test.** Section 3.4.
 - Accepted when: every basin cell reaches the outlet (the log says
   `Walked N (out of N) nodes`), and the outlet volume is within 1% of the
   rain, on Chiwawa and Camp Branch.
-- Status: PR #46, `docs/audit/ef5_uniform_rain_2026_12_26.md`.
+- Status: done (PR #46), `docs/audit/ef5_uniform_rain_2026_12_26.md`.
 
 **T11 Chiwawa interior benchmark.** Section 3.1, same setup and points.
 - Accepted when, against PNNL's network, for the year and for November to
@@ -114,7 +123,7 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   it, without a limit: a channel depth from hydraulic geometry gave -7.0 and
   -7.3% for November to March at the outlet with a correct network (reported,
   review of #33).
-- Status: PR #47, `docs/audit/chiwawa_flows_2026_12_26.md`.
+- Status: done (PR #47), `docs/audit/chiwawa_flows_2026_12_26.md`.
 
 ## M2
 
