@@ -1,0 +1,5 @@
+basin,run,grid,cells_that_serve_the_basin,cells_kept,written_one_cell_further_out,interpolation
+chiwawa,nearest,"1/16 degree, 13 cells with data",13,25,0,nearest
+chiwawa,flat_grid,1/16 degree,28,42,0,nearest
+chiwawa,month_fine,AORC,867,1849,2,nearest
+camp_branch,flat_grid,AORC,10,12,0,nearest

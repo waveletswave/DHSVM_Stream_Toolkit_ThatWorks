@@ -1,0 +1,5 @@
+basin,run,precipitation_mm,snow_mm,evapotranspiration_mm,shortwave_on_the_cells_w_m2
+chiwawa,reference,1575.7,1216.9,174.3,191.9
+chiwawa,stations,1575.7,1216.9,174.3,191.9
+chiwawa,nearest,1564.5,1207.3,174.6,192.0
+chiwawa,stamp_end,1575.7,1206.5,192.8,190.7

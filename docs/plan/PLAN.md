@@ -139,14 +139,62 @@ cited by full name, such as `DHSVM-NET-006`.
 
 ### 2.5 Forcing: point stations and grids
 
-The maintainer asked on 2026-12-26 that both forms are supported. The standard
-case holds one of two layouts: series by station, with position and elevation,
-or series by grid cell (time, y, x), with the grid's own elevation.
+The maintainer asked on 2026-12-26 that both forms are supported, and
+confirmed the design with issue #55. Record:
+`docs/audit/forcing_2026_12_27.md`.
 
-DHSVM gets both as stations, one entry and one file for each station or grid
-cell, with `Outside = TRUE`. DHSVM has a mode of its own for gridded forcing
-(`Gridded Met data = TRUE`), which is not used in v0.1. All from the source
-at `e6f333d`, not run:
+**Where the weather comes from**, `forcing.form` in the configuration:
+
+| `form` | the series come from |
+|---|---|
+| `stations` | a text table for each station, with its position and elevation; one list says what the columns hold, each with its unit |
+| `grid` | a NetCDF file with the variables as (time, y, x) on a regular grid of its own, and the elevation of its cells |
+| `aorc` | AORC, fetched for the basin. Second pull request of T15; refused until then |
+
+There are six variables: air temperature, wind speed, relative humidity,
+shortwave and longwave radiation from the sky, and precipitation. The
+standard case holds them for every interval of the period, in UTC, by station
+or by grid cell, each with its elevation. It keeps the time step of the
+source; an adapter makes the means and sums that its model needs. The
+elevation is the one that the user gives, for the lapse rates start there.
+Where the DEM differs from it by more than 100 m the build says so.
+
+**The clock.** `utc_offset_hours` is the clock of the time stamps, and
+`stamp` says whether a stamp marks the start or the end of its interval.
+Neither has a default, and the build tests them with the sun: no record can
+hold more shortwave than reaches the top of the atmosphere in its interval.
+A clear day that is read an hour late or early breaks this at sunrise or at
+sunset. The build prints the share of the records with shortwave that do, and
+the solar hour at which the mean day is warmest, and keeps both in the
+manifest. Above 2% it stops, unless `on_clock_problem` is `report`. A made
+year of clear days has no such record when it is read rightly, 9% when it is
+read one hour off, and 63% when its clock, Eastern Standard Time, is declared
+as UTC (`tests/test_forcing.py`).
+
+PNNL's Chiwawa example shows what this finds, and where the limit is strict.
+A stamp of its tables marks the end of three hours, Pacific Standard Time.
+DHSVM takes it for the start. Read so, half of the records with shortwave lie
+above the top of the atmosphere and the mean day is warmest at 19:30. Read as
+the end, 7 to 13% do and it is warmest at 16:30. These are left because the
+tables, which were made from daily values, follow a sun of their own, about
+17 minutes late. The build stops for them as well, and says that no other
+clock helps.
+
+**Values.** A model reads -999 as a number. So a record that is missing or
+outside the range of its variable stops the build, with a count and the first
+of them. Gaps of up to `fill_gaps_up_to` records are filled on request, by a
+straight line in time. What a sensor reads just outside the range, such as a
+little below 0 at night, is set to the limit. Both are counted and printed.
+
+**The cells of a grid.** The case takes those that are the nearest one to at
+least one cell of the basin. So a basin that no cell centre lies in gets the
+cells around it. A cell of the basin where the grid has no data stops the
+build, unless `missing_in_basin` is `nearest`.
+
+**For DHSVM** both forms become stations, one entry and one file for each,
+with `Outside = TRUE`. In that mode the elevation is the one in the input
+file (`InitMetSources.c:185`). DHSVM has a mode of its own for gridded
+forcing (`Gridded Met data = TRUE`), which is not used:
 
 - It takes only cells whose centre lies inside the basin mask and stops when
   there is none, which a small basin with a coarse product would meet
@@ -157,24 +205,54 @@ at `e6f333d`, not run:
 - It gives each cell the DEM elevation at its centre instead of the elevation
   the product was made for, so temperature is lapsed from the wrong height
   (`InitInterpolationWeights.c:36-38`).
+- It takes the files in the order in which the folder lists them
+  (`InitMetSources.c:320-325`), which differs from one disk to another. The
+  order changes the last digits of the result (run).
 
-In station mode the elevation is the one in the input file
-(`InitMetSources.c:185`). With `Outside = FALSE` DHSVM leaves out, without a
-warning, stations outside the grid of the model (`InitMetSources.c:194-199`).
-Interpolation weights are whole numbers out of 255 (`CalcWeights.c:136`), so
-T15 checks the basin rain with many cells.
+`Interpolation` follows the case: `INVDIST` between stations, the default for
+them, and `NEAREST`, the default for a grid. With `INVDIST` the nearest cell
+of a fine grid has about a third of the weight, with `NEAREST` all of it.
 
-A station for every grid cell has limits (reported: review of #41 to #48,
-measured on Chiwawa). DHSVM keeps every station file open, so with the usual
-limit of 1,024 open files 1,010 stations run and 1,100 stop with "Cannot open
-file". Five days take 3 s with 13 stations, 5 s with 100 and 32 s with 1,000.
-872 cells of AORC touch the Chiwawa basin. So T15 writes only the cells the
-basin needs, counts them first, and above a limit joins cells or stops. It
-also sets `Interpolation` on purpose: with `INVDIST` the nearest AORC cell has
-about a third of the weight, with `NEAREST` all of it.
+A station for every cell has a limit. DHSVM keeps every station file open
+(`InitMetSources.c:192`), so with the usual 1,024 open files 1,000 stations
+run and 1,100 stop with "Cannot open file" (run). It costs time as well: five
+days of Chiwawa take 3 s with 13 stations, 5 s with 100 and 32 s with 1,000
+(reported: review of #41 to #48). The build counts the cells before it reads
+a series and stops above 1,000. Chiwawa, 446 km2, needs 867 cells of AORC, so
+a basin a quarter larger does not fit. Joining cells is left for then.
+
+A station may lie outside the grid of the model, but not in the row of cells
+just south of it. DHSVM takes it for one in the grid there, reads its maps
+past their end and stops with a segmentation fault (run). It misreads the
+column just east of the grid in the same way, and goes on. A station in
+either is written one cell further out, and
+`casewright.dhsvm.forcing.notes` says which. Of the 867 cells of AORC on
+Chiwawa two are.
 
 EF5 reads grids, so point stations are interpolated for it, and the manifest
-says how.
+says how (T20).
+
+**Measured** on Chiwawa and Camp Branch, each with the rest of its present
+input:
+
+- With the tables that each case has now, read as DHSVM reads them, the
+  package gives DHSVM the same stations and the same numbers, and DHSVM writes
+  the same output files, byte for byte.
+- The same series given as a grid and as stations gives the same output, byte
+  for byte: the 13 tables of Chiwawa from a grid in degrees, and one series
+  on grids of 28 cells of 1/16 degree and of 867 and 10 cells of AORC.
+- The mean precipitation of the basin in DHSVM differs by 0.01% from that of
+  the source, and an hour of rain falls in the step that holds it, whether
+  the clock of the model is UTC or not.
+- PNNL's Chiwawa example reads its forcing three hours late. A stamp of its
+  tables marks the end of three hours and DHSVM takes it as the start; the
+  clock check found it, and the hour at which the daily amounts change says
+  the same. Read as the end, the flow of the year at the outlet is 5% higher
+  and the highest 1% of the steps carry 7% more; daily flow has a
+  Nash-Sutcliffe efficiency of 0.87 against the present run, and 0.16 to 0.66
+  at the points inside the basin.
+- `NEAREST` in place of `INVDIST` for the 13 cells of Chiwawa takes 1% from
+  the flow of the year at the outlet and adds 3% from November to March.
 
 ### 2.6 Soil
 
@@ -539,7 +617,16 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | 24 hours are a multiple of the time step, and the start falls on a step counted from midnight | source: `Calendar.c:403-414` |
 | `Model End` is the start of the last step: the loop runs while the time is before or equal to it. `period.end` is the end of that step, so `period.end` minus one step is written | source: `MainDHSVM.c:266-267`; reported: exactly eight 3-hour records and the end of the day as `Model End` stop DHSVM with status 23 |
 | `Precipitation Multiplier` in `[CONSTANTS]` is not a key of DHSVM. It reads `Precipitation Multiplier Map`, a number or a map; without it no correction is made. `CA.dhs.template` has the first, from PNNL's input file, so its 0.00015 does nothing. Under the name that is read, 0.00015 raised the rain of a month on Chiwawa from 65.8 to 73.6 mm | source: `InitConstants.c:605`, `730-735`, `LapseT.c:73-74`; run: with `CA.dhs.template` the log of the Camp Branch runs of T09 says "No input of precipitation multiplier map - no correction is made"; reported: the Chiwawa numbers, review of #41 to #48 |
-| A forcing record carries the time at which its step starts | reported: review of #33, with `InitNewMonth.c:270-272` |
+| A forcing record carries the time at which its step starts. DHSVM takes the record with the date of the step, passes over earlier ones, and stops when that date is missing. It pairs the record with the sun of the interval that starts there | source: `ReadMetRecord.c:60-82`, `InitNewMonth.c:270-277`, `CalcSolar.c:136-190`; run: an hour of rain, and a missing record, which ends the run with status 23, `docs/audit/forcing_2026_12_27.md` |
+| A forcing record has six numbers after its date: air temperature in degC, wind in m/s, relative humidity in %, shortwave and longwave radiation in W/m2, precipitation in m. That holds with `Precipitation Source = STATION`, `Wind Source = STATION`, `Sensible Heat Flux = FALSE`, `Precipitation Separation = FALSE` and neither lapse rate `VARIABLE`; with others DHSVM takes more or fewer | source: `ReadMetRecord.c:84-151` |
+| No number of a forcing record stands for a missing value. DHSVM cuts relative humidity to 0 to 100, shortwave to 0 to 1380 and negative precipitation to 0, with a warning in its log. A longwave outside 0 to 1800 gets the warning alone, and temperature and wind are not looked at. Of a -999 in one record only that in the temperature stops it | source: `ReadMetRecord.c:87-118`; run: `docs/audit/forcing_2026_12_27.md` |
+| In a step in which DHSVM's own sun does not rise the shortwave of every station is set to 0. So a forcing read with the wrong clock also loses radiation: with one of PNNL's Chiwawa tables, whose stamps mark the end of an interval, 5% of the shortwave | source: `GetMetData.c:46-58`; run: `docs/audit/forcing_2026_12_27.md` |
+| DHSVM keeps the file of every station open, so at most 1,000 stations are written | source: `InitMetSources.c:192`; run: with 1,024 open files allowed 1,000 stations run and 1,100 stop with status 3, `docs/audit/forcing_2026_12_27.md` |
+| `Outside = TRUE`: with `FALSE` a station outside the grid of the DEM is left out without a message | source: `InitMetSources.c:194-202` |
+| A station in the row of cells just south of the grid, or in the column just east of it, passes for one in the grid, and DHSVM reads its maps past their end. For the row that ends the run with a segmentation fault. Such a station is written one cell further out | source: `InitInterpolationWeights.c:70-79`; run: `docs/audit/forcing_2026_12_27.md` |
+| The elevation of a station is the height for which its series is made; the lapse rates start there. In station mode DHSVM takes it from the input file, in its mode for gridded forcing from the DEM | source: `InitMetSources.c:185`, `MakeLocalMetData.c:135-137`, `InitInterpolationWeights.c:36-38` |
+| With `Interpolation = INVDIST` the weights are whole numbers of 255, and a cell divides by their sum. Of 510 or more stations at one distance every weight is 0, and DHSVM stops at a temperature that is no number | source: `CalcWeights.c:126-137`, `MakeLocalMetData.c:125-134`; run: status 47, `docs/audit/forcing_2026_12_27.md` |
+| The wind of a station is the wind at `Reference Height` | source: `CalcAerodynamic.c:28-33`, `102`, `136` |
 | The model clock is the standard time of `Time Zone Meridian`; the clock of this package is UTC | source: `CalcSolar.c:62-76` |
 | The path of the initial state folder, with its closing `/`, has at most 85 characters | source: `InitModelState.c:77-80`, `settings.h:94` |
 | No road files in v0.1: a misplaced parenthesis keeps this version from reading road classes | source: `DHSVMChannel.c:107-108`; reported |

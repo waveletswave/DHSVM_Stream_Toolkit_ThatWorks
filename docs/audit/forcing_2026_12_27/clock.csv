@@ -1,0 +1,6 @@
+stamp,utc_offset_hours,that_is,stations,above_the_top_pct_least,above_the_top_pct_most,without_sun_pct_least,without_sun_pct_most,later_than_the_sun_min_least,later_than_the_sun_min_most,warmest_solar_hour_least,warmest_solar_hour_most,the_build
+start,-8,as DHSVM reads them,13,49.71,50.81,4.85,5.08,196.7,197.2,19.4,19.5,the clock of the forcing looks wrong
+end,-8,3 h earlier,13,7.36,12.77,0.0,0.0,16.7,17.2,16.4,16.5,the shortwave of the forcing does not fit the sun
+end,-7,4 h earlier,13,22.36,25.2,0.04,0.05,-43.2,-42.8,15.4,15.5,the clock of the forcing looks wrong
+end,-9,2 h earlier,13,30.94,35.23,0.21,0.23,76.5,76.9,17.4,17.5,the clock of the forcing looks wrong
+start,0,"8 h earlier, as UTC",13,62.22,64.99,18.42,18.71,-283.7,-283.2,11.4,11.5,the clock of the forcing looks wrong

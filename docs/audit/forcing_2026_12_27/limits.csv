@@ -1,0 +1,18 @@
+forcing,interpolation,package,input_of_the_run,dhsvm_exit_status,dhsvm_says,nan_in_aggregated_values
+one station,inverse_distance,written,the package,0,,0
+a station 20 km west of the grid,inverse_distance,written,the package,0,,0
+no record at 12:00,inverse_distance,"refused: the forcing has gaps:   - one: air_temperature: 1 record missing or outside -90 to 60 degC; the first at 2016-01-01 17:00 UTC, the longest gap is of 1 record",by hand,23,Invalid date specified in,
+air_temperature is -999 at 12:00,inverse_distance,"refused: the forcing has gaps:   - one: air_temperature: 1 record missing or outside -90 to 60 degC, such as -999; the first at 2016-01-01 17:00 UTC, the longest gap is of 1 record",by hand,47,Table index out of bounds:  FloatLookup: attempting lookup of value -1000.478271,
+wind_speed is -999 at 12:00,inverse_distance,"refused: the forcing has gaps:   - one: wind_speed: 1 record missing or outside 0 to 100 m s-1, such as -999; the first at 2016-01-01 17:00 UTC, the longest gap is of 1 record",by hand,0,,0
+relative_humidity is -999 at 12:00,inverse_distance,"refused: the forcing has gaps:   - one: relative_humidity: 1 record missing or outside 0 to 100 %, such as -999; the first at 2016-01-01 17:00 UTC, the longest gap is of 1 record",by hand,0,warning: RH out of bounds,0
+shortwave is -999 at 12:00,inverse_distance,"refused: the forcing has gaps:   - one: shortwave: 1 record missing or outside 0 to 1380 W m-2, such as -999; the first at 2016-01-01 17:00 UTC, the longest gap is of 1 record",by hand,0,"Warning: Negative Shortwave, setting to zero",0
+longwave is -999 at 12:00,inverse_distance,"refused: the forcing has gaps:   - one: longwave: 1 record missing or outside 50 to 700 W m-2, such as -999; the first at 2016-01-01 17:00 UTC, the longest gap is of 1 record",by hand,0,warning: Longwave out of bounds,0
+precipitation is -999 at 12:00,inverse_distance,"refused: the forcing has gaps:   - one: precipitation: 1 record missing or outside 0 to 400 mm, such as -999000; the first at 2016-01-01 17:00 UTC, the longest gap is of 1 record",by hand,0,Warning: negative precip,0
+510 stations at one place 20 km west of the grid,inverse_distance,"refused: 4334 cells of the basin get no weight from any of the 510 stations: DHSVM rounds each to a whole number of 255 (CalcWeights.c:134-137) and then divides by their sum, 0. Take forcing.interpolation: nearest, or fewer stations",by hand,47,Table index out of bounds:  FloatLookup: attempting lookup of value -nan,
+511 stations at one place 20 km west of the grid,inverse_distance,"refused: 4334 cells of the basin get no weight from any of the 511 stations: DHSVM rounds each to a whole number of 255 (CalcWeights.c:134-137) and then divides by their sum, 0. Take forcing.interpolation: nearest, or fewer stations",by hand,47,Table index out of bounds:  FloatLookup: attempting lookup of value -nan,
+a station in the row of cells just south of the grid,inverse_distance,written,the package,0,,0
+"a station in the row of cells just south of the grid, at its own place",inverse_distance,written one cell further out,by hand,-11,,
+a station in the column of cells just east of the grid,inverse_distance,written,the package,0,,0
+"a station in the column of cells just east of the grid, at its own place",inverse_distance,written one cell further out,by hand,0,,0
+1000 stations all over the grid,nearest,written,the package,0,,0
+1100 stations all over the grid,nearest,"refused: the forcing has 1,100 stations, and 1,000 is the most that can be written",by hand,3,Cannot open file,

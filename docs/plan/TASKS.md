@@ -181,26 +181,35 @@ table. Burn severity classes follow the existing RdNBR scripts in `qgis_CA/`.
 - Status: PR #62 for the first part, `docs/audit/vegetation_2026_12_27.md`.
   The download is open.
 
-**T15 Forcing: point stations and grids; local files first, then AORC.** Cache
-keys contain every request parameter. PLAN.md 2.5.
-- Both forms are read from local files: one or more point stations, each with
-  its position and elevation, and a gridded product (time, y, x). The standard
-  case says which form it holds, and each adapter writes what its model reads.
-- A station elevation given by the user is kept as given. It is reported when
-  it differs much from the DEM at the station, never changed.
+**T15 Forcing: point stations and grids; local files first, then AORC.**
+PLAN.md 2.5; issue #55. Two pull requests: stations and grids from local
+files, then AORC, fetched for the basin and cached.
+- Both forms are read: one or more point stations, each with its position and
+  elevation, and a gridded product (time, y, x). The standard case says which
+  form it holds, and each adapter writes what its model reads. A station
+  elevation given by the user is kept as given; it is reported when it
+  differs much from the DEM, never changed.
+- Accepted when, with the tables of the present cases in the configuration:
+  DHSVM writes the same output files on Chiwawa and Camp Branch.
 - Accepted for both forms: a uniform field given as a grid and the same series
-  given as one station give the same DHSVM streamflow when lapse rates are 0.
+  given as one station give the same DHSVM output when lapse rates are 0.
 - A grid coarser than the basin works: a basin with no cell centre inside it
-  still gets the cells around it.
-- Only the cells the basin needs are written, and they are counted first:
-  DHSVM stops above about 1,000 station files. `Interpolation` is set on
-  purpose. PLAN.md 2.5.
-- Accepted when: precipitation totals agree with the source to 0.1%; timing is
-  right, shown by the daily temperature maximum falling in the local afternoon
-  or by agreement with a station series. A shift in time leaves totals
-  unchanged, so the total alone is not enough.
-- One hour of rain at a known time arrives in the right DHSVM step. AORC
-  stamps an hour of rain with its end, DHSVM with its start.
+  still gets the cells around it. Only the cells the basin needs are written,
+  and they are counted first: above 1,000 the build stops.
+- Accepted when precipitation totals agree with the source to 0.1%, for every
+  station and cell and for the basin mean, and one hour of rain at a known
+  time arrives in the DHSVM step that holds it, for stamps at the start and
+  at the end of the hour and for a model clock that is not UTC.
+- Accepted when the build stops for a clock that the sun contradicts, and the
+  daily temperature maximum falls in the local afternoon. A shift in time
+  leaves totals unchanged, so the total alone is not enough.
+- Accepted when, in runs of one day, the package refuses what stops DHSVM or
+  gives it numbers that are none, and writes what DHSVM takes.
+- AORC, second pull request: cache keys contain every request parameter; a
+  second build from the cache gives identical files. AORC stamps an hour of
+  rain with its end.
+- Status: PR #@PR@ for the first part, `docs/audit/forcing_2026_12_27.md`.
+  The download is open.
 
 **T16 State files and model configuration for any period.**
 - Accepted when: start, end and time step agree with the forcing file; nothing
@@ -223,6 +232,16 @@ keys contain every request parameter. PLAN.md 2.5.
   the vegetation entries are made, and no line of it has more than 253
   characters (`casewright.dhsvm.entries`). What
   `casewright.dhsvm.vegetation.notes` says of the classes is printed.
+- `[METEOROLOGY]` and the station files come from `casewright.dhsvm.forcing`.
+  They need `Gridded Met data = FALSE`, `Outside = TRUE` and `Interpolation`
+  as the case says, INVDIST or NEAREST. A record has six numbers, which needs
+  `Precipitation Source = STATION`, `Wind Source = STATION`, `Sensible Heat
+  Flux = FALSE`, `Precipitation Separation = FALSE` and neither lapse rate
+  VARIABLE. The clock of the files is that of `Time Zone Meridian`. What
+  `casewright.dhsvm.forcing.notes` says of the stations is printed.
+- DHSVM takes the wind of a station as that at `Reference Height`. Where the
+  forcing says how high it was measured (`forcing.wind_height_m`), the build
+  uses it or says that the two differ.
 - Two values of the configuration are judged with the canopies of the case.
   `Reference Height` is above 0.76 of the tallest canopy, or the build
   stops; the build says so when it is below the top of the trees. DHSVM
@@ -251,6 +270,10 @@ keys contain every request parameter. PLAN.md 2.5.
   (`docs/audit/stranded_water_2026_12_27.md`). Camp Branch has none.
 - Runs that differ in soil or vegetation values start each from its own
   state (AGENTS.md, "Comparing flows").
+- Chiwawa's tables mark the end of three hours, and PNNL's case reads them as
+  the start. A comparison with PNNL's run keeps that reading (`stamp: start`
+  with `on_clock_problem: report`); the right one (`stamp: end`) is reported
+  next to it (`docs/audit/forcing_2026_12_27.md`).
 - Chiwawa keeps PNNL's soil depth map as a raster (`soil.depth.map: file`):
   that map is not the formula's. Camp Branch keeps its 2 and 6 m. Another
   range is reported without a limit (`docs/audit/soil_depth_2026_12_27.md`).
