@@ -201,10 +201,10 @@ keys contain every request parameter. PLAN.md 2.5.
   five days carry 55.91 m3/s and the other 26 days 1.39: most of it is water
   that the state files of the case release at the start. Judge a start by
   the days after the fifth (`docs/audit/soil_depth_2026_12_27.md`).
-- The input file sets `Routing Neighbors = 8`, and the DEM and the mask are
-  those of the standard case: `casewright build` checks with them, for eight
-  neighbours, that DHSVM's own flow directions lead every cell to a channel
-  (PLAN.md 2.3, issue #58).
+- The input file sets `Routing Neighbors = 8` and `Outside Basin Value = 0`,
+  and the DEM and the mask are those of the standard case: `casewright build`
+  checks with them, for eight neighbours, that DHSVM's own flow directions
+  lead every cell to a channel (PLAN.md 2.3, issue #58).
 
 ## M3
 

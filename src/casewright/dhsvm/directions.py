@@ -15,10 +15,11 @@ The DEM is not changed: DHSVM gets the original one, and the user repairs
 it.
 
 `dhsvm_targets` follows DHSVM/sourcecode/SlopeAspect.c of pnnl/DHSVM-PNNL at
-e6f333d (BSD 2-clause, see PROVENANCE.md), for eight routing neighbours.
-DHSVM's other choice, four (source: InitConstants.c:163-178), spreads the
-water over several neighbours and was not looked at (open), so the input
-written for DHSVM has to set Routing Neighbors = 8.
+e6f333d (BSD 2-clause, see PROVENANCE.md), for eight routing neighbours. With
+four, DHSVM's default (source: InitConstants.c:102), a cell splits its water
+between at most two neighbours (source: SlopeAspect.c:135-177). That was not
+looked at (open), so the input written for DHSVM has to set Routing
+Neighbors = 8.
 """
 
 import numpy as np
@@ -48,6 +49,12 @@ def dhsvm_targets(dem, mask, cell):
     (source: SlopeAspect.c:178-227). A deeper pit gives to its lowest
     neighbour (source: SlopeAspect.c:282-308). Elevations are the 4-byte
     numbers that DHSVM reads.
+
+    A neighbour at exactly 0 m is passed over, except by a pit. DHSVM gives
+    the neighbours outside the mask the value that the mask has there, and
+    knows them by that elevation (source: SlopeAspect.c:187, 264). The value
+    is 0, which the input written for DHSVM has to keep: Outside Basin
+    Value = 0.
     """
     rows, cols = dem.shape
     height = dem.astype("float32")
@@ -70,7 +77,8 @@ def dhsvm_targets(dem, mask, cell):
             drop = fall / side
         drop = drop.astype("float32").astype("float64")
         drop[(drop < 0) & (drop > -0.001)] = 0
-        better = inside[part] & (drop >= 0) & (drop > best_drop)
+        seen = inside[part] & (around[part] != 0)
+        better = seen & (drop >= 0) & (drop > best_drop)
         best[better], best_drop[better] = n, drop[better]
         lower = inside[part] & (around[part] < lowest_height)
         lowest[lower], lowest_height[lower] = n, around[part][lower]

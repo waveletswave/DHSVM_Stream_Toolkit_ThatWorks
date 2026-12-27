@@ -45,6 +45,8 @@ def as_in_the_source(dem, mask, cell):
                     if 0 <= yn < rows and 0 <= xn < cols and mask[yn, xn]]
             steepest, maxdrop = -1, np.float32(-9999)
             for n, yn, xn in near:
+                if dem[yn, xn] == 0:    # OUTSIDEBASIN, the mask's value
+                    continue
                 fall = dem[y, x] - dem[yn, xn]
                 if n in (0, 2, 4, 6):
                     drop = np.float32(float(fall)
@@ -92,8 +94,8 @@ def target_of(dem, mask=None, cell=CELL):
 def bench():
     """A slope that falls to the north, with a level bench of three rows cut
     into it and a channel along its foot."""
-    dem = np.repeat(10.0 * np.arange(6)[:, None], 5, axis=1)
-    dem[2:5, 1:4] = 20
+    dem = np.repeat(100 + 10.0 * np.arange(6)[:, None], 5, axis=1)
+    dem[2:5, 1:4] = 120
     channels = np.zeros(dem.shape, bool)
     channels[0] = True
     return dem, np.ones(dem.shape, bool), channels
@@ -160,6 +162,30 @@ def test_neighbours_outside_the_mask_do_not_count():
     assert tuple(found[1, 2]) == (1, 2)     # a cell outside keeps its place
 
 
+def test_a_neighbour_at_zero_metres_is_passed_over():
+    """DHSVM marks a neighbour outside the basin by giving it the elevation
+    0, so it passes over one inside at exactly 0 m too. Only the rule for a
+    pit looks at the mask instead."""
+    dem = np.full((3, 3), 2.0)
+    dem[1, 1], dem[1, 2], dem[0, 1] = 1, 0, 0.5
+    assert tuple(target_of(dem)[1, 1]) == (0, 1)
+    dem[0, 1] = 2                   # nothing else is level or lower
+    assert tuple(target_of(dem)[1, 1]) == (1, 2)
+    dem[1, 2] = -0.5                # below the sea it counts
+    dem[0, 1] = 0.5
+    assert tuple(target_of(dem)[1, 1]) == (1, 2)
+
+
+def test_water_goes_round_beside_a_cell_at_zero_metres():
+    """Two level cells pass their water to each other, although both have a
+    channel at 0 m beside them."""
+    dem = np.array([[0.0, 0.0], [0.5, 0.5]])
+    channels = dem == 0
+    mask = np.ones(dem.shape, bool)
+    place, loop = stranded(dhsvm_targets(dem, mask, CELL), channels, mask)
+    assert (loop == (dem > 0)).all() and (place == loop).all()
+
+
 def test_elevations_are_compared_as_4_byte_numbers():
     dem = np.full((3, 3), 2000.0)
     dem[1, 1] = 1000.00002
@@ -179,13 +205,15 @@ def test_a_cell_without_elevation_in_the_mask_is_refused():
     dhsvm_targets(dem, mask, CELL)          # outside the mask it may be
 
 
-@pytest.mark.parametrize("seed", range(6))
+@pytest.mark.parametrize("seed", range(12))
 def test_the_directions_are_those_of_the_source(seed):
-    """Many ties, flats, pits and small rises, on a mask with holes."""
+    """Many ties, flats, pits and small rises, on a mask with holes, in half
+    of them around the elevation 0."""
     random = np.random.default_rng(seed)
     shape = (14, 17)
     steps = (1.0, 0.01, 0.005)[seed % 3]    # 0.005 in 10 m is below 0.001
-    dem = 100 + steps * random.integers(0, 6, shape)
+    base = 100 if seed < 6 else -2 * steps  # the second has cells at 0 m
+    dem = base + steps * random.integers(0, 6, shape)
     dem += 0.3 * steps * np.add.outer(np.arange(shape[0]),
                                       np.arange(shape[1])) * (seed % 2)
     mask = random.random(shape) < 0.85
