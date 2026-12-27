@@ -4,9 +4,9 @@ A case is a folder that no model is assumed in:
 
     terrain.nc      rasters on the grid of the case (NetCDF-4, CF names)
     network.gpkg    reaches, channel cells and outlets
-    manifest.json   sources, licences, parameters, the soil classes and how
-                    the soil depth was made, the vegetation classes,
-                    versions, checksums
+    manifest.json   sources, licences, parameters, what the checks for a
+                    model counted, the soil classes and how the soil depth
+                    was made, the vegetation classes, versions, checksums
 
 VARIABLES, TABLES, SOIL_VALUES and VEGETATION_VALUES list what may be in it,
 with units and types. A case is checked when it is written and again when it
@@ -260,6 +260,23 @@ class Parameter:
 
 
 @dataclass(frozen=True)
+class Check:
+    """What a check for a model counted in the case. ``what`` says in words
+    what was looked for, ``found`` holds the numbers by name, zeros too, and
+    ``units`` their units. They come back from JSON as they went in, as the
+    value of a Parameter does.
+    """
+
+    what: str
+    units: dict
+    found: dict
+
+    def __post_init__(self):
+        for name in ("units", "found"):
+            object.__setattr__(self, name, _plain(dict(getattr(self, name))))
+
+
+@dataclass(frozen=True)
 class Field:
     """Values of one raster variable, the names of their sources, and what
     was done to them."""
@@ -430,6 +447,7 @@ class StandardCase:
     software: dict = field(default_factory=dict)    # programs outside Python
     soil: Soil | None = None
     vegetation: Vegetation | None = None
+    checks: dict = field(default_factory=dict)      # those made, by name
 
     def problems(self):
         """Return everything that makes this case unusable."""
@@ -890,6 +908,7 @@ def _manifest(case, checksums):
         "other_software": case.software,
         "sources": {k: asdict(v) for k, v in case.sources.items()},
         "parameters": {k: asdict(v) for k, v in case.parameters.items()},
+        "checks": {k: asdict(v) for k, v in case.checks.items()},
         "network": None if network is None else {
             "sources": list(network.sources),
             "method": network.method,
@@ -1046,7 +1065,10 @@ def read_case(folder):
         parameters={k: Parameter(**v)
                     for k, v in manifest["parameters"].items()},
         software=manifest["other_software"],
-        soil=_read_soil(manifest.get("soil")), vegetation=vegetation)
+        soil=_read_soil(manifest.get("soil")), vegetation=vegetation,
+        # none in a case of before
+        checks={k: Check(**v) for k, v in manifest.get("checks",
+                                                       {}).items()})
     problems = case.problems()
     if problems:
         raise CaseError(_listed(f"{folder} is not a usable case", problems))
