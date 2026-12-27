@@ -178,11 +178,16 @@ vegetation:
   # herbaceous_wetland, developed_open and developed_low an understory only;
   # open_water, ice_snow, barren, developed_medium and developed_high none.
 
-  # Before you compare the years before and after a fire or a clearing, give
+  # The maps have no class for burned ground. A year after a fire they may
+  # have grassland where there was forest, whatever the fire left there: bare
+  # soil, trees that live on, sprouts. For these use burn, below, with values
+  # of your own.
+
+  # Before you compare the maps of two years, or forest with grass, give
   # grassland and the forests a minimum_resistance of your own, and the
   # forests a moisture_threshold. Whether grass gives off more or less water
-  # than the forest that it replaced rests on these numbers. Those here come
-  # from several sources: 170 s/m for grassland, 125 to 140 for forests.
+  # than forest rests on these numbers. Those here come from several sources:
+  # 125 s/m for grassland, 125 to 140 for forests.
 
   # One class for the whole grid, instead of that map.
   # map: uniform

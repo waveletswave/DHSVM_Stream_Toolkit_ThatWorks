@@ -557,7 +557,7 @@ land an understory; the other five no canopy.
 | values | from |
 |---|---|
 | cover of a forest, height, trunk space, albedo, least resistance | the rows for NLCD in the table of the Noah land surface model, as WRF distributes it (`run/VEGPARM.TBL` at `e209f84`) |
-| least resistance of grassland, pasture and herbaceous wetland, 170 s/m, and of crops, 85 s/m | the mean of the largest conductance that was measured on leaves, 6 mm/s in natural vegetation and 12 mm/s in crops (Kelliher et al. 1995). Noah's table has 40 s/m for all four |
+| least resistance of grassland, pasture and herbaceous wetland, 125 s/m, and of crops, 85 s/m | the mean of the largest conductance that was measured on leaves, 8 mm/s in temperate grassland and 12 mm/s in crops (Kelliher et al. 1995, Table 1 and page 8). Noah's table has 40 s/m for all four. The maintainer chose this on 2026-12-27 and left the forests with Noah's numbers |
 | leaf area of each month | the table of Noah-MP in WRF (`run/MPTABLE.TBL` at v4.3), by way of its own classes |
 | roots | Jackson et al. (1996), Table 1, scaled to the depth of the soil layers |
 | understory of a forest | PNNL's Chiwawa example, the same under every forest; the two tables of WRF have one canopy layer |
@@ -632,20 +632,18 @@ input:
   basin.
 - The table for those classes changes the flow. Against the present
   vegetation, with the land cover of 2025, the year is 24% lower on Chiwawa
-  and November to March 18% higher; with that of 2015 the volume of Camp
+  and November to March 17% higher; with that of 2015 the volume of Camp
   Branch is 15% higher.
-- **Whether grass gives off more or less water than forest rests on a few
-  numbers of that table.** With the land cover of Camp Branch after the fire
-  of 2016, 30% of it grassland, the volume is 0.3% higher than with the one
-  before. It is 6% lower with the 40 s/m that Noah's table has for grass, and
-  1.4 to 3.8% lower with three sets that have one source for the resistance of
-  forests and grass; with the moisture threshold that the case of Camp Branch
-  has for its trees, 0.15 in place of 0.3, it is 2.6% higher. A catchment at
-  Coweeta, 17 km away, that was turned into grass gave as much water as the
-  forest had, or more. For that reason grass has 170 s/m beside the 125 to 140
-  of Noah's forests, although a leaf of grass is no less open than one of a
-  tree. A comparison of the years before and after a fire or a clearing needs
-  the user's own numbers, or the burn classes above.
+- **What another map of the land cover does to the flow rests on a few
+  numbers of that table.** With the map of 2017 in the place of that of 2015,
+  30% of Camp Branch is grassland where forest was, and the volume is
+  1.2% lower. With other published resistances for grass and forests, or
+  the moisture threshold that the case has for its trees, it changes by
+  -6.0 to +1.1%.
+- **That is not what the fire of 2016 did.** Annual NLCD has no class for
+  burned ground, so its grassland can be bare soil, trees that live on, or
+  sprouts. The years before and after a fire are compared with the burn
+  classes above and the user's own numbers, not with two years of this map.
 
 ### 2.9 Input file and states of DHSVM
 

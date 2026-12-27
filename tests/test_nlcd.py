@@ -161,25 +161,32 @@ def test_the_values_of_the_other_classes():
 
 
 def test_herbs_have_the_resistance_of_a_leaf():
-    """Noah has 40 s/m for all of them, and with it grass gave off more
-    water than the forest that it replaced."""
+    """Noah has 40 s/m for all of them, a third of what was measured."""
     found = {name: layers["overstory" if len(layers) == 2 else "understory"][
         "minimum_resistance"] for name, layers in table(LAYERS).items()
         if layers}
-    # 6 mm/s in natural vegetation and 12 in crops
+    # 8 mm/s in temperate grassland and 12 in crops
     assert {name: number for name, (number, source) in found.items()
             if "Kelliher et al. (1995)" in source} == {
-        "grassland": 170.0, "pasture": 170.0, "herbaceous_wetland": 170.0,
+        "grassland": 125.0, "pasture": 125.0, "herbaceous_wetland": 125.0,
         "crops": 85.0}
-    assert found["crops"][1].startswith("1000 / 12, rounded: 12 mm/s is ")
-    assert found["pasture"][1].endswith("; not calibrated")
+    # the source says on what plants it was measured, for pasture and
+    # wetland as well: on neither of the two themselves
+    for name in ("grassland", "pasture", "herbaceous_wetland"):
+        assert found[name][1] == (
+            "1000 / 8: 8 mm/s is the mean of the largest conductance of a "
+            "leaf in temperate grassland, five species, Kelliher et al. "
+            "(1995), Table 1; not calibrated")
+    assert found["crops"][1] == (
+        "1000 / 12, rounded: 12 mm/s is the mean of the largest conductance "
+        "of a leaf in crops, Kelliher et al. (1995), page 8; not calibrated")
     # the others have that of Noah's table as before
     assert {name: number for name, (number, source) in found.items()
             if source.startswith("RS, ")} == {
         "developed_open": 200.0, "developed_low": 200.0,
         "deciduous_forest": 125.0, "evergreen_forest": 140.0,
         "mixed_forest": 125.0, "shrub": 300.0, "woody_wetland": 100.0}
-    for conductance, resistance in nlcd.LEAF.values():
+    for conductance, resistance, _ in nlcd.LEAF.values():
         assert resistance == pytest.approx(1000 / conductance, rel=0.025)
 
 

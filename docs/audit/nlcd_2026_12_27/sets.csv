@@ -1,14 +1,14 @@
 basin,set,deciduous_forest_s_per_m,evergreen_forest_s_per_m,mixed_forest_s_per_m,grassland_s_per_m,threshold_of_the_forests,vegetation,against,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily,evapotranspiration_pct
-chiwawa,table,125.0,140.0,125.0,170.0,0.3,nlcd_2025,present,-25.02,27.37,32.04,-57.81,0.7005,160.86
-chiwawa,one_mean,170,170,170,170.0,0.3,nlcd_2025,present,-23.35,29.66,33.62,-56.79,0.7125,148.21
-chiwawa,by_type,160,125,140,85,0.3,nlcd_2025,present,-25.92,25.8,31.18,-58.4,0.6941,167.63
+chiwawa,table,125.0,140.0,125.0,125.0,0.3,nlcd_2025,present,-25.05,27.26,32.01,-57.82,0.7004,161.1
+chiwawa,one_mean,170,170,170,170,0.3,nlcd_2025,present,-23.35,29.66,33.62,-56.79,0.7125,148.21
+chiwawa,by_type,217,175,194,125.0,0.3,nlcd_2025,present,-23.11,29.89,33.8,-56.65,0.7142,146.42
 chiwawa,zhou,150,150,150,115,0.3,nlcd_2025,present,-24.58,27.98,32.46,-57.5,0.7037,157.62
-camp_branch,table,125.0,140.0,125.0,170.0,0.3,nlcd_2017,nlcd_2015 with the same values,0.26,-0.22,-3.95,-0.68,0.9972,-0.7
-camp_branch,one_mean,170,170,170,170.0,0.3,nlcd_2017,nlcd_2015 with the same values,-1.45,-1.57,-6.27,-1.89,0.9964,2.37
-camp_branch,by_type,160,125,140,85,0.3,nlcd_2017,nlcd_2015 with the same values,-3.78,-4.1,-10.49,-3.83,0.9945,6.35
+camp_branch,table,125.0,140.0,125.0,125.0,0.3,nlcd_2017,nlcd_2015 with the same values,-1.21,-1.68,-6.54,-1.84,0.9971,1.65
+camp_branch,one_mean,170,170,170,170,0.3,nlcd_2017,nlcd_2015 with the same values,-1.45,-1.57,-6.27,-1.89,0.9964,2.37
+camp_branch,by_type,217,175,194,125.0,0.3,nlcd_2017,nlcd_2015 with the same values,-3.52,-3.42,-9.47,-3.52,0.9942,6.74
 camp_branch,zhou,150,150,150,115,0.3,nlcd_2017,nlcd_2015 with the same values,-2.62,-2.89,-8.67,-2.87,0.9958,4.27
-camp_branch,threshold,125.0,140.0,125.0,170.0,0.15,nlcd_2017,nlcd_2015 with the same values,2.62,2.36,5.61,0.76,0.9967,-3.79
-camp_branch,one_mean,170,170,170,170.0,0.3,nlcd_2015,nlcd_2015 with the table,5.6,3.92,12.87,3.52,0.9943,-8.88
-camp_branch,by_type,160,125,140,85,0.3,nlcd_2015,nlcd_2015 with the table,3.68,2.53,9.16,2.3,0.9975,-5.83
-camp_branch,zhou,150,150,150,115,0.3,nlcd_2015,nlcd_2015 with the table,3.45,2.48,8.23,2.16,0.9978,-5.47
-camp_branch,threshold,125.0,140.0,125.0,170.0,0.15,nlcd_2015,nlcd_2015 with the table,-6.32,-6.84,-21.35,-3.95,0.9918,10.05
+camp_branch,threshold,125.0,140.0,125.0,125.0,0.15,nlcd_2017,nlcd_2015 with the same values,1.04,0.78,2.32,-0.45,0.9977,-1.65
+camp_branch,one_mean,170,170,170,170,0.3,nlcd_2015,nlcd_2015 with the table,5.6,3.92,12.87,3.52,0.9943,-8.89
+camp_branch,by_type,217,175,194,125.0,0.3,nlcd_2015,nlcd_2015 with the table,8.66,5.69,20.81,5.4,0.9861,-13.73
+camp_branch,zhou,150,150,150,115,0.3,nlcd_2015,nlcd_2015 with the table,3.45,2.48,8.24,2.17,0.9978,-5.47
+camp_branch,threshold,125.0,140.0,125.0,125.0,0.15,nlcd_2015,nlcd_2015 with the table,-6.32,-6.84,-21.36,-3.95,0.9918,10.05
