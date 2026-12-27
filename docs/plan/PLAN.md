@@ -188,6 +188,15 @@ of them. Gaps of up to `fill_gaps_up_to` records are filled on request, by a
 straight line in time. What a sensor reads just outside the range, such as a
 little below 0 at night, is set to the limit. Both are counted and printed.
 
+**Means.** A wrong unit can leave every number inside its range where 0 is in
+it: a relative humidity as a share that is declared as percent, W m-2 that are
+declared as J m-2, a shortwave that is always 0. So every build prints the
+mean of each variable over the period, of the shortwave also its share of what
+reaches the top of the atmosphere, and of the precipitation the amount and its
+rate in a year. Outside of wide limits, which are a choice (`LIKELY` in
+`forcing.py`), a note says that the mean is unlikely; nothing stops. Both are
+kept in the manifest.
+
 **The cells of a grid.** The case takes those that are the nearest one to at
 least one cell of the basin. So a basin that no cell centre lies in gets the
 cells around it. A cell of the basin where the grid has no data stops the
