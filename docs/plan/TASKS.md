@@ -148,8 +148,8 @@ for what holds for every download).
 - Reported, without a limit: the flow with the default table, for a uniform
   class and for the classes of SOLUS100. From November to March both give 21
   to 30% less on Chiwawa and 11% more on Camp Branch than the present values.
-- Status: PR #57 for the first part, `docs/audit/soil_2026_12_27.md`. The
-  download is recorded in `docs/audit/solus100_2026_12_27.md`.
+- Status: PR #57 for the first part, `docs/audit/soil_2026_12_27.md`; PR #65
+  for the download, `docs/audit/solus100_2026_12_27.md`.
 
 **T13 Soil depth.** PLAN.md 2.7; issue #53. The PNNL terrain formula with
 configurable parameters, a local raster, or one depth. Bedrock-depth data
