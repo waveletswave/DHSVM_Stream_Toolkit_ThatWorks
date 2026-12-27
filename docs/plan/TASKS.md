@@ -208,7 +208,7 @@ files, then AORC, fetched for the basin and cached.
 - AORC, second pull request: cache keys contain every request parameter; a
   second build from the cache gives identical files. AORC stamps an hour of
   rain with its end.
-- Status: PR #@PR@ for the first part, `docs/audit/forcing_2026_12_27.md`.
+- Status: PR #63 for the first part, `docs/audit/forcing_2026_12_27.md`.
   The download is open.
 
 **T16 State files and model configuration for any period.**
