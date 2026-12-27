@@ -2,19 +2,31 @@ basin,input,vegetation,started_from,mass_error_mm,files_with_nan
 chiwawa,the present one,present,the state of the case,-0.035,0
 chiwawa,the present one,present,its own state after a year,0.003,0
 chiwawa,the present one,every_class,the state of the case,-0.121,0
-chiwawa,the present one,nlcd_1985,the state of the case,-0.124,0
-chiwawa,the present one,nlcd_1985,its own state after a year,0.007,0
-chiwawa,the present one,nlcd_2025,the state of the case,-0.122,0
-chiwawa,the present one,nlcd_2025,its own state after a year,0.008,0
-chiwawa,the present one,nlcd_2025_evergreen_forest_666,the state of the case,-0.145,0
+chiwawa,the present one,nlcd_1985,the state of the case,-0.122,0
+chiwawa,the present one,nlcd_1985,its own state after a year,0.008,0
+chiwawa,the present one,nlcd_2025,the state of the case,-0.124,0
+chiwawa,the present one,nlcd_2025,its own state after a year,0.007,0
+chiwawa,the present one,nlcd_2025_evergreen_forest_666,the state of the case,-0.146,0
+chiwawa,the present one,nlcd_2025_one_mean,the state of the case,-0.128,0
+chiwawa,the present one,nlcd_2025_by_type,the state of the case,-0.123,0
+chiwawa,the present one,nlcd_2025_zhou,the state of the case,-0.124,0
 camp_branch,the present one,present,the state of the case,-0.051,0
 camp_branch,the present one,present,its own state after a year,-0.051,0
-camp_branch,the present one,every_class,the state of the case,-0.035,0
-camp_branch,the present one,nlcd_2015,the state of the case,-0.003,0
-camp_branch,the present one,nlcd_2015,its own state after a year,-0.006,0
-camp_branch,the present one,nlcd_2017,the state of the case,-0.01,0
-camp_branch,the present one,nlcd_2017,its own state after a year,0.012,0
-camp_branch,the present one,nlcd_2017_grassland_125,the state of the case,-0.001,0
-camp_branch,the present one,nlcd_2017_grassland_200,the state of the case,0.008,0
-chiwawa,from the start,nlcd_2025,a cold start,-0.431,0
-camp_branch,from the start,nlcd_2025,a cold start,0.021,0
+camp_branch,the present one,every_class,the state of the case,-0.037,0
+camp_branch,the present one,nlcd_2015,the state of the case,0.0,0
+camp_branch,the present one,nlcd_2015,its own state after a year,0.005,0
+camp_branch,the present one,nlcd_2017,the state of the case,-0.016,0
+camp_branch,the present one,nlcd_2017,its own state after a year,-0.001,0
+camp_branch,the present one,nlcd_2017_grassland_40,the state of the case,-0.009,0
+camp_branch,the present one,nlcd_2017_grassland_125,the state of the case,0.003,0
+camp_branch,the present one,nlcd_2017_grassland_200,the state of the case,0.011,0
+camp_branch,the present one,nlcd_2015_one_mean,the state of the case,0.0,0
+camp_branch,the present one,nlcd_2017_one_mean,the state of the case,-0.022,0
+camp_branch,the present one,nlcd_2015_by_type,the state of the case,0.002,0
+camp_branch,the present one,nlcd_2017_by_type,the state of the case,0.009,0
+camp_branch,the present one,nlcd_2015_zhou,the state of the case,-0.005,0
+camp_branch,the present one,nlcd_2017_zhou,the state of the case,-0.012,0
+camp_branch,the present one,nlcd_2015_threshold,the state of the case,0.001,0
+camp_branch,the present one,nlcd_2017_threshold,the state of the case,-0.023,0
+chiwawa,from the start,nlcd_2025,a cold start,-0.429,0
+camp_branch,from the start,nlcd_2025,a cold start,0.014,0

@@ -179,8 +179,10 @@ vegetation:
   # open_water, ice_snow, barren, developed_medium and developed_high none.
 
   # Before you compare the years before and after a fire or a clearing, give
-  # grassland a minimum_resistance of your own. The one here, 40 s/m, is so
-  # low that grass gives off more water than the forest that it replaced.
+  # grassland and the forests a minimum_resistance of your own, and the
+  # forests a moisture_threshold. Whether grass gives off more or less water
+  # than the forest that it replaced rests on these numbers. Those here come
+  # from several sources: 170 s/m for grassland, 125 to 140 for forests.
 
   # One class for the whole grid, instead of that map.
   # map: uniform

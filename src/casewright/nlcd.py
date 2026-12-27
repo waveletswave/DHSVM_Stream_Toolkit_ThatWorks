@@ -61,10 +61,11 @@ WRF is in the public domain; its notice is in LICENSES/WRF.txt.
 Noah's table gives every kind of herbs a least resistance of 40 s/m, less
 than a third of that of its forests, and holds them back with a second
 number, for the light, that DHSVM is not given here. With 40 s/m grass gave
-off more water in DHSVM than the forest that it replaced, against what was
-measured. So herbs have the value of another source. It is a mean over
-natural vegetation, forests among it, and says nothing of grass alone
-(docs/audit/nlcd_2026_12_27.md).
+off much more water in DHSVM than the forest that it replaced, which is not
+what catchments show. So herbs have a mean of what was measured on leaves. It
+is one over natural vegetation, forests among it, and says nothing of grass
+alone. Why it stands beside Noah's forests, and what other sources give, is
+in docs/audit/nlcd_2026_12_27.md.
 
 The leaf area is that of the ground under the canopy, in both models. DHSVM
 multiplies it by the cover (InitNewMonth.c:124 at e6f333d), and so does
