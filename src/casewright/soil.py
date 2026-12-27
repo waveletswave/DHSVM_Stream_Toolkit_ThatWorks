@@ -56,10 +56,10 @@ import re
 
 import numpy as np
 import rasterio
-from rasterio.warp import Resampling, reproject
+from rasterio.warp import Resampling
 
 from casewright import solus100
-from casewright.grid import resampled, window_under
+from casewright.grid import resampled, warped, window_under
 from casewright.standard_case import (FRACTIONS, FRACTIONS_TOLERANCE,
                                       MAX_SOIL_CLASSES, SOIL_VALUES, Field,
                                       Soil, SoilClass, SoilTexture, Source,
@@ -565,11 +565,9 @@ def _how_made(found, grid, mask):
     no value of their own at a depth: of those whose centre lies on the grid
     outside the basin, and of those in it."""
     outside, basin, beside = 0, 1, 2
-    where = np.full(found.lacking.shape[1:], beside, dtype="uint8")
-    reproject(mask.astype("uint8"), where, src_transform=grid.transform,
-              src_crs=grid.crs, dst_transform=found.transform,
-              dst_crs=found.crs, dst_nodata=beside,
-              resampling=Resampling.nearest, tolerance=0)
+    where = warped(mask.astype("uint8"), grid.transform, grid.crs,
+                   found.lacking.shape[1:], found.transform, found.crs,
+                   Resampling.nearest, beside)
 
     def count(cells):
         return {"outside_the_basin": int((cells & (where == outside)).sum()),

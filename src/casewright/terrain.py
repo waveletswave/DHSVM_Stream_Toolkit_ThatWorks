@@ -7,13 +7,13 @@ import numpy as np
 import rasterio
 from pyproj import Proj, Transformer
 from rasterio.transform import Affine, array_bounds, from_origin
-from rasterio.warp import Resampling, reproject, transform_bounds
+from rasterio.warp import Resampling, transform_bounds
 
 from casewright.basin import (OutletError, derive_basin, describe_outlets,
                               distance_problems, outlet_problems,
                               polygon_cells)
 from casewright.channels import reach_slopes
-from casewright.grid import RegularGrid
+from casewright.grid import RegularGrid, warped
 from casewright.network import build_network
 from casewright.routing import downstream_cell, route
 from casewright.standard_case import (Field, Parameter, StandardCase,
@@ -61,11 +61,8 @@ def read_dem(path, crs, resolution):
         shape = (int(np.ceil((north - south) / resolution)),
                  int(np.ceil((east - west) / resolution)))
         transform = from_origin(west, north, resolution, resolution)
-        out = np.full(shape, np.nan, dtype="float32")
-        reproject(values, out, src_transform=t, src_crs=src.crs,
-                  src_nodata=np.nan, dst_transform=transform, dst_crs=crs,
-                  dst_nodata=np.nan, resampling=Resampling.bilinear,
-                  tolerance=0)
+        out = warped(values, t, src.crs, shape, transform, crs,
+                     Resampling.bilinear, np.nan)
     return (out, RegularGrid.from_transform(crs, transform, shape),
             f"resampled to {resolution:g} m, bilinear{turned}")
 

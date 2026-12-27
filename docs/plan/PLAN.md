@@ -275,9 +275,12 @@ Every cell of the grid gets a class (section 4): a cell that the source
 leaves empty takes the class of the nearest cell that has one, outside the
 basin always, inside it only when the configuration asks for that. The
 manifest counts both. The place of a cell on another map is computed for
-every cell, here and in 2.7 and 2.8. What GDAL does by default, to save time,
-lets it be an eighth of a cell of that map off, and gave 0.7% of the cells of
-Chiwawa the land cover next door (run: `docs/audit/nlcd_2026_12_27.md`).
+every cell, here and in 2.3, 2.7 and 2.8. What GDAL does by default, to save
+time, lets it be an eighth of a cell of that map off, and gave 0.7% of the
+cells of Chiwawa the land cover next door. rasterio's `reproject` can be told
+otherwise only from version 1.5 on, and older ones say nothing, so
+`casewright.grid.warped` does it for all (run:
+`docs/audit/nlcd_2026_12_27.md`).
 
 **SOLUS100** is the 100 m soil map of USDA-NRCS for the conterminous United
 States, in the public domain (Nauman et al. 2024, doi:10.1002/saj2.20769;
