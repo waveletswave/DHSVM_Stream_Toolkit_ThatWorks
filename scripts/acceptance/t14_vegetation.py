@@ -258,13 +258,15 @@ def sections(basin):
     return found, again
 
 
-def build(basin, name, vegetation):
+def build(basin, name, vegetation, cache="cache"):
     """The soil of the case and a `vegetation` section of a configuration on
     the grid of the DHSVM case: the standard case, its map for DHSVM and what
-    `casewright build` says of the vegetation."""
+    `casewright build` says of the vegetation. ``cache`` is the folder that
+    keeps what is fetched."""
     folder = basin.folder / name
     folder.mkdir(parents=True, exist_ok=True)
     data = yaml.safe_load(template_text())
+    data["case"]["cache_dir"] = str(cache)
     data["soil"], data["vegetation"] = basin.soil, vegetation
     (folder / "case.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
     config = load_config(folder / "case.yaml")
@@ -273,7 +275,8 @@ def build(basin, name, vegetation):
         "elevation": Field(basin.dem.astype("float32"), ("input",))},
         {"input": Source("the DHSVM input of the case", "", "")})
     add_soil(case, config.soil)
-    said = add_vegetation(case, config.vegetation, config.period)
+    said = add_vegetation(case, config.vegetation, config.period,
+                          config.cache_dir)
     wrong = case.problems()
     if wrong:
         raise SystemExit(f"{basin.name}, {name}: {wrong[0]}")

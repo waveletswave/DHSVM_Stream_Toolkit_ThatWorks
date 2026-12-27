@@ -48,6 +48,7 @@ not end well.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -178,15 +179,17 @@ def build(path, environment=()):
     return done.returncode, done.stderr if done.returncode else done.stdout
 
 
-def twice(basin):
-    """Build a case from the start twice, the second time without a network,
-    and once more with neither the network nor what was kept. Returns the
-    folder of the first and of the second build, what the first one said and
-    what the last one did."""
+def twice(basin, product, **sections):
+    """Build a case from the start twice, with the soil of SOLUS100 and these
+    sections of the configuration, the second time without a network; and
+    once more without both a network and what was kept of ``product``. Returns
+    the folder of the first and of the second build, what the first one said
+    and what the last one did."""
     folder, data = t16.from_the_start(basin, "pyflwdir")
     path = folder / "case.yaml"
     data["soil"] = {**soils(basin)["solus100"],
                     "depth": data["soil"]["depth"]}
+    data |= sections
 
     def built(cache, environment=()):
         data["case"]["cache_dir"] = str(cache)
@@ -203,11 +206,14 @@ def twice(basin):
         raise SystemExit(f"{path}: the second build failed\n{again}")
     second = folder / "second"
     out.rename(second)
-    status, stopped = built(t16.empty(folder / "no_cache"), NO_NETWORK)
+    shutil.rmtree(folder / "no_cache", ignore_errors=True)
+    shutil.copytree(cache, folder / "no_cache",
+                    ignore=shutil.ignore_patterns(f"{product}-*"))
+    status, stopped = built(folder / "no_cache", NO_NETWORK)
     return first, second, said, {
         "basin": basin.name, "exit_status": status,
         "case_written": "yes" if out.exists() else "no",
-        "files_kept": len(list((folder / "no_cache").iterdir())),
+        "files_kept": len(list((folder / "no_cache").glob(f"{product}-*"))),
         "said": stopped.strip()}
 
 
@@ -402,7 +408,7 @@ def main():
         "flow_change")}
     jobs, starts, stopped = [], {}, []
     for basin in basins:
-        first, second, said, without = twice(basin)
+        first, second, said, without = twice(basin, "solus100")
         print(f"[{basin.name}, from the start] " + "\n    ".join(
             line for line in said.splitlines()
             if "SOLUS100" in line or "soil class" in line))
