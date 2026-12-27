@@ -175,6 +175,7 @@ def with_soil(text, case, soil_map):
 # ----------------------------- the two cases ---------------------------
 class CampBranch:
     name = "camp_branch"
+    task = "t12"            # the runs and the work folder start with it
     reference = "new_soil"
     start_tag = "01.01.2016.00.00.00"
     state_date, state_tag = "01/01/2017-00", "01.01.2017.00.00.00"
@@ -191,13 +192,14 @@ class CampBranch:
             cb.SHAPE) > 0
         self.dem = np.fromfile(cb.BINS / "dem.bin", "<f4").reshape(cb.SHAPE)
         self.soil_map = cb.BINS / "soil.bin"
-        self.folder = cb.WORK / "t12"
+        self.folder = cb.WORK / self.task
 
     def run_reference(self):
         return cb.run(self.reference)
 
     def folder_of(self, run):
-        name = self.reference if run == "reference" else f"t12_{run}"
+        name = (self.reference if run == "reference"
+                else f"{self.task}_{run}")
         return cb.WORK / "runs" / name
 
     def run(self, run, text):
@@ -219,6 +221,7 @@ class CampBranch:
 
 class Chiwawa:
     name = "chiwawa"
+    task = "t12"
     start_tag = "10.01.1970.00.00.00"
     state_date, state_tag = "10/01/1971-00", "10.01.1971.00.00.00"
     points = {"outlet": "Chiwawa", "p250": "p250", "p110": "p110",
@@ -229,17 +232,17 @@ class Chiwawa:
         self.text = (chi.OUT / "ref" / "INPUT").read_text()
         self.dem, self.grid, self.mask, _ = chiwawa(CHI / "input")
         self.soil_map = CHI / "input" / "soil.bin"
-        self.folder = chi.OUT / "t12"
+        self.folder = chi.OUT / self.task
 
     def run_reference(self):
         return self._run("ref")
 
     def folder_of(self, run):
-        name = "ref" if run == "reference" else f"t12_{run}"
+        name = "ref" if run == "reference" else f"{self.task}_{run}"
         return CASE / "run" / f"cw_{name}"
 
     def run(self, run, text):
-        folder = chi.OUT / f"t12_{run}"
+        folder = chi.OUT / f"{self.task}_{run}"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "INPUT").write_text(text)
         return self._run(folder.name)
