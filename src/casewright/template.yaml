@@ -148,52 +148,84 @@ soil:
 
 # The vegetation class of every cell, and the values of each class. DHSVM
 # needs this section. It needs the soil above: the roots of a class are
-# given for each layer of soil.layers_m.
+# given for each layer of soil.layers_m. A case has one map for its whole
+# period.
 vegetation:
-  map: uniform              # one class for the whole grid; or file, below
-  class: forest             # a class under classes
-  # date: 2016-01-01        # the day from which the map holds; without it,
-  #                         # the day the period starts. A case has one map
-  #                         # for its whole period
-  # A raster of class numbers on any grid, instead of one class. A cell
-  # takes the class at its centre.
+  # Annual NLCD, the 30 m land cover maps of the U.S. Geological Survey for
+  # the conterminous United States, one for each year from 1985 on. A cell
+  # takes the class at its centre. The first build downloads the part of the
+  # map under the grid.
+  map: nlcd                 # or uniform or file, below
+  year: 2015                # it has no default: a forest that burned or was
+                            # cut is another class in the maps after that.
+                            # With a burn, below, take a year before the fire
+  # missing_in_basin: stop    # or nearest, as for the soil classes
+
+  # The package has the values of these classes, from tables of other models
+  # and PNNL's Chiwawa example. The standard case names the source of each.
+  # They are the same everywhere, so the leaves come and go in the same
+  # months in Georgia and in Maine, and they are not calibrated for your
+  # basin. Your own values come first:
+  # classes:
+  #   deciduous_forest:
+  #     source: the Camp Branch case    # kept with the values
+  #     overstory:
+  #       lai: [1.40, 1.40, 1.75, 2.80, 3.85, 3.85, 3.85, 3.85, 3.50, 2.45,
+  #             1.75, 1.40]
+  # evergreen_forest, mixed_forest and woody_wetland have an overstory too,
+  # and all four an understory; shrub, grassland, pasture, crops,
+  # herbaceous_wetland, developed_open and developed_low an understory only;
+  # open_water, ice_snow, barren, developed_medium and developed_high none.
+
+  # One class for the whole grid, instead of that map.
+  # map: uniform
+  # class: forest             # a class under classes, below
+  # date: 2016-01-01          # the day from which the map holds; without it,
+  #                           # the day the period starts
+
+  # A raster of class numbers on any grid, instead of that map. A cell takes
+  # the class at its centre.
   # map: file
   # path: data/land_cover.tif
-  # numbers: {41: forest, 71: grass}  # what the numbers of the raster mean
+  # numbers: {41: forest, 43: forest}   # what the numbers of the raster mean
   # missing_in_basin: stop    # or nearest, as for the soil classes
-  #
-  # A class has an overstory, an understory, both, or neither (canopy: []).
-  # The values below say which vegetation it is and have no default. These
-  # are the ones of the Camp Branch case of this repository, a deciduous
-  # forest; give your own. A monthly value is one number for the whole year,
-  # or twelve from January on.
-  classes:
-    forest:
-      source: the Camp Branch case   # kept with the values
-      canopy: [overstory, understory]
-      overstory:
-        cover: 0.95               # share of the cell under the canopy
-        height: 20.0              # m
-        trunk_space: 0.33         # share of the height below the crown
-        lai: [1.40, 1.40, 1.75, 2.80, 3.85, 3.85, 3.85, 3.85, 3.50, 2.45,
-              1.75, 1.40]         # leaf area index, monthly. DHSVM stops at
-                                  # an overstory with 0 in any month
-        albedo: 0.2               # monthly
-        minimum_resistance: 200   # s/m, of the stomata
-        root_fraction: [0.2, 0.4, 0.4]  # share of the roots in each soil
-                                  # layer, from the surface down; adds up
-                                  # to 1
-      understory:                 # it covers the whole cell
-        height: 1.5
-        lai: [0.70, 0.70, 1.05, 1.75, 2.10, 2.10, 2.10, 2.10, 1.75, 1.40,
-              1.05, 0.70]
-        albedo: 0.2
-        minimum_resistance: 150
-        root_fraction: [0.5, 0.5, 0.0]
-  # The other values say how a canopy passes light, wind and snow and how
-  # its stomata close. Their defaults are those of PNNL's Chiwawa example,
-  # the same for every class and not calibrated for your basin. Give your
-  # own here for all classes, or beside the values above for one class:
+  # date: 2016-01-01          # as above
+
+  # For these two maps the package has no values. A class has an overstory,
+  # an understory, both, or neither (canopy: []). The values here say which
+  # vegetation it is and have no default. They are the ones of the Camp
+  # Branch case of this repository, a deciduous forest; give your own. A
+  # monthly value is one number for the whole year, or twelve from January
+  # on.
+  # classes:
+  #   forest:
+  #     source: the Camp Branch case   # kept with the values
+  #     canopy: [overstory, understory]
+  #     overstory:
+  #       cover: 0.95             # share of the cell under the canopy
+  #       height: 20.0            # m
+  #       trunk_space: 0.33       # share of the height below the crown
+  #       lai: [1.40, 1.40, 1.75, 2.80, 3.85, 3.85, 3.85, 3.85, 3.50, 2.45,
+  #             1.75, 1.40]       # leaf area index, monthly. DHSVM stops at
+  #                               # an overstory with 0 in any month
+  #       albedo: 0.2             # monthly
+  #       minimum_resistance: 200     # s/m, of the stomata
+  #       root_fraction: [0.2, 0.4, 0.4]  # share of the roots in each soil
+  #                               # layer, from the surface down; adds up
+  #                               # to 1
+  #     understory:               # it covers the whole cell
+  #       height: 1.5
+  #       lai: [0.70, 0.70, 1.05, 1.75, 2.10, 2.10, 2.10, 2.10, 1.75, 1.40,
+  #             1.05, 0.70]
+  #       albedo: 0.2
+  #       minimum_resistance: 150
+  #       root_fraction: [0.5, 0.5, 0.0]
+
+  # The other values, with any of the three maps, say how a canopy passes
+  # light, wind and snow and how its stomata close. Their defaults are those
+  # of PNNL's Chiwawa example, the same for every class and not calibrated
+  # for your basin. Give your own here for all classes, or beside the values
+  # above for one class:
   # every_class:
   #   overstory:
   #     wind_attenuation: 2.0             # exponent of the wind profile
@@ -214,16 +246,18 @@ vegetation:
   #     moisture_threshold: 0.1
   #     vapour_pressure_deficit: 4000
   #     rpc: 10
-  #
+
   # A case after a fire: a raster of a burn severity index on any grid, such
   # as RdNBR. A cell of the basin takes the mean of the raster over its area
   # and with it a burn class, or none below the lowest `from`. A vegetation
-  # class that a burn class falls on gives a new class, such as forest_high,
-  # with the changes of the burn class laid over its values. The limits and
-  # the changes have no default: they depend on the index, the sensor and
-  # the stand. 62 and 541 are the limits that the scripts of this repository
-  # used for Camp Branch; the values under change are placeholders. A case
-  # before the fire is a build of its own, without this part.
+  # class that a burn class falls on gives a new class, such as
+  # evergreen_forest_high, with the changes of the burn class laid over its
+  # values. A class without the canopy layer that is changed keeps what it
+  # has, and the build says so. The limits and the changes have no default:
+  # they depend on the index, the sensor and the stand. 62 and 541 are the
+  # limits that the scripts of this repository used for Camp Branch; the
+  # values under change are placeholders. A case before the fire is a build
+  # of its own, without this part.
   # burn:
   #   path: data/rdnbr.tif
   #   classes:
@@ -324,7 +358,8 @@ models:
   #   # Numbers for the whole basin. None has a default. These are the ones
   #   # of PNNL's Chiwawa example, and DHSVM's own where that has none
   #   # (max_surface_snow_layer, fresh_snow_albedo). They are not calibrated
-  #   # for your basin. The first one is for the forest above.
+  #   # for your basin. The first one will do for trees up to 30 m; those of
+  #   # the package's values for nlcd have at most 20 m.
   #   constants:
   #     reference_height: 36    # m above ground: where DHSVM takes the wind
   #                             # of the forcing to blow. Above the tallest

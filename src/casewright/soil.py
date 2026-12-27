@@ -444,9 +444,9 @@ def add_soil(case, options, cache=None):
             numbers, ("soil",), "the class at the centre of each cell; cells "
             "without one take that of the nearest cell that has one")
         case.soil = Soil(options.layers, options.classes, filled)
-        notes = [f"soil: {_count(options.classes)} from "
+        notes = [f"soil: {count_of(options.classes)} from "
                  f"{options.path.name}; "
-                 + _shares(numbers, mask, options.classes)]
+                 + basin_shares(numbers, mask, options.classes)]
         if any(filled):
             notes.append(
                 f"note: {filled[0]} cells outside the basin and {filled[1]} "
@@ -457,12 +457,13 @@ def add_soil(case, options, cache=None):
     return notes + uncalibrated_notes(case.soil.classes)
 
 
-def _count(classes):
+def count_of(classes):
+    """How many classes there are, as text."""
     return f"{len(classes)} class" + ("es" if len(classes) != 1 else "")
 
 
-def _shares(numbers, mask, classes):
-    """How much of the basin each class has, the largest first."""
+def basin_shares(numbers, mask, classes):
+    """How much of the basin each class has, the largest first, as text."""
     share = np.bincount(numbers[mask], minlength=len(classes) + 1)[1:]
     names = [item.name for item in classes]
     return "of the basin " + ", ".join(
@@ -545,9 +546,9 @@ def _add_texture_classes(case, options, mask, cache):
         numbers, ("soil",), "USDA texture class of sand, silt and clay")
     case.soil = Soil(options.layers, classes, filled,
                      texture=_how_made(found, case.grid, mask))
-    notes = [f"soil: {_count(classes)} from SOLUS100, fetched on "
+    notes = [f"soil: {count_of(classes)} from SOLUS100, fetched on "
              f"{found.source.retrieved} and kept in {cache}; "
-             + _shares(numbers, mask, classes)]
+             + basin_shares(numbers, mask, classes)]
     return notes + _texture_notes(case, options)
 
 

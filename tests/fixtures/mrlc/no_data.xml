@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?><ServiceExceptionReport version="1.2.0" >   <ServiceException>
+      java.io.IOException: No raster data found in the request (it may be that the request bbox is outside of the coverage area, or that the filters used match no portions of it.
+No raster data found in the request (it may be that the request bbox is outside of the coverage area, or that the filters used match no portions of it.
+</ServiceException></ServiceExceptionReport>

@@ -21,6 +21,7 @@ import yaml
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
+from casewright import nlcd
 from casewright.basin import (MAX_OUTLET_DISTANCE, MIN_OVERLAP,
                               OTHER_OUTLETS_LIMIT)
 from casewright.channels import CUT_FRACTION, REGIONS, HydraulicGeometry
@@ -45,8 +46,7 @@ SCHEMA_VERSION = 1
 MODELS = ("dhsvm", "ef5")
 PLANNED_MODELS = ("wflow_sbm",)
 SOIL_MAPS = ("uniform", "file", "solus100")
-VEGETATION_MAPS = ("uniform", "file")
-PLANNED_VEGETATION_MAPS = ("nlcd",)
+VEGETATION_MAPS = ("uniform", "file", "nlcd")
 PLANNED_FORCING_FORMS = ("aorc",)
 STAMPS = ("start", "end")
 CACHE = "cache"             # beside the configuration, for what is fetched
@@ -152,9 +152,13 @@ class VegetationOptions:
     """Where the vegetation class of a cell comes from, and the classes; see
     vegetation.py."""
 
-    map: str                    # "uniform" or "file"
+    map: str                    # of VEGETATION_MAPS
     date: str                   # the day from which the map holds
-    classes: tuple              # standard_case.VegetationClass; class 1 first
+    # standard_case.VegetationClass; class 1 first. For "nlcd" every class of
+    # the map: those that occur are known when the map is there
+    classes: tuple
+    own: tuple = ()             # those with values under vegetation.classes
+    year: int | None = None     # for "nlcd": the year of the map
     path: Path | None = None    # for "file": the raster of class numbers,
     described: tuple = ("", "", "")     # its title, version and licence,
     numbers: dict | None = None         # {its number: number of the class}
@@ -642,7 +646,7 @@ class _Checker:
         """The classes that a class map of ``kind`` in the section ``name``
         asks for, as {class: the key that asked for it}. For a raster, its
         path and what its numbers mean go into ``options``. Any texture class
-        may turn up in SOLUS100."""
+        may turn up in SOLUS100, and any class of the map in Annual NLCD."""
         names = {}
         if kind == "uniform":
             only = self._text(section, f"{name}.class")
@@ -666,10 +670,11 @@ class _Checker:
                 order = list(names)
                 options["numbers"] = {k: order.index(v) + 1
                                       for k, v in numbers.items()}
-        elif kind == "solus100":
+        elif kind in ("solus100", "nlcd"):
             options["missing_in_basin"] = self.choice(
                 section, f"{name}.missing_in_basin", ("stop", "nearest"))
-            names = {texture: f"{name}.map" for texture in TEXTURES}
+            names = dict.fromkeys(TEXTURES if kind == "solus100"
+                                  else nlcd.CLASSES.values(), f"{name}.map")
         return names
 
     def vegetation(self, data, period):
@@ -678,7 +683,7 @@ class _Checker:
         if data.get("vegetation") is None:      # optional, as soil is
             return None
         section = self.section(data, "vegetation", (
-            "map", "date", "class", "path", *_SOURCE, "numbers",
+            "map", "year", "date", "class", "path", *_SOURCE, "numbers",
             "missing_in_basin", "every_class", "classes", "burn"))
         if isinstance(section, _Absent):
             return None
@@ -688,25 +693,29 @@ class _Checker:
                          "of a class are given for each layer of "
                          "soil.layers_m")
         kind = self._get(section, "vegetation.map")
-        if kind in PLANNED_VEGETATION_MAPS:
-            self.problem("vegetation.map", f"{kind} is planned but not "
-                                           "supported yet")
-        elif kind is not None and kind not in VEGETATION_MAPS:
+        if kind is not None and kind not in VEGETATION_MAPS:
             self.problem("vegetation.map", "must be one of "
                          + ", ".join(VEGETATION_MAPS) + f", got {kind!r}")
-        # keys of the other kind would be read by nothing
-        other = {"uniform": ("path", *_SOURCE, "numbers", "missing_in_basin"),
-                 "file": ("class",)}.get(kind, ())
+        # keys of another kind would be read by nothing
+        other = {"uniform": ("year", "path", *_SOURCE, "numbers",
+                             "missing_in_basin"),
+                 "file": ("year", "class"),
+                 "nlcd": ("date", "class", "path", *_SOURCE, "numbers")
+                 }.get(kind, ())
         for key in other:
             if key in section:
                 self.problem(f"vegetation.{key}",
                              f"is not used with map: {kind}")
+        options = dict(map=kind)
         day = section.get("date")
-        if day is None:     # the map holds from the start of the period
+        if kind == "nlcd":
+            options["year"] = self.land_cover_year(section)
+            day = options["year"] and f"{options['year']}-01-01"
+        elif day is None:   # the map holds from the start of the period
             day = period and f"{period.start:%Y-%m-%d}"
         else:
             day = self.day(day, "vegetation.date")
-        options = dict(map=kind, date=day)
+        options["date"] = day
         names = self.class_map(section, "vegetation", kind, options,
                                "{41: forest, 71: grass}")
         layers = self.soil_layers
@@ -715,12 +724,27 @@ class _Checker:
             return None
         classes, found = build_vegetation_classes(
             names, len(layers), section.get("every_class"),
-            section.get("classes"))
+            section.get("classes"),
+            table=nlcd.table(layers) if kind == "nlcd" else None)
         for key, text in found:
             self.problem(key, text)
         if len(self.problems) > before or day is None:
             return None
-        return VegetationOptions(classes=classes, **options)
+        return VegetationOptions(classes=classes,
+                                 own=tuple(section.get("classes") or ()),
+                                 **options)
+
+    def land_cover_year(self, section):
+        """The year of the land cover map. It has no default: a forest that
+        burned or was cut is another class from one year to the next."""
+        year = self._get(section, "vegetation.year")
+        if year is not None and (type(year) is not int
+                                 or not nlcd.FIRST_YEAR <= year <= 9999):
+            self.problem("vegetation.year", "must be a year from "
+                         f"{nlcd.FIRST_YEAR} on, the first one of Annual "
+                         f"NLCD; got {year!r}")
+            return None
+        return year
 
     def day(self, value, key):
         """A day as text, such as 2016-01-01; None if it is not one."""
@@ -1264,7 +1288,9 @@ class _Checker:
                 self.problem(f"{key}.{name}", problem)
         if len(self.problems) == before:
             found = constant_problems(made)
-            if vegetation is not None:
+            # which classes of a land cover map there are is not known yet;
+            # the writer looks at those of the case
+            if vegetation is not None and vegetation.map != "nlcd":
                 found += canopy_problems(vegetation.classes, made)
             for name, text in found:
                 self.problem(f"{key}.{name}", text)

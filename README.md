@@ -13,7 +13,7 @@ The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` an
 
 ## The new preprocessor (`casewright`, in development)
 
-`casewright` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. Soil classes come from SOLUS100, the 100 m soil map of USDA-NRCS, which `build` downloads for the grid of the case, or from a local file. Land cover and weather come from local files for now; their downloads and EF5 follow. Python 3.11 or later:
+`casewright` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. Soil classes come from SOLUS100, the 100 m soil map of USDA-NRCS, and vegetation classes from Annual NLCD, the 30 m land cover of the U.S. Geological Survey, for the year you name. `build` downloads both for the grid of the case; local files will do as well. Weather comes from local files for now; its download and EF5 follow. Python 3.11 or later:
 
 ```bash
 pip install .
@@ -155,7 +155,7 @@ The original scripts, run from the QGIS Python Console with the Processing plugi
 
 ## Licence and sources
 
-MIT, see [`LICENSE`](./LICENSE). The soil depth formula, the channel classes and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the licence in [`LICENSES/DHSVM-PNNL.txt`](./LICENSES/DHSVM-PNNL.txt). The soil class table of `casewright` holds values from [WRF](https://github.com/wrf-model/WRF), which is in the public domain; its notice is in [`LICENSES/WRF.txt`](./LICENSES/WRF.txt). [`PROVENANCE.md`](./PROVENANCE.md) lists them file by file.
+MIT, see [`LICENSE`](./LICENSE). The soil depth formula, the channel classes and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the licence in [`LICENSES/DHSVM-PNNL.txt`](./LICENSES/DHSVM-PNNL.txt). The tables of soil and land cover classes in `casewright` hold values from [WRF](https://github.com/wrf-model/WRF), which is in the public domain; its notice is in [`LICENSES/WRF.txt`](./LICENSES/WRF.txt). [`PROVENANCE.md`](./PROVENANCE.md) lists them file by file.
 
 ---
 

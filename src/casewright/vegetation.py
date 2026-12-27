@@ -7,26 +7,29 @@ configuration:
     uniform   one class for the whole grid
     file      a raster of class numbers on any grid; a cell takes the class
               at its centre
+    nlcd      Annual NLCD of the U.S. Geological Survey for a year, which is
+              fetched (nlcd.py); a cell takes the class at its centre
 
 A class has an overstory, an understory, both or neither; ``canopy`` in its
 entry under ``vegetation.classes`` says which. A layer it has needs the
 values that standard_case.layer_values names, each with its source. They
-come from two places, the first that has the value:
+come from three places, the first that has the value:
 
 1. the configuration: ``vegetation.classes`` for one class,
    ``vegetation.every_class`` for all of them;
-2. for the values that say how a canopy passes light, wind and snow and how
+2. for the classes of Annual NLCD the table of nlcd.py, which also says
+   which canopy layers a class has;
+3. for the values that say how a canopy passes light, wind and snow and how
    its stomata close, PNNL's Chiwawa example (EVERY_CLASS below), the same
    for every class.
 
-What says which vegetation it is has no default: how much of the cell the
-overstory covers, how tall a layer is and how much of an overstory is trunk,
-the leaf area and the albedo through the year, the least resistance of the
-stomata, and where the roots are. A table of these for the classes of a
-land cover map is planned with the source ``nlcd``.
+For a class of any other map, what says which vegetation it is has no
+default: how much of the cell the overstory covers, how tall a layer is and
+how much of an overstory is trunk, the leaf area and the albedo through the
+year, the least resistance of the stomata, and where the roots are.
 
-The values of 2 are not calibrated for a basin, and `casewright build` says
-which of them a case uses.
+The values of 2 and 3 are not calibrated for a basin, and `casewright build`
+says which of them a case uses.
 
 Burn severity, ``vegetation.burn``: a raster of a burn severity index on any
 grid, and burn classes, each with the severity from which it holds and what
@@ -36,7 +39,9 @@ below the lowest. A vegetation class that a burn class falls on gives a new
 class, named after both, with the changes of the burn class laid over its
 values. The package has no burn classes of its own: the limits depend on the
 index and on the sensor, and what a burn leaves of a canopy on the stand.
-The same change serves every vegetation class a burn class falls on.
+The same change serves every vegetation class a burn class falls on. Where
+only some of these have the canopy layer that it changes, the others keep
+what they have, and a note names them; where none has it, that is an error.
 
 The classes are those the earlier scripts of this repository made for Camp
 Branch (qgis_CA/rdnbr_to_veg_bs.py, make_2class_veg_map.py and
@@ -47,13 +52,15 @@ of exactly 541 in the class below.
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import rasterio
 from rasterio.warp import Resampling
 
-from casewright.soil import classes_from_file, on_grid
+from casewright import nlcd
+from casewright.soil import (basin_shares, classes_from_file, count_of,
+                             on_grid)
 from casewright.standard_case import (CANOPY_LAYERS, MAX_VEGETATION_CLASSES,
                                       MONTHLY, MONTHS, ONE,
                                       OVERSTORY_VALUES, ROOTS, Burn, Field,
@@ -101,15 +108,18 @@ class VegetationError(Exception):
 
 # ----------------------------- the table -------------------------------
 def build_classes(names, soil_layers, every_class=None, classes=None,
-                  prefix="vegetation"):
+                  prefix="vegetation", table=None):
     """Make the classes ``names`` for a soil of ``soil_layers`` layers.
 
     ``names`` maps the name of each class to the key of the configuration
     that asked for it. ``classes`` holds the entry of each class, by name:
     ``canopy``, the values of each layer it has, and the text ``source``.
-    ``every_class`` holds values of the layers for all classes. Returns
-    (classes, problems); a problem is (key, text), and with a problem there
-    are no classes.
+    ``every_class`` holds values of the layers for all classes. ``table`` has
+    what the package gives for a class, as {canopy layer: {value: (number or
+    numbers, source)}}: its canopy is that of the class unless the entry
+    names another, and its values count where the configuration has none.
+    Returns (classes, problems); a problem is (key, text), and with a problem
+    there are no classes.
     """
     problems = []
     for_all = _for_all(every_class, f"{prefix}.every_class", soil_layers,
@@ -118,7 +128,7 @@ def build_classes(names, soil_layers, every_class=None, classes=None,
         problems.append((f"{prefix}.classes", "must be a mapping of class "
                          f"names to their values; got {classes!r}"))
         return (), problems
-    classes = classes or {}
+    classes, table = classes or {}, table or {}
     for name in classes:
         if name not in names:
             problems.append((
@@ -131,14 +141,14 @@ def build_classes(names, soil_layers, every_class=None, classes=None,
                              f'digits, "-" and "_"; got {name!r}'))
             continue
         key = f"{prefix}.classes.{name}"
-        if name not in classes:
+        if name not in classes and name not in table:
             problems.append((asked, f"{name!r} has no values under "
                              f"{prefix}.classes: every class needs its "
                              "canopy and the values of its layers there"))
             continue
         before = len(problems)
-        item = _class(name, classes[name], key, soil_layers, for_all,
-                      problems)
+        item = _class(name, classes.get(name, {}), key, soil_layers, for_all,
+                      table.get(name), problems)
         if len(problems) == before:
             made.append(item)
     if len(names) > MAX_VEGETATION_CLASSES:
@@ -147,8 +157,9 @@ def build_classes(names, soil_layers, every_class=None, classes=None,
     return (() if problems else tuple(made)), list(dict.fromkeys(problems))
 
 
-def _class(name, section, key, soil_layers, for_all, problems):
-    """One class from its entry in the configuration; None with a problem."""
+def _class(name, section, key, soil_layers, for_all, table, problems):
+    """One class from its entry in the configuration and from what the
+    package has for it, or None; None with a problem."""
     if not isinstance(section, dict):
         problems.append((key, "must be a mapping with canopy and the values "
                          f"of its layers; got {section!r}"))
@@ -159,9 +170,12 @@ def _class(name, section, key, soil_layers, for_all, problems):
             problems.append((f"{key}.{entry}", "unknown key; expected one "
                              "of " + ", ".join(known)))
     source = _source(section, key, problems, CONFIGURATION)
-    canopy = _canopy(section.get("canopy"), f"{key}.canopy", problems,
-                     "is missing: name the canopy layers the class has, of "
-                     f"{_LAYERS}; [] for a class without canopy")
+    if table is not None and "canopy" not in section:
+        canopy = tuple(table)
+    else:
+        canopy = _canopy(section.get("canopy"), f"{key}.canopy", problems,
+                         "is missing: name the canopy layers the class has, "
+                         f"of {_LAYERS}; [] for a class without canopy")
     if canopy is None:
         return None
     values, sources = {}, {}
@@ -179,6 +193,8 @@ def _class(name, section, key, soil_layers, for_all, problems):
             found[value] = ([number] * MONTHS if layer_values(layer)[
                 value][1] == MONTHLY else number)
             origin[value] = EVERY_CLASS_SOURCE
+        for value, (number, text) in (table or {}).get(layer, {}).items():
+            found[value], origin[value] = number, text
         for part in (for_all[layer], own):
             found.update(part[0])
             origin.update(part[1])
@@ -319,12 +335,25 @@ def uncalibrated(classes):
 
 
 def uncalibrated_notes(classes):
-    """A line for each class that says which of its values are defaults."""
-    return [f"note: vegetation class {name}: defaults of the package, not "
-            "calibrated for this basin: " + "; ".join(
-                f"{layer} " + ", ".join(names)
-                for layer, names in layers.items())
-            for name, layers in uncalibrated(classes).items()]
+    """Lines that say which values of the classes are defaults: one for all
+    classes that have no other value, and one for each of the others."""
+    whole, notes = [], []
+    for name, layers in uncalibrated(classes).items():
+        item, = (item for item in classes if item.name == name)
+        if all(len(layers.get(layer, ())) == len(item.values[layer])
+               for layer in item.canopy):
+            whole.append(name)
+            continue
+        notes.append(f"note: vegetation class {name}: defaults of the "
+                     "package, not calibrated for this basin: " + "; ".join(
+                         f"{layer} " + ", ".join(names)
+                         for layer, names in layers.items()))
+    if whole:
+        notes.insert(0, "note: vegetation class" + (
+            "es " if len(whole) > 1 else " ") + ", ".join(whole)
+            + ": every value is a default of the package, not calibrated for "
+            "this basin")
+    return notes
 
 
 # ----------------------------- burn classes ----------------------------
@@ -473,11 +502,11 @@ def mean_burn_severity(path, grid):
 
 
 # ----------------------------- the map ---------------------------------
-def add_vegetation(case, options, period=None):
+def add_vegetation(case, options, period=None, cache=None):
     """Give ``case`` its vegetation from the checked options of the
     configuration (config.VegetationOptions); return notes for the user.
     With the ``period`` of the configuration, a map of a later day than its
-    start gets a note."""
+    start gets a note. ``cache`` is the folder that keeps what is fetched."""
     if case.soil is None:
         raise VegetationError("the vegetation needs the soil of the case: "
                               "the roots of a class are given for each soil "
@@ -491,32 +520,42 @@ def add_vegetation(case, options, period=None):
                     f"the vegetation classes were made for {made_for} soil "
                     f"layers, and the case has {layers}")
     mask = case.fields["basin_mask"].values == 1
-    names = [item.name for item in options.classes]
     filled = (0, 0)
     if options.map == "uniform":
         classes = np.ones(case.grid.shape, dtype="uint8")
         source = Source("the configuration: one class for the whole grid",
                         "", "")
-        method = f"{names[0]} in every cell"
+        method = f"{options.classes[0].name} in every cell"
         notes = [f"vegetation: {method}"]
     else:
+        if options.map == "nlcd":
+            found = nlcd.land_cover(case.grid, options.year, cache)
+            source, name = found.source, "Annual NLCD"
+            described = (f"{name}, the land cover of {options.year}, fetched "
+                         f"on {source.retrieved} and kept in {cache}")
+            options = replace(options, path=found.path, numbers={
+                number: i for i, number in enumerate(nlcd.CLASSES, start=1)})
+        else:
+            source = file_source(options.path, options.described)
+            name, described = "the file", options.path.name
         classes, filled = classes_from_file(
             options, case.grid, mask, VegetationError, "vegetation",
             one_band="A map of vegetation classes has one band")
-        source = file_source(options.path, options.described)
+        if options.map == "nlcd":
+            classes, options = _those_that_occur(classes, options)
         method = ("the class at the centre of each cell; cells without one "
                   "take that of the nearest cell that has one")
-        share = np.bincount(classes[mask], minlength=len(names) + 1)[1:]
-        notes = [f"vegetation: {len(names)} classes from "
-                 f"{options.path.name}; of the basin " + ", ".join(
-                     f"{name} {count / mask.sum():.1%}" for count, name
-                     in sorted(zip(share, names), reverse=True) if count)]
+        notes = [f"vegetation: {count_of(options.classes)} from {described}; "
+                 + basin_shares(classes, mask, options.classes)]
         if any(filled):
             notes.append(
                 f"note: {filled[0]} cells outside the basin and {filled[1]} "
-                "inside it have no vegetation class in the file and took "
-                "the class of the nearest cell that has one")
-    notes[0] += f"; the map of {options.date}"
+                f"inside it have no vegetation class in {name} and took the "
+                "class of the nearest cell that has one")
+        if options.map == "nlcd":
+            notes += _land_cover_notes(classes, mask, options)
+    if options.map != "nlcd":
+        notes[0] += f"; the map of {options.date}"
     table, record, sources, origin = options.classes, None, {}, ("vegetation",)
     if options.burn is not None:
         classes, table, record, said = _lay_burn(options, classes, mask,
@@ -537,6 +576,40 @@ def add_vegetation(case, options, period=None):
         notes.append(f"note: the vegetation map is of {options.date}, after "
                      "the start of the period; the whole period runs with "
                      "it")
+    return notes
+
+
+def _those_that_occur(classes, options):
+    """The map ``classes`` and the options without the classes that no cell
+    of the grid has."""
+    there = np.unique(classes)
+    return (np.searchsorted(there, classes) + 1).astype("uint8"), replace(
+        options, classes=tuple(options.classes[i - 1] for i in there))
+
+
+def _land_cover_notes(numbers, mask, options):
+    """What the user should know about the classes of a land cover map."""
+    share = dict(zip(
+        (item.name for item in options.classes),
+        np.bincount(numbers[mask], minlength=len(options.classes) + 1)[1:]
+        / mask.sum()))
+    notes = []
+    built = sum(part for name, part in share.items()
+                if name.startswith("developed"))
+    if built:
+        notes.append(f"note: developed land is {built:.1%} of the basin. The "
+                     "case does not hold its sealed surfaces: rain goes into "
+                     "the soil there as elsewhere")
+    wet = [f"{name} is {share[name]:.1%} of the basin"
+           for name in ("open_water", "ice_snow") if share.get(name)]
+    if wet:
+        notes.append("note: " + " and ".join(wet) + " and counts as ground "
+                     "without vegetation")
+    unused = [name for name in options.own if name not in share]
+    if unused:
+        notes.append("note: vegetation.classes gives values for "
+                     + ", ".join(unused) + ", and no cell of the grid has "
+                     "such a class")
     return notes
 
 
@@ -583,13 +656,28 @@ def _lay_burn(options, classes, mask, grid, soil_layers):
         index[known & (severity >= item.lowest)] = number
     table = list(options.classes)
     after = classes.copy()
-    problems = []
+    problems, said = [], []
     for number, item in enumerate(burn.classes, start=1):
-        for base_number, base in enumerate(options.classes, start=1):
-            cells = (index == number) & (classes == base_number)
-            if not cells.any():
-                continue
-            made, found = burned(base, item, soil_layers)
+        under = [(base, cells) for base_number, base
+                 in enumerate(options.classes, start=1)
+                 if (cells := (index == number) & (classes == base_number)
+                     ).any()]
+        # a change of a canopy layer has to reach a class that has it; in
+        # the others it does nothing, and the user is told
+        idle = {layer: [(base.name, int(cells.sum())) for base, cells in under
+                        if layer not in base.canopy] for layer in item.values}
+        idle = {layer: found for layer, found in idle.items()
+                if 0 < len(found) < len(under)}
+        said += [
+            f"note: burn class {item.name} changes the {layer}, and "
+            + ", ".join(f"{name} ({count} cells)" for name, count in found)
+            + (" has none" if len(found) == 1 else " have none")
+            + " that it could change" for layer, found in idle.items()]
+        for base, cells in under:
+            fits = replace(item, values={
+                layer: values for layer, values in item.values.items()
+                if layer in base.canopy or layer not in idle})
+            made, found = burned(base, fits, soil_layers)
             problems += [
                 f"burn class {item.name} falls on {int(cells.sum())} cells "
                 f"of {base.name}, which {text}" if text.startswith("has no")
@@ -605,7 +693,7 @@ def _lay_burn(options, classes, mask, grid, soil_layers):
         raise VegetationError(
             f"{burn.path}: " + "; ".join(problems) + ". A burn class makes "
             "the same change in every vegetation class it falls on; give "
-            "a change that fits them all")
+            "a change that fits them")
     counts = np.bincount(after[mask], minlength=len(table) + 1)[1:]
     missing = int((mask & ~known).sum())
     inside = severity[known]
@@ -625,6 +713,7 @@ def _lay_burn(options, classes, mask, grid, soil_layers):
              + ", ".join(
                  f"{item.name} {count}" + (" cells" if not place else "")
                  for place, (item, count) in enumerate(zip(table, counts)))]
+    notes += said
     if missing:
         notes.append(f"note: {missing} cells of the basin have no burn "
                      "severity and count as not burned")

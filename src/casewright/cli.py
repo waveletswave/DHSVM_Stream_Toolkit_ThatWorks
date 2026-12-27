@@ -108,7 +108,8 @@ def _build(args):
                 notes += add_soil_depth(case, config.soil.depth)
                 notes += add_cut_depths(case, config.channels)
         if config.vegetation is not None:
-            notes += add_vegetation(case, config.vegetation, config.period)
+            notes += add_vegetation(case, config.vegetation, config.period,
+                                    config.cache_dir)
         if config.forcing is not None:
             notes += add_forcing(
                 case, config.forcing, config.period,
@@ -159,9 +160,11 @@ def _validate(args):
             str(config.forcing.path) if config.forcing.path
             else ", ".join(s.name for s in config.forcing.stations))
     if vegetation is not None:
-        plants = (f"{vegetation.map}, "
-                  + ", ".join(c.name for c in vegetation.classes)
-                  + f"; the map of {vegetation.date}")
+        plants = f"{vegetation.map}, " + (
+            f"the land cover of {vegetation.year}, kept in "
+            f"{config.cache_dir}" if vegetation.map == "nlcd"
+            else ", ".join(c.name for c in vegetation.classes)
+            + f"; the map of {vegetation.date}")
         if vegetation.burn is not None:
             plants += "; burn classes " + ", ".join(
                 f"{item.name} from {item.lowest:g}"

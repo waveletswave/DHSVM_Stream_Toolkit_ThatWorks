@@ -29,6 +29,7 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `standalone_CA/run/CA.dhs.template` | `TestCase/*/INPUT*` | the DHSVM input file with its comments; values edited for Camp Branch |
 | `src/casewright/soil.py`, `src/casewright/template.yaml` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | eight values of its soil class, the defaults for what no texture table gives (`EVERY_CLASS`) |
 | `src/casewright/vegetation.py`, `src/casewright/template.yaml` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | sixteen values of its vegetation class, twelve for the overstory and four for the understory: the defaults for what says how a canopy passes light, wind and snow and how its stomata close (`EVERY_CLASS`). The forest of the template has the values of `standalone_CA/run/CA.dhs.template`, of which trunk space, albedo and the roots of the overstory are PNNL's |
+| `src/casewright/nlcd.py` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d`, lines 286 to 296 | height, leaf area, albedo and least resistance of its understory, for the understory of the four classes of Annual NLCD with trees (`UNDER_A_FOREST`) |
 | `src/casewright/template.yaml`, `src/casewright/dhsvm/settings.py` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | thirteen of its constants, as the example of the section `models.dhsvm`, and `Snow LAI Multiplier`, which DHSVM asks for and does not use. The reference height of the example is that of `standalone_CA/run/CA.dhs.template`; the depth of the surface snow and the albedo of fresh snow are DHSVM's own values (`InitConstants.c:127`, `600`) |
 | `tests/fixtures/dhsvm/keys.csv` | `DHSVM/sourcecode/*.c` at `e6f333d` | the names of the keys that DHSVM looks for in its input file, each with its place in the source; made from it by `scripts/acceptance/t16_input_set.py` |
 | `src/casewright/soil_depth.py`, `src/casewright/template.yaml` | `soildepthscript.py` at `e6f333d`, lines 41 to 52 and 67 to 78 | the depth formula and its nine numbers: the weights, maxima and powers of the three terms. The slope, the unit of the area term and the checks are written here; the head of the file says what differs |
@@ -43,6 +44,15 @@ that its notice stays with full or partial copies; it is in
 |---|---|---|
 | `src/casewright/soil.py` | `run/SOILPARM.TBL` at `e209f84` (v4.8.1), section `STAS`, rows 1 to 12 | four of its columns for the twelve USDA texture classes: BB, MAXSMC, SATPSI and SATDK (`COSBY`). Field capacity and wilting point are computed here and are not WRF's REFSMC and WLTSMC |
 | `tests/fixtures/wrf/SOILPARM_STAS_1_12.TBL` | the same file, lines 2 to 15 | copied unchanged: the head of section `STAS` and its rows 1 to 12. A test compares `COSBY` with them |
+| `src/casewright/nlcd.py` | `run/VEGPARM.TBL` at `e209f84`, section `NLCD40`, eleven of its rows 21 to 40 | six of its columns for classes of Annual NLCD: SHDFAC, RS, ALBEDOMIN, ALBEDOMAX, ZTOPV and ZBOTV (`NOAH`) |
+| `src/casewright/nlcd.py` | `run/MPTABLE.TBL` at `v4.3`, the last version of WRF that has the file, `noahmp_modis_parameters` | the leaf and stem area index of each month for seven of its classes (`LEAVES`) |
+| `tests/fixtures/wrf/VEGPARM_NLCD40.TBL`, `tests/fixtures/wrf/MPTABLE_MODIS_LAI.TBL` | the same two files, lines 126 to 168, and lines 169 to 190 and 282 to 307 | copied unchanged. A test compares `NOAH` and `LEAVES` with them |
+
+## Values from a publication
+
+| file here | source | what is taken |
+|---|---|---|
+| `src/casewright/nlcd.py` | Jackson et al. (1996), Oecologia 108, 389-411, doi:10.1007/BF00333714, Table 1 | the number that says how fast the roots thin out with depth, for five of its vegetation types (`BETA`) |
 
 ## Written for this repository
 
@@ -69,6 +79,8 @@ new file and add the file to the table above. `LICENSES/DHSVM-PNNL.txt` is in
 `standalone_CA/tests/fixtures/CA_28m/`: Camp Branch rasters derived from the
 USGS 3DEP elevation model, and this pipeline's own output. PNNL's Chiwawa case
 is not distributed here; scripts fetch it from upstream.
+`tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
+any part of the map.
 
 ## Ideas
 

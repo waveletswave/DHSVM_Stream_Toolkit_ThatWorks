@@ -982,8 +982,9 @@ def test_the_vegetation_section():
 @pytest.mark.parametrize("change, said", [
     ({"cover": 2}, "vegetation.cover: unknown key"),
     ({"map": None}, "vegetation.map: is missing"),
-    ({"map": "nlcd"}, "vegetation.map: nlcd is planned but not supported"),
-    ({"map": "modis"}, "vegetation.map: must be one of uniform, file, got"),
+    ({"map": "modis"},
+     "vegetation.map: must be one of uniform, file, nlcd, got"),
+    ({"year": 2015}, "vegetation.year: is not used with map: uniform"),
     ({"class": None}, "vegetation.class: is missing"),
     ({"class": 3}, "vegetation.class: must be text"),
     ({"date": "November 2016"}, "vegetation.date: must be a day such as "
@@ -1043,38 +1044,86 @@ def test_vegetation_needs_the_soil_layers(tmp_path):
 
 def test_the_template_has_a_vegetation_section(tmp_path):
     path = tmp_path / "casewright.yaml"
-    path.write_text(template_text(), encoding="utf-8")
-    config = load_config(path)
-    given = config.vegetation
-    assert (given.map, given.date) == ("uniform", "2015-10-01")
-    assert [c.name for c in given.classes] == ["forest"]
-    forest = given.classes[0]
-    assert forest.canopy == ("overstory", "understory")
-    # the example is the class of the Camp Branch case
-    written = as_configured(CAMP_BRANCH)
+    before, section = template_text().split("\nvegetation:\n")
+    section, after = section.split("\n\n# The weather of", 1)
+
+    def given(*lines, nlcd=True):
+        """The section with these lines of its comments taken in, and with
+        ``nlcd`` the map that is no comment."""
+        text = section
+        if not nlcd:
+            text = re.sub(r"(?m)^  (map|year): .*$", "", text)
+        for part in lines:
+            assert part in text
+            text = text.replace(part, re.sub(r"(?m)^  # ", "  ", part), 1)
+        path.write_text(f"{before}\nvegetation:\n{text}\n\n# The weather of"
+                        + after, encoding="utf-8")
+        return load_config(path).vegetation
+
+    def comments(first):
+        """The parts of the comments that begin with this line and go on
+        with what stands further in."""
+        return re.findall(rf"(?m)^  # {first}\n(?:  #   .*\n)*", section)
+
+    # Annual NLCD, with the values of the package
+    plain = given()
+    assert (plain.map, plain.year, plain.own) == ("nlcd", 2015, ())
+    assert plain.missing_in_basin == "stop"
+    missing = re.search(r"(?m)^  # missing_in_basin: stop .*\n", section)[0]
+    assert given(missing) == plain
+    ours, theirs = comments("classes:")
+    item = given(ours).classes[7]
+    assert item.name == "deciduous_forest"
+    camp_branch = as_configured(CAMP_BRANCH)
+    assert item.values["overstory"]["lai"] == camp_branch["overstory"]["lai"]
+    assert item.sources["overstory"]["lai"] == "the Camp Branch case"
+    # every class is named with the layers it has
+    text = " ".join(section.split(ours)[1].split("\n\n")[0].replace(
+        "#", "").split())
+    both, low, bare = re.fullmatch(
+        "(.*) have an overstory too, and all four an understory; (.*) an "
+        "understory only; (.*) none\\.", text).groups()
+    for names, canopy in ((both + ", deciduous_forest", CANOPY_LAYERS),
+                          (low, ("understory",)), (bare, ())):
+        assert set(re.split(", | and ", names)) == {
+            c.name for c in plain.classes if c.canopy == canopy}
+
+    # one class for the whole grid, that of the Camp Branch case
+    uniform, file = (part for part in section.split("\n\n")
+                     if "\n  # map: " in part)
+    uniform = uniform[uniform.index("  # map: "):] + "\n"
+    found = given(uniform, theirs, nlcd=False)
+    assert (found.map, found.date) == ("uniform", "2016-01-01")
+    forest, = found.classes
+    assert (forest.name, forest.canopy) == ("forest", CANOPY_LAYERS)
     for layer in CANOPY_LAYERS:
         for name in layer_values(layer):
             if name in EVERY_CLASS[layer] or name == "root_fraction":
                 continue
-            value = written[layer][name]
+            value = camp_branch[layer][name]
             assert forest.values[layer][name] == (
                 [value] * 12 if name == "albedo" else value), (layer, name)
+    # a raster
+    file = file[file.index("  # map: "):] + "\n"
+    found = given(file, theirs, nlcd=False)
+    assert (found.map, found.numbers) == ("file", {41: 1, 43: 1})
+    assert found.path.name == "land_cover.tif"
+
     # the commented lines of the defaults are valid, and are the defaults
-    head, section = template_text().split("\nvegetation:\n")
-    section, rest = section.split("\n\n", 1)
-    text = head + "\nvegetation:\n" + re.sub(
-        r"(?m)^  # (every_class:|  (over|under)story:"
-        r"|    \w+: [\[0-9].*)$", r"  \1", section) + "\n\n" + rest
-    assert "\n  every_class:\n    overstory:\n      wind_attenuation: 2.0" \
-        in text
-    path.write_text(text, encoding="utf-8")
-    again = load_config(path).vegetation.classes[0]
-    assert again.values == forest.values
-    assert again.sources["overstory"]["rpc"] == "configuration"
-    assert uncalibrated((again,)) == {}
-    for layer in CANOPY_LAYERS:
-        assert uncalibrated((forest,))["forest"][layer] == list(
-            EVERY_CLASS[layer])
+    defaults, = comments("every_class:")
+    assert "wind_attenuation: 2.0" in defaults
+    again = given(defaults)
+    assert [c.values for c in again.classes] == [
+        c.values for c in plain.classes]
+    shrub = next(c for c in again.classes if c.name == "shrub")
+    assert shrub.sources["understory"]["rpc"] == "configuration"
+    assert shrub.sources["understory"]["height"].startswith("ZTOPV")
+    assert uncalibrated((forest,))["forest"] == {
+        layer: list(EVERY_CLASS[layer]) for layer in CANOPY_LAYERS}
+    # a burn
+    burn, = comments("burn:")
+    assert [(b.name, b.lowest) for b in given(burn).burn.classes] == [
+        ("moderate", 62), ("high", 541)]
 
 
 # ----------------------------- burn severity ---------------------------
@@ -1318,28 +1367,57 @@ def test_burn_classes_on_several_vegetation_classes(tmp_path):
         "forest": 1, "grass": 2, "forest_moderate": 1, "grass_moderate": 1,
         "forest_high": 2, "grass_high": 2}
     assert case.problems() == []
-    # a change that does not fit a class it falls on stops the build: the
-    # moderate class of BURN changes the overstory, and grass has none
-    burn = but(BURN, "classes.high.change", {"understory": {"lai": 0.3}})
-    assert "overstory" in burn["classes"]["moderate"]["change"]
-    case, given = options(tmp_path, cover, {5: "forest", 9: "grass"},
-                          burn=burn)
+
+
+def test_a_burn_class_that_changes_a_layer_some_classes_lack(tmp_path):
+    """The moderate class changes both layers, and grass has one."""
+    cover = [[5, 5, 9], [5, 9, 9], [9, 9, 5], [5, 5, 5]]
+    change = {"overstory": {"lai": 1.0}, "understory": {"lai": 0.8}}
+    burn = {**BURN, "classes": {
+        "moderate": {"from": 150, "change": change},
+        "high": {"from": 300, "change": {"understory": {"lai": 0.3}}}}}
+
+    def burned_as(severity):
+        case, given = options(tmp_path, cover, {5: "forest", 9: "grass"},
+                              burn=burn)
+        class_raster(tmp_path / "rdnbr.tif", np.array(
+            severity, dtype="float64"), case.grid.west, case.grid.north,
+            case.grid.dx, dtype="float32")
+        return case, given
+
+    # one cell of forest and one of grass: the forest is changed as a whole,
+    # the grass where it can be, and the user is told
+    case, given = burned_as([[0, 400, 400], [200, 200, 0], [400, 0, 400],
+                             [400, 400, 400]])
+    said = add_vegetation(case, given)
+    assert ("note: burn class moderate changes the overstory, and grass "
+            "(1 cells) has none that it could change") in said
+    after = {item.name: item for item in case.vegetation.classes}
+    assert list(after) == ["forest", "grass", "forest_moderate",
+                           "grass_moderate", "forest_high", "grass_high"]
+    for name, layer in (("forest", "overstory"), ("forest", "understory"),
+                        ("grass", "understory")):
+        old, new = (after[name + end].values[layer]
+                    for end in ("", "_moderate"))
+        differs = {value for value in old if old[value] != new[value]}
+        assert differs == set(change[layer])
+    assert after["grass_moderate"].canopy == ("understory",)
+    # where it falls on forest alone there is nothing to tell
+    case, given = burned_as([[0, 400, 400], [200, 0, 0], [400, 0, 400],
+                             [400, 400, 400]])
+    said = add_vegetation(case, given)
+    assert not any("could change" in text for text in said)
+    assert [c.name for c in case.vegetation.classes] == [
+        "forest", "grass", "forest_moderate", "forest_high", "grass_high"]
+    # where it falls on grass alone, the change reaches nothing: an error
+    case, given = burned_as([[0, 400, 400], [0, 200, 0], [400, 0, 400],
+                             [400, 400, 400]])
     with pytest.raises(VegetationError) as stop:
         add_vegetation(case, given)
     assert ("burn class moderate falls on 1 cells of grass, which has no "
             "overstory to change") in str(stop.value)
     assert case.vegetation is None and "vegetation_class" not in case.fields
     assert "burn" not in case.sources and "vegetation" not in case.sources
-    # where it falls on no cell of that class, the same change is no matter
-    class_raster(tmp_path / "rdnbr.tif", np.array(
-        [[0, 400, 400], [200, 0, 0], [400, 0, 400], [400, 400, 400]],
-        dtype="float64"), case.grid.west, case.grid.north, case.grid.dx,
-        dtype="float32")
-    case, given = options(tmp_path, cover, {5: "forest", 9: "grass"},
-                          burn=burn)
-    add_vegetation(case, given)
-    assert [c.name for c in case.vegetation.classes] == [
-        "forest", "grass", "forest_moderate", "forest_high", "grass_high"]
 
 
 def test_what_a_burn_class_makes_of_a_class():
