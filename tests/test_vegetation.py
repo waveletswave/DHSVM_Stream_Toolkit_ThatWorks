@@ -1067,7 +1067,7 @@ def test_the_template_has_a_vegetation_section(tmp_path):
 
     # Annual NLCD, with the values of the package
     plain = given()
-    assert (plain.map, plain.year, plain.own) == ("nlcd", 2015, ())
+    assert (plain.map, plain.year, plain.own) == ("nlcd", 2014, ())
     assert plain.missing_in_basin == "stop"
     missing = re.search(r"(?m)^  # missing_in_basin: stop .*\n", section)[0]
     assert given(missing) == plain
@@ -1093,7 +1093,7 @@ def test_the_template_has_a_vegetation_section(tmp_path):
                      if "\n  # map: " in part)
     uniform = uniform[uniform.index("  # map: "):] + "\n"
     found = given(uniform, theirs, nlcd=False)
-    assert (found.map, found.date) == ("uniform", "2015-01-01")
+    assert (found.map, found.date) == ("uniform", "2014-01-01")
     forest, = found.classes
     assert (forest.name, forest.canopy) == ("forest", CANOPY_LAYERS)
     for layer in CANOPY_LAYERS:

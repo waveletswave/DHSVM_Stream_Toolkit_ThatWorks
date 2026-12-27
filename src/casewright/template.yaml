@@ -156,7 +156,7 @@ vegetation:
   # takes the class at its centre. The first build downloads the part of the
   # map under the grid.
   map: nlcd                 # or uniform or file, below
-  year: 2015                # it has no default: a forest that burned or was
+  year: 2014                # it has no default: a forest that burned or was
                             # cut is another class in the maps after that.
                             # With a burn, below, take a year before the fire
   # missing_in_basin: stop    # or nearest, as for the soil classes
@@ -184,7 +184,7 @@ vegetation:
   # One class for the whole grid, instead of that map.
   # map: uniform
   # class: forest             # a class under classes, below
-  # date: 2015-01-01          # the day from which the map holds; without it,
+  # date: 2014-01-01          # the day from which the map holds; without it,
   #                           # the day the period starts
 
   # A raster of class numbers on any grid, instead of that map. A cell takes
@@ -193,7 +193,7 @@ vegetation:
   # path: data/land_cover.tif
   # numbers: {41: forest, 43: forest}   # what the numbers of the raster mean
   # missing_in_basin: stop    # or nearest, as for the soil classes
-  # date: 2015-01-01          # as above
+  # date: 2014-01-01          # as above
 
   # For these two maps the package has no values. A class has an overstory,
   # an understory, both, or neither (canopy: []). The values here say which
