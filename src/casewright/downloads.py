@@ -126,8 +126,8 @@ def fetched(address):
 
 def _ask(address, method):
     """The headers and the content of a server's answer. One that is busy,
-    cannot be reached or breaks off is asked again; what it does not have is
-    not asked for twice."""
+    cannot be reached, breaks off or sends nothing is asked again; what it
+    does not have is not asked for twice."""
     context = ssl.create_default_context()
     # Python on a Mac may have no list of authorities; rasterio takes this
     context.load_verify_locations(certifi.where())
@@ -137,7 +137,10 @@ def _ask(address, method):
         try:
             with urlopen(Request(address, method=method), timeout=TIMEOUT,
                          context=context) as answer:
-                return answer.headers, answer.read()
+                said, content = answer.headers, answer.read()
+            if content or method == "HEAD":
+                return said, content
+            reason = "the answer is empty"
         except HTTPError as exc:
             exc.close()
             reason = f"{exc.code} {exc.reason}"

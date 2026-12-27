@@ -657,8 +657,9 @@ changes them without a word.
   the server may have other data by then: the build says on which day the
   data were fetched, and deleting the folder fetches them anew. A folder that
   is not as it was when it was fetched stops the build.
-- **No silent fallback.** A server that is busy is asked four times. After
-  that the build stops and names the address; nothing half fetched is left.
+- **No silent fallback.** A server that is busy, or sends nothing, as that of
+  Annual NLCD does now and then, is asked four times. After that the build
+  stops and names the address; nothing half fetched is left.
 - **What was read** is in the manifest of the case: version, address, day,
   the files on the server with their checksums. Where a product has a
   version whose checksums are known here, other files are named as such. The

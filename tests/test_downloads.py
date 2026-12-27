@@ -32,6 +32,7 @@ class Server:
         self.folder = Path(folder)
         self.asked = []         # (method, path) of every request
         self.busy = 0           # so many answers say 503 before the next
+        self.empty = 0          # so many say 200 and have nothing in them
         self.cut = 0            # so many answers break off half way
         server = self
 
@@ -68,6 +69,9 @@ class Server:
         if self.busy:
             self.busy -= 1
             status, headers, content = 503, {}, b""
+        elif self.empty:
+            self.empty -= 1
+            status, headers, content = 200, {}, b""
         else:
             status, headers, content = self.found(urlsplit(request.path),
                                                   request.headers)
@@ -259,6 +263,19 @@ def test_what_a_server_sends(tmp_path):
         assert len(server.asked) == downloads.TRIES
         with pytest.raises(DownloadError, match="/b.tif: 404 Not Found"):
             fetched(server.address + "b.tif")
+
+
+def test_an_empty_answer_is_asked_again(tmp_path):
+    """The server of Annual NLCD says 200 now and then and sends nothing."""
+    (tmp_path / "a.tif").write_bytes(b"0123456789")
+    with Server(tmp_path) as server:
+        server.empty = downloads.TRIES - 1
+        assert fetched(server.address + "a.tif") == b"0123456789"
+        assert len(server.asked) == downloads.TRIES
+        server.asked, server.empty = [], downloads.TRIES
+        with pytest.raises(DownloadError, match="/a.tif: the answer is empty"):
+            fetched(server.address + "a.tif")
+        assert len(server.asked) == downloads.TRIES
 
 
 def test_without_a_network():
