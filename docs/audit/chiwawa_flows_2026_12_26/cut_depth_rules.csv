@@ -1,0 +1,17 @@
+pass,engine,point,year_pct,nov_mar_pct,nov_mar_of_year_pct
+1,pyflwdir,outlet,-0.44,-9.00,-0.336
+1,pyflwdir,p250,-0.34,-8.16,-0.305
+1,pyflwdir,p110,-0.21,-6.35,-0.229
+1,pyflwdir,p30,-0.25,-9.71,-0.349
+1,grass,outlet,-0.37,-7.85,-0.296
+1,grass,p250,-0.27,-6.93,-0.260
+1,grass,p110,-0.13,-4.76,-0.173
+1,grass,p30,-0.24,-8.89,-0.317
+2,pyflwdir,outlet,-0.15,-4.23,-0.244
+2,pyflwdir,p250,-0.11,-3.81,-0.216
+2,pyflwdir,p110,-0.06,-3.05,-0.169
+2,pyflwdir,p30,-0.08,-4.59,-0.264
+2,grass,outlet,-0.13,-3.72,-0.215
+2,grass,p250,-0.09,-3.27,-0.186
+2,grass,p110,-0.04,-2.46,-0.137
+2,grass,p30,-0.08,-4.12,-0.239

@@ -31,6 +31,9 @@ routing:
   # other_outlets_limit: 0.01  # all outlets but the largest, share of basin
   # max_outlet_distance: 3     # cells, from the lowest place of the polygon
   # on_outlet_problem: stop    # or report, to go on with a broken network
+  # on_stranded_water: stop    # or report. For DHSVM, which takes its flow
+  #                            # directions from the DEM: go on although
+  #                            # they lead from some cells to no channel
 
 # Optional, with defaults. Width and bank height of the channels follow
 # drainage area (Bieger et al., 2015); the regions are atlantic_plain,

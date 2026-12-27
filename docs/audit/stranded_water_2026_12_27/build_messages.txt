@@ -1,0 +1,57 @@
+== chiwawa, pyflwdir, routing.on_stranded_water: default; exit status 1
+casewright: DHSVM would leave water on the ground:
+  - from 234 of the 55056 basin cells (0.43%) DHSVM's own flow directions, which it takes from the DEM, lead to no channel cell; their water would stay on the ground, in 8 places
+  - x 660863.6 y 5314277.1: 85 cells; the water goes round in 3 of them
+  - x 671033.6 y 5306087.1: 52 cells; the water goes round in 2 of them
+  - x 665183.6 y 5314367.1: 39 cells; the water goes round in 2 of them
+  - x 660323.6 y 5315897.1: 21 cells; the water goes round in 2 of them
+  - x 668783.6 y 5305277.1: 12 cells; the water goes round in 2 of them
+  - x 668603.6 y 5305187.1: 11 cells; the water goes round in 2 of them
+  - x 670313.6 y 5305097.1: 8 cells; the water goes round in 3 of them
+  - x 668693.6 y 5305637.1: 6 cells; the water goes round in 2 of them
+repair the DEM at these places, so that the water finds a way down to a channel, or set routing.on_stranded_water to report to go on anyway
+
+== chiwawa, pyflwdir, routing.on_stranded_water: report; exit status 0
+stranded water, allowed: from 234 of the 55056 basin cells (0.43%) DHSVM's own flow directions, which it takes from the DEM, lead to no channel cell; their water would stay on the ground, in 8 places
+  x 660863.6 y 5314277.1: 85 cells; the water goes round in 3 of them
+  x 671033.6 y 5306087.1: 52 cells; the water goes round in 2 of them
+  x 665183.6 y 5314367.1: 39 cells; the water goes round in 2 of them
+  x 660323.6 y 5315897.1: 21 cells; the water goes round in 2 of them
+  x 668783.6 y 5305277.1: 12 cells; the water goes round in 2 of them
+  x 668603.6 y 5305187.1: 11 cells; the water goes round in 2 of them
+  x 670313.6 y 5305097.1: 8 cells; the water goes round in 3 of them
+  x 668693.6 y 5305637.1: 6 cells; the water goes round in 2 of them
+
+== chiwawa, grass, routing.on_stranded_water: default; exit status 1
+casewright: DHSVM would leave water on the ground:
+  - from 997 of the 55033 basin cells (1.81%) DHSVM's own flow directions, which it takes from the DEM, lead to no channel cell; their water would stay on the ground, in 12 places, of which the 10 with the most cells follow
+  - x 668873.6 y 5309147.1: 342 cells; the water goes round in 2 of them
+  - x 660863.6 y 5314277.1: 242 cells; the water goes round in 3 of them
+  - x 668333.6 y 5305007.1: 128 cells; the water goes round in 2 of them
+  - x 670313.6 y 5305097.1: 79 cells; the water goes round in 3 of them
+  - x 674363.6 y 5312027.1: 52 cells; the water goes round in 2 of them
+  - x 671033.6 y 5306087.1: 52 cells; the water goes round in 2 of them
+  - x 661313.6 y 5314277.1: 40 cells; the water goes round in 2 of them
+  - x 660323.6 y 5315897.1: 21 cells; the water goes round in 2 of them
+  - x 671933.6 y 5306087.1: 12 cells; the water goes round in 2 of them
+  - x 668783.6 y 5305277.1: 12 cells; the water goes round in 2 of them
+repair the DEM at these places, so that the water finds a way down to a channel, or set routing.on_stranded_water to report to go on anyway
+
+== chiwawa, grass, routing.on_stranded_water: report; exit status 0
+stranded water, allowed: from 997 of the 55033 basin cells (1.81%) DHSVM's own flow directions, which it takes from the DEM, lead to no channel cell; their water would stay on the ground, in 12 places, of which the 10 with the most cells follow
+  x 668873.6 y 5309147.1: 342 cells; the water goes round in 2 of them
+  x 660863.6 y 5314277.1: 242 cells; the water goes round in 3 of them
+  x 668333.6 y 5305007.1: 128 cells; the water goes round in 2 of them
+  x 670313.6 y 5305097.1: 79 cells; the water goes round in 3 of them
+  x 674363.6 y 5312027.1: 52 cells; the water goes round in 2 of them
+  x 671033.6 y 5306087.1: 52 cells; the water goes round in 2 of them
+  x 661313.6 y 5314277.1: 40 cells; the water goes round in 2 of them
+  x 660323.6 y 5315897.1: 21 cells; the water goes round in 2 of them
+  x 671933.6 y 5306087.1: 12 cells; the water goes round in 2 of them
+  x 668783.6 y 5305277.1: 12 cells; the water goes round in 2 of them
+
+== camp_branch, pyflwdir, routing.on_stranded_water: default; exit status 0
+dhsvm: its own flow directions lead from every basin cell to a channel cell
+
+== camp_branch, grass, routing.on_stranded_water: default; exit status 0
+dhsvm: its own flow directions lead from every basin cell to a channel cell

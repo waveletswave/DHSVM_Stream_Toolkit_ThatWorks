@@ -13,7 +13,7 @@ The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` an
 
 ## The new preprocessor (`casewright`, in development)
 
-`casewright` is the next version of this toolkit: an installable package that will turn one configuration file into input for more than one distributed model, DHSVM and EF5/CREST first. So far it builds the terrain, the channel network with its cut depths, the soil classes, the soil depth and the vegetation classes of a model-neutral case; it does not write a whole model input yet, so use the standalone pipeline for that. Python 3.11 or later:
+`casewright` is the next version of this toolkit: an installable package that will turn one configuration file into input for more than one distributed model, DHSVM and EF5/CREST first. So far it builds the terrain, the channel network with its cut depths, the soil classes, the soil depth and the vegetation classes of a model-neutral case; it does not write a whole model input yet, so use the standalone pipeline for that. A case for DHSVM is built only where DHSVM's own flow directions, which it takes from the DEM, lead every cell to a channel; otherwise the build stops and names the places. Python 3.11 or later:
 
 ```bash
 pip install .

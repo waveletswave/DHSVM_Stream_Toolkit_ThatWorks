@@ -78,6 +78,7 @@ class Routing:
     other_outlets_limit: float
     max_outlet_distance: float  # cells, from the polygon's lowest place
     on_outlet_problem: str      # "stop" or "report"
+    on_stranded_water: str      # the same, for DHSVM; dhsvm/directions.py
 
 
 @dataclass(frozen=True)
@@ -214,7 +215,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     dem = check.section(data, "dem", ("path", *_SOURCE))
     routing = check.section(data, "routing", (
         "channel_area_m2", "engine", "min_overlap", "other_outlets_limit",
-        "max_outlet_distance", "on_outlet_problem"))
+        "max_outlet_distance", "on_outlet_problem", "on_stranded_water"))
     # optional; with every line below it commented out YAML gives None
     channels = {}
     if data.get("channels") is not None:
@@ -249,7 +250,9 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
             if "max_outlet_distance" not in routing else
             check.positive(routing, "routing.max_outlet_distance"),
             on_outlet_problem=check.choice(
-                routing, "routing.on_outlet_problem", ("stop", "report"))),
+                routing, "routing.on_outlet_problem", ("stop", "report")),
+            on_stranded_water=check.choice(
+                routing, "routing.on_stranded_water", ("stop", "report"))),
         channels=check.channels(channels),
         soil=check.soil(data),
         period=check.period(period),

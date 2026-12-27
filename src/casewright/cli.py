@@ -14,6 +14,8 @@ from rasterio.errors import RasterioIOError
 from casewright import __version__
 from casewright.basin import BasinError, OutletError
 from casewright.config import ConfigError, load_config, template_text
+from casewright.dhsvm.directions import (StrandedWaterError,
+                                         check_stranded_water)
 from casewright.network import NetworkError
 from casewright.routing import RoutingError
 from casewright.soil import SoilError, add_soil
@@ -57,8 +59,10 @@ def _parser():
                     "network, give every cell its soil class, its soil "
                     "depth and its vegetation class and every channel cell "
                     "its cut depth, and write them as a standard case to "
-                    "the folder standard_case in case.output_dir. Forcing "
-                    "and model input are not made yet.")
+                    "the folder standard_case in case.output_dir. A case "
+                    "for DHSVM is not written where DHSVM's own flow "
+                    "directions, which it takes from the DEM, lead to no "
+                    "channel. Forcing and model input are not made yet.")
     build.add_argument("config", type=Path, help="configuration file")
     build.set_defaults(run=_build)
     return parser
@@ -83,6 +87,9 @@ def _build(args):
         if folder.exists():             # before the work, not after it
             raise CaseError(f"{folder} exists; a case is never overwritten")
         case, notes = terrain_case(config)
+        if "dhsvm" in config.models:
+            notes += check_stranded_water(case,
+                                          config.routing.on_stranded_water)
         if config.soil is not None:
             notes += add_soil(case, config.soil)
             if config.soil.depth is not None:
@@ -92,8 +99,8 @@ def _build(args):
             notes += add_vegetation(case, config.vegetation, config.period)
         write_case(case, folder)
     except (ConfigError, CaseError, InputError, RoutingError, BasinError,
-            NetworkError, OutletError, SoilError, VegetationError,
-            RasterioIOError, DataSourceError) as exc:
+            NetworkError, OutletError, SoilError, StrandedWaterError,
+            VegetationError, RasterioIOError, DataSourceError) as exc:
         print(f"casewright: {exc}", file=sys.stderr)
         return 1
     print("\n".join(notes))
