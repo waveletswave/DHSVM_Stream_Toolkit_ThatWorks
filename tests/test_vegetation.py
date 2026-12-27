@@ -595,6 +595,49 @@ def test_rasters_that_are_refused(tmp_path):
         add_vegetation(case, given)
 
 
+def test_a_moisture_threshold_below_the_wilting_point_is_named(tmp_path):
+    """The stomata of a layer begin to close at its moisture threshold and
+    are closed at the wilting point of the soil. A threshold that is not
+    above the wilting point does nothing."""
+    case, given = options(tmp_path)
+    # the small case: sandy loam in rows 0 and 1, clay in rows 2 and 3
+    sandy_loam, clay = case.soil.classes
+    assert max(sandy_loam.values["wilting_point"]) < 0.1    # understory
+    assert 0.1 < min(clay.values["wilting_point"])
+    assert max(clay.values["wilting_point"]) < 0.3          # overstory
+    said = [text for text in add_vegetation(case, given)
+            if "wilting point" in text]
+    assert said == [
+        "note: understory of forest: its moisture threshold, 0.1, is not "
+        "above the wilting point of clay (0.284). There the stomata stay "
+        "open until the soil is at its wilting point, and close at once"]
+    # clay lies under the last row of the basin alone; with sandy loam
+    # there too, nothing is said
+    case, given = options(tmp_path)
+    case.fields["soil_class"].values[2] = 1
+    assert (case.fields["soil_class"].values[3] == 2).all()
+    assert not any("wilting point" in text
+                   for text in add_vegetation(case, given))
+    # only the soil layers that hold roots count
+    dry = type(clay)("clay", {**clay.values, "wilting_point": [
+        0.05, 0.05, 0.284]}, clay.sources)
+    case, given = options(tmp_path)
+    assert given.classes[0].values["understory"]["root_fraction"][2] == 0
+    case.soil = type(case.soil)(case.soil.layers, (sandy_loam, dry))
+    assert not any("wilting point" in text
+                   for text in add_vegetation(case, given))
+    # classes with the same values share a line, also those after a burn
+    case, given = options(tmp_path, burn=but(
+        BURN, "classes.high.change", {"overstory": {"cover": 0.3}}))
+    class_raster(tmp_path / "rdnbr.tif", np.array(
+        [[0, 0, 0], [0, 0, 0], [0, 200, 400], [0, 0, 0]], dtype="float64"),
+        case.grid.west, case.grid.north, case.grid.dx, dtype="float32")
+    said = [text for text in add_vegetation(case, given)
+            if "wilting point" in text]
+    assert len(said) == 1 and said[0].startswith(
+        "note: understory of forest, forest_moderate, forest_high: its ")
+
+
 def test_build_reports_vegetation_that_cannot_be_made(tmp_path, capsys):
     class_raster(tmp_path / "cover.tif", [[1, 1], [1, 1]], 0, 9e6, 10)
     path = with_vegetation(tmp_path, **{
@@ -861,6 +904,28 @@ def test_vegetation_that_dhsvm_cannot_take(tmp_path):
                        match="needs a vegetation class from 1 to 2"):
         write_vegetation_map(case, tmp_path / "veg.bin")
     assert not (tmp_path / "veg.bin").exists()
+
+
+def test_a_line_that_dhsvm_would_cut():
+    """DHSVM takes 254 characters of a line at once, its end included, and
+    as many pieces as the file has lines (GetInit.c:431-438, getinit.h:16).
+    So the rest of a longer line is read in place of the last line."""
+    case = vegetated()
+
+    def lines(lai):
+        made = classes(["forest"], classes={"forest": but(
+            FOREST, "overstory.lai", lai)})
+        return vegetation_entries(Vegetation("2016-11-24", made), case.soil)
+    # the key and the blanks between twelve numbers take 37 characters,
+    # which leaves 18 for a number
+    lai = [1.2345678901234567] * 12
+    assert max(len(line) for line in lines(lai)) == 253
+    lai[11] = 0.12345678901234568
+    with pytest.raises(VegetationFileError,
+                       match="vegetation class forest: the line `Overstory "
+                             "Monthly LAI 1` has 254 characters, and DHSVM "
+                             "takes 253"):
+        lines(lai)
 
 
 def test_dhsvm_takes_a_class_named_glacier_for_ice():

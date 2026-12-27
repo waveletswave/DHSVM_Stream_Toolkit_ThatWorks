@@ -13,7 +13,8 @@ What DHSVM does with them (source, at e6f333d):
   (InitTables.c:81-99). `Residual Water Content` and `Mannings n`, which
   PNNL's examples carry, are not among them and are not written.
 - A line of a layered key must hold as many numbers as the class has layers,
-  no more and no fewer (GetInit.c:311-327).
+  no more and no fewer (GetInit.c:311-327), and no line more than 253
+  characters (entries.py).
 - A class has `Number of Soil Layers` layers, a cell as many as its
   vegetation class has root zones; the two are never compared
   (InitTables.c:160-162, 377). The standard case has one set of layers, and
@@ -48,6 +49,7 @@ Numbers are written in full, without exponents.
 
 import numpy as np
 
+from casewright.dhsvm.entries import check_lines, numbers
 from casewright.standard_case import MAX_SOIL_CLASSES
 
 # DHSVM's keys in the order of its table, and the values of the standard
@@ -85,13 +87,15 @@ def soil_entries(soil):
     layers = len(soil.layers)
     lines = [f"Number of Soil Types = {count}"]
     for number, item in enumerate(soil.classes, start=1):
-        written = {name: _numbers(item.values[name])
+        written = {name: numbers(item.values[name])
                    for _, name in KEYS if name}
         _check(item.name, written)
-        lines += ["", f"Soil Description {number} = {item.name}"]
+        found = [f"Soil Description {number} = {item.name}"]
         for key, name in KEYS:
             value = str(layers) if name is None else " ".join(written[name])
-            lines.append(f"{key} {number} = {value}")
+            found.append(f"{key} {number} = {value}")
+        check_lines(found, f"soil class {item.name}", SoilFileError)
+        lines += ["", *found]
     return lines
 
 
@@ -129,12 +133,6 @@ def write_soil_depth_map(case, path):
             "read as deeper than its root zones, which it adds up to "
             f"{total:g} m; the shallowest has {inside.min():g} m")
     depth.astype("<f4").tofile(path)
-
-
-def _numbers(value):
-    """A value of a class as DHSVM's numbers: text without an exponent."""
-    return [np.format_float_positional(v, trim="-")
-            for v in (value if isinstance(value, list) else [value])]
 
 
 def _check(name, written):

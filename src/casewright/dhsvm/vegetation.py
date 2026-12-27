@@ -42,7 +42,8 @@ What DHSVM does with them (source, at e6f333d):
 - A line must hold exactly as many numbers as DHSVM reads from it; one more
   stops it (GetInit.c:311-327). Where it reads none, as from `Height` of a
   class without canopy, it does not look at the line; such lines are not
-  written.
+  written. No line may have more than 253 characters (entries.py), which
+  twelve numbers with 17 digits can exceed.
 - "Diffuse Radiation Attenuation" is the share of the diffuse radiation that
   passes the overstory, not the share that is held back
   (RadiationBalance.c:311-312, data.h:565). `Rpc` is a light level in W/m2
@@ -84,6 +85,7 @@ Numbers are written in full, without exponents.
 
 import numpy as np
 
+from casewright.dhsvm.entries import check_lines, numbers
 from casewright.standard_case import (CANOPY_LAYERS, MAX_VEGETATION_CLASSES,
                                       MONTHS)
 
@@ -128,7 +130,7 @@ def vegetation_entries(vegetation, soil):
         raise VegetationFileError(
             f"DHSVM has vegetation classes 1 to {MAX_VEGETATION_CLASSES}; "
             f"this case has {count}")
-    zones = " ".join(_numbers(list(soil.layers)))
+    zones = _text(list(soil.layers))
     lines = [f"Number of Vegetation Types = {count}"]
     for number, item in enumerate(vegetation.classes, start=1):
         _check(item)
@@ -164,8 +166,10 @@ def vegetation_entries(vegetation, soil):
                 entries.append((f"Overstory {key}", _text(over[name])))
             if under:
                 entries.append((f"Understory {key}", _text(under[name])))
-        lines.append("")
-        lines += [f"{key} {number} = {value}" for key, value in entries]
+        found = [f"{key} {number} = {value}" for key, value in entries]
+        check_lines(found, f"vegetation class {item.name}",
+                    VegetationFileError)
+        lines += ["", *found]
     return lines
 
 
@@ -210,20 +214,14 @@ def write_vegetation_map(case, path):
     classes.tofile(path)
 
 
-def _numbers(value):
-    """A value of a class as DHSVM's numbers: text without an exponent."""
-    return [np.format_float_positional(v, trim="-")
-            for v in (value if isinstance(value, list) else [value])]
-
-
 def _text(value):
-    return " ".join(_numbers(value))
+    return " ".join(numbers(value))
 
 
 def _single(value):
     """One number of a class as DHSVM holds it: in 4 bytes, read from the
     text that is written."""
-    return np.float32(_numbers(value)[0])
+    return np.float32(numbers(value)[0])
 
 
 def _check(item):
@@ -234,7 +232,7 @@ def _check(item):
     if over is None:
         return
     leafless = [month for month in range(1, MONTHS + 1)
-                if np.float32(_numbers(over["lai"])[month - 1]) == 0]
+                if np.float32(numbers(over["lai"])[month - 1]) == 0]
     if leafless:
         raise VegetationFileError(
             f"vegetation class {item.name}: the overstory has no leaf area "

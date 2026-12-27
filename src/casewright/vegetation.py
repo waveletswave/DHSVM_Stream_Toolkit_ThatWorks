@@ -539,12 +539,40 @@ def add_vegetation(case, options, period=None):
     case.sources.update(sources)
     case.fields["vegetation_class"] = Field(classes, origin, method)
     case.vegetation = Vegetation(options.date, table, filled, record)
-    notes += uncalibrated_notes(options.classes)
+    notes += uncalibrated_notes(options.classes) + _threshold_notes(case, mask)
     if period is not None and options.date > f"{period.start:%Y-%m-%d}":
         notes.append(f"note: the vegetation map is of {options.date}, after "
                      "the start of the period; the whole period runs with "
                      "it")
     return notes
+
+
+def _threshold_notes(case, mask):
+    """A line for each canopy layer whose moisture threshold is not above
+    the wilting point of a soil it has roots in, in a cell of the basin."""
+    pairs = np.unique(np.stack([
+        case.fields[name].values[mask]
+        for name in ("vegetation_class", "soil_class")]), axis=1)
+    found = {}
+    for number, item in enumerate(case.vegetation.classes, start=1):
+        soils = [case.soil.classes[i - 1] for i in pairs[1][
+            pairs[0] == number]]
+        for layer in item.canopy:
+            values = item.values[layer]
+            limit = values["moisture_threshold"]
+            driest = {soil.name: max(
+                point for point, share in zip(soil.values["wilting_point"],
+                                              values["root_fraction"])
+                if share > 0) for soil in soils}
+            dry = tuple(f"{name} ({point:.3g})"
+                        for name, point in driest.items() if limit <= point)
+            if dry:
+                found.setdefault((layer, limit, dry), []).append(item.name)
+    return [f"note: {layer} of {', '.join(names)}: its moisture threshold, "
+            f"{limit:g}, is not above the wilting point of {', '.join(dry)}. "
+            "There the stomata stay open until the soil is at its wilting "
+            "point, and close at once"
+            for (layer, limit, dry), names in found.items()]
 
 
 def _lay_burn(options, classes, mask, grid, soil_layers):

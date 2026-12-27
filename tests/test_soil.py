@@ -706,6 +706,19 @@ def test_soil_that_dhsvm_cannot_take(tmp_path):
     assert not (tmp_path / "soil.bin").exists()
     with pytest.raises(SoilFileError, match="this case has 0"):
         soil_entries(Soil((0.1,), ()))
+    # DHSVM takes 253 characters of a line (GetInit.c:438, getinit.h:16);
+    # `Soil Description 1 = ` has 21
+    for length, fits in ((232, True), (233, False)):
+        name = "x" * length
+        soil = Soil((0.06, 0.13, 0.21), classes([name], classes={
+            name: chiwawa_values()}))
+        if fits:
+            assert len(soil_entries(soil)[2]) == 253
+            continue
+        with pytest.raises(SoilFileError,
+                           match="the line `Soil Description 1` has 254 "
+                                 "characters, and DHSVM takes 253"):
+            soil_entries(soil)
 
 
 # ---------------------------- configuration ----------------------------
