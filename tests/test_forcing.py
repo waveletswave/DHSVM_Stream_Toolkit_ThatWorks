@@ -21,8 +21,9 @@ from casewright.config import (ConfigError, Period, load_config, parse_config,
 from casewright.dhsvm.forcing import (MAX_STATIONS, ForcingFileError,
                                       station_entries, write_station_files)
 from casewright.dhsvm.forcing import notes as forcing_notes
-from casewright.forcing import (ForcingError, above_the_sky, add_forcing,
-                                fill_shortwave, needed_cells, read_table)
+from casewright.forcing import (LIKELY, ForcingError, above_the_sky,
+                                add_forcing, fill_shortwave, needed_cells,
+                                read_table)
 from casewright.standard_case import (FORCING_VALUES, CaseError, read_case,
                                       write_case)
 from casewright.sun import sky_radiation
@@ -708,6 +709,134 @@ def test_twilight_is_no_wrong_clock():
     assert above_the_sky(starts, HOUR, light, [LAT], [LON]) == [0]
     # no light at all, as in a night: there is nothing to judge
     assert above_the_sky(starts, HOUR, 0 * light, [LAT], [LON]) == [0]
+
+
+# ------------------------ means over the period ------------------------
+def test_the_build_tells_the_mean_of_every_variable(tmp_path):
+    values = weather(48, precipitation=np.full(48, 0.5))
+    case, said = forced(tmp_path, values, when=period(48))
+    sky = sky_radiation(hours(48), HOUR, [LAT], [LON]).mean()
+    light = values["shortwave"].mean()
+    assert ("\nforcing: means over the period, 2 days\n"
+            "  air temperature: 12 degC\n"
+            "  wind speed: 2.25 m s-1\n"
+            "  relative humidity: 70 %\n"
+            f"  shortwave: {light:.0f} W m-2, {100 * light / sky:.3g} % of "
+            "what reaches the top of the atmosphere\n"
+            "  longwave: 310 W m-2\n"
+            "  precipitation: 24 mm in all") in said
+    assert "unlikely" not in said and "a year" not in said
+    record = case.forcing.record
+    assert list(record["over_the_period"]) == list(NAMES)
+    assert record["over_the_period"]["wind_speed"] == [2.25, 2.25]
+    assert record["over_the_period"]["precipitation"] == pytest.approx(
+        [24, 24])
+    assert record["unlikely"] == {}     # looked at, and nothing found
+
+
+def test_the_means_of_several_stations_are_a_range(tmp_path):
+    table(tmp_path / "valley.txt", weather(24))
+    table(tmp_path / "ridge.txt", weather(
+        24, relative_humidity=np.full(24, 0.7), wind_speed=np.zeros(24)))
+    table(tmp_path / "pass.txt", weather(
+        24, relative_humidity=np.full(24, 0.4)))
+    case = small_case()
+    said = "\n".join(add_forcing(case, options(tmp_path, stations=[
+        {**STATION, "name": name, "path": f"{name}.txt"}
+        for name in ("valley", "ridge", "pass")]), period()))
+    assert "  relative humidity: 0.4 to 70 %\n" in said
+    assert ("note: a mean relative humidity of 0.4 % at pass and 1 other "
+            "place is unlikely, 5 to 100 is expected") in said
+    assert "note: a mean wind speed of 0 m s-1 at ridge is unlikely" in said
+    assert case.forcing.record["unlikely"] == {
+        "relative_humidity": ["ridge", "pass"], "wind_speed": ["ridge"]}
+    assert case.forcing.record["over_the_period"]["relative_humidity"] == (
+        pytest.approx([0.4, 70]))
+
+
+@pytest.mark.parametrize("name, unit, value, said", [
+    # the three of the review of pull request 63
+    ("shortwave", "J m-2", None, "shortwave of 0.0"),
+    ("shortwave", None, 0, "shortwave of 0 % of what reaches the top of the "
+     "atmosphere is unlikely, 5 to 90 is expected"),
+    ("relative_humidity", None, 0.7, "a mean relative humidity of 0.7 % is "
+     "unlikely, 5 to 100 is expected"),
+    ("wind_speed", None, 0, "a mean wind speed of 0 m s-1 is unlikely, 0.1 "
+     "to 20 is expected"),
+    ("air_temperature", None, 45, "a mean air temperature of 45 degC is "
+     "unlikely, -40 to 40 is expected"),
+    ("longwave", None, 60, "a mean longwave of 60 W m-2 is unlikely, 100 to "
+     "500 is expected")])
+def test_a_wrong_unit_or_a_dead_sensor_is_told(name, unit, value, said,
+                                               tmp_path):
+    """Numbers that lie inside the range of their variable, one by one: in
+    ``unit``, though the table holds W m-2, or ``value`` in every record."""
+    columns = [{name: unit} if unit and name in column else column
+               for column in COLUMNS]
+    values = weather(24, **({} if unit else {name: np.full(24, value)}))
+    case, told = forced(tmp_path, values, columns=columns)
+    assert f"note: {said}" in told
+    assert "Is it in another unit, or did the sensor fail?" in told
+    assert told.count("unlikely") == 1
+    assert case.forcing.record["unlikely"] == {name: ["valley"]}
+
+
+@pytest.mark.parametrize("name", ["air_temperature", "wind_speed",
+                                  "relative_humidity", "longwave"])
+@pytest.mark.parametrize("side", [0, 1])
+def test_a_mean_at_a_limit_is_likely(name, side, tmp_path):
+    values = weather(24, **{name: np.full(24, LIKELY[name][side])})
+    case, told = forced(tmp_path, values)
+    assert "unlikely" not in told
+    assert case.forcing.record["unlikely"] == {}
+
+
+@pytest.mark.parametrize("rain, days, said", [
+    # 10 mm a year and 50 mm a day, in a month or more
+    (0, 30, "precipitation of 0 mm a year is unlikely, 10 to 18,250 is "
+     "expected"),
+    (0.0009, 31, "precipitation of 7.89 mm a year is unlikely"),
+    (2.1, 30, "precipitation of 18,409 mm a year is unlikely"),
+    (0.0012, 31, None), (2.0, 30, None),
+    # less than a month says little of a year
+    (0, 29, None), (3.0, 29, None)])
+def test_an_unlikely_amount_of_rain(rain, days, said, tmp_path):
+    values = weather(24 * days, precipitation=np.full(24 * days, rain))
+    case, told = forced(tmp_path, values, when=period(24 * days))
+    assert ("mm a year" in told) == (days >= 30)
+    if rain == 2:
+        assert ("\n  precipitation: 1,440 mm in all, 17,532 mm a year"
+                in told)
+    if said:
+        assert f"note: {said}" in told
+    else:
+        assert "unlikely" not in told
+    assert case.forcing.record["unlikely"] == (
+        {"precipitation": ["valley"]} if said else {})
+
+
+def test_a_winter_without_sun_is_likely(tmp_path):
+    """Beyond the polar circle the radiation at the top of the atmosphere is
+    0 too, and nothing can be said about the clock."""
+    start = datetime(2016, 12, 10, tzinfo=UTC)
+    case = small_case()
+    case.grid = replace(case.grid, north=8.6e6)
+    values = weather(24, start, shortwave=np.zeros(24))
+    table(tmp_path / "valley.txt", values, start)
+    said = "\n".join(add_forcing(case, options(tmp_path, stations=[
+        {**STATION, "y": 8.6e6 - 50}]), period(24, start)))
+    assert "unlikely" not in said
+    assert "  shortwave: 0 W m-2\n" in said
+
+
+def test_shortwave_that_is_never_there_is_no_proof_of_the_clock(tmp_path):
+    """0% of no record at all read like a clock that was found right."""
+    case, said = forced(tmp_path, weather(24, shortwave=np.zeros(24)))
+    assert "above the top of the atmosphere" not in said
+    assert ("forcing: no record has more than 10 W m-2 of shortwave, so the "
+            "sun cannot show whether the clock is right") in said
+    assert case.forcing.record["above_the_sky"] == {"valley": None}
+    assert "warmest at 15" in said      # what the temperature says of it
 
 
 # ----------------------------- a grid ----------------------------------

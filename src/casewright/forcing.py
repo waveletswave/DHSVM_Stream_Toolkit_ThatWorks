@@ -31,6 +31,11 @@ time, and counted; the shortwave follows the sun (fill_shortwave). What a
 sensor reads just outside the range, a little below 0 at night or a little
 over saturation, is set to the limit and counted (JUST_BELOW, JUST_ABOVE).
 
+A wrong unit can leave every number inside its range where 0 is in it, such
+as a share that is taken for percent. So the build prints the mean of every
+variable over the period, with a note where it is unlikely for any basin
+(LIKELY). Both are kept in the case.
+
 The place. The elevation of a station is kept as the user gave it; the build
 says so when the DEM differs from it by more than ELEVATION_NOTE. It also
 says how far a station lies from the grid of the case, above FAR. Of a grid
@@ -76,6 +81,20 @@ JUST_BELOW = {
 # In wet air capacitive sensors come to read too high, such as 100% at 95%
 # (WMO-No. 8, 2018, part I, 4.2.5).
 JUST_ABOVE = {"relative_humidity": 5.0}
+# The least and the greatest mean over the period that a basin is likely to
+# have. They are a choice, and wide: a note is given outside of them, and
+# nothing stops. The shortwave is judged by its share of what reaches the top
+# of the atmosphere, in %, and the precipitation by its rate in mm a year, up
+# to 50 mm a day, if the period has RAIN_DAYS or more.
+LIKELY = {
+    "air_temperature": (-40.0, 40.0),
+    "wind_speed": (0.1, 20.0),
+    "relative_humidity": (5.0, 100.0),
+    "shortwave": (5.0, 90.0),
+    "longwave": (100.0, 500.0),
+    "precipitation": (10.0, 18250.0),
+}
+RAIN_DAYS = 30
 ELEVATION_NOTE = 100.0      # m
 FAR = 50e3                  # m
 MISSING = ("", "na", "n/a", "nan", "null")      # texts of a table, any case
@@ -294,7 +313,9 @@ def _stations(case, options, period, most):
     notes = [f"forcing: {_count(names, 'station')}, {', '.join(names)}; "
              + _timing_note(cut, options)] + notes
     notes += _sun_notes(names, lats, lons, values, period, cut, options,
-                        record) + _place_notes(case, options.stations)
+                        record)
+    notes += _mean_notes(names, lats, lons, values, period, cut, record)
+    notes += _place_notes(case, options.stations)
     sources = {f"forcing_{s.name}": file_source(s.path, s.described)
                for s in options.stations}
     settings = {"columns": [{what: how} for what, how in options.columns],
@@ -629,6 +650,7 @@ def _cells(file, rows, cols, filled, cut, options, period):
              *filled, *notes]
     notes += _sun_notes(names, lats, lons, values, period, cut, options,
                         record)
+    notes += _mean_notes(names, lats, lons, values, period, cut, record)
     needed = np.zeros(shape, dtype=bool)
     needed[at] = True
     whole = {}
@@ -870,19 +892,28 @@ def above_the_sky(starts, step, shortwave, lats, lons):
     return share
 
 
+def _starts(period, cut):
+    """Where the intervals of the period begin, in UTC."""
+    return (np.datetime64(period.start.replace(tzinfo=None), "s")
+            + _seconds(np.arange(cut.count) * cut.step))
+
+
 def _sun_notes(names, lats, lons, values, period, cut, options, record):
     """Test the clock with the sun: stop, or give the lines to print."""
-    step = timedelta(seconds=cut.step)
-    starts = (np.datetime64(period.start.replace(tzinfo=None), "s")
-              + _seconds(np.arange(cut.count) * cut.step))
+    step, starts = timedelta(seconds=cut.step), _starts(period, cut)
     light = values["shortwave"]
     share = above_the_sky(starts, step, light, lats, lons)
-    record["above_the_sky"] = dict(zip(names, share.tolist()))
+    lit = (light > LIGHT).any(axis=0)
+    record["above_the_sky"] = {
+        name: float(part) if any_ else None
+        for name, part, any_ in zip(names, share, lit)}
     worst = int(share.argmax())
     said = (f"{share[worst]:.1%} of the records with shortwave"
             + (f" at {names[worst]}" if len(names) > 1 else "")
             + " lie above the top of the atmosphere")
-    notes = [f"forcing: {said}"]
+    notes = [f"forcing: {said}" if lit.any() else
+             f"forcing: no record has more than {LIGHT:g} W m-2 of "
+             "shortwave, so the sun cannot show whether the clock is right"]
     warmest = _warmest(starts, cut.step, values["air_temperature"], lons)
     if warmest is not None:
         low, high = f"{warmest.min():.0f}", f"{warmest.max():.0f}"
@@ -935,6 +966,76 @@ def _warmest(starts, step, temperature, lons):
     return (middle + np.asarray(lons) / 15) % 24
 
 
+# ----------------------- means over the period -------------------------
+def _mean_notes(names, lats, lons, values, period, cut, record):
+    """The mean of every variable over the period, of the precipitation the
+    amount, as the lines to print: a table for the user to look at, and a
+    note for each that is not LIKELY. ``values`` are (interval, place)."""
+    seen = {name: values[name].mean(axis=0, dtype="float64")
+            for name in FORCING_VALUES}
+    seen["precipitation"] *= cut.count
+    judged = {name: (numbers, FORCING_VALUES[name].units)
+              for name, numbers in seen.items()}
+    days = cut.count * cut.step / 86400
+    judged["precipitation"] = None if days < RAIN_DAYS else (
+        seen["precipitation"] / days * 365.25, "mm a year")
+    # the places lie close together, so that one has the sky of all
+    sky = sky_radiation(_starts(period, cut), timedelta(seconds=cut.step),
+                        [np.mean(lats)], lons[:1]).mean()
+    judged["shortwave"] = None if sky < LIGHT else (
+        100 * seen["shortwave"] / sky,
+        "% of what reaches the top of the atmosphere")
+
+    lines = [f"forcing: means over the period, {_short(days)} "
+             f"day{'' if days == 1 else 's'}"]
+    notes, unlikely = [], {}
+    for name, numbers in seen.items():
+        label, unit = name.replace("_", " "), FORCING_VALUES[name].units
+        line = f"  {label}: {_span(numbers)} {unit}"
+        if name == "precipitation":
+            line += " in all"
+        if judged[name] is not None:
+            if judged[name][1] != unit:
+                line += f", {_span(judged[name][0])} {judged[name][1]}"
+            low, high = LIKELY[name]
+            off = np.maximum(low - judged[name][0], judged[name][0] - high)
+            if (off > 0).any():
+                unlikely[name] = [names[i] for i in np.flatnonzero(off > 0)]
+                notes.append(_unlikely(name, *judged[name], off, names))
+        lines.append(line)
+    record["over_the_period"] = {
+        name: [float(numbers.min()), float(numbers.max())]
+        for name, numbers in seen.items()}
+    record["unlikely"] = unlikely
+    return lines + notes
+
+
+def _unlikely(name, numbers, unit, off, names):
+    """The note for means that are outside of LIKELY by ``off``."""
+    worst, others = int(off.argmax()), int((off > 0).sum()) - 1
+    what = name.replace("_", " ")
+    if unit == FORCING_VALUES[name].units:
+        what = f"a mean {what}"
+    where = "" if len(names) == 1 else f" at {names[worst]}" + (
+        f" and {others} other place{'s' * (others > 1)}" if others else "")
+    low, high = LIKELY[name]
+    return (f"note: {what} of {_short(numbers[worst])} {unit}{where} is "
+            f"unlikely, {low:g} to {high:,.0f} is expected. Is it in another "
+            "unit, or did the sensor fail?")
+
+
+def _short(number):
+    """A number for the user: three digits, or all before the point."""
+    return f"{number:,.0f}" if abs(number) >= 100 else f"{number:.3g}"
+
+
+def _span(numbers):
+    """The least and the greatest of some numbers, once if they are the
+    same for the user."""
+    low, high = _short(numbers.min()), _short(numbers.max())
+    return low if low == high else f"{low} to {high}"
+
+
 # ----------------------------- the case --------------------------------
 def add_forcing(case, options, period, most=None, dem=None, cache=None,
                 say=print):
@@ -969,21 +1070,7 @@ def add_forcing(case, options, period, most=None, dem=None, cache=None,
         step=timedelta(seconds=cut.step), sources=tuple(sources),
         interpolation=options.interpolation, settings=settings,
         record=record, **parts)
-    return notes + [_totals_note(case)]
-
-
-def _totals_note(case):
-    """The totals of the period: a unit that was named wrongly shows here."""
-    values = case.forcing.points(case.grid.crs).values
-    ranges = []
-    for name, numbers, form in (
-            ("precipitation", values["precipitation"].sum(axis=0), ",.0f"),
-            ("air temperature", values["air_temperature"].mean(
-                axis=0, dtype="float64"), ".1f")):
-        low, high = f"{numbers.min():{form}}", f"{numbers.max():{form}}"
-        ranges.append(name + " " + (low if low == high
-                                    else f"{low} to {high}"))
-    return (f"forcing: over the period {ranges[0]} mm, mean {ranges[1]} degC")
+    return notes
 
 
 def _timing_note(cut, options):

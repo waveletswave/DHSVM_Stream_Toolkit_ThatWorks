@@ -193,7 +193,7 @@ class Basin:
 
 BASINS = (
     Basin("chiwawa", -120, 8, 180, 2, partial(chiwawa_files, CHI / "input"),
-          {"routing": {"on_stranded_water": "report"},
+          {"routing": {"max_stranded_share": 0.02},
            "soil": {"missing_in_basin": "nearest"}}),
     Basin("camp_branch", -75, 5, 60, 12, lambda folder: camp_branch_files(),
           {}))
