@@ -50,18 +50,22 @@ Part 4, the present DHSVM input with only the vegetation map and the section
   and once from its own state after a year, as in t14_vegetation.py.
 
 Part 5, one value exchanged, to see how much of the difference is its work:
-the least resistance of the grassland that stands on Camp Branch in 2017
-where forest burned, and that of the evergreen forest of Chiwawa. Reported
-without a limit.
+the least resistance of the grassland that the map of 2017 has on Camp
+Branch, where that of 2015 has forest, and that of the evergreen forest of
+Chiwawa. Reported without a limit.
 
 Part 6, forests and herbs with the least resistance from one source, for
 each of three sources, and the forests with the threshold of the soil
 moisture that the case of Camp Branch has for its trees. On Camp Branch the
-land cover after the fire is compared with that before it, both with the same
-values, and on Chiwawa that of 2025 with the present vegetation. Reported
-without a limit.
+map of 2017 is compared with that of 2015, both with the same values, and on
+Chiwawa that of 2025 with the present vegetation. Reported without a limit.
 
-31 runs of DHSVM, four at a time, about 25 minutes. Of Camp Branch, whose
+Parts 5 and 6 say what another map does to the flow, and that is not what the
+fire of 2016 did. The map has grassland there, whatever the fire left: bare
+soil, trees that lived on, sprouts. The burn classes of t14_vegetation.py are
+for these.
+
+32 runs of DHSVM, four at a time, about 25 minutes. Of Camp Branch, whose
 station file is not in this repository, the tables have differences in
 percent only.
 
@@ -115,28 +119,28 @@ MARGIN = 0.1                # percentage points
 LARGEST_LEAF_AREA = 8
 POINTS = 250                # cells whose class the server is asked for
 # Year, class, canopy layer and the values that are tried in the place of the
-# table's (s/m): that of Noah's table for grass, that of the forest it stands
-# for, which is also the mean of grassland alone in Kelliher et al. (1995),
-# and that of the understory in PNNL's Chiwawa example; that of the trees of
-# the same example.
-TRIED = {"camp_branch": (2017, "grassland", "understory", (40, 125, 200)),
+# table's (s/m). For grass: that of Noah's table; the mean over grassland
+# whose fluxes were measured (Alfieri et al. 2008); that of all natural
+# vegetation, trees among it (Kelliher et al. 1995); and that of the
+# understory in PNNL's Chiwawa example. For evergreen forest: that of the
+# trees of the same example.
+TRIED = {"camp_branch": (2017, "grassland", "understory", (40, 96, 170, 200)),
          "chiwawa": (LATEST, "evergreen_forest", "overstory", (666,))}
 # Part 6: a value, and what the classes have in the place of the table's.
 FORESTS = "deciduous_forest", "evergreen_forest", "mixed_forest"
 SETS = {
     "table": ("minimum_resistance", {}),
     # 6 mm/s, the mean of the largest conductance of a leaf in all natural
-    # vegetation (Kelliher et al. 1995), which herbs have in the table
+    # vegetation, trees and herbs together (Kelliher et al. 1995, page 8)
     "one_mean": ("minimum_resistance", dict.fromkeys(
-        (*FORESTS, "woody_wetland"), 170)),
-    # the means of the same paper by type of vegetation: 4.6 mm/s in
-    # temperate deciduous forest, 5.7 in conifers, 8.0 in temperate grassland
-    # (Table 1) and 11.6 in crops (page 7); mixed forest has the mean of the
-    # first two
+        (*FORESTS, "woody_wetland", "grassland", "pasture",
+         "herbaceous_wetland"), 170)),
+    # the forests too with the means of the same paper by type of vegetation:
+    # 4.6 mm/s in temperate deciduous forest and 5.7 in conifers (Table 1);
+    # mixed forest has the mean of the two
     "by_type": ("minimum_resistance", {
         "deciduous_forest": 217, "evergreen_forest": 175,
-        "mixed_forest": 194, "woody_wetland": 217, "grassland": 125,
-        "pasture": 125, "herbaceous_wetland": 125, "crops": 86}),
+        "mixed_forest": 194, "woody_wetland": 217}),
     # Zhou et al. (2006), a table for models of evaporation
     "zhou": ("minimum_resistance", {
         **dict.fromkeys(FORESTS, 150), "woody_wetland": 65,
@@ -357,8 +361,8 @@ def flow_rows(basin):
 
 def resistance_rows(basin):
     """The flow with the table's value and with those of TRIED, each against
-    the vegetation that it takes the place of: on Camp Branch that of the
-    year before the fire, on Chiwawa the present one."""
+    the vegetation that it takes the place of: on Camp Branch that of 2015,
+    on Chiwawa the present one."""
     year, name, layer, _ = TRIED[basin.name]
     other = {"camp_branch": "nlcd_2015", "chiwawa": "present"}[basin.name]
     of_the_table = nlcd.table(basin.soil["layers_m"])[name][layer][
@@ -381,9 +385,9 @@ def resistance_rows(basin):
 
 def set_rows(basin):
     """The flow with each of SETS, from the state of the case: on Camp Branch
-    the land cover after the fire against that before it, and that before it
-    against the same with the table; on Chiwawa the land cover of 2025
-    against the present vegetation."""
+    the land cover of 2017 against that of 2015, and that of 2015 against the
+    same with the table; on Chiwawa the land cover of 2025 against the
+    present vegetation."""
     def row(name, run, other, vegetation, against):
         key, given = SETS[name]
         values = nlcd.table(basin.soil["layers_m"])

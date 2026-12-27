@@ -60,13 +60,14 @@ WRF is in the public domain; its notice is in LICENSES/WRF.txt.
 
 Noah's table gives every kind of herbs a least resistance of 40 s/m, less
 than a third of that of its forests, and holds them back with a second
-number, for the light, that DHSVM is not given here. With 40 s/m grass gave
-off much more water in DHSVM than the forest that it replaced, which is not
-what catchments show. So herbs have the mean of what was measured on leaves of
-all natural vegetation, trees among it. Grassland alone has 125 s/m in the
-same paper, from five species; herbs and trees do not differ there at the 5%
-level. Why 170 was taken and stands beside Noah's forests, and what other
-numbers do, is in docs/audit/nlcd_2026_12_27.md.
+number, for the light, that DHSVM is not given here. What was measured on
+leaves is three times as much in grassland, 125 s/m, and twice as much in
+crops, 83 s/m. So grassland has the first of the two and crops the second,
+rounded; pasture and herbaceous wetland, for which the paper has nothing,
+have that of grassland. The forests keep the numbers of Noah, 100 to 140
+s/m, where the same paper has 217 for deciduous and 175 for conifer forest.
+What other papers and models have for grass, and what other numbers do to the
+flow, is in docs/audit/nlcd_2026_12_27.md.
 
 The leaf area is that of the ground under the canopy, in both models. DHSVM
 multiplies it by the cover (InitNewMonth.c:124 at e6f333d), and so does
@@ -162,12 +163,11 @@ LEAVES = {
 LEAF_TABLE = "WRF run/MPTABLE.TBL (v4.3, MODIS classes)"
 # The largest conductance of a single leaf in mm/s, the mean of what was
 # measured on leaves that had water and light enough; with it the least
-# resistance of the stomata in s/m: 1000 / 6 and 1000 / 12, rounded; and what
-# the mean is of, for the source of the value.
+# resistance of the stomata in s/m, 1000 divided by it; and what the mean is
+# of, for the source of the value.
 LEAF = {
-    "natural vegetation": (6, 170.0, (
-        "natural vegetation, trees and herbs together, Kelliher et al. "
-        "(1995), page 8; grassland alone has 8.0 mm/s, 125 s/m (Table 1)")),
+    "grassland": (8, 125.0, ("temperate grassland, five species, Kelliher et "
+                             "al. (1995), Table 1")),
     "crops": (12, 85.0, "crops, Kelliher et al. (1995), page 8"),
 }
 # Of the roots, 1 - beta^d lie in the upper d cm.
@@ -203,7 +203,6 @@ class Cover:
 DECIDUOUS = "temperate deciduous forest",
 CONIFERS = "temperate coniferous forest",
 MEADOW = "temperate grassland",
-NATURAL = "natural vegetation"
 # The number of a class on the map and its name in a case.
 CLASSES = {
     11: "open_water",
@@ -235,14 +234,15 @@ COVERS = {
                           DECIDUOUS + CONIFERS, True),
     "shrub": Cover("Shrub/Scrub", "Open Shrublands",
                    ("sclerophyllous shrubs",)),
-    "grassland": Cover(GRASS, "Grasslands", MEADOW, leaf=NATURAL),
-    "pasture": Cover("Pasture/Hay", "Grasslands", MEADOW, leaf=NATURAL),
+    "grassland": Cover(GRASS, "Grasslands", MEADOW, leaf="grassland"),
+    "pasture": Cover("Pasture/Hay", "Grasslands", MEADOW, leaf="grassland"),
     "crops": Cover("Cultivated Crops", "Croplands", ("crops",),
                    leaf="crops"),
     "woody_wetland": Cover("Woody Wetland", "Permanent wetlands", DECIDUOUS,
                            True),
     "herbaceous_wetland": Cover("Emergent Herbaceous Wetland",
-                                "Permanent wetlands", MEADOW, leaf=NATURAL),
+                                "Permanent wetlands", MEADOW,
+                                leaf="grassland"),
 }
 
 
@@ -261,8 +261,9 @@ def _canopy(item, layers):
     stomata = resistance, f"RS, {row}"
     if item.leaf:
         conductance, resistance, measured = LEAF[item.leaf]
+        rounded = "" if conductance * resistance == 1000 else ", rounded"
         stomata = resistance, (
-            f"1000 / {conductance}, rounded: {conductance} mm/s is the mean "
+            f"1000 / {conductance}{rounded}: {conductance} mm/s is the mean "
             f"of the largest conductance of a leaf in {measured}")
     leaves, stems = LEAVES[item.leaves]
     lai = [max(pair) for pair in zip(leaves, stems)]
