@@ -284,8 +284,9 @@ files, then AORC, fetched for the basin and cached.
   (`docs/audit/soil_2026_12_27.md`).
 - On PNNL's Chiwawa DEM the build stops for water that reaches no channel in
   DHSVM: 234 cells with pyflwdir and 997 with GRASS; PNNL's own case has 147.
-  A benchmark that keeps this DEM sets `routing.on_stranded_water: report`
-  and gives the count next to the flows
+  A benchmark that keeps this DEM sets `routing.max_stranded_share` and gives
+  the count next to the flows. 0.005 is enough for pyflwdir (0.43% of the
+  basin) and not for GRASS (1.81%), which needs 0.0182 or more
   (`docs/audit/stranded_water_2026_12_27.md`). Camp Branch has none.
 - Runs that differ in soil or vegetation values start each from its own
   state (AGENTS.md, "Comparing flows").
