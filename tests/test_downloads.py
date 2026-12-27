@@ -1,0 +1,247 @@
+"""Downloads: fetched once, kept with their record, refused when they changed.
+
+The servers of these tests run on this computer; no test needs a network.
+"""
+
+import base64
+import hashlib
+import json
+import socket
+import threading
+from datetime import datetime, timezone
+from email.utils import formatdate
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from casewright import downloads
+from casewright.downloads import DownloadError, about, kept
+
+REQUEST = {"address": "https://example.org/", "layers": ["a", "b"],
+           "rows": [3, 9], "columns": [4, 5]}
+
+
+class Server:
+    """Serves the files of a folder as a storage bucket of Google does: parts
+    of a file on request, its checksum and its version in the headers, and a
+    version by number only while the file has it."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.asked = []         # (method, path) of every request
+        self.busy = 0           # so many answers say 503 before the next
+        server = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            disable_nagle_algorithm = True      # 40 ms for each answer
+
+            def do_HEAD(self):
+                server.answer(self, body=False)
+
+            def do_GET(self):
+                server.answer(self, body=True)
+
+            def log_message(self, *args):
+                pass
+        self.http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.http.daemon_threads = True
+
+    @property
+    def address(self):
+        return f"http://127.0.0.1:{self.http.server_port}/"
+
+    def __enter__(self):
+        threading.Thread(target=self.http.serve_forever, args=(0.01,),
+                         daemon=True).start()
+        return self
+
+    def __exit__(self, *exc):
+        self.http.shutdown()
+        self.http.server_close()
+
+    def answer(self, request, body):
+        parts = urlsplit(request.path)
+        self.asked.append((request.command, request.path))
+        path = self.folder / parts.path.lstrip("/")
+        status, headers, content = 200, {}, b""
+        if self.busy:
+            self.busy -= 1
+            status = 503
+        elif not path.is_file():
+            status = 404
+        else:
+            content = path.read_bytes()
+            version = str(path.stat().st_mtime_ns)
+            wanted = parse_qs(parts.query).get("generation", [version])
+            md5 = base64.b64encode(hashlib.md5(content).digest()).decode()
+            headers = {
+                "Accept-Ranges": "bytes",
+                "Last-Modified": formatdate(path.stat().st_mtime,
+                                            usegmt=True),
+                "x-goog-generation": version,
+                "x-goog-hash": f"crc32c=AAAAAA==,md5={md5}"}
+            if wanted != [version]:
+                status, headers, content = 404, {}, b""
+            elif "Range" in request.headers:
+                first, _, last = request.headers["Range"].partition(
+                    "=")[2].partition("-")
+                size = len(content)
+                last = min(int(last or size), size - 1)
+                content = content[int(first):last + 1]
+                headers["Content-Range"] = f"bytes {first}-{last}/{size}"
+                status = 206
+        request.send_response(status)
+        for name, value in headers.items():
+            request.send_header(name, value)
+        request.send_header("Content-Length", str(len(content)))
+        request.end_headers()
+        if body:
+            request.wfile.write(content)
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(downloads, "WAIT", 0)
+
+
+def writes(calls, text="7"):
+    """What a download does here: it writes one file and says what the
+    server said."""
+    def fetch(folder):
+        calls.append(folder)
+        (folder / "data.txt").write_text(text)
+        return {"a.tif": {"md5": "0" * 32}}
+    return fetch
+
+
+# ----------------------------- the cache -------------------------------
+def test_a_request_is_fetched_once(tmp_path):
+    calls = []
+    before = datetime.now(timezone.utc).replace(microsecond=0)
+    first = kept(tmp_path / "cache", "soil", REQUEST, writes(calls))
+    assert len(calls) == 1
+    assert (first.folder / "data.txt").read_text() == "7"
+    assert first.folder.parent == tmp_path / "cache"
+    record = json.loads((first.folder / "record.json").read_text())
+    assert record == first.record
+    # the whole request, the time, what the server said and what is kept
+    assert record["request"] == {"product": "soil", **REQUEST}
+    fetched = datetime.fromisoformat(record["fetched"])
+    assert before <= fetched <= datetime.now(timezone.utc)
+    assert first.day == record["fetched"][:10]
+    assert record["server"] == {"a.tif": {"md5": "0" * 32}}
+    assert record["files"] == {
+        "data.txt": hashlib.sha256(b"7").hexdigest()}
+    again = kept(tmp_path / "cache", "soil", dict(reversed(REQUEST.items())),
+                 writes(calls, "8"))
+    assert len(calls) == 1
+    assert (again.folder, again.record) == (first.folder, first.record)
+
+
+@pytest.mark.parametrize("change", [
+    {"address": "https://example.org/other/"}, {"layers": ["a"]},
+    {"layers": ["b", "a"]}, {"rows": [3, 8]}, {"rows": [2, 9]},
+    {"columns": [4, 6]}, {"version": "2"}])
+def test_every_part_of_a_request_counts(change, tmp_path):
+    calls = []
+    first = kept(tmp_path, "soil", REQUEST, writes(calls))
+    other = kept(tmp_path, "soil", {**REQUEST, **change}, writes(calls))
+    assert len(calls) == 2 and other.folder != first.folder
+    assert other.record["request"] == {"product": "soil", **REQUEST,
+                                       **change}
+    kept(tmp_path, "land", REQUEST, writes(calls))
+    assert len(calls) == 3
+
+
+def test_a_download_that_fails_leaves_nothing(tmp_path):
+    def broken(folder):
+        (folder / "data.txt").write_text("half")
+        raise DownloadError("the line went dead")
+    cache = tmp_path / "cache"
+    with pytest.raises(DownloadError, match="the line went dead"):
+        kept(cache, "soil", REQUEST, broken)
+    assert list(cache.iterdir()) == []
+    calls = []
+    kept(cache, "soil", REQUEST, writes(calls))
+    assert len(calls) == 1
+
+
+def test_another_build_may_be_first(tmp_path):
+    calls = []
+
+    def fetch(folder):      # meanwhile another build fetches the same
+        kept(tmp_path, "soil", REQUEST, writes(calls, "first"))
+        return writes(calls, "second")(folder)
+    found = kept(tmp_path, "soil", REQUEST, fetch)
+    assert len(calls) == 2
+    assert (found.folder / "data.txt").read_text() == "first"
+    assert list(tmp_path.iterdir()) == [found.folder]
+
+
+@pytest.mark.parametrize("damage, said", [
+    (lambda f: (f / "data.txt").write_text("8"), "data.txt changed since"),
+    (lambda f: (f / "data.txt").unlink(), "data.txt changed since"),
+    (lambda f: (f / "record.json").write_text("{"), "cannot be read"),
+    (lambda f: (f / "record.json").unlink(), "cannot be read"),
+    (lambda f: (f / "record.json").write_text((
+        f / "record.json").read_text().replace("example", "elsewhere")),
+     "holds another request")])
+def test_what_changed_since_is_refused(damage, said, tmp_path):
+    calls = []
+    folder = kept(tmp_path, "soil", REQUEST, writes(calls)).folder
+    damage(folder)
+    with pytest.raises(DownloadError, match=said) as found:
+        kept(tmp_path, "soil", REQUEST, writes(calls))
+    # never fetched again without being asked to
+    assert len(calls) == 1
+    assert f"delete the folder {folder} to fetch it again" in str(found.value)
+
+
+def test_a_cache_that_cannot_be_written(tmp_path):
+    (tmp_path / "cache").write_text("a file")
+    with pytest.raises(DownloadError, match=f"{tmp_path / 'cache'}.*cannot "
+                                            "be written"):
+        kept(tmp_path / "cache", "soil", REQUEST, writes([]))
+
+
+# ----------------------------- the server ------------------------------
+def test_what_a_server_says_about_a_file(tmp_path):
+    (tmp_path / "a.tif").write_bytes(b"0123456789")
+    with Server(tmp_path) as server:
+        said = about(server.address + "a.tif")
+        assert server.asked == [("HEAD", "/a.tif")]
+    assert said == {
+        "bytes": 10, "md5": hashlib.md5(b"0123456789").hexdigest(),
+        "generation": str((tmp_path / "a.tif").stat().st_mtime_ns),
+        "changed": datetime.fromtimestamp(
+            int((tmp_path / "a.tif").stat().st_mtime),
+            timezone.utc).isoformat()}
+
+
+def test_a_busy_server_is_asked_again(tmp_path):
+    (tmp_path / "a.tif").write_bytes(b"0")
+    with Server(tmp_path) as server:
+        server.busy = downloads.TRIES - 1
+        assert about(server.address + "a.tif")["bytes"] == 1
+        assert len(server.asked) == downloads.TRIES
+        server.asked, server.busy = [], downloads.TRIES
+        with pytest.raises(DownloadError, match="/a.tif: 503 Service"):
+            about(server.address + "a.tif")
+        assert len(server.asked) == downloads.TRIES
+        # what is not there is not asked for again
+        server.asked = []
+        with pytest.raises(DownloadError, match="/b.tif: 404 Not Found"):
+            about(server.address + "b.tif")
+        assert len(server.asked) == 1
+
+
+def test_without_a_network():
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]    # nobody answers there
+    with pytest.raises(DownloadError, match=f"http://127.0.0.1:{port}/a.tif: "
+                                            ".*refused"):
+        about(f"http://127.0.0.1:{port}/a.tif")

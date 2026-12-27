@@ -32,6 +32,7 @@ dependencies = [
     "netCDF4>=1.6",
     "pyproj>=3.5",
     "pyflwdir>=0.5.12",
+    "certifi>=2023.7.22",
 ]
 
 [project.optional-dependencies]
