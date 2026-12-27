@@ -19,6 +19,7 @@ bash scripts/diagnostics/chiwawa_ef5/run_all.sh        # networks of the earlier
 python scripts/acceptance/t11_chiwawa_flows.py         # this package's networks, Chiwawa
 python scripts/acceptance/t09_camp_branch_flows.py     # Camp Branch; needs the forcing file
 wader check dhsvm INPUT --workdir .                    # in every run folder
+python scripts/acceptance/bank_height_coverage.py      # what DHSVM-NET-010 judges
 ```
 
 The run folders are `$CHI_WORK/cache/cases/chiwawa-e6f333d/run/<name>/` and
@@ -49,6 +50,20 @@ All 14 rules pass in every line.
   0.15 m x (km / 100)^(1/3), with km the channel length that drains through
   the reach, and a reach that drains less than 10 km of channel is not
   judged. The bounds are wader's own, not limits of DHSVM.
+- **On Camp Branch "no warning" means "not judged".** The whole network there
+  has less than 10 km of channel, so the rule judges none of its bank
+  heights. On Chiwawa it judges about a quarter of the reaches, which lie at
+  least 0.38 m above the limit. With the same limit applied to every reach,
+  none of the four networks would fall below it
+  (`wader_recheck_2026_12_26/bank_height_coverage.csv`, counted from the
+  stream files by `scripts/acceptance/bank_height_coverage.py`):
+
+  | basin | engine | reaches | channel, km | judged | least margin of a judged reach, m | below the limit if every reach were judged | least margin of any reach, m |
+  |---|---|---|---|---|---|---|---|
+  | Chiwawa | pyflwdir | 506 | 437.05 | 125 | 0.38 | 0 | 0.15 |
+  | Chiwawa | GRASS | 353 | 394.71 | 96 | 0.38 | 0 | 0.06 |
+  | Camp Branch | pyflwdir | 39 | 9.28 | 0 | | 0 | 0.10 |
+  | Camp Branch | GRASS | 25 | 8.01 | 0 | | 0 | 0.11 |
 - `DHSVM-NET-012`: the channel covers at most 49.5% of its cell on Chiwawa,
   and 26.0% (pyflwdir) or 24.2% (GRASS) on Camp Branch.
 - `DHSVM-MAP-002`: every cell of both grids has class 1 of both tables. The
@@ -88,3 +103,11 @@ script of T11.
 wader has no rule yet for the values in the soil and vegetation tables, for
 the forcing or for the configuration (T17). The cases here take those from
 PNNL and from the earlier pipeline.
+
+No rule says whether the smallest channels have realistic dimensions:
+`DHSVM-NET-010` does not judge a reach with less than 10 km of channel
+upstream, which is every reach of Camp Branch and about three quarters of the
+reaches of Chiwawa. Widths and bank heights come from the regional
+regressions of Bieger et al. (2015). On Camp Branch channels start at
+0.048 km2, below the 0.2 km2 at which the data of the regression start
+(`channels_2026_12_26.md`).

@@ -101,7 +101,8 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   where the limit was 0.15 m for every reach, this happened on Camp Branch
   and, with GRASS, on Chiwawa (`docs/audit/channels_2026_12_26.md`). wader
   `ecd5ca3` judges a bank height by the size of the stream, and all four
-  networks pass without a warning
+  networks pass without a warning. It does not judge a reach with less than
+  10 km of channel upstream, so on Camp Branch no bank height is judged
   (`docs/audit/wader_recheck_2026_12_26.md`).
 - Status: done (PR #45). The maintainer confirmed 0.95 x soil depth on
   2026-12-26.
