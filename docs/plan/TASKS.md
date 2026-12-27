@@ -286,10 +286,12 @@ files, then AORC, fetched for the basin and cached.
   existing runs. **Both engines**, compared as in T11.
 - The limits of T11 hold for runs with the soil and vegetation values of the
   present input files, given in the configuration; Camp Branch's carries its
-  `Exponential Decrease` of 3.5. A run with the default tables is reported
-  next to it, without a limit: the default soil table alone moves the
-  November to March flow on Chiwawa by 21 to 30%
-  (`docs/audit/soil_2026_12_27.md`).
+  `Exponential Decrease` of 3.5 and the `Moisture Threshold` of 0.15 of its
+  trees, for which the table for Annual NLCD has 0.3. A run with the default
+  tables is reported next to it, without a limit: the default soil table alone
+  moves the November to March flow on Chiwawa by 21 to 30%
+  (`docs/audit/soil_2026_12_27.md`), and that threshold alone the flow of Camp
+  Branch by 6% (`docs/audit/nlcd_2026_12_27.md`).
 - On PNNL's Chiwawa DEM the build stops for water that reaches no channel in
   DHSVM: 234 cells with pyflwdir and 997 with GRASS; PNNL's own case has 147.
   A benchmark that keeps this DEM sets `routing.max_stranded_share` and gives
@@ -311,7 +313,8 @@ files, then AORC, fetched for the basin and cached.
   limit. Without its shadows the year has 7% more flow and the highest 1% of
   the steps 27% more (`docs/audit/input_set_2026_12_27.md`).
 - A run is looked at after its warm-up (PLAN.md 2.9), or starts from the state
-  at the end of one.
+  at the end of one. PNNL's first state of Chiwawa is none of these: it holds
+  57.9 mm of water on the ground (PLAN.md, section 7).
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
 comparison, sources and parameters.
