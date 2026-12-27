@@ -10,7 +10,8 @@ import pytest
 import rasterio
 import yaml
 from test_config import GOOD, changed, problems
-from test_soil import SOIL, camp_branch_grid, class_raster, soiled, with_soil
+from test_soil import (SOIL, camp_branch_grid, class_raster,
+                       country_raster, soiled, with_soil)
 from test_standard_case import same
 
 from casewright.cli import main
@@ -1134,6 +1135,10 @@ def test_the_mean_burn_severity_of_a_cell(tmp_path):
     class_raster(tmp_path / "geo.tif", np.full((40, 40), 300.0), -83.6, 35.3,
                  0.005, crs=4326, dtype="float32")
     assert np.allclose(mean_burn_severity(tmp_path / "geo.tif", grid), 300)
+    # of a national one only the part under the grid
+    country_raster(tmp_path / "country.tif", grid, "float32")
+    found = mean_burn_severity(tmp_path / "country.tif", grid)
+    assert ((found > 1) & (found < 5)).all()
     class_raster(tmp_path / "two.tif", [values, values], grid.west,
                  grid.north, 10, dtype="float32")
     with pytest.raises(VegetationError, match="2 bands; burn severity is "

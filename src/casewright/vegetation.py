@@ -51,9 +51,9 @@ from dataclasses import dataclass
 
 import numpy as np
 import rasterio
-from rasterio.warp import Resampling, reproject
+from rasterio.warp import Resampling
 
-from casewright.soil import classes_from_file
+from casewright.soil import classes_from_file, on_grid
 from casewright.standard_case import (CANOPY_LAYERS, MAX_VEGETATION_CLASSES,
                                       MONTHLY, MONTHS, ONE,
                                       OVERSTORY_VALUES, ROOTS, Burn, Field,
@@ -469,14 +469,7 @@ def mean_burn_severity(path, grid):
         if src.count != 1:
             raise VegetationError(f"{path}: holds {src.count} bands; burn "
                                   "severity is one band")
-        values = src.read(1, masked=True).astype("float64").filled(np.nan)
-        values[~np.isfinite(values)] = np.nan
-        out = np.full(grid.shape, np.nan)
-        reproject(values, out, src_transform=src.transform, src_crs=src.crs,
-                  src_nodata=np.nan, dst_transform=grid.transform,
-                  dst_crs=grid.crs, dst_nodata=np.nan,
-                  resampling=Resampling.average)
-    return out
+        return on_grid(src, grid, Resampling.average)
 
 
 # ----------------------------- the map ---------------------------------

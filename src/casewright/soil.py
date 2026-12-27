@@ -53,7 +53,8 @@ import re
 
 import numpy as np
 import rasterio
-from rasterio.warp import Resampling, reproject
+from rasterio.warp import Resampling, reproject, transform
+from rasterio.windows import Window
 
 from casewright.standard_case import (MAX_SOIL_CLASSES, SOIL_VALUES, Field,
                                       Soil, SoilClass, Source, file_source,
@@ -360,12 +361,39 @@ def read_numbers(path, grid, error=SoilError, one_band="A class for each "
             raise error(f"{path}: names no coordinate system")
         if src.count != 1:
             raise error(f"{path}: holds {src.count} bands. {one_band}")
-        values = src.read(1, masked=True).astype("float64").filled(np.nan)
-        out = np.full(grid.shape, np.nan)
-        reproject(values, out, src_transform=src.transform, src_crs=src.crs,
-                  src_nodata=np.nan, dst_transform=grid.transform,
-                  dst_crs=grid.crs, dst_nodata=np.nan,
-                  resampling=Resampling.nearest)
+        return on_grid(src, grid, Resampling.nearest)
+
+
+def on_grid(src, grid, resampling):
+    """The numbers of an open raster on ``grid``; NaN where it has none.
+
+    Only the part of the raster under the grid is read, and two cells around
+    it. A file may hold a whole country, which would not fit in memory.
+    """
+    out = np.full(grid.shape, np.nan)
+    # the corners of the cells along the edge of the grid, as rows and
+    # columns of the raster
+    x = grid.west + grid.dx * np.arange(grid.cols + 1)
+    y = grid.north - grid.dy * np.arange(grid.rows + 1)
+    x, y = map(np.array, transform(
+        grid.crs, src.crs, np.r_[x, x, 0 * y + x[0], 0 * y + x[-1]],
+        np.r_[0 * x + y[0], 0 * x + y[-1], y, y]))
+    to = ~src.transform
+    edge = np.array([to.d * x + to.e * y + to.f, to.a * x + to.b * y + to.c])
+    first, last = np.zeros(2, dtype=int), np.array(src.shape)
+    if np.isfinite(edge).all():     # else the whole raster, to be safe
+        first, last = (np.clip(limit, 0, src.shape).astype(int) for limit in (
+            np.floor(edge.min(axis=1)) - 2, np.ceil(edge.max(axis=1)) + 2))
+    if (first >= last).any():
+        return out
+    window = Window.from_slices(*zip(first.tolist(), last.tolist()))
+    values = src.read(1, window=window, masked=True).astype(
+        "float64").filled(np.nan)
+    values[~np.isfinite(values)] = np.nan
+    reproject(values, out, src_transform=src.window_transform(window),
+              src_crs=src.crs, src_nodata=np.nan,
+              dst_transform=grid.transform, dst_crs=grid.crs,
+              dst_nodata=np.nan, resampling=resampling)
     return out
 
 

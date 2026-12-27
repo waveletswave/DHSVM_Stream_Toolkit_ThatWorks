@@ -8,8 +8,10 @@ import numpy as np
 import pytest
 import rasterio
 import yaml
+from pyproj import Transformer
 from rasterio.crs import CRS
 from rasterio.transform import from_origin
+from rasterio.windows import Window
 from test_config import GOOD, changed, problems
 from test_routing import configuration
 from test_standard_case import case as small_case, same
@@ -19,7 +21,7 @@ from casewright.config import load_config, parse_config
 from casewright.dhsvm.soil import SoilFileError, soil_entries, write_soil_map
 from casewright.soil import (COSBY, EVERY_CLASS, TEXTURE_VALUES, TEXTURES,
                              SoilError, add_soil, build_classes,
-                             fill_from_nearest, texture_class,
+                             fill_from_nearest, read_numbers, texture_class,
                              texture_classes, uncalibrated,
                              uncalibrated_notes)
 from casewright.standard_case import (SOIL_VALUES, CaseError, Field, Soil,
@@ -449,6 +451,47 @@ def camp_branch_grid(tmp_path):
     from casewright.terrain import terrain_case
     case, _ = terrain_case(load_config(configuration(tmp_path)))
     return case
+
+
+def country_raster(path, grid, dtype="uint8"):
+    """A raster of the size of a national map: 105,000 by 160,000 cells of
+    30 m in Albers' projection. It holds numbers from 1 to 5 around ``grid``
+    and nothing elsewhere, so the file is small; as a whole it does not fit
+    in memory. Returns the number at the centre of each cell of the grid, and
+    where that centre is well inside a cell of the raster."""
+    west, north, cell = -2493045.0, 3310005.0, 30.0
+    x, y = Transformer.from_crs(grid.crs, 5070, always_xy=True).transform(
+        *grid.centres(*np.indices(grid.shape)))
+    col, row = (x - west) / cell, (north - y) / cell
+    inside = (abs(col % 1 - 0.5) < 0.3) & (abs(row % 1 - 0.5) < 0.3)
+    row, col = row.astype(int), col.astype(int)
+    first = row.min() - 9, col.min() - 9
+    rows, cols = (first[i] + np.arange(np.ptp(v) + 19)
+                  for i, v in enumerate((row, col)))
+    with rasterio.open(path, "w", driver="GTiff", width=160_000,
+                       height=105_000, count=1, dtype=dtype, nodata=0,
+                       crs=CRS.from_epsg(5070),
+                       transform=from_origin(west, north, cell, cell),
+                       tiled=True, blockxsize=512, blockysize=512,
+                       compress="deflate", bigtiff="yes",
+                       sparse_ok=True) as dst:
+        dst.write((np.add.outer(2 * rows, cols) % 5 + 1).astype(dtype), 1,
+                  window=Window(first[1], first[0], cols.size, rows.size))
+    return (2 * row + col) % 5 + 1, inside
+
+
+def test_of_a_national_raster_only_the_part_under_the_grid_is_read(tmp_path):
+    grid = camp_branch_grid(tmp_path).grid
+    expected, inside = country_raster(tmp_path / "country.tif", grid)
+    assert (tmp_path / "country.tif").stat().st_size < 5e6
+    found = read_numbers(tmp_path / "country.tif", grid)
+    assert found.shape == grid.shape and inside.mean() > 0.3
+    assert (found[inside] == expected[inside]).all()
+    assert set(np.unique(found)) == {1, 2, 3, 4, 5}
+    # a raster that ends before the grid begins has no number for it
+    class_raster(tmp_path / "beside.tif", np.full((9, 9), 7),
+                 grid.west - 2000, grid.north, 100)
+    assert np.isnan(read_numbers(tmp_path / "beside.tif", grid)).all()
 
 
 def test_classes_from_a_raster_on_another_grid(tmp_path, capsys):
