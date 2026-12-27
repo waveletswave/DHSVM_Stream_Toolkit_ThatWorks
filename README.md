@@ -32,8 +32,9 @@ What to know before the first run:
 - **Water that reaches no channel.** DHSVM takes its flow directions from the DEM by itself. A case is built only where they lead every cell to a channel; otherwise the build stops and names the places.
 - **Downloads are kept.** The first build needs the network. What it fetches stays in the folder `cache` beside the configuration (`case.cache_dir`), and a later build reads it there: it gives the same case, and needs no network. Where the computer that runs DHSVM has none, build the case on one that has.
 - **Shadows of the terrain are left out.** On Chiwawa, a basin with deep valleys, that adds 7% to the flow of a year and 27% to its highest flows.
+- **The package's values for a class are a start, not a result.** They come from tables of other models and are calibrated for no basin. By these tables grass gives off more water than forest: with the land cover of Camp Branch after its fire in place of the one before, the flow falls by 6%. Give grassland a resistance of your own (`vegetation.classes`) before you compare years.
 
-The measurements are in `docs/audit/input_set_2026_12_27.md`.
+The measurements are in `docs/audit/input_set_2026_12_27.md` and, for the last point, in `docs/audit/nlcd_2026_12_27.md`.
 
 The scripts below stay where they are and keep working until the package replaces them. Their state before this work is the tag `toolkit-2026.9.0`.
 

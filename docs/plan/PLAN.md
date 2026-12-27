@@ -274,7 +274,10 @@ A cell has one class for all of its layers, as DHSVM reads one class map
 Every cell of the grid gets a class (section 4): a cell that the source
 leaves empty takes the class of the nearest cell that has one, outside the
 basin always, inside it only when the configuration asks for that. The
-manifest counts both.
+manifest counts both. The place of a cell on another map is computed for
+every cell, here and in 2.7 and 2.8. What GDAL does by default, to save time,
+lets it be an eighth of a cell of that map off, and gave 0.7% of the cells of
+Chiwawa the land cover next door (run: `docs/audit/nlcd_2026_12_27.md`).
 
 **SOLUS100** is the 100 m soil map of USDA-NRCS for the conterminous United
 States, in the public domain (Nauman et al. 2024, doi:10.1002/saj2.20769;
@@ -329,7 +332,7 @@ input:
 - SOLUS100 gives sandy loam to 99.7% of the basin of Chiwawa, loam to the
   rest, and sandy loam to all of Camp Branch. A second build that finds no
   network writes the same case and the same input for DHSVM.
-- 163 basin cells of Chiwawa, 0.3%, have no value in SOLUS100, so that basin
+- 161 basin cells of Chiwawa, 0.3%, have no value in SOLUS100, so that basin
   needs `missing_in_basin: nearest`. At 100 cm a third of the map's cells in
   the basin have none: the product leaves out what lies below bedrock.
 - The defaults change the flow. With the classes of SOLUS100 and the table's
@@ -435,8 +438,9 @@ and 6 m of the earlier pipeline:
 ### 2.8 Vegetation
 
 The maintainer chose Annual NLCD and a table of values for each class on
-2026-12-26, and confirmed the design with issue #54. Record:
-`docs/audit/vegetation_2026_12_27.md`.
+2026-12-26, and confirmed the design with issue #54. Records:
+`docs/audit/vegetation_2026_12_27.md` for the user's own classes and the burn
+classes, `docs/audit/nlcd_2026_12_27.md` for Annual NLCD.
 
 **The class of a cell**, `vegetation.map` in the configuration:
 
@@ -444,14 +448,16 @@ The maintainer chose Annual NLCD and a table of values for each class on
 |---|---|
 | `uniform` | one class for the whole grid |
 | `file` | a local raster of class numbers on any grid, with a list that says which number is which class; a cell takes the class at its centre |
-| `nlcd` | Annual NLCD of the year that the configuration names. Second pull request of T14; refused until then |
+| `nlcd` | Annual NLCD of the `year` that the configuration names, fetched for the grid (2.10); a cell takes the class at its centre |
 
 Every cell of the grid gets a class, filled and counted as for the soil. The
 map holds from `vegetation.date` on, the day the period starts unless
-another is given. In the standard case it has a time axis, with this one day
-on it so far: DHSVM reads one map for a run (source:
+another is given; one of Annual NLCD from the first day of its year on, and
+its year has no default. In the standard case it has a time axis, with this
+one day on it so far: DHSVM reads one map for a run (source:
 `InitTerrainMaps.c:569-595`), and a second one belongs to the land-use change
-over time that is left for v0.2 (section 4). A class raster may cover a whole
+over time that is left for v0.2 (section 4). A map of a later day than the
+start of the period is used, and told. A class raster may cover a whole
 country; only the part under the grid is read.
 
 **The values of a class.** `canopy` says which layers it has: an overstory,
@@ -461,15 +467,50 @@ that has the value gives it:
 
 1. the configuration: `vegetation.classes` for one class,
    `vegetation.every_class` for all;
-2. for the values that say how a canopy passes light, wind and snow and how
+2. for the classes of Annual NLCD, the table below;
+3. for the values that say how a canopy passes light, wind and snow and how
    its stomata close, twelve of an overstory and four of an understory,
-   PNNL's Chiwawa example, the same for every class. They are not
-   calibrated, and `casewright build` names each class that relies on them.
+   PNNL's Chiwawa example, the same for every class.
 
-The other values say which vegetation it is and have no default: cover,
-height, trunk space, leaf area and albedo of each month, the least
-resistance of the stomata, and the share of the roots in each soil layer.
-Those shares have to add up to 1, which DHSVM does not check.
+What comes from 2 or 3 is not calibrated, and `casewright build` names each
+class that relies on it. The other values say which vegetation it is and have
+no default with `uniform` and `file`: cover, height, trunk space, leaf area
+and albedo of each month, the least resistance of the stomata, and the share
+of the roots in each soil layer. Those shares have to add up to 1, which
+DHSVM does not check.
+
+**The table for the classes of Annual NLCD** (`casewright.nlcd`). DHSVM comes
+with none: PNNL's input files have one class each. The four forest classes,
+woody wetlands among them, have an overstory and an understory; shrub, grass,
+pasture, crops, herbaceous wetlands and the two lower classes of developed
+land an understory; the other five no canopy.
+
+| values | from |
+|---|---|
+| cover of a forest, height, trunk space, albedo, least resistance | the rows for NLCD in the table of the Noah land surface model, as WRF distributes it (`run/VEGPARM.TBL` at `e209f84`) |
+| leaf area of each month | the table of Noah-MP in WRF (`run/MPTABLE.TBL` at v4.3), by way of its own classes |
+| roots | Jackson et al. (1996), Table 1, scaled to the depth of the soil layers |
+| understory of a forest | PNNL's Chiwawa example, the same under every forest; the two tables of WRF have one canopy layer |
+
+- Where the stems have a larger area in a month than the leaves, theirs is
+  taken. DHSVM stops at an overstory without leaf area, and a leafless forest
+  still holds some rain and light back.
+- The leaf area is that of the ground under the canopy, in Noah-MP and in
+  DHSVM. In DHSVM an understory covers the whole cell (section 4), so Noah's
+  cover of 0.27 to 0.80 for the classes without trees is not used.
+- The albedo of a month lies between Noah's two numbers for a class, by the
+  leaf area of that month.
+- Mixed forest has the mean of the roots of deciduous and coniferous forest,
+  woody wetlands those of deciduous forest, shrub those of Jackson's
+  sclerophyllous shrubs, crops those of crops, and all others, the understory
+  of a forest too, those of temperate grassland.
+- The case does not hold the sealed surfaces of developed land: an impervious
+  fraction above 0 needs more files than v0.1 writes. Their share of the
+  basin is printed.
+- One table for the whole country knows neither latitude nor the age of a
+  stand. Its deciduous forest has a shorter season than the calibrated input
+  of Camp Branch, 1.6 against 3.5 of leaf area in September. So each value
+  that the user gives takes the place of the one here, by itself.
 
 The default moisture thresholds are one number for every soil. That of the
 understory, 0.1, is not above the wilting point of nine of the twelve texture
@@ -484,9 +525,11 @@ burn class; a cell without a value there counts as not burned, and the number
 of these is printed. A burn class says which canopy layers are gone and which
 values are replaced, and so makes new classes, such as `forest_high`. Limits
 and changes have no default: they depend on the index, the sensor and the
-stand. One change serves every vegetation class it falls on, and where it
-does not fit a class the build stops. The case before a fire and the case
-after it are two builds.
+stand. One change serves every vegetation class it falls on. Where it
+changes a canopy layer that a class does not have, as the overstory of
+grass, that part is left out and told; where no class under that burn has the
+layer, the build stops. The case before a fire and the case after it are two
+builds.
 
 **For DHSVM** the adapter writes the 28 keys of a class, of 35, that DHSVM
 can read with the options of v0.1 (section 4). It refuses a class that would
@@ -512,6 +555,21 @@ input:
 - Without any canopy the flow from November to March is 24 to 40% higher on
   Chiwawa and the year within 1%; on Camp Branch the volume is 6% higher and
   the low flow 86%. Each run started from its own state.
+- With Annual NLCD every cell of both grids has the class that the map has at
+  its centre, in two years on Chiwawa and three on Camp Branch. A second
+  build that finds no network writes the same case. DHSVM runs to the end
+  with all sixteen classes, and with the land cover of two years on each
+  basin.
+- The table for those classes changes the flow. Against the present
+  vegetation, with the land cover of 2025, the year is 24% lower on Chiwawa
+  and November to March 17% higher; with that of 2015 the volume of Camp
+  Branch is 15% higher.
+- **In that table grass gives off more water than forest.** Its least
+  resistance is 40 s/m, that of the forests 100 to 140. With the land cover
+  of Camp Branch after the fire of 2016, 30% of it grassland, the volume is
+  6% lower than with the one before; with 200 s/m for grassland it is 1%
+  higher. So a comparison of the years before and after a fire or a clearing
+  needs the user's own resistance for grassland, or the burn classes above.
 
 ### 2.9 Input file and states of DHSVM
 
@@ -582,9 +640,8 @@ changes them without a word.
 
 ### 2.10 Data from public servers
 
-SOLUS100 is the first source that `casewright build` downloads; Annual NLCD
-(T14) and AORC (T15) follow. The same holds for all of them
-(`casewright.downloads`):
+`casewright build` downloads SOLUS100 (T12) and Annual NLCD (T14); AORC
+(T15) follows. The same holds for all of them (`casewright.downloads`):
 
 - **Once.** What a request brings is kept in a folder of its own under
   `case.cache_dir`, by default `cache` beside the configuration. The name of
@@ -601,7 +658,14 @@ SOLUS100 is the first source that `casewright build` downloads; Annual NLCD
   that the build stops and names the address; nothing half fetched is left.
 - **What was read** is in the manifest of the case: version, address, day,
   the files on the server with their checksums. Where a product has a
-  version whose checksums are known here, other files are named as such.
+  version whose checksums are known here, other files are named as such. The
+  server of Annual NLCD has the newest version alone and does not name it;
+  the case has the day and the checksum of what was kept.
+- **What comes back is checked** before it is kept: that it is the product,
+  the part and the year that were asked for, in the cells of the map, and
+  holds only numbers that the product has. The server of Annual NLCD answers
+  a request without a year with the newest map, and one that reaches beyond
+  the map with a squeezed one, both without a word.
 - The tests have a server of their own on the computer that runs them, and
   use no network.
 
@@ -720,6 +784,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | A line of a vegetation class holds exactly as many numbers as DHSVM reads from it: one for each canopy layer, the overstory first; twelve for a monthly value; one for each root zone | source: `GetInit.c:311-327`; run: a thirteenth monthly albedo stops DHSVM with status 51 |
 | An overstory has a leaf area index above 0 in all twelve months. DHSVM tests all twelve at the start, whatever the period | source: `CheckOut.c:101-107`; run: 0 in December stops a run of one day in January, with status 255 |
 | An understory may be without leaf area, but in such a month neither it nor the soil under it gives off water: the soil evaporates only where a class has no understory | source: `MassEnergyBalance.c:400`, `CanopyResistance.c:73`; run: DHSVM goes on, without NaN |
+| The leaf area of a canopy layer is that of the ground which the layer covers: DHSVM multiplies it by the cover. An understory covers the whole cell | source: `InitNewMonth.c:124`, `InitTables.c:531`, `545` |
 | The trunk space of an overstory ends at 0.76 of the height of the understory or above it; without an understory, at `Ground Roughness` or above | source: `CalcAerodynamic.c:115-128`, `constants.h:26`, `56`; run: 1.0 m above an understory of 1.5 m stops DHSVM with status 48, 1.2 m does not |
 | `Reference Height` is above 0.76 of the tallest canopy. Below that the wind in the canopy comes out negative, below 0.63 it is no number, and DHSVM goes on: with 10 m over trees of 20 m, evapotranspiration and mass error are NaN, the exit status is 0, and the flow of the first day still looks right. `casewright build` asks for a height above the top of the tallest canopy | source: `CalcAerodynamic.c:102-103`, `131-137`; run: `docs/audit/vegetation_2026_12_27.md` |
 | A vegetation class whose name starts with glacier, in small letters or capitals, is ice: where less than 1 m of snow water is left on it, DHSVM sets 5 m | source: `InitTables.c:344-351`, `MassEnergyBalance.c:314-320`; run: all 4,334 cells of Camp Branch on the first day |
@@ -787,7 +852,7 @@ public descriptions, not on a systematic review.
 |---|---|
 | Forcing and DHSVM input file of Camp Branch and Arrowwood, and an Arrowwood DEM: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
-| Values for the classes of Annual NLCD: which tables they come from is set with issue #54; they are not built yet | second pull request of T14 |
+| The table for the classes of Annual NLCD is put together from the tables of two other models, one paper and one example case. It was not compared with measurements, and a class has the same leaf season everywhere | any use of the default values beyond a first run; T23 |
 | The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run; T23 |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets | T20 |

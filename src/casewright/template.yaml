@@ -177,6 +177,10 @@ vegetation:
   # herbaceous_wetland, developed_open and developed_low an understory only;
   # open_water, ice_snow, barren, developed_medium and developed_high none.
 
+  # Before you compare the years before and after a fire or a clearing, give
+  # grassland a minimum_resistance of your own. The one here, 40 s/m, is so
+  # low that grass gives off more water than the forest that it replaced.
+
   # One class for the whole grid, instead of that map.
   # map: uniform
   # class: forest             # a class under classes, below

@@ -181,11 +181,20 @@ table. Burn severity classes follow the existing RdNBR scripts in `qgis_CA/`.
   Camp Branch has the burn class of the earlier map, for all three maps.
 - Accepted when, in runs of one day, the package refuses what stops DHSVM and
   writes what does not.
-- Reported, without a limit: the flow with each kind of canopy. Without any
-  canopy the flow from November to March is 24 to 40% higher on Chiwawa, and
-  the low flow 86% higher on Camp Branch.
-- Status: PR #62 for the first part, `docs/audit/vegetation_2026_12_27.md`.
-  The download is open.
+- Accepted when, with Annual NLCD: every cell of both grids has the class that
+  the map has at the centre of the cell; the shares of 2025 are those measured
+  on 2026-12-26; in the table for its classes no overstory is without leaf
+  area, no leaf area index is above 8, and every value has its source; wader's
+  `DHSVM-MAP-001` and `DHSVM-MAP-002` pass; a second build without a network
+  gives identical files; and DHSVM runs to the end on both basins, with
+  classes without trees and without any canopy too.
+- Reported, without a limit: the flow with each kind of canopy, and with the
+  land cover and the table of Annual NLCD. Without any canopy the flow from
+  November to March is 24 to 40% higher on Chiwawa, and the low flow 86%
+  higher on Camp Branch.
+- Status: PR #62 for the first part, `docs/audit/vegetation_2026_12_27.md`;
+  the pull request with this line for the download,
+  `docs/audit/nlcd_2026_12_27.md`.
 
 **T15 Forcing: point stations and grids; local files first, then AORC.**
 PLAN.md 2.5; issue #55. Two pull requests: stations and grids from local
