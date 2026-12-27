@@ -134,9 +134,9 @@ def old_network(folder, cut, soil):
     return len(largest), depths
 
 
-def new_network(folder, cut, soil, mask, engine):
-    """This package's network, on the grid of the old case."""
-    data = {
+def configuration(folder, engine):
+    """The configuration of this package for Camp Branch."""
+    return {
         "schema_version": 1,
         "case": {"name": "camp_branch", "output_dir": str(folder / "case")},
         "basin": {"polygon": str(FIXTURE / "basin.geojson")},
@@ -148,7 +148,12 @@ def new_network(folder, cut, soil, mask, engine):
         "period": {"start": "2016-01-01", "end": "2018-12-31",
                    "timestep_minutes": 60},
         "models": ["dhsvm"]}
-    (folder / "case.yaml").write_text(yaml.safe_dump(data))
+
+
+def new_network(folder, cut, soil, mask, engine):
+    """This package's network, on the grid of the old case."""
+    (folder / "case.yaml").write_text(yaml.safe_dump(
+        configuration(folder, engine)))
     case, _ = terrain_case(load_config(folder / "case.yaml"), crop=False)
     network, cells = case.network, case.network.channel_cells
     cells["row"] -= MARGIN
