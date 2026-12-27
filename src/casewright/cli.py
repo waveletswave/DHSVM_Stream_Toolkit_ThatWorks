@@ -20,6 +20,7 @@ from casewright.dhsvm.directions import (StrandedWaterError,
                                          check_stranded_water)
 from casewright.dhsvm.forcing import MAX_STATIONS
 from casewright.dhsvm.input_set import write_input_set
+from casewright.downloads import DownloadError
 from casewright.forcing import ForcingError, add_forcing, clock_name
 from casewright.network import NetworkError
 from casewright.routing import RoutingError
@@ -70,7 +71,8 @@ def _parser():
                     "that it names; start DHSVM there. A case for DHSVM is "
                     "not written where DHSVM's own flow directions, which "
                     "it takes from the DEM, lead to no channel. Input for "
-                    "EF5 is not made yet.")
+                    "EF5 is not made yet. What is downloaded is kept in "
+                    "case.cache_dir, and a later build reads it there.")
     build.add_argument("config", type=Path, help="configuration file")
     build.set_defaults(run=_build)
     return parser
@@ -101,7 +103,7 @@ def _build(args):
             notes += check_stranded_water(case,
                                           config.routing.on_stranded_water)
         if config.soil is not None:
-            notes += add_soil(case, config.soil)
+            notes += add_soil(case, config.soil, config.cache_dir)
             if config.soil.depth is not None:
                 notes += add_soil_depth(case, config.soil.depth)
                 notes += add_cut_depths(case, config.channels)
@@ -120,9 +122,9 @@ def _build(args):
                     case, config.dhsvm, config.period, draft)), flush=True)
                 write_case(case, folder)
     except (ConfigError, CaseError, InputError, RoutingError, BasinError,
-            NetworkError, OutletError, SoilError, StrandedWaterError,
-            VegetationError, ForcingError, DhsvmFileError, RasterioIOError,
-            DataSourceError) as exc:
+            NetworkError, OutletError, DownloadError, SoilError,
+            StrandedWaterError, VegetationError, ForcingError,
+            DhsvmFileError, RasterioIOError, DataSourceError) as exc:
         print(f"casewright: {exc}", file=sys.stderr)
         return 1
     print(f"wrote {folder}")
@@ -167,7 +169,9 @@ def _validate(args):
     if soil is None:
         described = "none"
     else:
-        described = (f"{soil.map}, " + ", ".join(c.name for c in soil.classes)
+        described = (f"{soil.map}, " + (
+            f"kept in {config.cache_dir}" if soil.map == "solus100"
+            else ", ".join(c.name for c in soil.classes))
                      + "; layers " + ", ".join(f"{v:g}" for v in soil.layers)
                      + " m")
         if soil.depth is not None:

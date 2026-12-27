@@ -5,6 +5,9 @@ Where the class of a cell comes from, ``soil.map`` in the configuration:
     uniform   one class for the whole grid
     file      a raster of class numbers on any grid; a cell takes the class
               at its centre
+    solus100  the texture class of the sand, silt and clay of SOLUS100, as
+              the mean from 0 to 100 cm and over the area of the cell; they
+              are fetched for the grid (solus100.py) and stay in the case
 
 Every layer of a cell has the class of the cell. A class for each layer is
 left for later and is refused.
@@ -53,12 +56,14 @@ import re
 
 import numpy as np
 import rasterio
-from rasterio.warp import Resampling, reproject, transform
-from rasterio.windows import Window
+from rasterio.warp import Resampling, reproject
 
-from casewright.standard_case import (MAX_SOIL_CLASSES, SOIL_VALUES, Field,
-                                      Soil, SoilClass, Source, file_source,
-                                      soil_class_problems)
+from casewright import solus100
+from casewright.grid import resampled, window_under
+from casewright.standard_case import (FRACTIONS, FRACTIONS_TOLERANCE,
+                                      MAX_SOIL_CLASSES, SOIL_VALUES, Field,
+                                      Soil, SoilClass, SoilTexture, Source,
+                                      file_source, soil_class_problems)
 
 # In the order of WRF's table.
 TEXTURES = ("sand", "loamy_sand", "sandy_loam", "silt_loam", "silt", "loam",
@@ -110,7 +115,8 @@ EVERY_CLASS_SOURCE = ("PNNL's Chiwawa example (INPUT.Chiwawa.Baseline), the "
 TEXTURE_VALUES = tuple(name for name in SOIL_VALUES
                        if name not in EVERY_CLASS)
 
-SUM_TOLERANCE = 1.0     # percent that sand, silt and clay may miss 100 by
+# What rounding to 4 bytes does to the sum of three shares, at most, percent.
+ROUNDING = 1e-4
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 # The order in which a cell without a class looks at its neighbours, as
 # (row step, column step): north, east, south, west, then the corners.
@@ -127,23 +133,25 @@ def texture_classes(sand, silt, clay):
     """USDA texture class of sand, silt and clay in percent by weight.
 
     Returns numbers from 1, the positions in TEXTURES, in the shape of the
-    arguments. The three must add up to 100 within SUM_TOLERANCE; they are
-    scaled to 100 before the limits are applied. A limit is met as the manual
-    words it: "40 percent or more clay" includes 40.
+    arguments. The three must add up to 100 within FRACTIONS_TOLERANCE; they
+    are scaled to 100 before the limits are applied, unless they miss it by
+    no more than ROUNDING. A limit is met as the manual words it: "40 percent
+    or more clay" includes 40.
     """
     sand, silt, clay = np.broadcast_arrays(
         *(np.asarray(v, dtype="float64") for v in (sand, silt, clay)))
     total = sand + silt + clay
     wrong = ~(np.isfinite(total) & (sand >= 0) & (silt >= 0) & (clay >= 0)
-              & (np.abs(total - 100) <= SUM_TOLERANCE))
+              & (np.abs(total - 100) <= FRACTIONS_TOLERANCE))
     if wrong.any():
         raise ValueError(
             f"{int(wrong.sum())} of {wrong.size} sets of sand, silt and "
             f"clay are not percentages that add up to 100 within "
-            f"{SUM_TOLERANCE:g}"
+            f"{FRACTIONS_TOLERANCE:g}"
             + (f"; the sums run from {np.nanmin(total):g} to "
                f"{np.nanmax(total):g}" if np.isfinite(total).any() else ""))
-    sand, silt, clay = (np.where(total == 100, v, 100 * v / total)
+    whole = np.abs(total - 100) <= ROUNDING
+    sand, silt, clay = (np.where(whole, v, 100 * v / total)
                         for v in (sand, silt, clay))
     rules = {
         "sand": silt + 1.5 * clay < 15,
@@ -370,31 +378,14 @@ def on_grid(src, grid, resampling):
     Only the part of the raster under the grid is read, and two cells around
     it. A file may hold a whole country, which would not fit in memory.
     """
-    out = np.full(grid.shape, np.nan)
-    # the corners of the cells along the edge of the grid, as rows and
-    # columns of the raster
-    x = grid.west + grid.dx * np.arange(grid.cols + 1)
-    y = grid.north - grid.dy * np.arange(grid.rows + 1)
-    x, y = map(np.array, transform(
-        grid.crs, src.crs, np.r_[x, x, 0 * y + x[0], 0 * y + x[-1]],
-        np.r_[0 * x + y[0], 0 * x + y[-1], y, y]))
-    to = ~src.transform
-    edge = np.array([to.d * x + to.e * y + to.f, to.a * x + to.b * y + to.c])
-    first, last = np.zeros(2, dtype=int), np.array(src.shape)
-    if np.isfinite(edge).all():     # else the whole raster, to be safe
-        first, last = (np.clip(limit, 0, src.shape).astype(int) for limit in (
-            np.floor(edge.min(axis=1)) - 2, np.ceil(edge.max(axis=1)) + 2))
-    if (first >= last).any():
-        return out
-    window = Window.from_slices(*zip(first.tolist(), last.tolist()))
+    window = window_under(grid, src.crs, src.transform, src.shape)
+    if window is None:
+        return np.full(grid.shape, np.nan)
     values = src.read(1, window=window, masked=True).astype(
         "float64").filled(np.nan)
     values[~np.isfinite(values)] = np.nan
-    reproject(values, out, src_transform=src.window_transform(window),
-              src_crs=src.crs, src_nodata=np.nan,
-              dst_transform=grid.transform, dst_crs=grid.crs,
-              dst_nodata=np.nan, resampling=resampling)
-    return out
+    return resampled(values, src.window_transform(window), src.crs, grid,
+                     resampling)
 
 
 def nearest_with_a_value(has):
@@ -430,39 +421,49 @@ def fill_from_nearest(classes, error=SoilError, what="soil"):
     return classes.ravel()[place]
 
 
-def add_soil(case, options):
+def add_soil(case, options, cache=None):
     """Give ``case`` its soil from the checked options of the configuration
-    (config.SoilOptions); return notes for the user."""
+    (config.SoilOptions); return notes for the user. ``cache`` is the folder
+    that keeps what is fetched."""
     mask = case.fields["basin_mask"].values == 1
-    names = [item.name for item in options.classes]
-    filled = (0, 0)
-    if options.map == "uniform":
-        classes = np.ones(case.grid.shape, dtype="uint8")
+    if options.map == "solus100":
+        notes = _add_texture_classes(case, options, mask, cache)
+    elif options.map == "uniform":
+        name = options.classes[0].name
         case.sources["soil"] = Source(
             "the configuration: one class for the whole grid", "", "")
-        method = f"{names[0]} in every cell"
-        notes = [f"soil: {method}"]
+        case.fields["soil_class"] = Field(
+            np.ones(case.grid.shape, dtype="uint8"), ("soil",),
+            f"{name} in every cell")
+        case.soil = Soil(options.layers, options.classes)
+        notes = [f"soil: {name} in every cell"]
     else:
-        classes, filled = classes_from_file(options, case.grid, mask)
+        numbers, filled = classes_from_file(options, case.grid, mask)
         case.sources["soil"] = file_source(options.path, options.described)
-        method = ("the class at the centre of each cell; cells without one "
-                  "take that of the nearest cell that has one")
-        share = np.bincount(classes[mask], minlength=len(names) + 1)[1:]
-        notes = [f"soil: {len(names)} classes from {options.path.name}; of "
-                 "the basin " + ", ".join(
-                     f"{name} {count / mask.sum():.1%}" for count, name
-                     in sorted(zip(share, names), reverse=True) if count)]
+        case.fields["soil_class"] = Field(
+            numbers, ("soil",), "the class at the centre of each cell; cells "
+            "without one take that of the nearest cell that has one")
+        case.soil = Soil(options.layers, options.classes, filled)
+        notes = [f"soil: {len(options.classes)} classes from "
+                 f"{options.path.name}; "
+                 + _shares(numbers, mask, options.classes)]
         if any(filled):
             notes.append(
                 f"note: {filled[0]} cells outside the basin and {filled[1]} "
                 "inside it have no class in the file and took the class of "
                 "the nearest cell that has one")
-    case.fields["soil_class"] = Field(classes, ("soil",), method)
-    case.soil = Soil(options.layers, options.classes, filled)
     notes[0] += "; layers " + ", ".join(f"{v:g}" for v in options.layers) \
         + " m"
-    notes += uncalibrated_notes(options.classes)
-    return notes
+    return notes + uncalibrated_notes(case.soil.classes)
+
+
+def _shares(numbers, mask, classes):
+    """How much of the basin each class has, the largest first."""
+    share = np.bincount(numbers[mask], minlength=len(classes) + 1)[1:]
+    names = [item.name for item in classes]
+    return "of the basin " + ", ".join(
+        f"{name} {count / mask.sum():.1%}" for count, name
+        in sorted(zip(share, names), reverse=True) if count)
 
 
 def classes_from_file(options, grid, mask, error=SoilError, section="soil",
@@ -488,11 +489,114 @@ def classes_from_file(options, grid, mask, error=SoilError, section="soil",
     classes = np.zeros(grid.shape, dtype="uint8")
     for number, index in options.numbers.items():
         classes[numbers == number] = index
-    filled = (int((~has & ~mask).sum()), int((~has & mask).sum()))
-    if filled[1] and options.missing_in_basin == "stop":
+    filled = _without(has, mask, options, error, options.path, "class",
+                      section)
+    return fill_from_nearest(classes, error, section), filled
+
+
+def _without(has, mask, options, error, source, what, section):
+    """How many cells have nothing in the source: outside the basin, and
+    inside it, where the options must allow it."""
+    outside, inside = int((~has & ~mask).sum()), int((~has & mask).sum())
+    if inside and options.missing_in_basin == "stop":
         raise error(
-            f"{options.path}: {filled[1]} cells of the basin, "
-            f"{filled[1] / mask.sum():.1%} of it, have no class. Set "
+            f"{source}: {inside} cells of the basin, "
+            f"{inside / mask.sum():.1%} of it, have no {what}. Set "
             f"{section}.missing_in_basin to nearest to give them the class "
             "of the nearest cell that has one")
-    return fill_from_nearest(classes, error, section), filled
+    return outside, inside
+
+
+def _add_texture_classes(case, options, mask, cache):
+    """The texture classes of SOLUS100 for ``case``, and the sand, silt and
+    clay they are made from; return notes for the user."""
+    found = solus100.texture(case.grid, cache)
+    # as the case stores them, so that it holds what the classes are made from
+    shares = [resampled(v, found.transform, found.crs, case.grid,
+                        Resampling.average).astype("float32")
+              for v in found.values]
+    has = np.isfinite(shares[0])
+    place = nearest_with_a_value(has)
+    if place is None:
+        raise SoilError("SOLUS100: no cell of the grid has a value; the map "
+                        "covers the conterminous United States and leaves "
+                        "out open water")
+    filled = _without(has, mask, options, SoilError, "SOLUS100", "value",
+                      "soil")
+    shares = [v.ravel()[place] for v in shares]
+    textures = texture_classes(*shares)
+    # the classes that occur, numbered from 1 in the order of TEXTURES
+    there = np.unique(textures)
+    numbers = (np.searchsorted(there, textures) + 1).astype("uint8")
+    classes = tuple(options.classes[i - 1] for i in there)
+
+    case.sources["soil"] = found.source
+    for name, values in zip(FRACTIONS, shares):
+        case.fields[name] = Field(values, ("soil",), (
+            f"mean from 0 to {solus100.DEPTHS[-1]} cm; a depth without a "
+            "value takes that of the depth above, the surface that of the "
+            "depth below; mean over the area of each cell; cells without a "
+            "value take that of the nearest cell that has one"))
+    case.fields["soil_class"] = Field(
+        numbers, ("soil",), "USDA texture class of sand, silt and clay")
+    case.soil = Soil(options.layers, classes, filled,
+                     texture=_how_made(found, case.grid, mask))
+    notes = [f"soil: {len(classes)} classes from SOLUS100, fetched on "
+             f"{found.source.retrieved} and kept in {cache}; "
+             + _shares(numbers, mask, classes)]
+    return notes + _texture_notes(case, options)
+
+
+def _how_made(found, grid, mask):
+    """How the means of SOLUS100 were made, and how many cells of the map had
+    no value of their own at a depth: of those whose centre lies on the grid
+    outside the basin, and of those in it."""
+    outside, basin, beside = 0, 1, 2
+    where = np.full(found.lacking.shape[1:], beside, dtype="uint8")
+    reproject(mask.astype("uint8"), where, src_transform=grid.transform,
+              src_crs=grid.crs, dst_transform=found.transform,
+              dst_crs=found.crs, dst_nodata=beside,
+              resampling=Resampling.nearest)
+
+    def count(cells):
+        return {"outside_the_basin": int((cells & (where == outside)).sum()),
+                "in_the_basin": int((cells & (where == basin)).sum())}
+    return SoilTexture(
+        {"product": "SOLUS100", "depths_cm": solus100.DEPTHS,
+         "weights_percent": [v / 2 for v in solus100.WEIGHTS]},
+        {"cells_of_the_map": count(where != beside),
+         "without_a_value_at": {
+             f"{depth} cm": count(cells) for depth, cells
+             in zip(solus100.DEPTHS, found.lacking)}})
+
+
+def _texture_notes(case, options):
+    """What the user should know about the classes from SOLUS100."""
+    notes = []
+    version = case.sources["soil"].version
+    if version != solus100.VERSION:
+        notes.append(f"note: SOLUS100 is {version}; this version of "
+                     "casewright was not tested with them")
+    counted = case.soil.texture.counted
+    empty = {at: cells["in_the_basin"] for at, cells
+             in counted["without_a_value_at"].items()}
+    if any(empty.values()):
+        cells = counted["cells_of_the_map"]["in_the_basin"]
+        notes.append(f"note: of the {cells} cells of SOLUS100 in the basin "
+                     + ", ".join(f"{count} have no value at {at}"
+                                 for at, count in empty.items() if count)
+                     + "; there the depth above counts, for the surface "
+                     "the depth below")
+    filled = case.soil.filled
+    if any(filled):
+        notes.append(
+            f"note: {filled[0]} cells outside the basin and {filled[1]} "
+            "inside it have no value in SOLUS100 and took that of the "
+            "nearest cell that has one")
+    names = [item.name for item in case.soil.classes]
+    unused = [name for name in options.own if name not in names]
+    if unused:
+        notes.append("note: soil.classes gives values for "
+                     + ", ".join(unused) + ", and no cell of the grid has "
+                     "such a class")
+    return notes

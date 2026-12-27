@@ -15,6 +15,8 @@ from dataclasses import dataclass
 import numpy as np
 from rasterio.crs import CRS
 from rasterio.transform import Affine
+from rasterio.warp import reproject, transform
+from rasterio.windows import Window
 
 REGULAR = "regular_grid"
 RESERVED = {
@@ -112,3 +114,39 @@ class RegularGrid:
         """x and y of cell centres."""
         return (self.west + (np.asarray(cols) + 0.5) * self.dx,
                 self.north - (np.asarray(rows) + 0.5) * self.dy)
+
+
+def window_under(grid, crs, where, shape):
+    """The part of a raster that lies under ``grid``, and two cells around it;
+    None if the grid lies beside the raster.
+
+    The raster has the coordinate system ``crs``, the transform ``where`` and
+    ``shape`` rows and columns. A grid that has no place in ``crs`` gets the
+    whole raster.
+    """
+    # the corners of the cells along the edge of the grid, as rows and
+    # columns of the raster
+    x = grid.west + grid.dx * np.arange(grid.cols + 1)
+    y = grid.north - grid.dy * np.arange(grid.rows + 1)
+    x, y = map(np.array, transform(
+        grid.crs, crs, np.r_[x, x, 0 * y + x[0], 0 * y + x[-1]],
+        np.r_[0 * x + y[0], 0 * x + y[-1], y, y]))
+    to = ~where
+    edge = np.array([to.d * x + to.e * y + to.f, to.a * x + to.b * y + to.c])
+    first, last = np.zeros(2, dtype=int), np.array(shape)
+    if np.isfinite(edge).all():
+        first, last = (np.clip(limit, 0, shape).astype(int) for limit in (
+            np.floor(edge.min(axis=1)) - 2, np.ceil(edge.max(axis=1)) + 2))
+    if (first >= last).any():
+        return None
+    return Window.from_slices(*zip(first.tolist(), last.tolist()))
+
+
+def resampled(values, where, crs, grid, resampling):
+    """``values`` of a raster on the cells of ``grid``; NaN is no value, on
+    both sides."""
+    out = np.full(grid.shape, np.nan)
+    reproject(values, out, src_transform=where, src_crs=crs,
+              src_nodata=np.nan, dst_transform=grid.transform,
+              dst_crs=grid.crs, dst_nodata=np.nan, resampling=resampling)
+    return out

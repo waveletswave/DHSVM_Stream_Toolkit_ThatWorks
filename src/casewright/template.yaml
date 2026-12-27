@@ -7,6 +7,8 @@ schema_version: 1
 case:
   name: my_basin            # letters, digits, "-" and "_"; used in file names
   output_dir: output        # every generated file goes here
+  # cache_dir: cache        # what is downloaded is kept here and used again.
+  #                         # Cases can share one folder
 
 basin:                      # the polygon picks the outlet; the basin is
                             # then every cell upstream of it
@@ -54,24 +56,35 @@ channels:
 # The soil class of every cell, and the values of each class. DHSVM needs
 # this section.
 soil:
-  map: uniform              # one class for the whole grid; or file, below
-  class: sandy_loam         # sand, loamy_sand, sandy_loam, silt_loam, silt,
-                            # loam, sandy_clay_loam, silty_clay_loam,
-                            # clay_loam, sandy_clay, silty_clay or clay, or
-                            # a class of your own under classes
+  # The texture class of SOLUS100, the 100 m soil map of USDA-NRCS for the
+  # conterminous United States: of its sand, silt and clay from 0 to 100 cm,
+  # as their mean over the area of the cell. The first build downloads the
+  # part of the map under the grid.
+  map: solus100             # or uniform or file, below
+  # missing_in_basin: stop    # or nearest: basin cells where the map has no
+  #                           # soil (open water, bare rock) take the class
+  #                           # of the nearest cell that has one. Cells
+  #                           # outside the basin always do
+
+  # One class for the whole grid, instead of that map.
+  # map: uniform
+  # class: sandy_loam       # sand, loamy_sand, sandy_loam, silt_loam, silt,
+  #                         # loam, sandy_clay_loam, silty_clay_loam,
+  #                         # clay_loam, sandy_clay, silty_clay or clay, or
+  #                         # a class of your own under classes
+
+  # A raster of class numbers on any grid, instead of that map. A cell takes
+  # the class at its centre.
+  # map: file
+  # path: data/soil_classes.tif
+  # numbers: {1: sandy_loam, 2: loam}  # what the numbers of the raster mean
+  # missing_in_basin: stop    # or nearest, as above
+
   layers_m: [0.10, 0.30, 0.60]  # thickness of the soil layers from the
                             # surface down. DHSVM takes them as the root
                             # zones of every vegetation class, and the soil
                             # must be deeper than their sum everywhere
-  # A raster of class numbers on any grid, instead of one class. A cell
-  # takes the class at its centre.
-  # map: file
-  # path: data/soil_classes.tif
-  # numbers: {1: sandy_loam, 2: loam}  # what the numbers of the raster mean
-  # missing_in_basin: stop    # or nearest: basin cells without a class take
-  #                           # that of the nearest cell that has one. Cells
-  #                           # outside the basin always do
-  #
+
   # The values of the twelve texture classes are table values: Cosby et al.
   # (1984), as in the soil table of the Noah model. Eight values are not
   # known by texture; their defaults are those of PNNL's Chiwawa example,

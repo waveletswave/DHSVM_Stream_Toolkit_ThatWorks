@@ -7,8 +7,8 @@ A case is a folder that no model is assumed in:
     forcing.nc      the weather, by station or by the cells of a grid of its
                     own (NetCDF-4, CF names)
     manifest.json   sources, licences, parameters, the soil classes and how
-                    the soil depth was made, the vegetation classes, how the
-                    forcing was read, versions, checksums
+                    they and the soil depth were made, the vegetation classes,
+                    how the forcing was read, versions, checksums
 
 VARIABLES, TABLES, SOIL_VALUES, VEGETATION_VALUES and FORCING_VALUES list
 what may be in it, with units and types. A case is checked when it is written
@@ -84,6 +84,12 @@ VARIABLES = {
         np.nan),
     "soil_class": Variable(
         "uint8", "1", "soil class: 1 is the first class of the soil table"),
+    "sand": Variable(
+        "float32", "%", "sand, share of the mineral soil by mass", np.nan),
+    "silt": Variable(
+        "float32", "%", "silt, share of the mineral soil by mass", np.nan),
+    "clay": Variable(
+        "float32", "%", "clay, share of the mineral soil by mass", np.nan),
     "soil_depth": Variable(
         "float32", "m", "depth of the soil, from the surface to its lower "
         "end", np.nan),
@@ -95,6 +101,10 @@ REQUIRED = ("basin_mask", "elevation")
 # Variables with a time axis in the file, and the name of that axis.
 TIMED = {"vegetation_class": "vegetation_time"}
 EPOCH = date(1970, 1, 1)
+# What a texture class is made from. The three add up to 100, and may miss
+# it by this much.
+FRACTIONS = ("sand", "silt", "clay")
+FRACTIONS_TOLERANCE = 1.0   # percent
 MAX_SOIL_CLASSES = 255      # one byte for a cell
 MAX_VEGETATION_CLASSES = 255
 # Deeper soil than this is taken for a depth in another unit, such as cm.
@@ -271,7 +281,10 @@ class CaseError(Exception):
 
 @dataclass(frozen=True)
 class Source:
-    """Where data come from. ``retrieved`` is an ISO date."""
+    """Where data come from. ``retrieved`` is an ISO date, and ``sha256`` the
+    checksum of what was read. ``files`` names the files on a server that the
+    data are a part of, each with the checksum that the server gives for it,
+    such as ``md5:...``."""
 
     title: str
     version: str
@@ -279,6 +292,7 @@ class Source:
     url: str = ""
     retrieved: str = ""
     sha256: str = ""
+    files: dict = field(default_factory=dict)
 
 
 def _plain(value):
@@ -380,13 +394,32 @@ class SoilDepth:
 
 
 @dataclass(frozen=True)
+class SoilTexture:
+    """How the soil classes of a case were made from sand, silt and clay.
+
+    The three are the variables ``sand``, ``silt`` and ``clay``, and every
+    cell has the class that belongs to them. ``settings`` says how they were
+    read from their source, and ``counted`` where it had no values; both come
+    back from JSON as they went in.
+    """
+
+    settings: dict
+    counted: dict
+
+    def __post_init__(self):
+        for name in ("settings", "counted"):
+            object.__setattr__(self, name, _plain(dict(getattr(self, name))))
+
+
+@dataclass(frozen=True)
 class Soil:
     """The soil of a case: its layers, its classes and its depth.
 
     Every cell has one class, the variable ``soil_class``, for all of its
     layers; class i there is ``classes[i - 1]``. ``filled`` counts the cells
     that had no class in the source and took that of the nearest cell that
-    had one: outside the basin, and inside it.
+    had one: outside the basin, and inside it. ``texture`` is None unless the
+    classes were made from sand, silt and clay.
 
     The layers are the upper part of the soil. What lies below them reaches
     down to the depth of the soil, the variable ``soil_depth``, which
@@ -397,6 +430,7 @@ class Soil:
     classes: tuple
     filled: tuple = (0, 0)
     depth: SoilDepth | None = None
+    texture: SoilTexture | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "layers", tuple(float(v)
@@ -563,6 +597,7 @@ class StandardCase:
         found += [f"sources: {name!r} may not be empty or hold spaces"
                   for name in self.sources if len(name.split()) != 1]
         found += _soil_problems(self.soil, self.fields.get("soil_class"))
+        found += _texture_problems(self.soil, self.fields)
         found += _soil_depth_problems(self.soil, self.fields)
         found += _vegetation_problems(self.vegetation, self.soil,
                                       self.fields.get("vegetation_class"))
@@ -708,6 +743,30 @@ def _soil_problems(soil, classes):
         found.append(f"soil_class: {wrong} cells have a class that is not "
                      f"in the table, which has classes 1 to {count}")
     return found
+
+
+def _texture_problems(soil, fields):
+    """What is wrong with sand, silt and clay: a case has all three or none,
+    and in every cell of the grid they add up to 100."""
+    there = [fields[name] for name in FRACTIONS if name in fields]
+    described = soil is not None and soil.texture is not None
+    if not there and not described:
+        return []
+    if len(there) != len(FRACTIONS) or not described:
+        return ["sand, silt and clay and their description in the soil come "
+                "together"]
+    values = [item.values for item in there]
+    if any(v.dtype != "float32" or v.shape != values[0].shape
+           for v in values):
+        return []               # reported with the variables
+    values = np.array(values, dtype="float64")
+    # no number counts as wrong
+    wrong = int((~((values >= 0).all(axis=0) & (
+        abs(values.sum(axis=0) - 100) <= FRACTIONS_TOLERANCE))).sum())
+    if wrong:
+        return [f"soil: {wrong} cells of the grid have no percentages of "
+                "sand, silt and clay that add up to 100"]
+    return []
 
 
 def _soil_depth_problems(soil, fields):
@@ -1116,6 +1175,8 @@ def _manifest(case, checksums):
                       **{k: v[0] for k, v in SOIL_VALUES.items()}},
             "classes": [asdict(item) for item in case.soil.classes],
             "cells_filled_from_the_nearest": _filled(case.soil.filled),
+            "texture": None if case.soil.texture is None
+            else asdict(case.soil.texture),
             "depth": None if case.soil.depth is None else {
                 "map": case.soil.depth.map,
                 "units": VARIABLES["soil_depth"].units,
@@ -1436,11 +1497,13 @@ def _read_soil(described):
         filled = item["cells_filled_from_the_nearest"]
         return filled["outside_the_basin"], filled["in_the_basin"]
     try:
-        depth = described.get("depth")      # none in a case of before
+        # none of the two in a case of before
+        depth, texture = described.get("depth"), described.get("texture")
         return Soil(
             layers=described["layers"],
             classes=[SoilClass(**item) for item in described["classes"]],
             filled=counts(described),
+            texture=texture and SoilTexture(**texture),
             depth=None if depth is None else SoilDepth(
                 depth["map"], depth["settings"], depth["in_the_basin"],
                 counts(depth)))

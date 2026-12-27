@@ -32,7 +32,7 @@ from casewright.forcing import clock_name
 from casewright.grid import (check_discretization, check_routing_resolution,
                              crs_problem)
 from casewright.routing import ENGINES
-from casewright.soil import build_classes
+from casewright.soil import TEXTURES, build_classes
 from casewright.soil_depth import CUT_DEPTHS, Formula, formula_from, too_deep
 from casewright.standard_case import (FORCING_FORMS, FORCING_VALUES, GROUND,
                                       INTERPOLATIONS, MAX_SOIL_DEPTH,
@@ -44,12 +44,12 @@ from casewright.vegetation import burn_classes_from, burned_name_problems
 SCHEMA_VERSION = 1
 MODELS = ("dhsvm", "ef5")
 PLANNED_MODELS = ("wflow_sbm",)
-SOIL_MAPS = ("uniform", "file")
-PLANNED_SOIL_MAPS = ("solus100",)
+SOIL_MAPS = ("uniform", "file", "solus100")
 VEGETATION_MAPS = ("uniform", "file")
 PLANNED_VEGETATION_MAPS = ("nlcd",)
 PLANNED_FORCING_FORMS = ("aorc",)
 STAMPS = ("start", "end")
+CACHE = "cache"             # beside the configuration, for what is fetched
 
 _SOURCE = ("source", "version", "licence")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -124,9 +124,12 @@ class SoilOptions:
     """Where the soil class of a cell comes from, and the classes; see
     soil.py."""
 
-    map: str                    # "uniform" or "file"
+    map: str                    # of SOIL_MAPS
     layers: tuple               # thickness in m, from the surface down
-    classes: tuple              # standard_case.SoilClass; class 1 first
+    # standard_case.SoilClass; class 1 first. For "solus100" every texture
+    # class: those that occur are known when the map is there
+    classes: tuple
+    own: tuple = ()             # those with values under soil.classes
     path: Path | None = None    # for "file": the raster of class numbers,
     described: tuple = ("", "", "")     # its title, version and licence,
     numbers: dict | None = None         # {its number: number of the class}
@@ -243,6 +246,7 @@ class Config:
 
     name: str
     output_dir: Path
+    cache_dir: Path             # what is fetched is kept here
     basin_polygon: Path
     basin_source: tuple         # title, version, licence; "" if not given
     crs: CRS
@@ -301,7 +305,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
                                 "dem", "routing", "channels", "soil",
                                 "vegetation", "forcing", "period",
                                 "models"))
-    case = check.section(data, "case", ("name", "output_dir"))
+    case = check.section(data, "case", ("name", "output_dir", "cache_dir"))
     basin = check.section(data, "basin", ("polygon", "huc", *_SOURCE))
     grid = check.section(data, "grid", ("crs", "resolution", "discretization",
                                         "routing_resolution"))
@@ -326,6 +330,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     values = dict(
         name=check.name(case, "case.name"),
         output_dir=check.path(case, "case.output_dir"),
+        cache_dir=check.path({"cache_dir": CACHE, **case}, "case.cache_dir"),
         basin_polygon=check.path(basin, "basin.polygon"),
         basin_source=check.source(basin, "basin"),
         crs=check.crs(grid, "grid.crs"),
@@ -516,6 +521,9 @@ class _Checker:
         output = values["output_dir"]
         if output and output.exists() and not output.is_dir():
             self.problem("case.output_dir", f"is a file: {output}")
+        cache = values["cache_dir"]
+        if cache and cache.exists() and not cache.is_dir():
+            self.problem("case.cache_dir", f"is a file: {cache}")
 
     def positive(self, section, key):
         value = self._get(section, key)
@@ -588,15 +596,14 @@ class _Checker:
             "depth"))
         before = len(self.problems)
         kind = self._get(section, "soil.map")
-        if kind in PLANNED_SOIL_MAPS:
-            self.problem("soil.map", f"{kind} is planned but not supported "
-                                     "yet")
-        elif kind is not None and kind not in SOIL_MAPS:
+        if kind is not None and kind not in SOIL_MAPS:
             self.problem("soil.map", "must be one of " + ", ".join(SOIL_MAPS)
                          + f", got {kind!r}")
-        # keys of the other kind would be read by nothing
+        # keys of another kind would be read by nothing
         other = {"uniform": ("path", *_SOURCE, "numbers", "missing_in_basin"),
-                 "file": ("class",)}.get(kind, ())
+                 "file": ("class",),
+                 "solus100": ("class", "path", *_SOURCE, "numbers")
+                 }.get(kind, ())
         for key in other:
             if key in section:
                 self.problem(f"soil.{key}", f"is not used with map: {kind}")
@@ -628,12 +635,14 @@ class _Checker:
         if len(self.problems) > before:
             return None
         return SoilOptions(layers=tuple(float(v) for v in layers),
-                           classes=classes, **options)
+                           classes=classes,
+                           own=tuple(section.get("classes") or ()), **options)
 
     def class_map(self, section, name, kind, options, example):
         """The classes that a class map of ``kind`` in the section ``name``
         asks for, as {class: the key that asked for it}. For a raster, its
-        path and what its numbers mean go into ``options``."""
+        path and what its numbers mean go into ``options``. Any texture class
+        may turn up in SOLUS100."""
         names = {}
         if kind == "uniform":
             only = self._text(section, f"{name}.class")
@@ -657,6 +666,10 @@ class _Checker:
                 order = list(names)
                 options["numbers"] = {k: order.index(v) + 1
                                       for k, v in numbers.items()}
+        elif kind == "solus100":
+            options["missing_in_basin"] = self.choice(
+                section, f"{name}.missing_in_basin", ("stop", "nearest"))
+            names = {texture: f"{name}.map" for texture in TEXTURES}
         return names
 
     def vegetation(self, data, period):
