@@ -13,14 +13,26 @@ The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` an
 
 ## The new preprocessor (`casewright`, in development)
 
-`casewright` is the next version of this toolkit: an installable package that will turn one configuration file into input for more than one distributed model, DHSVM and EF5/CREST first. So far it builds the terrain, the channel network with its cut depths, the soil classes, the soil depth, the vegetation classes and the weather of a model-neutral case; it does not write a whole model input yet, so use the standalone pipeline for that. A case for DHSVM is built only where DHSVM's own flow directions, which it takes from the DEM, lead every cell to a channel; otherwise the build stops and names the places. Python 3.11 or later:
+`casewright` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. Soil, land cover and weather come from local files for now; their downloads and EF5 follow. Python 3.11 or later:
 
 ```bash
 pip install .
 casewright init my_basin.yaml       # write a commented example configuration
 casewright validate my_basin.yaml   # check it, and the files it names
-casewright build my_basin.yaml      # route the DEM; write basin, network, soil, vegetation and weather
+casewright build my_basin.yaml      # write output/standard_case and output/dhsvm
+cd output/dhsvm                     # DHSVM is started in the folder of its input file
+/path/to/DHSVM INPUT
 ```
+
+In the example the weather and the settings of DHSVM are comments, because they need files of your own. Without them `build` writes the standard case alone, and says so.
+
+What to know before the first run:
+
+- **Warm-up.** A cold start (soil at field capacity, no snow) is a guess, and the flow shows it for a long time: 7 months on Chiwawa and 13 on Camp Branch, until every later month was within 5% of a run that did not start cold. Let the period begin a year or more before the time that you want to look at, or start from the state at the end of an earlier run (`models.dhsvm.start`).
+- **Water that reaches no channel.** DHSVM takes its flow directions from the DEM by itself. A case is built only where they lead every cell to a channel; otherwise the build stops and names the places.
+- **Shadows of the terrain are left out.** On Chiwawa, a basin with deep valleys, that adds 7% to the flow of a year and 27% to its highest flows.
+
+The measurements are in `docs/audit/input_set_2026_12_27.md`.
 
 The scripts below stay where they are and keep working until the package replaces them. Their state before this work is the tag `toolkit-2026.9.0`.
 

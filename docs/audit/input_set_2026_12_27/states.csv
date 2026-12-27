@@ -1,0 +1,9 @@
+parted_at,state,compared_with,files,files_the_same,flow_of_14_days_pct,largest_difference_of_a_step_pct_of_the_mean
+the step with the most rain,in the middle of a run,"at the end of a run, same date",4.0,0.0,,
+the step with the most rain,in the middle of a run,"at the end of a run, one step later",4.0,4.0,,
+the step with the most rain,at the end of a run,the run that goes on,,,-5.04,11.5
+the step with the most rain,in the middle of a run,the run that goes on,,,7.04,235.5
+the end of the longest time without rain,in the middle of a run,"at the end of a run, same date",4.0,0.0,,
+the end of the longest time without rain,in the middle of a run,"at the end of a run, one step later",4.0,4.0,,
+the end of the longest time without rain,at the end of a run,the run that goes on,,,-0.16,5.6
+the end of the longest time without rain,in the middle of a run,the run that goes on,,,-0.23,5.7

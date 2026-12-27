@@ -489,6 +489,73 @@ input:
   Chiwawa and the year within 1%; on Camp Branch the volume is 6% higher and
   the low flow 86%. Each run started from its own state.
 
+### 2.9 Input file and states of DHSVM
+
+Issue #56. Record: `docs/audit/input_set_2026_12_27.md`.
+
+With the section `models.dhsvm` in the configuration, `casewright build`
+writes a second folder next to the standard case. It holds the input file of
+DHSVM and every file that this names, and DHSVM is started in it. Its paths
+are relative, so the folder can be moved, and its place does not count for
+the room that DHSVM has for a path (section 4).
+
+| `models.dhsvm` | what it says |
+|---|---|
+| `time_zone_meridian` | the clock of DHSVM: 15 degrees for each hour that it is ahead of UTC |
+| `gradient` | whether the water in the soil follows the ground or its own table |
+| `variable_light_transmittance` | how much light passes a canopy: by its height and the sun, or by its leaf area alone |
+| `constants` | sixteen numbers for the whole basin |
+| `start` | `cold`, or the folder with the state files of an earlier run |
+| `output` | which reaches, pixels and maps DHSVM writes out, and whether the state at the end. The one part that may be left out: then the outlets and that state |
+
+None of the constants has a default. They depend on the basin or on the
+forcing, and PNNL's examples hold some that were fitted. The example of
+`casewright init` has those of PNNL's Chiwawa case, and DHSVM's own numbers
+for two that this case lacks; they are not calibrated for another basin.
+
+**The options that are the same for every case** are those for which the
+other files are made: eight neighbours and 0 outside the basin (2.3),
+stations only, also outside the grid (2.5), and a fixed attenuation of the
+light (2.8). The rest is what v0.1 leaves out: shading, roads, stream
+temperature, gaps in the canopy, sliding snow, and heat stored in the soil.
+
+**Time.** The configuration is in UTC, and the input file on the clock of
+DHSVM. A period that does not start on a step counted from midnight of that
+clock stops the build. `Model End` is one step before the end of the period.
+A map holds the values at the end of the step whose date it has, so a map for
+a time is asked for with the date of the step before; the same goes for a
+state, which is written at the end of the period only (section 4).
+
+**The start.** At a cold start every soil holds its field capacity, there is
+no snow, the canopy is dry and the channels hold 5 cm of water. That is a
+guess, and the flow shows it for months. State files of an earlier run are
+copied under the date of the start. Those that DHSVM would misread are
+refused: another number of layers, another basin, another network. Those that
+were made with other vegetation or another soil are told, because DHSVM
+changes them without a word.
+
+**Measured** on Chiwawa and Camp Branch:
+
+- With the numbers of the present input files in the configuration and their
+  own state files, the package writes the whole input, and DHSVM writes the
+  same output files, byte for byte, as with the input written by hand with
+  the same shading and the same digits of the coordinates.
+- PNNL's Chiwawa case has the shadows of its terrain, which v0.1 leaves out.
+  Without them the year at the outlet has 7% more flow, November to March 5%
+  less, and the highest 1% of the steps 27% more; the daily flow has a
+  Nash-Sutcliffe efficiency of 0.81 against the case with them.
+- Both basins, from the boundary and the DEM on with one command and with
+  either routing engine, pass the 14 rules of wader without a warning, and
+  DHSVM runs from the first to the last step.
+- A cold start is seen for 7 months on Chiwawa and for 13 on Camp Branch: so
+  long until the flow of every later month is within 5% of a run that starts
+  from the state at the end of the first one. The second and the third pass of
+  Chiwawa differ by 0.5% in a month at most.
+- A run in two parts is not the run in one: two things are not in the state
+  files (section 4). Parted at the step with the most rain of a month, the
+  second part has 5% less flow in its first two weeks on Camp Branch; at the
+  end of a dry time 0.2% less.
+
 ## 3. Measurements behind the plan
 
 Made on 2026-12-23 and 2026-12-25 with the pipeline at `d806329`. Unless a
@@ -592,6 +659,11 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | A layered line of a soil class (`Porosity` to `Thermal Capacity`) holds exactly as many numbers as `Number of Soil Layers` says; fewer or more stop DHSVM | source: `GetInit.c:311-327`, `InitTables.c:199-227` |
 | Every soil class has as many layers as every vegetation class has root zones. The thickness of a cell's layers is the root zone depths of its vegetation class; the soil table only says how many numbers its lines hold. No line of the source compares the two counts | source: `InitTables.c:160-162`, `377`, `RouteSubSurface.c:212-213` |
 | In the soil table the conductivities and `Maximum Infiltration` are in m/s, `Bubbling Pressure` and `Capillary Drive` in m, `Bulk Density` in kg/m3. A lateral conductivity given as a map is divided by 1000 when read; the value of the table is not | source: `UnsaturatedFlow.c:173-177`, `CalcTransmissivity.c:41`, `MassEnergyBalance.c:492`, `Desorption.c:43-46`, `CalcKhDry.c:43`, `data.h:430-438`, `InitTerrainMaps.c:295-298` |
+| A state or a map with the date of a step holds the values at the end of that step. So a state from the middle of a run is one step ahead of its name, and a run that starts from it does that step twice. The one that DHSVM writes after the last step, with the date at which the period ends, has the right name; it is the only one that is written | source: `MainDHSVM.c:395-405`; run: the state with the date of a step has the bytes of the state at the end of a run that is one step longer, `docs/audit/input_set_2026_12_27.md` |
+| `Aggregated.Values` and the file of a pixel hold the last step twice, the second time under the date at which the period ends. A sum over all lines counts it twice. `Mass.Balance`, `Streamflow.Only` and `Stream.Flow` have each step once | source: `MainDHSVM.c:395-405`; run: `docs/audit/input_set_2026_12_27.md` |
+| Two things are not in the state files. The flow of water in the soil between cells starts at 0, so in the first step nothing runs downhill. The canopy has 0 degC in the first step for the longwave radiation under it, so under a warmer one less snow melts and more of the water on it evaporates. A run is parted in a dry time | source: `InitModelState.c:407`, `InitTerrainMaps.c:583`, `591`, `RadiationBalance.c:56`, `217-241`; run: `docs/audit/input_set_2026_12_27.md` |
+| A state file has -9999 outside the basin, and in it for a canopy layer that the class of the cell does not have. DHSVM finds a map by its place in the file: with the state of a case with more layers it reads the wrong maps, without a message | source: `StoreModelState.c:189-196`, `211-218`, `InitModelState.c:97-99`, `FileIOBin.c:90-94`; run: PNNL's `Interception.State` for Chiwawa has -9999 in 12,207 of the 55,046 cells of the basin |
+| Every reach has a line in `Channel.State`. A missing one stops DHSVM with status 55, and one that is not in the network is passed over | source: `ChannelState.c:86-87` |
 | A state is changed when it is read: soil moisture below the wilting point is raised to it in the root zones, and moisture below field capacity is raised to it in the layer under them. A state made for one soil table is another state under another table | source: `InitModelState.c:318-337` |
 | In the basin, soil is deeper than the total root depth of the vegetation class | source: `CheckOut.c:137-145` |
 | A line of the input file has at most 253 characters. DHSVM reads a longer one in pieces, as lines of their own, and as many pieces as the file has lines, so it never gets to the last line. It says nothing | source: `GetInit.c:431-438`, `getinit.h:16`; run: with one line of 254 characters the key in the last line is not found, `docs/audit/vegetation_2026_12_27.md` |
@@ -600,7 +672,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | An overstory has a leaf area index above 0 in all twelve months. DHSVM tests all twelve at the start, whatever the period | source: `CheckOut.c:101-107`; run: 0 in December stops a run of one day in January, with status 255 |
 | An understory may be without leaf area, but in such a month neither it nor the soil under it gives off water: the soil evaporates only where a class has no understory | source: `MassEnergyBalance.c:400`, `CanopyResistance.c:73`; run: DHSVM goes on, without NaN |
 | The trunk space of an overstory ends at 0.76 of the height of the understory or above it; without an understory, at `Ground Roughness` or above | source: `CalcAerodynamic.c:115-128`, `constants.h:26`, `56`; run: 1.0 m above an understory of 1.5 m stops DHSVM with status 48, 1.2 m does not |
-| `Reference Height` is above 0.76 of the tallest canopy. Below that the wind in the canopy comes out negative, below 0.63 it is no number, and DHSVM goes on: with 10 m over trees of 20 m, evapotranspiration and mass error are NaN, the exit status is 0, and the flow of the first day still looks right | source: `CalcAerodynamic.c:102-103`, `131-137`; run: `docs/audit/vegetation_2026_12_27.md` |
+| `Reference Height` is above 0.76 of the tallest canopy. Below that the wind in the canopy comes out negative, below 0.63 it is no number, and DHSVM goes on: with 10 m over trees of 20 m, evapotranspiration and mass error are NaN, the exit status is 0, and the flow of the first day still looks right. `casewright build` asks for a height above the top of the tallest canopy | source: `CalcAerodynamic.c:102-103`, `131-137`; run: `docs/audit/vegetation_2026_12_27.md` |
 | A vegetation class whose name starts with glacier, in small letters or capitals, is ice: where less than 1 m of snow water is left on it, DHSVM sets 5 m | source: `InitTables.c:344-351`, `MassEnergyBalance.c:314-320`; run: all 4,334 cells of Camp Branch on the first day |
 | `Diffuse Radiation Attenuation` is the share of the diffuse light that passes the overstory. With `Canopy radiation attenuation mode = VARIABLE` DHSVM computes that share itself, from a leaf area that it never sets, and always gets 1; this package writes `FIXED` | source: `RadiationBalance.c:311-312`, `data.h:565`, `InitTables.c:433`, `InitNewMonth.c:140-149` |
 | An impervious fraction above 0 needs a routing file for impervious surfaces, which v0.1 has no data for, so 0.0 is written | source: `InitTables.c:384-393`, `618-624` |
@@ -615,6 +687,10 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | No record in `stream.map.dat` has length 0; the outflow would be NaN | reported: wader `DHSVM-NET-007` |
 | Relative paths in the input file start at the folder DHSVM is started from | reported: wader |
 | 24 hours are a multiple of the time step, and the start falls on a step counted from midnight | source: `Calendar.c:403-414` |
+| `Time Step` has the digits of a 4-byte float. DHSVM multiplies the hours with 3600 and drops what is behind the point: a third of an hour is 0.33333334, and 0.333333 is 1199 s | source: `InitConstants.c:513-523`; run: with 0.333333 DHSVM stops with status 7, `docs/audit/input_set_2026_12_27.md` |
+| An option or a constant that is missing stops DHSVM with status 51, but for five of which it has a number of its own: `Precipitation Separation`, `Snow Statistics`, `Routing Neighbors`, `Max Surface Snow Layer Depth` and `Fresh Snow Albedo` | source: `InitConstants.c:68-102`, `127`, `600`; run: each line of an input file left out in turn, `docs/audit/input_set_2026_12_27.md` |
+| `Rain Threshold` is not above `Snow Threshold`. Precipitation is snow at or below the first and rain at or above the second, which is asked first, so the other one would not count | source: `MakeLocalMetData.c:287-301` |
+| `Snow LAI Multiplier` has to be there and is used nowhere | source: `InitConstants.c:542` |
 | `Model End` is the start of the last step: the loop runs while the time is before or equal to it. `period.end` is the end of that step, so `period.end` minus one step is written | source: `MainDHSVM.c:266-267`; reported: exactly eight 3-hour records and the end of the day as `Model End` stop DHSVM with status 23 |
 | `Precipitation Multiplier` in `[CONSTANTS]` is not a key of DHSVM. It reads `Precipitation Multiplier Map`, a number or a map; without it no correction is made. `CA.dhs.template` has the first, from PNNL's input file, so its 0.00015 does nothing. Under the name that is read, 0.00015 raised the rain of a month on Chiwawa from 65.8 to 73.6 mm | source: `InitConstants.c:605`, `730-735`, `LapseT.c:73-74`; run: with `CA.dhs.template` the log of the Camp Branch runs of T09 says "No input of precipitation multiplier map - no correction is made"; reported: the Chiwawa numbers, review of #41 to #48 |
 | A forcing record carries the time at which its step starts. DHSVM takes the record with the date of the step, passes over earlier ones, and stops when that date is missing. It pairs the record with the sun of the interval that starts there | source: `ReadMetRecord.c:60-82`, `InitNewMonth.c:270-277`, `CalcSolar.c:136-190`; run: an hour of rain, and a missing record, which ends the run with status 23, `docs/audit/forcing_2026_12_27.md` |
@@ -628,6 +704,8 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | With `Interpolation = INVDIST` the weights are whole numbers of 255, and a cell divides by their sum. Of 510 or more stations at one distance every weight is 0, and DHSVM stops at a temperature that is no number | source: `CalcWeights.c:126-137`, `MakeLocalMetData.c:125-134`; run: status 47, `docs/audit/forcing_2026_12_27.md` |
 | The wind of a station is the wind at `Reference Height` | source: `CalcAerodynamic.c:28-33`, `102`, `136` |
 | The model clock is the standard time of `Time Zone Meridian`; the clock of this package is UTC | source: `CalcSolar.c:62-76` |
+| The sun of DHSVM is not on time: line 76 takes the equation of time away where it has to be added. Its noon is up to 33 minutes late, at the end of October, and up to 29 minutes early, in mid-February. No entry of the input file corrects that | source: `CalcSolar.c:66-76`; the minutes are computed from these lines, not run |
+| The albedo of snow falls with its age, which DHSVM counts in steps and stops at 365 of them: with hourly steps after 15 days | source: `MakeLocalMetData.c:333-336`, `CalcSnowAlbedo.c:43-61` |
 | The path of the initial state folder, with its closing `/`, has at most 85 characters | source: `InitModelState.c:77-80`, `settings.h:94` |
 | No road files in v0.1: a misplaced parenthesis keeps this version from reading road classes | source: `DHSVMChannel.c:107-108`; reported |
 | Every cell of the mask needs a way to a channel cell along DHSVM's own flow directions. DHSVM reads none: it takes them from the DEM by steepest descent, counts a level neighbour as downhill, and lets a pit give to its lowest neighbour. Where cells pass the water round on a flat or in a pit, it stays on the ground unless one of them has a channel. DHSVM gives no message and ends with status 0. PNNL's Chiwawa case has 147 such cells, 0.27% of the basin. `casewright build` checks this and stops (section 2.3); the check holds for `Routing Neighbors = 8`, which the input file has to set. An elevation of exactly 0 m inside the basin is taken for a cell outside, so its neighbours pass over it, except a pit; the check follows that too | source: `SlopeAspect.c:178-227`, `264`, `282-308`, `RouteSurface.c:61-114`, `DHSVMChannel.c:240-251`; run, without the case of 0 m: `docs/audit/chiwawa_flows_2026_12_26.md`, `docs/audit/stranded_water_2026_12_27.md` |
@@ -666,6 +744,7 @@ public descriptions, not on a systematic review.
 | Terms of the EF5 parameter data sets | T20 |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). Where it then leaves water on the ground was not looked at; the check of section 2.3 is for 8 | a case that sets 4 |
 | How a user repairs a DEM that stops the build for water that reaches no channel. A fill alone does not: it leaves flats | the user guide, T24 |
+| Shading. DHSVM reads maps of the shadows for each month and hour and one of the visible sky; its repository has programs that make them (`DHSVM/program/make_shade_maps_bin.c`). v0.1 leaves them out, and on Chiwawa that is worth 7% of the flow of the year and 27% of its highest flows (section 2.9) | a basin with deep valleys, after v0.1 |
 | Authorship and acknowledgements | T25 |
 | Package name; `casewright` is a working name | T25 |
 

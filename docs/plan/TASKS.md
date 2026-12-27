@@ -243,10 +243,15 @@ files, then AORC, fetched for the basin and cached.
   forcing says how high it was measured (`forcing.wind_height_m`), the build
   uses it or says that the two differ.
 - Two values of the configuration are judged with the canopies of the case.
-  `Reference Height` is above 0.76 of the tallest canopy, or the build
-  stops; the build says so when it is below the top of the trees. DHSVM
-  itself goes on and gives NaN. The trunk space of an overstory without an
-  understory ends at `Ground Roughness` or above (PLAN.md, section 4).
+  `Reference Height` is above the top of the tallest canopy, or the build
+  stops; DHSVM itself goes on and gives NaN from 0.76 of that height down.
+  The build says so when the height lies in the layer just above the trees,
+  below 1.185 of their height, for which DHSVM's profile of the wind is no
+  logarithm. The trunk space of an overstory without an understory ends at
+  `Ground Roughness` or above (PLAN.md, section 4).
+- Warm-up: a cold start is seen for 7 months on Chiwawa and for 13 on Camp
+  Branch (PLAN.md 2.9).
+- Status: PR #@PR, `docs/audit/input_set_2026_12_27.md`.
 
 ## M3
 
@@ -277,10 +282,19 @@ files, then AORC, fetched for the basin and cached.
 - Chiwawa keeps PNNL's soil depth map as a raster (`soil.depth.map: file`):
   that map is not the formula's. Camp Branch keeps its 2 and 6 m. Another
   range is reported without a limit (`docs/audit/soil_depth_2026_12_27.md`).
+- PNNL's Chiwawa case has the shadows of its terrain (`Shading = TRUE`), and
+  this package writes `FALSE`. The limits of T11 hold against PNNL's case with
+  `Shading = FALSE`; the case as PNNL has it is reported next to it, without a
+  limit. Without its shadows the year has 7% more flow and the highest 1% of
+  the steps 27% more (`docs/audit/input_set_2026_12_27.md`).
+- A run is looked at after its warm-up (PLAN.md 2.9), or starts from the state
+  at the end of one.
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
 comparison, sources and parameters.
 - Accepted when: someone who has not seen the work can read it on its own.
+- Sums over `Aggregated.Values` or the file of a pixel leave out the last
+  line: it is the last step once more (PLAN.md, section 4).
 
 ## M4
 

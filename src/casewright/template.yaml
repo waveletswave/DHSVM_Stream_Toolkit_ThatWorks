@@ -332,10 +332,11 @@ models:
   #     albedo_accumulation_min: 0.4
   #     albedo_melting_min: 0.3
   #   # The state at the start. cold is a guess: the soil at field capacity,
-  #   # no snow. It takes a run a year or more to forget it, so let the period
-  #   # start that much earlier. Or start from the files that an earlier run
-  #   # wrote at its end. Let that end be in a dry time: the files do not hold
-  #   # the water that is on its way in the soil:
+  #   # no snow. The flow of the two test basins shows it for 7 and for 13
+  #   # months, so let the period start a year or more before the time that
+  #   # you want to look at. Or start from the files that an earlier run wrote
+  #   # at its end. Let that end be in a dry time: the files do not hold the
+  #   # water that is on its way in the soil:
   #   # start:
   #   #   folder: ../spin_up/dhsvm/output
   #   #   stamp: 10.01.2015.00.00.00  # the date in their names; without it,

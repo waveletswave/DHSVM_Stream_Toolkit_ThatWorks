@@ -161,9 +161,9 @@ def write_input_set(case, options, period, folder):
         write_cold_start(case, state, start)
         notes.append(
             "cold start: the soil holds its field capacity, and there is "
-            "neither snow nor water on the canopy. The first months of a "
-            "run still show that; let it start earlier than the time that "
-            "you want to look at")
+            "neither snow nor water on the canopy. The flow shows that for "
+            "months, 7 on Chiwawa and 13 on Camp Branch; let the run start a "
+            "year or more before the time that you want to look at")
     else:
         stamp = options.start.stamp or state_stamp(start)
         notes.append(f"start from the state of {stamp} in "

@@ -1,0 +1,6 @@
+basin,run,against,point,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily
+chiwawa,present,reference,outlet,6.95,-5.22,-16.21,26.79,0.8136
+chiwawa,present,reference,p250,11.05,-6.16,-21.65,39.65,0.5971
+chiwawa,present,reference,p110,20.57,-8.93,-27.8,42.9,0.5346
+chiwawa,present,reference,p30,4.62,-6.35,-16.82,43.74,0.0771
+camp_branch,present,reference,outlet,-0.0,-0.0,-0.0,-0.0,1.0

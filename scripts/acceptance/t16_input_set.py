@@ -32,7 +32,9 @@ Chiwawa the channel network is this package's, as in t11_chiwawa_flows.py.
   asks for a pixel, some maps and the state at the end. DHSVM writes the same
   output files for both, byte for byte.
 - `reference`: the same without the entries of HAND. The flow of `present`
-  against it, without a limit, says what they are worth.
+  against it, without a limit, says what they are worth. On Chiwawa one of
+  them takes away the shadows of the terrain; the sun and the snow of both
+  runs are reported for it.
 
 Part 3, both basins from the start with `casewright build`, with each routing
 engine: the package's own basin and network, the present numbers for soil,
@@ -68,8 +70,8 @@ The time stamps are read as in t15_forcing.py, as DHSVM reads them now. Of
 Camp Branch, whose station file is not in this repository, the tables have
 differences in percent only.
 
-16 runs of DHSVM of one to three years, four at a time, about 20 minutes, and
-about 150 short ones.
+16 runs of DHSVM of one to three years, four at a time, and about 150 short
+ones: 14 minutes on four cores.
 
 Exit status 1 if a criterion of parts 1 to 4 fails.
 """
@@ -733,6 +735,28 @@ def change_rows(basin, case, reference, present):
             for place, reach in places(basin, case).items()]
 
 
+def shadow_rows(folders):
+    """What the shadows of the terrain do on Chiwawa: means over the basin,
+    from the balance of the runs with and without them. The columns of it are
+    named in MassBalance.c:90-106."""
+    rows = []
+    for name, folder in folders.items():
+        path = folder / "output" / "Mass.Balance"
+        head, *lines = path.read_text().splitlines()
+        table = pd.DataFrame(
+            [[float(value) for value in line.split()[1:]] for line in lines],
+            records_of(path, "%m/%d/%Y-%H:%M:%S", 1), head.split()[1:])
+        rows.append({
+            "basin": "chiwawa", "run": name,
+            "shortwave_w_m2": rounded(table["PixelShortIn"].mean()),
+            "evapotranspiration_mm": rounded(1000 * table["TotalET"].sum()),
+            "water_from_the_snow_mm": rounded(1000 * table["Melt"].sum()),
+            **{f"snow_{day}_mm": rounded(1000 * table["Swq"][day].iloc[0])
+               for day in ("1971-04-01", "1971-06-01", "1971-07-01",
+                           "1971-10-01")}})
+    return rows
+
+
 def monthly(series, step):
     """The mean flow of each month, m3/s."""
     return series.groupby(series.index.strftime("%Y-%m")).mean() \
@@ -900,6 +924,9 @@ def tables_of(basins, cases, found, lines):
             "basin": basin.name, "run": "present", "compared_with": "by_hand",
             "files": files, "not_the_same": other, "more_files": more})
         tables["flow_change"] += change_rows(basin, case, reference, present)
+        if basin.name == "chiwawa":
+            tables["shadows"] = shadow_rows({"reference": reference,
+                                             "present": present})
         tables["steps"].append(step_row(basin.name, "present", present))
         for engine in ENGINES:
             runs, checked, _ = found[basin.name, engine]
