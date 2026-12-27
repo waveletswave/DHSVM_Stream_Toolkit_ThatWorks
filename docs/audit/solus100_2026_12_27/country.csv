@@ -1,0 +1,7 @@
+depth_cm,cells_with_a_value,cells_with_some_of_the_three,least_sum,greatest_sum,without_but_with_one_at_another_depth,of_these_with_one_below,of_these_with_none_above
+0,15022102,0,100,100,2,2,2
+5,14960683,0,100,100,61421,6969,0
+15,14921196,0,100,100,100908,0,0
+30,14804768,0,100,100,217336,0,0
+60,14305603,0,100,100,716501,0,0
+100,12836806,0,100,100,2185298,0,0

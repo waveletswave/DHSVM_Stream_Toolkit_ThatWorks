@@ -133,17 +133,23 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
 
 **T12 Soil map and hydraulic parameters.** PLAN.md 2.6; issue #52. The
 maintainer chose SOLUS100 on 2026-12-26. Two pull requests: the class table
-with the maps `uniform` and `file`, then the SOLUS100 download.
+with the maps `uniform` and `file`, then the SOLUS100 download (PLAN.md 2.10
+for what holds for every download).
 - Accepted when: every class has parameters with a source; every cell of the
   grid, outside the basin too, has a valid class.
 - Accepted when, with the values of the present input files given in the
   configuration: the numbers of `[SOILS]` and the class map are the present
   ones on Chiwawa and Camp Branch, and DHSVM writes the same output files.
-- Reported, without a limit: the flow with the default table. From November
-  to March the table's sandy loam gives 21 to 30% less on Chiwawa and 11%
-  more on Camp Branch than the present values.
+- Accepted when, with SOLUS100: every cell of both grids has a class, sandy
+  loam in about 100% of both basins as measured on 2026-12-26; wader's
+  `DHSVM-MAP-001` and `DHSVM-MAP-002` pass; the kept files have a name that is
+  made from every parameter of the request, and a second build from them,
+  without a network, gives identical files.
+- Reported, without a limit: the flow with the default table, for a uniform
+  class and for the classes of SOLUS100. From November to March both give 21
+  to 30% less on Chiwawa and 11% more on Camp Branch than the present values.
 - Status: PR #57 for the first part, `docs/audit/soil_2026_12_27.md`. The
-  download is open.
+  download is recorded in `docs/audit/solus100_2026_12_27.md`.
 
 **T13 Soil depth.** PLAN.md 2.7; issue #53. The PNNL terrain formula with
 configurable parameters, a local raster, or one depth. Bedrock-depth data

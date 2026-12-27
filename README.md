@@ -13,7 +13,7 @@ The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` an
 
 ## The new preprocessor (`casewright`, in development)
 
-`casewright` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. Soil, land cover and weather come from local files for now; their downloads and EF5 follow. Python 3.11 or later:
+`casewright` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. Soil classes come from SOLUS100, the 100 m soil map of USDA-NRCS, which `build` downloads for the grid of the case, or from a local file. Land cover and weather come from local files for now; their downloads and EF5 follow. Python 3.11 or later:
 
 ```bash
 pip install .
@@ -30,6 +30,7 @@ What to know before the first run:
 
 - **Warm-up.** A cold start (soil at field capacity, no snow) is a guess, and the flow shows it for a long time: 7 months on Chiwawa and 13 on Camp Branch, until every later month was within 5% of a run that did not start cold. Let the period begin a year or more before the time that you want to look at, or start from the state at the end of an earlier run (`models.dhsvm.start`).
 - **Water that reaches no channel.** DHSVM takes its flow directions from the DEM by itself. A case is built only where they lead every cell to a channel; otherwise the build stops and names the places.
+- **Downloads are kept.** The first build needs the network. What it fetches stays in the folder `cache` beside the configuration (`case.cache_dir`), and a later build reads it there: it gives the same case, and needs no network. Where the computer that runs DHSVM has none, build the case on one that has.
 - **Shadows of the terrain are left out.** On Chiwawa, a basin with deep valleys, that adds 7% to the flow of a year and 27% to its highest flows.
 
 The measurements are in `docs/audit/input_set_2026_12_27.md`.

@@ -1,0 +1,3 @@
+basin,cells,cells_with_all_values,sand_mean_difference_pct,sand_largest_difference_pct,silt_mean_difference_pct,silt_largest_difference_pct,clay_mean_difference_pct,clay_largest_difference_pct,cells_with_another_class
+chiwawa,127500,63679,0.041,0.822,0.034,0.69,0.022,0.261,22
+camp_branch,6384,5947,0.009,0.142,0.008,0.125,0.006,0.081,0

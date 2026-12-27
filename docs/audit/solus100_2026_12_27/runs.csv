@@ -1,0 +1,18 @@
+basin,input,soil,started_from,mass_error_mm
+chiwawa,the present one,present,the state of the case,-0.035
+chiwawa,the present one,present,its own state after a year,0.003
+chiwawa,the present one,present,its own state after two years,0.005
+chiwawa,the present one,solus100,the state of the case,0.148
+chiwawa,the present one,solus100,its own state after a year,0.001
+chiwawa,the present one,solus100,its own state after two years,0.002
+camp_branch,the present one,present,the state of the case,-0.051
+camp_branch,the present one,present,its own state after a year,-0.051
+camp_branch,the present one,present,its own state after two years,-0.051
+camp_branch,the present one,solus100_defaults,the state of the case,-0.103
+camp_branch,the present one,solus100_defaults,its own state after a year,-0.066
+camp_branch,the present one,solus100_defaults,its own state after two years,-0.067
+camp_branch,the present one,solus100,the state of the case,-0.057
+camp_branch,the present one,solus100,its own state after a year,-0.013
+camp_branch,the present one,solus100,its own state after two years,-0.011
+chiwawa,from the start,solus100,a cold start,-0.397
+camp_branch,from the start,solus100,a cold start,0.014

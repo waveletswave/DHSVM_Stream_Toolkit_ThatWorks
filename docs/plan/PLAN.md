@@ -257,8 +257,9 @@ input:
 ### 2.6 Soil
 
 The maintainer chose SOLUS100 as the soil source of v0.1 on 2026-12-26 and
-confirmed the design with issue #52. Record:
-`docs/audit/soil_2026_12_27.md`.
+confirmed the design with issue #52. Records:
+`docs/audit/soil_2026_12_27.md` and, for SOLUS100,
+`docs/audit/solus100_2026_12_27.md`.
 
 **The class of a cell**, `soil.map` in the configuration:
 
@@ -266,7 +267,7 @@ confirmed the design with issue #52. Record:
 |---|---|
 | `uniform` | one class for the whole grid |
 | `file` | a local raster of class numbers on any grid, with a list that says which number is which class; a cell takes the class at its centre |
-| `solus100` | sand, silt and clay of SOLUS100, as the mean of 0 to 100 cm, through the USDA texture classes. Second pull request of T12; refused until then |
+| `solus100` | sand, silt and clay of SOLUS100, as the mean from 0 to 100 cm and over the area of the cell, through the USDA texture classes; downloaded for the grid (2.10) |
 
 A cell has one class for all of its layers, as DHSVM reads one class map
 (source: `InitTerrainMaps.c:224`, `234`). A class for each layer is refused.
@@ -274,6 +275,23 @@ Every cell of the grid gets a class (section 4): a cell that the source
 leaves empty takes the class of the nearest cell that has one, outside the
 basin always, inside it only when the configuration asks for that. The
 manifest counts both.
+
+**SOLUS100** is the 100 m soil map of USDA-NRCS for the conterminous United
+States, in the public domain (Nauman et al. 2024, doi:10.1002/saj2.20769;
+version v100.2024.1, reported: the metadata of the product). It gives sand,
+silt and clay in whole percent at 0, 5, 15, 30, 60, 100 and 150 cm.
+
+- In 15.0 million cells spread over the country the three have a value at the
+  same places and add up to 100 there (run). There is none on open water and
+  none below bedrock (reported).
+- The mean from 0 to 100 cm takes the values to change in a straight line
+  from one depth to the next. A depth without a value takes that of the
+  depth above, so a thin soil counts with what the map knows of it. The mean
+  goes to the grid as the mean over the area of a cell, and the class is that
+  of the mean.
+- The standard case keeps the sand, silt and clay of every cell, and the
+  manifest the version, the 18 files with their checksums, the day they were
+  read and how many cells of the map had no value at each depth.
 
 **The values of a class.** Fifteen, each with its source in the manifest. The
 first of these that has a value gives it:
@@ -308,13 +326,19 @@ input:
 - With the values of the present input files in the configuration, the
   package writes the same numbers and the same map, and DHSVM writes the same
   output files, byte for byte.
-- The defaults change the flow. With the table's sandy loam, which is what
-  SOLUS100 gives nearly every cell of both basins (measured for issue #52),
-  flow from November to March is 21 to 30% lower on Chiwawa, the year within
-  1%. On Camp Branch it is 11% higher, and the highest 1% of the hours carry
-  20% more. With the default decrease of lateral conductivity as well (2.0
-  for Camp Branch's 3.5), daily flow has a Nash-Sutcliffe efficiency of 0.63
-  against the present run.
+- SOLUS100 gives sandy loam to 99.7% of the basin of Chiwawa, loam to the
+  rest, and sandy loam to all of Camp Branch. A second build that finds no
+  network writes the same case and the same input for DHSVM.
+- 163 basin cells of Chiwawa, 0.3%, have no value in SOLUS100, so that basin
+  needs `missing_in_basin: nearest`. At 100 cm a third of the map's cells in
+  the basin have none: the product leaves out what lies below bedrock.
+- The defaults change the flow. With the classes of SOLUS100 and the table's
+  values, flow from November to March is 21 to 30% lower on Chiwawa, the year
+  within 1%. On Camp Branch it is 11% higher, and the highest 1% of the hours
+  carry 20% more. One class of sandy loam everywhere gives the same numbers.
+  With the default decrease of lateral conductivity as well (2.0 for Camp
+  Branch's 3.5), daily flow has a Nash-Sutcliffe efficiency of 0.63 against
+  the present run.
 - These numbers compare runs that start each from its own state. When both
   start from the state file of the case, the Chiwawa outlet shows -46% from
   November to March where the soil accounts for -26%.
@@ -555,6 +579,31 @@ changes them without a word.
   files (section 4). Parted at the step with the most rain of a month, the
   second part has 5% less flow in its first two weeks on Camp Branch; at the
   end of a dry time 0.2% less.
+
+### 2.10 Data from public servers
+
+SOLUS100 is the first source that `casewright build` downloads; Annual NLCD
+(T14) and AORC (T15) follow. The same holds for all of them
+(`casewright.downloads`):
+
+- **Once.** What a request brings is kept in a folder of its own under
+  `case.cache_dir`, by default `cache` beside the configuration. The name of
+  the folder is made from every parameter of the request: product, version,
+  address, files, and the part of the map. Its `record.json` says what was
+  asked and when, what the server said of each of its files (size, checksum,
+  version, day of change), and the SHA-256 of what was kept.
+- **The same case again.** A later build with the same request reads that
+  folder and needs no network. Nothing is fetched again by itself, although
+  the server may have other data by then: the build says on which day the
+  data were fetched, and deleting the folder fetches them anew. A folder that
+  is not as it was when it was fetched stops the build.
+- **No silent fallback.** A server that is busy is asked four times. After
+  that the build stops and names the address; nothing half fetched is left.
+- **What was read** is in the manifest of the case: version, address, day,
+  the files on the server with their checksums. Where a product has a
+  version whose checksums are known here, other files are named as such.
+- The tests have a server of their own on the computer that runs them, and
+  use no network.
 
 ## 3. Measurements behind the plan
 
