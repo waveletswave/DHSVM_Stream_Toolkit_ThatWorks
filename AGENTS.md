@@ -85,7 +85,13 @@ lost 85 to 99.7% of their water. So:
 - drop the first five days, where the initial channel storage dominates;
 - compare the year and November to March;
 - compare interior points as well as the outlet;
-- run both routing engines, pyflwdir and GRASS.
+- run both routing engines, pyflwdir and GRASS;
+- start runs that differ in soil or vegetation values each from its own
+  state, written by a run with those values. A state made for one soil is
+  another state for another soil (`InitModelState.c:318-337`). On Chiwawa two
+  soils differed by 46% from November to March when both started from the
+  state file of the case, and by 26% when each started from its own state a
+  year later (`docs/audit/soil_2026_12_27.md`).
 
 ## Sources
 
@@ -94,6 +100,7 @@ lost 85 to 99.7% of their water. So:
 | WW-DHSVM | MIT, parts BSD | Nothing is taken from it: do not clone or open it for work on this package, and do not use its code, parameter tables, land-cover tables, tests or comments. This is an independent implementation. |
 | DHSVM-PNNL | BSD 2-clause | Read, cite, adapt. Adapted code keeps the notice in `LICENSES/DHSVM-PNNL.txt` and a line in PROVENANCE.md |
 | EF5 (both repositories) | public domain | Read, cite, adapt |
+| WRF | public domain | Read, cite, take values from its tables. The notice in `LICENSES/WRF.txt` stays with them, and PROVENANCE.md names what was taken |
 | HydroMT-wflow, SYMFLUENCE | GPL-3 | Run for comparison. Do not copy code |
 | EF5-builder-toolkit | none stated | Run for comparison. Do not copy code |
 | EF5 parameter data sets | none stated | Find the terms before bundling or using them in an example |

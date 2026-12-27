@@ -1,0 +1,13 @@
+basin,soil_depth_map,ssurgo_depth,cells,map_is_deeper_pct,median_of_map_minus_ssurgo_m,p05_m,p95_m
+chiwawa,"this package, 2 to 6 m",to bedrock,26078,98.6,+1.43,+0.47,+2.28
+chiwawa,"this package, 2 to 6 m",to the first restrictive layer,46645,99.2,+1.70,+0.85,+2.58
+chiwawa,"this package, 2 to 6 m",to the end of what is described,54983,100.0,+0.94,+0.48,+2.13
+chiwawa,PNNL's map,to bedrock,26078,83.7,+0.53,-0.51,+1.21
+chiwawa,PNNL's map,to the first restrictive layer,46645,90.6,+0.53,-0.02,+1.21
+chiwawa,PNNL's map,to the end of what is described,54983,18.1,-0.03,-0.55,+0.28
+camp_branch,"this package, 2 to 6 m",to bedrock,1288,100.0,+1.75,+1.62,+2.25
+camp_branch,"this package, 2 to 6 m",to the first restrictive layer,1288,100.0,+1.75,+1.62,+2.25
+camp_branch,"this package, 2 to 6 m",to the end of what is described,4334,95.8,+0.31,+0.01,+0.80
+camp_branch,"the earlier pipeline, 2 to 6 m",to bedrock,1288,100.0,+1.75,+1.32,+2.17
+camp_branch,"the earlier pipeline, 2 to 6 m",to the first restrictive layer,1288,100.0,+1.75,+1.32,+2.17
+camp_branch,"the earlier pipeline, 2 to 6 m",to the end of what is described,4334,94.9,+0.31,-0.00,+0.76

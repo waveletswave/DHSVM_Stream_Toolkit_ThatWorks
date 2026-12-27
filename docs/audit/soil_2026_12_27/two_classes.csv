@@ -1,0 +1,7 @@
+basin,soil,class_1,cells_1,basin_cells_1,class_2,cells_2,basin_cells_2,compared_with,files,files_the_same,expected
+chiwawa,two_same,west,63750,27788,east,63750,27258,reference,6,6,all the same
+chiwawa,two_ab,loamy_sand,63750,27788,sandy_loam,63750,27258,reference,6,0,not all
+chiwawa,two_ba,sandy_loam,63750,27258,loamy_sand,63750,27788,two_ab,6,6,all the same
+camp_branch,two_same,west,3034,1730,east,3034,2604,reference,6,6,all the same
+camp_branch,two_ab,loamy_sand,3034,1730,sandy_loam,3034,2604,reference,6,0,not all
+camp_branch,two_ba,sandy_loam,3034,2604,loamy_sand,3034,1730,two_ab,6,6,all the same

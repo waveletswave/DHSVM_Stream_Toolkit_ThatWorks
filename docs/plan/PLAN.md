@@ -50,8 +50,9 @@ small case that runs.
 
 Contents: grid and mask; the original DEM and, separately, the DEM used for
 routing; flow direction and drainage area; tables of reaches, channel cells
-and outlets; layered soil texture and soil depth; vegetation class, cover,
-monthly LAI and root depth; forcing; PET and how it was computed; and a
+and outlets; a soil class for every cell, the table of the classes with the
+source of each value, and soil depth; vegetation class, cover, monthly LAI
+and root depth; forcing; PET and how it was computed; and a
 manifest with data versions, download dates, checksums, licences, software
 versions, parameter values and the reason for each. Rasters and forcing are
 NetCDF; the network is a vector file with tables.
@@ -111,8 +112,8 @@ leaves the region.
    drainage area through hydraulic geometry: Bieger et al. (2015), by
    physiographic region, doi:10.1111/jawr.12282.
 6. **Cut depth** is separate from channel depth. The default is 0.95 x soil
-   depth, configurable, computed from the soil depth map DHSVM finally reads.
-   See the caution in section 3.3.
+   depth, configurable, computed from the soil depth map DHSVM finally reads
+   (section 2.7). See the caution in section 3.3.
 7. Writers put a valid soil and vegetation class outside the basin too.
 
 ### 2.4 Checks
@@ -161,6 +162,160 @@ about a third of the weight, with `NEAREST` all of it.
 
 EF5 reads grids, so point stations are interpolated for it, and the manifest
 says how.
+
+### 2.6 Soil
+
+The maintainer chose SOLUS100 as the soil source of v0.1 on 2026-12-26 and
+confirmed the design with issue #52. Record:
+`docs/audit/soil_2026_12_27.md`.
+
+**The class of a cell**, `soil.map` in the configuration:
+
+| `map` | the class comes from |
+|---|---|
+| `uniform` | one class for the whole grid |
+| `file` | a local raster of class numbers on any grid, with a list that says which number is which class; a cell takes the class at its centre |
+| `solus100` | sand, silt and clay of SOLUS100, as the mean of 0 to 100 cm, through the USDA texture classes. Second pull request of T12; refused until then |
+
+A cell has one class for all of its layers, as DHSVM reads one class map
+(source: `InitTerrainMaps.c:224`, `234`). A class for each layer is refused.
+Every cell of the grid gets a class (section 4): a cell that the source
+leaves empty takes the class of the nearest cell that has one, outside the
+basin always, inside it only when the configuration asks for that. The
+manifest counts both.
+
+**The values of a class.** Fifteen, each with its source in the manifest. The
+first of these that has a value gives it:
+
+1. the configuration: `soil.classes` for one class, `soil.every_class` for
+   all;
+2. for the twelve USDA texture classes, the seven values that follow from
+   texture. Porosity, pore size distribution (1/b), bubbling pressure and
+   vertical conductivity are the class values of Cosby et al. (1984),
+   doi:10.1029/WR020i006p00682, as WRF distributes them (`run/SOILPARM.TBL`
+   at `e209f84`, v4.8.1; reported: not compared with the paper). Field
+   capacity and wilting point are computed from the same retention curve at
+   33 and 1500 kPa, bulk density from porosity with 2650 kg/m3 for the
+   grains;
+3. for the eight values that no texture table gives (lateral conductivity
+   and its decrease with depth, depth threshold, maximum infiltration,
+   capillary drive, albedo, thermal conductivity and capacity), PNNL's
+   Chiwawa example, the same for every class.
+
+Neither 2 nor 3 is calibrated, and `casewright build` names each class that
+relies on them. A class with a name of one's own needs the seven values of 2
+from the configuration.
+
+**Layers.** `soil.layers_m` gives the thickness of the layers once for the
+case. In DHSVM the layers of a cell are the root zones of its vegetation
+class (section 4), so T14 writes these thicknesses as the root zones of every
+vegetation class.
+
+**Measured** on Chiwawa and Camp Branch, each with the rest of its present
+input:
+
+- With the values of the present input files in the configuration, the
+  package writes the same numbers and the same map, and DHSVM writes the same
+  output files, byte for byte.
+- The defaults change the flow. With the table's sandy loam, which is what
+  SOLUS100 gives nearly every cell of both basins (measured for issue #52),
+  flow from November to March is 21 to 30% lower on Chiwawa, the year within
+  1%. On Camp Branch it is 11% higher, and the highest 1% of the hours carry
+  20% more. With the default decrease of lateral conductivity as well (2.0
+  for Camp Branch's 3.5), daily flow has a Nash-Sutcliffe efficiency of 0.63
+  against the present run.
+- These numbers compare runs that start each from its own state. When both
+  start from the state file of the case, the Chiwawa outlet shows -46% from
+  November to March where the soil accounts for -26%.
+
+### 2.7 Soil depth and cut depth
+
+Issue #53. Record: `docs/audit/soil_depth_2026_12_27.md`.
+
+**The depth of a cell**, `soil.depth.map` in the configuration:
+
+| `map` | the depth comes from |
+|---|---|
+| `formula` | the slope, the drainage area and the elevation of the cell, by the formula of PNNL's `soildepthscript.py` |
+| `file` | a local raster of depths in m on any grid; a cell takes the value at its centre |
+| `uniform` | one depth for the whole grid |
+
+The formula:
+
+    depth = least + (greatest - least)
+            x [ w_slope x (1 - (slope / max_slope)^p_slope)
+              + w_area  x (area / max_area)^p_area
+              + w_elev  x (1 - (elevation / max_elev)^p_elev) ]
+
+Slope, area and elevation count up to their maxima and no further, and the
+weights add up to 1. It is a rule of thumb: the script names no measurement
+behind the formula or its numbers. Those numbers are the defaults here
+(weights 0.7, 0 and 0.3; maxima 30 degrees and 1500 m; powers 0.25, 1 and
+0.75; source: `soildepthscript.py:41-52`, `67-78`). The least and the
+greatest depth have no default, there or here (source:
+`createstreamnetwork.py:43-44`): they are the choice that decides the map,
+and a range that suits one basin does not suit another (see below, the soil
+survey). Among the cells at or above a maximum the term makes no difference;
+`casewright build` prints their share of the basin for each term, and the
+manifest holds it.
+
+What differs from PNNL's script:
+
+- **Slope** is Horn's (1981, doi:10.1109/PROC.1981.11918) on the DEM of the
+  case, which reaches at least one cell beyond the basin on every side
+  (section 2.3). The script calls the Slope tool of ArcGIS, whose help gives
+  the same differences (reported). A neighbour without elevation, which a
+  basin cell has only where the DEM itself ends or has a hole, counts as
+  high as the cell, as that help says the tool does; the cells it was used
+  for are counted and named in the output.
+- **Drainage area** is in km2. The script takes a count of cells with a
+  largest count of 100,000, which is another area on every grid, so the
+  largest area has no default and must be given once the term has a weight.
+  PNNL's weight for it is 0.
+- An elevation below 0 counts as 0. Weights that do not add up to 1 are
+  refused; the script prints a line and writes no map.
+
+Every cell of the grid gets a depth (section 4): a cell that the source
+leaves empty takes the depth of the nearest cell that has one, as for the
+soil classes. The standard case refuses a depth that is no number, a depth
+of 0 or less or above 100 m, and a basin cell whose soil is not deeper than
+the soil layers add up to; the message gives the number of such cells and
+the shallowest. Bedrock data make no map here: the soil survey is a
+comparison only.
+
+**Cut depth.** `casewright build` gives every channel cell its cut depth
+from the soil depth of that cell: `channels.cut_depth: soil_depth` (the
+default) for `channels.cut_depth_fraction` of it, 0.95 by default, or
+`bank_height` for the bank height of the reach where that is less.
+
+**Measured** on Chiwawa and Camp Branch, every map of the formula with the 2
+and 6 m of the earlier pipeline:
+
+- In every cell inside the basin the map is that of the earlier pipeline,
+  within 5e-07 m on its own DEM. At the edge of the basin that pipeline had
+  no slope and took the mean slope of the neighbours, which is 6 to 7
+  degrees too steep there; with the terrain beyond the basin the soil at the
+  edge is 0.15 to 0.23 m deeper on average. On Chiwawa that moves no flow
+  number by more than 0.3%. On Camp Branch, where the DEM is also another
+  cut, flow volumes move by 0.1% and the low flow by 0.5%.
+- Where a neighbour has no elevation, counting it as high as the cell had
+  the smallest error of four rules: 0.20 and 0.17 m (RMS) in depth on the
+  two basins, against 0.29 and 0.34 m for the mean slope of the neighbours.
+- The range decides the flow between storms. On Chiwawa 2 to 6 m, in place
+  of PNNL's map of 0.97 to 1.52 m, lower the volume of the year at the
+  outlet by 0.9%, double its flow from November to March and take 23% from
+  its highest steps, each run from its own state.
+- Cut depths belong to the map. With cut depths made from the new map,
+  Chiwawa gives 13% more from November to March than with PNNL's cut depths
+  left under it.
+- PNNL's own Chiwawa map holds four depths and is not the formula's. A case
+  keeps such a map with `map: file`: every basin cell keeps its number, and
+  DHSVM writes the same output files, byte for byte.
+- Beside the soil survey (SSURGO, largest component of each map unit): on
+  Chiwawa bedrock is listed under 47% of the basin, at 0.99 m in the median,
+  and 2 to 6 m lie below it in 99% of those cells. On Camp Branch 70% of the
+  basin has no restrictive layer within the 2.03 m that the survey
+  describes; under the other 30% it lists bedrock at 0.38 m in the median.
 
 ## 3. Measurements behind the plan
 
@@ -261,8 +416,14 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | No signed exponents (`1.0e-5`) in table files; the sign is matched before the letter | source: `tableio.lex:67` |
 | A binary map holds exactly rows x columns values of its type. A short file stops DHSVM, a long one is not noticed | source: `FileIOBin.c:92-94` |
 | Every cell of the grid, inside the basin or not, has a soil and vegetation class that exists | source: `InitTerrainMaps.c:318-322`, `613-618`, `664-668` |
+| In every layer of a soil class porosity is above field capacity, and field capacity is not below the wilting point, as the 4-byte numbers DHSVM holds. DHSVM stops when porosity is below field capacity or the wilting point, or field capacity below the wilting point. With porosity equal to field capacity it goes on, and the water table depth divides by their difference | source: `InitTables.c:233-236`, `WaterTableDepth.c:128`, `137` |
+| A layered line of a soil class (`Porosity` to `Thermal Capacity`) holds exactly as many numbers as `Number of Soil Layers` says; fewer or more stop DHSVM | source: `GetInit.c:311-327`, `InitTables.c:199-227` |
+| Every soil class has as many layers as every vegetation class has root zones. The thickness of a cell's layers is the root zone depths of its vegetation class; the soil table only says how many numbers its lines hold. No line of the source compares the two counts | source: `InitTables.c:160-162`, `377`, `RouteSubSurface.c:212-213` |
+| In the soil table the conductivities and `Maximum Infiltration` are in m/s, `Bubbling Pressure` and `Capillary Drive` in m, `Bulk Density` in kg/m3. A lateral conductivity given as a map is divided by 1000 when read; the value of the table is not | source: `UnsaturatedFlow.c:173-177`, `CalcTransmissivity.c:41`, `MassEnergyBalance.c:492`, `Desorption.c:43-46`, `CalcKhDry.c:43`, `data.h:430-438`, `InitTerrainMaps.c:295-298` |
+| A state is changed when it is read: soil moisture below the wilting point is raised to it in the root zones, and moisture below field capacity is raised to it in the layer under them. A state made for one soil table is another state under another table | source: `InitModelState.c:318-337` |
 | In the basin, soil is deeper than the total root depth of the vegetation class | source: `CheckOut.c:137-145` |
-| The cut depth does not exceed the soil depth of its cell. DHSVM would replace it by 0.95 x soil depth, with a warning only | source: `channel_grid.c:294-301` |
+| Every cell of the grid has a soil depth that is a number. The map is read for every cell, and the test above is the only one: a depth that is no number is not less than or equal to anything, so it passes | source: `InitTerrainMaps.c:249-272`, `CheckOut.c:139-146` |
+| The cut depth does not exceed the soil depth of its cell. DHSVM would replace it by 0.95 x soil depth, with a warning only | source: `channel_grid.c:297-301`; run: no such line in any run of `docs/audit/soil_depth_2026_12_27.md` |
 | A channel cell drains the soil only while the water table is above the cut depth | source: `RouteSubSurface.c:272-275` |
 | Routing uses bank height, roughness, slope and length of a reach. Class width is not used | source: `channel.c:311-314` |
 | Width x length of a record in `stream.map.dat` is at most the area of the cell. It is the share of the cell that is channel: of its rain that much goes straight into the channel. Beyond 1 the share of soil is negative, and a Release build goes on with wrong flows | source: `DHSVMChannel.c:285-286`, `CutBankGeometry.c:114-115`, `MassEnergyBalance.c:466-468`; run |
@@ -307,7 +468,8 @@ public descriptions, not on a systematic review.
 |---|---|
 | Forcing and DHSVM input file of Camp Branch and Arrowwood, and an Arrowwood DEM: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
-| Sources for soil, land cover and LAI. Candidates: POLARIS or gNATSGO, Annual NLCD | T12, T14 |
+| Land cover and LAI: the maintainer chose Annual NLCD and a class table on 2026-12-26; the tables are set with issue #54. Soil is in section 2.6 | T14 |
+| The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets | T20 |
 | Authorship and acknowledgements | T25 |
 | Package name; `casewright` is a working name | T25 |

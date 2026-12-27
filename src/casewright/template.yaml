@@ -42,6 +42,93 @@ channels:
   # manning_n: 0.045
   # min_slope: 0.0001        # for reaches that do not descend in the DEM
   # shortest_reach_m: 0      # join shorter reaches to the one above; 0: none
+  # How deep a channel cell cuts into the soil, where soil.depth is given:
+  # cut_depth: soil_depth    # a part of the soil depth of the cell; or
+  #                          # bank_height, for the bank height of the reach
+  #                          # where that is less
+  # cut_depth_fraction: 0.95 # that part
+
+# The soil class of every cell, and the values of each class. DHSVM needs
+# this section.
+soil:
+  map: uniform              # one class for the whole grid; or file, below
+  class: sandy_loam         # sand, loamy_sand, sandy_loam, silt_loam, silt,
+                            # loam, sandy_clay_loam, silty_clay_loam,
+                            # clay_loam, sandy_clay, silty_clay or clay, or
+                            # a class of your own under classes
+  layers_m: [0.10, 0.30, 0.60]  # thickness of the soil layers from the
+                            # surface down. DHSVM takes them as the root
+                            # zones of every vegetation class, and the soil
+                            # must be deeper than their sum everywhere
+  # A raster of class numbers on any grid, instead of one class. A cell
+  # takes the class at its centre.
+  # map: file
+  # path: data/soil_classes.tif
+  # numbers: {1: sandy_loam, 2: loam}  # what the numbers of the raster mean
+  # missing_in_basin: stop    # or nearest: basin cells without a class take
+  #                           # that of the nearest cell that has one. Cells
+  #                           # outside the basin always do
+  #
+  # The values of the twelve texture classes are table values: Cosby et al.
+  # (1984), as in the soil table of the Noah model. Eight values are not
+  # known by texture; their defaults are those of PNNL's Chiwawa example,
+  # the same for every class:
+  # every_class:
+  #   lateral_conductivity: 0.0001848   # m/s, at the surface
+  #   exponential_decrease: 2.0         # 1/m, of it with depth
+  #   depth_threshold: 0.5              # m
+  #   maximum_infiltration: 0.00006     # m/s
+  #   capillary_drive: 0.07             # m
+  #   surface_albedo: 0.1
+  #   thermal_conductivity: [7.114, 6.923, 7.0]  # W/(m K), for each layer
+  #   thermal_capacity: 1.4e6           # J/(m3 K)
+  # None of these values is calibrated for your basin, and the flow between
+  # storms depends on them. Give your own for every class, as above, or for
+  # single classes. A value is one number, or a number for each layer where
+  # the layers differ:
+  # classes:
+  #   sandy_loam:
+  #     source: calibrated on the gauge, 2026   # kept with the values
+  #     porosity: 0.434                 # m3/m3
+  #     field_capacity: 0.222           # m3/m3
+  #     wilting_point: 0.099            # m3/m3
+  #     pore_size_distribution: 0.211
+  #     bubbling_pressure: 0.141        # m
+  #     bulk_density: 1500              # kg/m3
+  #     vertical_conductivity: 5.23e-6  # m/s
+
+  # The depth of the soil in every cell. DHSVM needs it, and with it every
+  # channel cell gets its cut depth.
+  depth:
+    map: formula            # from slope and elevation; or file or uniform,
+                            # below
+    least_m: 2.0            # on steep and high ground
+    greatest_m: 6.0         # on flat and low ground. The two have no
+                            # default, as in PNNL's script; 2 and 6 m are
+                            # the values of the Camp Branch case of this
+                            # repository
+    # The formula is PNNL's rule of thumb (soildepthscript.py):
+    #   depth = least + (greatest - least)
+    #           x [ w_slope x (1 - (slope / max)^power)
+    #             + w_area x (drainage area / max)^power
+    #             + w_elev x (1 - (elevation / max)^power) ]
+    # Slope, drainage area and elevation count up to their maxima, and the
+    # weights add up to 1. The defaults are PNNL's numbers:
+    # slope: {weight: 0.7, max_degrees: 30, power: 0.25}
+    # drainage_area: {weight: 0, power: 1}    # with a weight: max_km2 too
+    # elevation: {weight: 0.3, max_m: 1500, power: 0.75}
+    # A term makes no difference among the cells at or above its maximum.
+    # The build prints their share of the basin.
+    #
+    # A raster of depths in m on any grid, instead of the formula. A cell
+    # takes the value at its centre.
+    # map: file
+    # path: data/soil_depth.tif
+    # missing_in_basin: stop    # or nearest, as for the soil classes
+    #
+    # Or one depth for the whole grid.
+    # map: uniform
+    # depth_m: 1.5
 
 period:                     # UTC, unless a value carries its own offset
   start: 2015-10-01T00:00

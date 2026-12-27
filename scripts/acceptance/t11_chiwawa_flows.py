@@ -117,28 +117,37 @@ def match(network):
     return found
 
 
+def package_network(engine, dem, grid, mask, threshold):
+    """This package's network on PNNL's grid: the routing, the network with
+    the properties of its reaches, and its reaches along the interior
+    reaches of PNNL's network, {reach: name}."""
+    flow = route(dem, grid, threshold, engine)
+    basin = derive_basin(flow, mask, grid)
+    # PNNL's mask stays, so channel cells outside it would get no water
+    network = build_network(flow, basin.mask & mask, dem, grid, ("dem",))
+    broken = outlet_problems(network.outlets, flow.filled, mask,
+                             mask.sum() * KM2 * 1e6)
+    if broken or len(network.outlets) != 1:
+        raise SystemExit(f"{engine}: {broken or 'several outlets'}")
+    reaches = network.reaches
+    reaches["slope"] = reach_slopes(
+        network, dem, lambda r, c: downstream_cell(flow.direction, r, c),
+        1e-4)
+    reaches["width"] = GEOMETRY.width_at(reaches.drainage_area)
+    reaches["bank_height"] = GEOMETRY.depth_at(reaches.drainage_area)
+    reaches["manning_n"] = 0.045
+    return flow, network, match(network)
+
+
 def networks():
     """Write the stream files of the four variants; describe them."""
     dem, grid, mask, threshold = chiwawa(CHI / "input")
     soil = pnnl_grid("soild.bin", "<f4")
     lines = []
     for engine in ENGINES:
-        flow = route(dem, grid, threshold, engine)
-        basin = derive_basin(flow, mask, grid)
-        # PNNL's mask stays, so channel cells outside it would get no water
-        network = build_network(flow, basin.mask & mask, dem, grid, ("dem",))
-        broken = outlet_problems(network.outlets, flow.filled, mask,
-                                 mask.sum() * KM2 * 1e6)
-        if broken or len(network.outlets) != 1:
-            raise SystemExit(f"{engine}: {broken or 'several outlets'}")
+        flow, network, points = package_network(engine, dem, grid, mask,
+                                                threshold)
         reaches = network.reaches
-        reaches["slope"] = reach_slopes(
-            network, dem, lambda r, c: downstream_cell(flow.direction, r, c),
-            1e-4)
-        reaches["width"] = GEOMETRY.width_at(reaches.drainage_area)
-        reaches["bank_height"] = GEOMETRY.depth_at(reaches.drainage_area)
-        reaches["manning_n"] = 0.045
-        points = match(network)
         area = reaches.set_index("reach_id").drainage_area / 1e6
         for cut, rule in CUTS.items():
             network.channel_cells["cut_depth"] = rule(network, soil)

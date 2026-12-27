@@ -1,6 +1,5 @@
 """Terrain and channel network of a standard case, from a configuration."""
 
-import hashlib
 from functools import partial
 
 import geopandas as gpd
@@ -17,7 +16,8 @@ from casewright.channels import reach_slopes
 from casewright.grid import RegularGrid
 from casewright.network import build_network
 from casewright.routing import downstream_cell, route
-from casewright.standard_case import Field, Parameter, Source, StandardCase
+from casewright.standard_case import (Field, Parameter, StandardCase,
+                                      file_source)
 
 MARGIN = 1      # cells of terrain kept around the basin in the case
 AREA_ERROR = 0.01   # largest error in area from the coordinate system
@@ -169,9 +169,9 @@ def terrain_case(config, crop=True, grass="grass"):
             flow.filled, ("dem",), f"depressions filled, {flow.engine}")
     case = StandardCase(
         name=config.name, grid=grid, fields=fields, network=network,
-        sources={"dem": _source(config.dem_path, config.dem_source),
-                 "basin": _source(config.basin_polygon,
-                                  config.basin_source)},
+        sources={"dem": file_source(config.dem_path, config.dem_source),
+                 "basin": file_source(config.basin_polygon,
+                                      config.basin_source)},
         parameters=_parameters(options, config.channels),
         software={"routing": flow.engine})
     return (_crop(case) if crop else case), notes
@@ -227,24 +227,6 @@ def _parameters(options, channels):
         "channels.shortest_reach_m": Parameter(channels.shortest_reach, "m",
                                                chosen),
     }
-
-
-def _source(path, described):
-    title, version, licence = described
-    return Source(title or path.name, version or "not stated",
-                  licence or "not stated", sha256=_checksum(path))
-
-
-def _checksum(path):
-    """sha256 of a file, or of the names and contents of a folder."""
-    if path.is_dir():
-        total = hashlib.sha256()
-        for item in sorted(p for p in path.rglob("*") if p.is_file()):
-            total.update(f"{item.relative_to(path)}\0{_checksum(item)}\n"
-                         .encode())
-        return total.hexdigest()
-    with open(path, "rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def _crop(case):

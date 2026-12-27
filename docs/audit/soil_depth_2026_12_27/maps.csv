@@ -1,0 +1,8 @@
+basin,map,basin_cells,depth_min_m,depth_median_m,depth_max_m,depths,at_or_above_30_degrees_pct,at_or_above_1500_m_pct,a_neighbour_without_elevation,cells_without_elevation
+chiwawa,PNNL's,55046,0.9700,1.3700,1.5200,4,,,,
+chiwawa,the earlier pipeline's,55046,2.0000,2.2975,5.3000,45547,,,,
+chiwawa,formula,55046,2.0000,2.3042,5.3000,46076,24.94,40.56,12,0
+camp_branch,the earlier pipeline's,4334,2.0000,2.3355,3.3142,4209,,,,
+camp_branch,clipped,4334,2.0000,2.3490,3.4239,4248,29.53,5.77,318,1734
+camp_branch,"build, pyflwdir",4276,2.0000,2.3421,3.5539,4187,30.14,5.73,0,0
+camp_branch,"build, grass",4297,2.0000,2.3428,3.5539,4208,30.04,5.70,0,0

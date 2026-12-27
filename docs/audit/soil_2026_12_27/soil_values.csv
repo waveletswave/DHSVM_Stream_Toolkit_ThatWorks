@@ -1,0 +1,33 @@
+basin,key,present,written,same_number
+chiwawa,Lateral Conductivity,.0001848,0.0001848,yes
+chiwawa,Exponential Decrease,2.0,2,yes
+chiwawa,Depth Threshold,0.5,0.5,yes
+chiwawa,Maximum Infiltration,6.0e-5,0.00006,yes
+chiwawa,Capillary Drive,0.07,0.07,yes
+chiwawa,Surface Albedo,0.1,0.1,yes
+chiwawa,Number of Soil Layers,3,3,yes
+chiwawa,Porosity,.47 .47 .47,0.47 0.47 0.47,yes
+chiwawa,Pore Size Distribution,.25 .25 .25,0.25 0.25 0.25,yes
+chiwawa,Bubbling Pressure,.09 .09 .09,0.09 0.09 0.09,yes
+chiwawa,Field Capacity,.168 .168 .168,0.168 0.168 0.168,yes
+chiwawa,Wilting Point,.067 .067 .067,0.067 0.067 0.067,yes
+chiwawa,Bulk Density,1520. 1520. 1520.,1520 1520 1520,yes
+chiwawa,Vertical Conductivity,0.000017 0.000017 0.000017,0.000017 0.000017 0.000017,yes
+chiwawa,Thermal Conductivity,7.114 6.923 7.0,7.114 6.923 7,yes
+chiwawa,Thermal Capacity,1.4e6 1.4e6 1.4e6,1400000 1400000 1400000,yes
+camp_branch,Lateral Conductivity,.0001848,0.0001848,yes
+camp_branch,Exponential Decrease,3.50,3.5,yes
+camp_branch,Depth Threshold,0.5,0.5,yes
+camp_branch,Maximum Infiltration,6.0e-5,0.00006,yes
+camp_branch,Capillary Drive,0.07,0.07,yes
+camp_branch,Surface Albedo,0.1,0.1,yes
+camp_branch,Number of Soil Layers,3,3,yes
+camp_branch,Porosity,.47 .47 .47,0.47 0.47 0.47,yes
+camp_branch,Pore Size Distribution,.25 .25 .25,0.25 0.25 0.25,yes
+camp_branch,Bubbling Pressure,.09 .09 .09,0.09 0.09 0.09,yes
+camp_branch,Field Capacity,.168 .168 .168,0.168 0.168 0.168,yes
+camp_branch,Wilting Point,.067 .067 .067,0.067 0.067 0.067,yes
+camp_branch,Bulk Density,1520. 1520. 1520.,1520 1520 1520,yes
+camp_branch,Vertical Conductivity,0.000017 0.000017 0.000017,0.000017 0.000017 0.000017,yes
+camp_branch,Thermal Conductivity,7.114 6.923 7.0,7.114 6.923 7,yes
+camp_branch,Thermal Capacity,1.4e6 1.4e6 1.4e6,1400000 1400000 1400000,yes

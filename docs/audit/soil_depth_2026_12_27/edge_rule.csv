@@ -1,0 +1,9 @@
+basin,rule,cells,without_an_estimate,true_slope_mean_deg,slope_error_mean_deg,slope_error_rms_deg,depth_error_mean_m,depth_error_rms_m,depth_error_largest_m
+chiwawa,as high as the cell (this package),1703,0,20.21,-2.02,5.79,+0.042,0.198,1.367
+chiwawa,the mean slope of the neighbours (the earlier pipeline),1703,0,20.21,+5.62,10.18,-0.154,0.293,1.615
+chiwawa,on the line from the opposite neighbour,1703,0,20.21,+6.24,10.41,-0.139,0.262,1.767
+chiwawa,the plane through the cells that are there,1703,0,20.21,+6.20,10.14,-0.142,0.261,1.753
+camp_branch,as high as the cell (this package),318,0,17.77,-2.81,4.40,+0.094,0.166,0.632
+camp_branch,the mean slope of the neighbours (the earlier pipeline),318,0,17.77,+6.91,9.48,-0.235,0.343,1.135
+camp_branch,on the line from the opposite neighbour,318,0,17.77,+3.60,4.92,-0.135,0.205,0.794
+camp_branch,the plane through the cells that are there,318,0,17.77,+3.18,4.54,-0.124,0.198,0.776

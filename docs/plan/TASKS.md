@@ -118,16 +118,35 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
 
 ## M2
 
-**T12 Soil map and hydraulic parameters.** The issue lists candidate sources
-and the maintainer chooses.
+**T12 Soil map and hydraulic parameters.** PLAN.md 2.6; issue #52. The
+maintainer chose SOLUS100 on 2026-12-26. Two pull requests: the class table
+with the maps `uniform` and `file`, then the SOLUS100 download.
 - Accepted when: every class has parameters with a source; every cell of the
   grid, outside the basin too, has a valid class.
+- Accepted when, with the values of the present input files given in the
+  configuration: the numbers of `[SOILS]` and the class map are the present
+  ones on Chiwawa and Camp Branch, and DHSVM writes the same output files.
+- Reported, without a limit: the flow with the default table. From November
+  to March the table's sandy loam gives 21 to 30% less on Chiwawa and 11%
+  more on Camp Branch than the present values.
+- Status: PR #57 for the first part, `docs/audit/soil_2026_12_27.md`. The
+  download is open.
 
-**T13 Soil depth.** The PNNL terrain formula with configurable parameters.
-Bedrock-depth data serve as a comparison only. Adapted from PNNL; see
-PROVENANCE.md.
+**T13 Soil depth.** PLAN.md 2.7; issue #53. The PNNL terrain formula with
+configurable parameters, a local raster, or one depth. Bedrock-depth data
+serve as a comparison only. Adapted from PNNL; see PROVENANCE.md.
 - Accepted when: soil is deeper than the roots in every basin cell; cut depths
   are recomputed from the new map.
+- Accepted when, with the 2 and 6 m of the earlier pipeline: the map is that
+  pipeline's within 0.01 m in every cell inside the basin, on Chiwawa and
+  Camp Branch; no cut depth exceeds the soil depth of its cell; wader's
+  `DHSVM-MAP-003` and its network rules pass.
+- Accepted when, with the map a case has now given as a raster: every basin
+  cell keeps its depth, and DHSVM writes the same output files.
+- Reported, without a limit: the flow with another range of depths. On
+  Chiwawa 2 to 6 m in place of PNNL's 0.97 to 1.52 m double the flow at the
+  outlet from November to March and lower the year's by 0.9%.
+- Status: PR #60, `docs/audit/soil_depth_2026_12_27.md`.
 
 **T14 Vegetation: class map, parameter table, LAI, fire scenarios.** Sources
 as in T12. Burn severity classes follow the existing RdNBR scripts in
@@ -165,6 +184,10 @@ keys contain every request parameter. PLAN.md 2.5.
   start, 10.11 with only the pipeline's soil depth, 0.20 with both, 0.09 with
   the whole input set of the earlier pipeline (reported, review of #33; the
   first and last also in `docs/audit/chiwawa_ef5_2026_12_25.md`).
+  The 10.19 and the 10.11 were run again for T13. Of the 10.19, the first
+  five days carry 55.91 m3/s and the other 26 days 1.39: most of it is water
+  that the state files of the case release at the start. Judge a start by
+  the days after the fifth (`docs/audit/soil_depth_2026_12_27.md`).
 
 ## M3
 
@@ -175,6 +198,17 @@ keys contain every request parameter. PLAN.md 2.5.
 - Accepted when: one command writes the whole input set; wader reports no
   error; DHSVM ends normally with a mass-balance error of the same size as in
   existing runs. **Both engines**, compared as in T11.
+- The limits of T11 hold for runs with the soil and vegetation values of the
+  present input files, given in the configuration; Camp Branch's carries its
+  `Exponential Decrease` of 3.5. A run with the default tables is reported
+  next to it, without a limit: the default soil table alone moves the
+  November to March flow on Chiwawa by 21 to 30%
+  (`docs/audit/soil_2026_12_27.md`).
+- Runs that differ in soil or vegetation values start each from its own
+  state (AGENTS.md, "Comparing flows").
+- Chiwawa keeps PNNL's soil depth map as a raster (`soil.depth.map: file`):
+  that map is not the formula's. Camp Branch keeps its 2 and 6 m. Another
+  range is reported without a limit (`docs/audit/soil_depth_2026_12_27.md`).
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
 comparison, sources and parameters.

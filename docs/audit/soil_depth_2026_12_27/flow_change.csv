@@ -1,0 +1,67 @@
+basin,network,run,against,differs_in,point,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily
+chiwawa,PNNL's,earlier_a,pnnl_a,the soil depth map of the earlier pipeline,outlet,-16.1,4.44,17.65,-34.41,0.8693
+chiwawa,PNNL's,earlier_a,pnnl_a,the soil depth map of the earlier pipeline,p250,-13.44,17.27,32.73,-31.53,0.9015
+chiwawa,PNNL's,earlier_a,pnnl_a,the soil depth map of the earlier pipeline,p110,-12.51,25.5,41.22,-23.81,0.9145
+chiwawa,PNNL's,earlier_a,pnnl_a,the soil depth map of the earlier pipeline,p30,-12.29,18.86,47.13,-26.28,0.8764
+chiwawa,PNNL's,map_a,pnnl_a,the soil depth map of this package,outlet,-16.2,4.47,17.7,-34.45,0.8689
+chiwawa,PNNL's,map_a,pnnl_a,the soil depth map of this package,p250,-13.53,17.29,32.77,-31.54,0.9011
+chiwawa,PNNL's,map_a,pnnl_a,the soil depth map of this package,p110,-12.61,25.54,41.29,-23.84,0.9141
+chiwawa,PNNL's,map_a,pnnl_a,the soil depth map of this package,p30,-12.44,18.86,47.13,-26.45,0.8758
+chiwawa,PNNL's,map_a,earlier_a,the depths at the edge of the basin,outlet,-0.12,0.03,0.05,-0.06,1.0
+chiwawa,PNNL's,map_a,earlier_a,the depths at the edge of the basin,p250,-0.11,0.01,0.03,-0.03,1.0
+chiwawa,PNNL's,map_a,earlier_a,the depths at the edge of the basin,p110,-0.12,0.03,0.05,-0.04,1.0
+chiwawa,PNNL's,map_a,earlier_a,the depths at the edge of the basin,p30,-0.17,-0.0,-0.0,-0.23,1.0
+chiwawa,PNNL's,map_cut_a,map_a,"the cut depths, 0.95 x the new soil depth",outlet,0.63,12.84,11.43,-1.81,0.9995
+chiwawa,PNNL's,map_cut_a,map_a,"the cut depths, 0.95 x the new soil depth",p250,0.4,8.42,9.39,-1.5,0.9997
+chiwawa,PNNL's,map_cut_a,map_a,"the cut depths, 0.95 x the new soil depth",p110,0.23,6.02,7.78,-0.88,0.9998
+chiwawa,PNNL's,map_cut_a,map_a,"the cut depths, 0.95 x the new soil depth",p30,0.21,7.35,10.61,-1.39,0.9998
+chiwawa,PNNL's,map_cut_a,pnnl_a,the soil depth map and the cut depths,outlet,-15.68,17.88,31.16,-35.64,0.8596
+chiwawa,PNNL's,map_cut_a,pnnl_a,the soil depth map and the cut depths,p250,-13.18,27.17,45.23,-32.57,0.8952
+chiwawa,PNNL's,map_cut_a,pnnl_a,the soil depth map and the cut depths,p110,-12.41,33.1,52.28,-24.51,0.9097
+chiwawa,PNNL's,map_cut_a,pnnl_a,the soil depth map and the cut depths,p30,-12.25,27.59,62.74,-27.47,0.8691
+chiwawa,PNNL's,map_cut_b,pnnl_b,the soil depth map and the cut depths,outlet,-0.87,98.42,107.39,-22.96,0.928
+chiwawa,PNNL's,map_cut_b,pnnl_b,the soil depth map and the cut depths,p250,-0.84,88.73,101.5,-22.9,0.9387
+chiwawa,PNNL's,map_cut_b,pnnl_b,the soil depth map and the cut depths,p110,-0.87,89.32,103.56,-18.51,0.9422
+chiwawa,PNNL's,map_cut_b,pnnl_b,the soil depth map and the cut depths,p30,-1.0,73.98,98.09,-20.77,0.9244
+chiwawa,PNNL's,map_cut_c,pnnl_c,the soil depth map and the cut depths,outlet,-0.81,98.77,107.68,-22.95,0.928
+chiwawa,PNNL's,map_cut_c,pnnl_c,the soil depth map and the cut depths,p250,-0.76,89.21,101.9,-22.89,0.9386
+chiwawa,PNNL's,map_cut_c,pnnl_c,the soil depth map and the cut depths,p110,-0.76,90.16,104.17,-18.5,0.942
+chiwawa,PNNL's,map_cut_c,pnnl_c,the soil depth map and the cut depths,p30,-0.95,74.06,98.29,-20.76,0.9245
+chiwawa,PNNL's,pnnl_b,pnnl_a,the state at the start,outlet,6.6,68.11,38.9,2.6,0.9966
+chiwawa,PNNL's,pnnl_b,pnnl_a,the state at the start,p250,6.91,64.37,40.64,3.56,0.9959
+chiwawa,PNNL's,pnnl_b,pnnl_a,the state at the start,p110,6.55,63.99,40.02,3.2,0.9964
+chiwawa,PNNL's,pnnl_b,pnnl_a,the state at the start,p30,8.68,75.49,67.88,4.01,0.9935
+chiwawa,PNNL's,pnnl_c,pnnl_b,the state at the start,outlet,0.01,0.17,0.07,0.0,1.0
+chiwawa,PNNL's,pnnl_c,pnnl_b,the state at the start,p250,0.02,0.26,0.11,0.0,1.0
+chiwawa,PNNL's,pnnl_c,pnnl_b,the state at the start,p110,0.02,0.25,0.08,0.0,1.0
+chiwawa,PNNL's,pnnl_c,pnnl_b,the state at the start,p30,0.04,0.46,0.2,0.0,1.0
+chiwawa,PNNL's,map_cut_b,map_cut_a,the state at the start,outlet,25.31,182.96,119.63,22.81,0.9259
+chiwawa,PNNL's,map_cut_b,map_cut_a,the state at the start,p250,22.1,143.95,95.13,18.42,0.9467
+chiwawa,PNNL's,map_cut_b,map_cut_a,the state at the start,p110,20.59,133.26,87.17,11.4,0.9565
+chiwawa,PNNL's,map_cut_b,map_cut_a,the state at the start,p30,22.62,139.29,104.34,13.62,0.942
+chiwawa,PNNL's,map_cut_c,map_cut_b,the state at the start,outlet,0.08,0.34,0.21,0.01,1.0
+chiwawa,PNNL's,map_cut_c,map_cut_b,the state at the start,p250,0.1,0.52,0.31,0.02,1.0
+chiwawa,PNNL's,map_cut_c,map_cut_b,the state at the start,p110,0.14,0.7,0.38,0.02,1.0
+chiwawa,PNNL's,map_cut_c,map_cut_b,the state at the start,p30,0.09,0.51,0.3,0.02,1.0
+chiwawa,pyflwdir,pyflwdir_a,map_cut_a,"the network of this package, not PNNL's",outlet,0.37,1.52,1.58,1.1,0.9998
+chiwawa,pyflwdir,pyflwdir_a,map_cut_a,"the network of this package, not PNNL's",p250,0.07,0.68,0.32,-0.66,0.9999
+chiwawa,pyflwdir,pyflwdir_a,map_cut_a,"the network of this package, not PNNL's",p110,0.16,0.25,-0.34,-0.62,1.0
+chiwawa,pyflwdir,pyflwdir_a,map_cut_a,"the network of this package, not PNNL's",p30,-0.08,0.18,-0.82,-0.23,1.0
+chiwawa,grass,grass_a,map_cut_a,"the network of this package, not PNNL's",outlet,-0.89,0.11,0.59,0.18,0.9996
+chiwawa,grass,grass_a,map_cut_a,"the network of this package, not PNNL's",p250,-0.93,-1.45,-1.01,-0.77,0.9996
+chiwawa,grass,grass_a,map_cut_a,"the network of this package, not PNNL's",p110,-0.09,-0.21,-0.22,-1.99,0.9997
+chiwawa,grass,grass_a,map_cut_a,"the network of this package, not PNNL's",p30,3.69,2.48,1.69,3.37,0.9961
+camp_branch,pyflwdir,build_a,earlier_a,the soil depth map and the cut depths,outlet,-0.1,-0.1,0.44,-0.09,1.0
+camp_branch,pyflwdir,build_b,earlier_b,the soil depth map and the cut depths,outlet,-0.07,-0.06,0.39,-0.08,1.0
+camp_branch,pyflwdir,build_c,earlier_c,the soil depth map and the cut depths,outlet,-0.07,-0.05,0.37,-0.08,1.0
+camp_branch,pyflwdir,earlier_b,earlier_a,the state at the start,outlet,3.26,7.3,24.55,0.13,0.9807
+camp_branch,pyflwdir,earlier_c,earlier_b,the state at the start,outlet,0.04,0.07,0.08,0.01,1.0
+camp_branch,pyflwdir,build_b,build_a,the state at the start,outlet,3.29,7.34,24.5,0.14,0.9805
+camp_branch,pyflwdir,build_c,build_b,the state at the start,outlet,0.04,0.08,0.05,0.01,1.0
+camp_branch,grass,build_a,earlier_a,the soil depth map and the cut depths,outlet,-0.1,-0.1,0.15,-0.08,1.0
+camp_branch,grass,build_b,earlier_b,the soil depth map and the cut depths,outlet,-0.07,-0.07,0.49,-0.07,1.0
+camp_branch,grass,build_c,earlier_c,the soil depth map and the cut depths,outlet,-0.07,-0.06,0.45,-0.07,1.0
+camp_branch,grass,earlier_b,earlier_a,the state at the start,outlet,3.28,7.38,24.2,0.13,0.9798
+camp_branch,grass,earlier_c,earlier_b,the state at the start,outlet,0.04,0.07,0.11,0.01,1.0
+camp_branch,grass,build_b,build_a,the state at the start,outlet,3.31,7.41,24.62,0.14,0.9796
+camp_branch,grass,build_c,build_b,the state at the start,outlet,0.04,0.08,0.06,0.01,1.0
