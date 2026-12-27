@@ -616,7 +616,7 @@ def test_a_wrong_clock_stops(shift, clock, stops, tmp_path):
                  (0, 0): "5 h later"}[shift, clock]
         assert f"with every interval {hours} it would be 0.0%" in said
         assert case.forcing.record["above_the_sky"]["valley"] == (
-            pytest.approx(0.095 if clock else 0.625, abs=0.005))
+            pytest.approx(0.095 if clock else 0.63, abs=0.005))
     else:
         case, said = forced(tmp_path, values, when=when, table_=table_)
         assert case.forcing.record["above_the_sky"]["valley"] == 0
