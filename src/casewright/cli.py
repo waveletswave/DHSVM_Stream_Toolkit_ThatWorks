@@ -60,8 +60,9 @@ def _parser():
                     "them as a standard case to the folder standard_case in "
                     "case.output_dir. A case for DHSVM is not written "
                     "where DHSVM's own flow directions, which it takes "
-                    "from the DEM, lead to no channel. Vegetation, "
-                    "forcing and model input are not made yet.")
+                    "from the DEM, lead to no channel from more of the "
+                    "basin than routing.max_stranded_share allows. "
+                    "Vegetation, forcing and model input are not made yet.")
     build.add_argument("config", type=Path, help="configuration file")
     build.set_defaults(run=_build)
     return parser
@@ -88,7 +89,7 @@ def _build(args):
         case, notes = terrain_case(config)
         if "dhsvm" in config.models:
             notes += check_stranded_water(case,
-                                          config.routing.on_stranded_water)
+                                          config.routing.max_stranded_share)
         if config.soil is not None:
             notes += add_soil(case, config.soil)
             if config.soil.depth is not None:

@@ -123,10 +123,12 @@ leaves the region.
    stay on the ground without a message. It names the number of cells, their
    share of the basin and the places with their coordinates.
    The DEM is not changed: DHSVM gets the original one, and the user repairs
-   it, or allows the water with `routing.on_stranded_water: report`. The
-   maintainer decided this on 2026-12-27 (issue #58). PNNL's Chiwawa DEM
-   stops the build with 234 cells for pyflwdir and 997 for GRASS; Camp Branch
-   passes (`docs/audit/stranded_water_2026_12_27.md`).
+   it, or allows such cells up to a share of the basin,
+   `routing.max_stranded_share`, 0 by default. The manifest keeps the count,
+   the share and every place, zeros too. The maintainer decided on 2026-12-27
+   that the build checks and changes no DEM (issue #58). PNNL's Chiwawa DEM
+   stops it with 234 cells for pyflwdir (0.43%) and 997 for GRASS (1.81%);
+   Camp Branch passes (`docs/audit/stranded_water_2026_12_27.md`).
 
 ### 2.4 Checks
 

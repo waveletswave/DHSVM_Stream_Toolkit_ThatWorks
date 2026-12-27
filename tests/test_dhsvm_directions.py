@@ -5,6 +5,7 @@ import re
 
 import geopandas as gpd
 import numpy as np
+import pandas as pd
 import pytest
 import rasterio
 import yaml
@@ -16,9 +17,11 @@ from casewright.cli import main
 from casewright.dhsvm.directions import (LISTED, NEIGHBOURS,
                                          StrandedWaterError,
                                          check_stranded_water, describe,
-                                         dhsvm_targets, stranded)
+                                         dhsvm_targets, enough, numbers,
+                                         stranded)
 from casewright.grid import RegularGrid
-from casewright.standard_case import StandardCase, read_case
+from casewright.standard_case import (Field, Network, StandardCase,
+                                      read_case)
 
 UTM = CRS.from_epsg(32617)
 CELL = 10.0
@@ -81,6 +84,21 @@ def lost_as_in_the_source(dem, mask, channels, cell):
             here = int(target[here])
         lost[start] = not takes[here]
     return lost.reshape(mask.shape)
+
+
+def places_as_in_the_source(dem, mask, channels, cell):
+    """Each loop in which water stays, as its cells, with the number of
+    cells whose water ends there; found by walking from every cell."""
+    target = as_in_the_source(dem, mask, cell)
+    behind = {}
+    for start in np.flatnonzero(lost_as_in_the_source(dem, mask, channels,
+                                                      cell)):
+        path = [int(start)]
+        while path[-1] not in path[:-1]:
+            path.append(int(target[path[-1]]))
+        loop = frozenset(path[path.index(path[-1]):])
+        behind[loop] = behind.get(loop, 0) + 1
+    return behind
 
 
 def target_of(dem, mask=None, cell=CELL):
@@ -284,7 +302,7 @@ def test_the_message_names_the_places_with_the_most_cells():
     targets, mask = chains([4, 4, 4, 4, 4, 2, 4, 4, 4, 4, 4, 3])
     place, loop = stranded(targets, np.zeros(mask.shape, bool), mask)
     grid = RegularGrid(UTM, 5e5, 4e6, CELL, CELL, *mask.shape)
-    lines = describe(place, loop, mask, grid)
+    lines = describe(numbers(place, loop, mask, grid))
     assert lines[0].startswith("from 45 of the 45 basin cells (100.00%) ")
     assert lines[0].endswith("in 12 places, of which the 10 with the most "
                              "cells follow")
@@ -299,7 +317,7 @@ def test_a_few_places_are_all_named():
     targets, mask = chains([3, 5])
     place, loop = stranded(targets, np.zeros(mask.shape, bool), mask)
     grid = RegularGrid(UTM, 5e5, 4e6, CELL, CELL, *mask.shape)
-    lines = describe(place, loop, mask, grid)
+    lines = describe(numbers(place, loop, mask, grid))
     assert lines[0].endswith("stay on the ground, in 2 places")
     assert [line.split(": ")[1] for line in lines[1:]] == [
         "5 cells; the water goes round in 2 of them",
@@ -312,7 +330,7 @@ def test_a_share_too_small_for_two_decimals_is_not_called_zero():
     loop = np.zeros(grid.shape, bool)
     place[7, 7] = 1
     loop[7, 7] = True
-    lines = describe(place, loop, np.ones(grid.shape, bool), grid)
+    lines = describe(numbers(place, loop, np.ones(grid.shape, bool), grid))
     assert lines[0].startswith("from 1 of the 90000 basin cells (less than "
                                "0.01%) ")
     assert lines[0].endswith("in 1 place")
@@ -358,38 +376,131 @@ def configuration(tmp_path, dem, name="out", models=("dhsvm",), **routing):
     return path
 
 
-def test_build_stops_where_dhsvm_would_leave_water_on_the_ground(tmp_path,
-                                                                 capsys):
-    dem = valley(with_bench=True)
-    allowed = configuration(tmp_path, dem, "allowed",
-                            on_stranded_water="report")
-    assert main(["build", str(allowed)]) == 0
-    out = capsys.readouterr().out
-    case = read_case(tmp_path / "allowed" / "standard_case")
-    assert case.parameters["routing.on_stranded_water"].value == "report"
-    # counted on the case as it was written, by the rule of the source
-    mask = case.fields["basin_mask"].values == 1
-    channels = np.zeros(mask.shape, bool)
+def found_in(case):
+    return case.checks["dhsvm.stranded_water"].found
+
+
+def channels_of(case):
+    channels = np.zeros(case.grid.shape, bool)
     cells = case.network.channel_cells
     channels[cells.row, cells.col] = True
-    lost = lost_as_in_the_source(case.fields["elevation"].values, mask,
-                                 channels, CELL)
-    assert mask.sum() == 300 and 0 < lost.sum() < 100
-    said = (f"from {lost.sum()} of the 300 basin cells "
-            f"({lost.sum() / 300:.2%}) DHSVM's own flow directions")
-    assert f"stranded water, allowed: {said}" in out
-    # the place: a cell of the bench, by its centre on the map
-    x, y = map(float, re.search(r"\n  x (\S+) y (\S+): ", out).groups())
-    col, row = (x - 268000) / CELL - 0.5, (3894000 - y) / CELL - 0.5
-    assert 8 <= row <= 11 and 10 <= col <= 12
+    return channels
 
-    stop = configuration(tmp_path, dem, "stop")
+
+def assert_as_in_the_source(case):
+    """The numbers that the case keeps are those that the rule of the source
+    gives on its elevations and its channel cells."""
+    found = found_in(case)
+    mask = case.fields["basin_mask"].values == 1
+    behind = places_as_in_the_source(
+        case.fields["elevation"].values, mask, channels_of(case), CELL)
+    lost = sum(behind.values())
+    assert (found["basin_cells"], found["stranded_cells"]) == (mask.sum(),
+                                                               lost)
+    assert found["stranded_share"] == lost / mask.sum()
+    left = dict(behind)
+    for place in found["places"]:
+        row = round((case.grid.north - place["y"]) / CELL - 0.5)
+        col = round((place["x"] - case.grid.west) / CELL - 0.5)
+        x, y = case.grid.centres(row, col)
+        assert (place["x"], place["y"]) == pytest.approx((x, y), abs=0.051)
+        loop, = [cells for cells in left if row * mask.shape[1] + col
+                 in cells]
+        assert place["cells"] == left.pop(loop)
+        assert place["cells_in_the_loop"] == len(loop)
+    assert not left         # every place is there, once
+    counts = [place["cells"] for place in found["places"]]
+    assert counts == sorted(counts, reverse=True)
+    return lost
+
+
+def test_build_stops_where_dhsvm_would_leave_water_on_the_ground(tmp_path,
+                                                                 capsys):
+    stop = configuration(tmp_path, valley(with_bench=True), "stop")
     assert main(["build", str(stop)]) == 1
     err = capsys.readouterr().err
-    assert "DHSVM would leave water on the ground" in err and said in err
-    assert f"x {x:.1f} y {y:.1f}: " in err
-    assert "set routing.on_stranded_water to report to go on anyway" in err
+    assert "DHSVM would leave water on the ground" in err
+    lost = int(re.search(r"from (\d+) of the 300 basin cells", err)[1])
+    assert 0 < lost < 100
+    assert (f"from {lost} of the 300 basin cells ({lost / 300:.2%}) DHSVM's "
+            "own flow directions") in err
+    # the place: a cell of the bench, by its centre on the map
+    x, y = map(float, re.search(r"\n  - x (\S+) y (\S+): ", err).groups())
+    col, row = (x - 268000) / CELL - 0.5, (3894000 - y) / CELL - 0.5
+    assert 8 <= row <= 11 and 10 <= col <= 12
+    assert (f"or raise routing.max_stranded_share from 0 to "
+            f"{enough(lost, 300):g} or more to go on anyway") in err
     assert not (tmp_path / "stop").exists()
+
+
+def test_build_goes_on_up_to_the_share_that_is_allowed(tmp_path, capsys):
+    dem = valley(with_bench=True)
+    assert main(["build", str(configuration(tmp_path, dem, "first"))]) == 1
+    least = float(re.search(r"max_stranded_share from 0 to (\S+) or more",
+                            capsys.readouterr().err)[1])
+    path = configuration(tmp_path, dem, "less",
+                         max_stranded_share=least - 0.0001)
+    assert main(["build", str(path)]) == 1
+    err = capsys.readouterr().err
+    assert (f"max_stranded_share from {least - 0.0001:g} to {least:g} or "
+            "more") in err
+    assert not (tmp_path / "less").exists()
+
+    path = configuration(tmp_path, dem, "enough", max_stranded_share=least)
+    assert main(["build", str(path)]) == 0
+    out = capsys.readouterr().out
+    case = read_case(tmp_path / "enough" / "standard_case")
+    assert case.parameters["routing.max_stranded_share"].value == least
+    lost = assert_as_in_the_source(case)
+    assert lost
+    assert (f"stranded water, within routing.max_stranded_share ({least:g}):"
+            f" from {lost} of the 300 basin cells ({lost / 300:.2%}) ") in out
+    for place in found_in(case)["places"]:
+        assert (f"\n  x {place['x']:.1f} y {place['y']:.1f}: "
+                f"{place['cells']} cells; the water goes round in "
+                f"{place['cells_in_the_loop']} of them") in out
+
+
+def slope_with_pits(count):
+    """A case of a slope that falls to a channel in the north, with pits in
+    two rows across it, each 4 m below its surroundings."""
+    rows, cols = np.mgrid[0:20, 0:5 * count].astype(float)
+    dem = (100 + rows + 0.1 * np.abs(cols % 10 - 4)).astype("float32")
+    for number in range(count):
+        dem[6 + 7 * (number % 2), 2 + 5 * number] -= 4
+    grid = RegularGrid(UTM, 268000.04, 3894000.04, CELL, CELL, *dem.shape)
+    return StandardCase(
+        "pits", grid,
+        fields={"basin_mask": Field(np.ones(dem.shape, "uint8"), ("dem",)),
+                "elevation": Field(dem, ("dem",))}, sources={},
+        network=Network(None, pd.DataFrame(
+            {"row": 0, "col": np.arange(dem.shape[1])}), None, ("dem",), ""))
+
+
+def test_the_case_keeps_every_place_and_the_message_ten():
+    case = slope_with_pits(LISTED + 3)
+    with pytest.raises(StrandedWaterError) as stopped:
+        check_stranded_water(case)
+    assert str(stopped.value).count("\n  - x ") == LISTED
+    notes = check_stranded_water(case, 0.9)
+    assert_as_in_the_source(case)
+    assert len(found_in(case)["places"]) == LISTED + 3
+    assert sum(line.startswith("  x ") for line in notes) == LISTED
+    assert notes[-1] == "  the manifest of the case has all of them"
+
+
+def test_a_few_places_are_all_in_the_message():
+    case = slope_with_pits(3)
+    notes = check_stranded_water(case, 0.9)
+    assert_as_in_the_source(case)
+    assert len(notes) == 1 + 3 and notes[-1].startswith("  x ")
+
+
+@pytest.mark.parametrize("lost, total, share", [
+    (1, 90000, 0.0001), (234, 55056, 0.0043), (997, 55033, 0.0182),
+    (43, 10000, 0.0043), (3, 10, 0.3), (29, 300, 0.0967)])
+def test_the_share_that_a_message_names_is_enough(lost, total, share):
+    assert enough(lost, total) == share >= lost / total
 
 
 def test_build_says_that_dhsvm_takes_all_water_to_a_channel(tmp_path, capsys):
@@ -399,7 +510,10 @@ def test_build_says_that_dhsvm_takes_all_water_to_a_channel(tmp_path, capsys):
     assert ("dhsvm: its own flow directions lead from every basin cell to a "
             "channel cell") in out
     case = read_case(tmp_path / "out" / "standard_case")
-    assert case.parameters["routing.on_stranded_water"].value == "stop"
+    assert case.parameters["routing.max_stranded_share"].value == 0
+    # checked and nothing found: that is in the case as well
+    assert found_in(case) == {"basin_cells": 300, "stranded_cells": 0,
+                              "stranded_share": 0, "places": []}
 
 
 def test_a_case_that_is_not_for_dhsvm_is_not_checked(tmp_path, capsys):
@@ -408,7 +522,8 @@ def test_a_case_that_is_not_for_dhsvm_is_not_checked(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "stranded" not in out and "dhsvm" not in out
     case = read_case(tmp_path / "out" / "standard_case")
-    assert "routing.on_stranded_water" not in case.parameters
+    assert "routing.max_stranded_share" not in case.parameters
+    assert not case.checks
 
 
 def test_a_case_without_a_network_is_refused():
@@ -416,12 +531,4 @@ def test_a_case_without_a_network_is_refused():
                         fields={}, sources={})
     with pytest.raises(StrandedWaterError, match="no channel network"):
         check_stranded_water(case)
-    assert not case.parameters
-
-
-def test_the_key_takes_stop_or_report(tmp_path, capsys):
-    path = configuration(tmp_path, valley(with_bench=False),
-                         on_stranded_water="ignore")
-    assert main(["build", str(path)]) == 1
-    assert ("routing.on_stranded_water: must be one of stop, report"
-            in capsys.readouterr().err)
+    assert not case.parameters and not case.checks
