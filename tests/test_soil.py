@@ -1180,10 +1180,10 @@ def test_the_template_has_a_soil_section(tmp_path):
     soil = config.soil
     assert (soil.map, soil.layers) == ("solus100", (0.1, 0.3, 0.6))
     assert soil.missing_in_basin == "stop"
-    # the commented lines are valid too, and are the defaults; the sections
-    # after the soil stay as they are
-    before, after = template_text().split("\nvegetation:\n")
-    after = "\nvegetation:\n" + after
+    # the commented lines are valid too, and are the defaults; the depth of
+    # the soil, which DHSVM needs, and all that follows stay as they are
+    before, after = template_text().split("\n  depth:\n")
+    after = "\n  depth:\n" + after
     text, found = re.subn(r"(?m)^  # (cache_dir:|missing_in_basin: stop)",
                           r"  \1", before.split("\n  # map:")[0])
     assert found == 2

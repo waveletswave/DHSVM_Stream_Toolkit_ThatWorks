@@ -491,21 +491,9 @@ def test_the_folder_with_the_states_must_be_there(tmp_path):
 
 
 def test_the_template_has_the_settings_of_dhsvm(tmp_path):
-    """They need a forcing, so both are comments there. Taken in, they are a
-    configuration, with PNNL's constants and DHSVM's own defaults."""
-    text = template_text()
-    assert yaml.safe_load(text)["models"] == {"dhsvm": None}
-    lines = text.splitlines()
-    first = lines.index("# forcing:")
-    last = next(i for i in range(first, len(lines)) if not lines[i])
-    lines[first:last] = [line[2:] for line in lines[first:last]]
-    first = lines.index("  dhsvm:") + 1
-    last = next((i for i in range(first, len(lines))
-                 if not lines[i].startswith("  # ")), len(lines))
-    lines[first:last] = [line.replace("  # ", "  ", 1)
-                         for line in lines[first:last]]
+    """With PNNL's constants and DHSVM's own defaults."""
     path = tmp_path / "case.yaml"
-    path.write_text("\n".join(lines))
+    path.write_text(template_text())
     given = load_config(path).dhsvm
     assert given.start is None
     written = {CONSTANTS[name].key.upper(): value

@@ -276,131 +276,147 @@ vegetation:
   #         without: [understory]     # canopy layers that the burn took
   #         overstory: {lai: 0.5, cover: 0.3}
 
-# The weather of every interval of the period. DHSVM needs this section. Its
-# files are yours, so it is a comment here: name them, and take the "# " off
-# each line.
-# forcing:
-#   form: stations            # a text table for each station; or grid, below
-#   # The clock of the time stamps. Neither of the two has a default. The
-#   # build tests them: a record cannot hold more shortwave than reaches the
-#   # top of the atmosphere in its interval.
-#   utc_offset_hours: -5      # how far it is ahead of UTC; -5 is Eastern
-#                             # Standard Time. It must be one all year,
-#                             # without summer time
-#   stamp: end                # or start: where in its interval a stamp lies
-#   stations:
-#     - name: valley
-#       x: 266633             # in the coordinate system of grid.crs
-#       y: 3896366
-#       elevation_m: 731.5    # what the series is made for; a model starts
-#                             # its lapse rates there. The case keeps it,
-#                             # whatever the DEM says
-#       path: data/valley.txt
-#   columns:                  # of the tables, from the left. A column that
-#                             # nothing needs is called skip
-#     - time: "%m/%d/%Y-%H:%M"      # as in Python's strptime
-#     - air_temperature: degC       # or K, degF
-#     - wind_speed: m s-1           # or km h-1, mph
-#     - relative_humidity: "%"      # or "1" for a share
-#     - shortwave: W m-2            # or J m-2, kJ m-2, MJ m-2
-#     - longwave: W m-2
-#     - precipitation: m            # rain and snow as water; or mm, cm, in,
-#                                   # kg m-2, or a rate such as mm h-1
-#   # Optional, with their defaults:
-#   # header_lines: 0         # above the first record
-#   # fill_gaps_up_to: 0      # records. A longer gap stops the build, and so
-#   #                         # does a value that cannot be, such as -999
-#   # interpolation: inverse_distance   # between stations; or nearest
-#   # on_clock_problem: stop  # or report
-#   # Optional: how high above ground the wind was measured
-#   # wind_height_m: 10
-#   #
-#   # A NetCDF file on a regular grid of its own, instead of stations: the
-#   # variables as (time, y, x), and the elevation of the cells as (y, x).
-#   # The case takes the cells that are the nearest one to a cell of the
-#   # basin. For DHSVM these may be 1,000 at most.
-#   # form: grid
-#   # path: data/forcing.nc
-#   # crs: EPSG:4326          # where the file does not name it
-#   # variables:              # their names in the file, or, for a variable
-#   #                         # without a unit, {name: T2D, units: K}
-#   #   air_temperature: T2D
-#   #   wind_speed: WIND
-#   #   relative_humidity: RH
-#   #   shortwave: SWDOWN
-#   #   longwave: LWDOWN
-#   #   precipitation: RAIN
-#   # elevation: HGT
-#   # missing_in_basin: stop  # or nearest: cells of the basin that lie where
-#   #                         # the grid has no data take the nearest series
-#   # interpolation: nearest  # or inverse_distance
+# The weather of every interval of the period. DHSVM needs this section.
+forcing:
+  # AORC, the hourly weather with which NOAA calibrates the National Water
+  # Model: the conterminous United States, from February 1979 on, in cells of
+  # 30 arc seconds, about 800 m. The first build downloads it for the basin,
+  # about 1 GB for each year of the period, and up to four times that for a
+  # basin that lies on an edge of the pieces in which NOAA keeps it. For
+  # DHSVM a basin may need 1,000 of its cells at most, which is 500 to 650
+  # km2. AORC does not say for what elevation it is; here a cell has the mean
+  # of dem.path over it.
+  form: aorc                # or stations or grid, below
+  # missing_in_basin: stop  # or nearest: cells of the basin that lie where
+  #                         # AORC has no data, such as at sea, take the
+  #                         # weather of the nearest cell that has
+  # interpolation: nearest  # or inverse_distance, between its cells
+
+  # Weather of your own, instead of AORC: a text table for each station.
+  # form: stations
+  # # The clock of the time stamps. Neither of the two has a default. The
+  # # build tests them: a record cannot hold more shortwave than reaches the
+  # # top of the atmosphere in its interval.
+  # utc_offset_hours: -5      # how far it is ahead of UTC; -5 is Eastern
+  #                           # Standard Time. It must be one all year,
+  #                           # without summer time
+  # stamp: end                # or start: where in its interval a stamp lies
+  # stations:
+  #   - name: valley
+  #     x: 266633             # in the coordinate system of grid.crs
+  #     y: 3896366
+  #     elevation_m: 731.5    # what the series is made for; a model starts
+  #                           # its lapse rates there. The case keeps it,
+  #                           # whatever the DEM says
+  #     path: data/valley.txt
+  # columns:                  # of the tables, from the left. A column that
+  #                           # nothing needs is called skip
+  #   - time: "%m/%d/%Y-%H:%M"      # as in Python's strptime
+  #   - air_temperature: degC       # or K, degF
+  #   - wind_speed: m s-1           # or km h-1, mph
+  #   - relative_humidity: "%"      # or "1" for a share
+  #   - shortwave: W m-2            # or J m-2, kJ m-2, MJ m-2
+  #   - longwave: W m-2
+  #   - precipitation: m            # rain and snow as water; or mm, cm, in,
+  #                                 # kg m-2, or a rate such as mm h-1
+  # # Optional, with their defaults:
+  # # header_lines: 0         # above the first record
+  # # interpolation: inverse_distance   # between stations; or nearest
+  # # Optional: how high above ground the wind was measured
+  # # wind_height_m: 10
+
+  # Or a NetCDF file on a regular grid of its own: the variables as (time, y,
+  # x), and the elevation of the cells as (y, x). The case takes the cells
+  # that are the nearest one to a cell of the basin.
+  # form: grid
+  # path: data/forcing.nc
+  # utc_offset_hours: 0       # these two as above
+  # stamp: end
+  # variables:                # their names in the file, or, for a variable
+  #                           # without a unit, {name: T2D, units: K}
+  #   air_temperature: T2D
+  #   wind_speed: WIND
+  #   relative_humidity: RH
+  #   shortwave: SWDOWN
+  #   longwave: LWDOWN
+  #   precipitation: RAIN
+  # elevation: HGT
+  # # Optional: where the file does not name its coordinate system
+  # # crs: EPSG:4326
+  # # Optional, with their defaults; wind_height_m as above
+  # # missing_in_basin: stop  # or nearest, as for AORC
+  # # interpolation: nearest  # or inverse_distance
+
+  # Optional for all three, with their defaults:
+  # fill_gaps_up_to: 0        # records. A longer gap stops the build, and so
+  #                           # does a value that cannot be, such as -999
+  # on_clock_problem: stop    # or report
 
 period:                     # UTC, unless a value carries its own offset
   start: 2015-10-01T00:00
   end: 2016-10-01T00:00     # the end of the last time step
   timestep_minutes: 60
 
-# The models to write for: dhsvm, ef5, or both. The settings of DHSVM are
-# comments here, because they need a forcing: take the "# " off each line of
-# both. Without them the build writes the standard case alone. With them it
-# also writes the folder dhsvm in case.output_dir, from which DHSVM runs: its
-# input file, the maps, the station files and the state at the start. ef5 has
-# no settings yet.
+# The models to write for: dhsvm, ef5, or both. The build writes the standard
+# case and, with the settings here, the folder dhsvm in case.output_dir, from
+# which DHSVM runs: its input file, the maps, the station files and the state
+# at the start. Without the settings it writes the standard case alone. ef5
+# has none yet.
 models:
   dhsvm:
-  #   # The clock of DHSVM, as the meridian of its standard time: 15 degrees
-  #   # for each hour that it is ahead of UTC, so -75 for Eastern Standard
-  #   # Time. period.start has to be a whole number of time steps after
-  #   # midnight on it.
-  #   time_zone_meridian: -75
-  #   gradient: topography      # the water in the soil flows as the ground
-  #                             # falls; or watertable, as its table does
-  #   # The light that passes an overstory depends on its height and on the
-  #   # sun (light_extinction); with false, on its leaf area alone
-  #   # (radiation_attenuation)
-  #   variable_light_transmittance: true
-  #   # Numbers for the whole basin. None has a default. These are the ones
-  #   # of PNNL's Chiwawa example, and DHSVM's own where that has none
-  #   # (max_surface_snow_layer, fresh_snow_albedo). They are not calibrated
-  #   # for your basin. The first one will do for trees up to 30 m; those of
-  #   # the package's values for nlcd have at most 20 m.
-  #   constants:
-  #     reference_height: 36    # m above ground: where DHSVM takes the wind
-  #                             # of the forcing to blow. Above the tallest
-  #                             # canopy, better by a fifth of its height
-  #     ground_roughness: 0.01  # m
-  #     snow_roughness: 0.03    # m
-  #     rain_threshold: -0.450848   # degC: at or below it all is snow
-  #     snow_threshold: 0.455319    # degC: at or above it all is rain
-  #     temperature_lapse_rate: -0.0065   # degC/m, from station to cell
-  #     precipitation_lapse_rate: 3.0e-6  # 1/m
-  #     rain_lai_multiplier: 0.0001 # m of rain on a unit of leaf area
-  #     min_intercepted_snow: 0.005 # m of water; less only melts
-  #     snow_water_capacity: 0.06   # share of the ice, as water in the snow
-  #     max_surface_snow_layer: 0.125   # m of water
-  #     fresh_snow_albedo: 0.85
-  #     albedo_accumulation_lambda: 0.95
-  #     albedo_melting_lambda: 0.7
-  #     albedo_accumulation_min: 0.4
-  #     albedo_melting_min: 0.3
-  #   # The state at the start. cold is a guess: the soil at field capacity,
-  #   # no snow. The flow of the two test basins shows it for 7 and for 13
-  #   # months, so let the period start a year or more before the time that
-  #   # you want to look at. Or start from the files that an earlier run wrote
-  #   # at its end. Let that end be in a dry time: the files do not hold the
-  #   # water that is on its way in the soil:
-  #   # start:
-  #   #   folder: ../spin_up/dhsvm/output
-  #   #   stamp: 10.01.2015.00.00.00  # the date in their names; without it,
-  #   #                         # the start of the period on DHSVM's clock
-  #   start: cold
-  #   # Optional, with the defaults for the first two:
-  #   # output:
-  #   #   streamflow: outlets   # or all, for the flow of every reach
-  #   #   state_at_end: true    # for a run that goes on from there
-  #   #   pixels:               # a file with every time step for a place
-  #   #     - {name: ridge, x: 266633, y: 3896366}
-  #   #   maps:                 # at these times, each the end of a step. A
-  #   #                         # wrong name gets the list of the right ones
-  #   #     - {variable: Snow.Swq, times: [2016-04-01T00:00]}
-  #   #     - {variable: Soil.Moist, layer: 1, times: [2016-04-01T00:00]}
+    # The clock of DHSVM, as the meridian of its standard time: 15 degrees
+    # for each hour that it is ahead of UTC, so -75 for Eastern Standard
+    # Time. period.start has to be a whole number of time steps after
+    # midnight on it.
+    time_zone_meridian: -75
+    gradient: topography      # the water in the soil flows as the ground
+                              # falls; or watertable, as its table does
+    # The light that passes an overstory depends on its height and on the
+    # sun (light_extinction); with false, on its leaf area alone
+    # (radiation_attenuation)
+    variable_light_transmittance: true
+    # Numbers for the whole basin. None has a default. These are the ones
+    # of PNNL's Chiwawa example, and DHSVM's own where that has none
+    # (max_surface_snow_layer, fresh_snow_albedo). They are not calibrated
+    # for your basin. The first one will do for trees up to 30 m; those of
+    # the package's values for nlcd have at most 20 m.
+    constants:
+      reference_height: 36    # m above ground: where DHSVM takes the wind
+                              # of the forcing to blow. Above the tallest
+                              # canopy, better by a fifth of its height
+      ground_roughness: 0.01  # m
+      snow_roughness: 0.03    # m
+      rain_threshold: -0.450848   # degC: at or below it all is snow
+      snow_threshold: 0.455319    # degC: at or above it all is rain
+      temperature_lapse_rate: -0.0065   # degC/m, from station to cell
+      precipitation_lapse_rate: 3.0e-6  # 1/m
+      rain_lai_multiplier: 0.0001 # m of rain on a unit of leaf area
+      min_intercepted_snow: 0.005 # m of water; less only melts
+      snow_water_capacity: 0.06   # share of the ice, as water in the snow
+      max_surface_snow_layer: 0.125   # m of water
+      fresh_snow_albedo: 0.85
+      albedo_accumulation_lambda: 0.95
+      albedo_melting_lambda: 0.7
+      albedo_accumulation_min: 0.4
+      albedo_melting_min: 0.3
+    # The state at the start. cold is a guess: the soil at field capacity,
+    # no snow. The flow of the two test basins shows it for 7 and for 13
+    # months, so let the period start a year or more before the time that
+    # you want to look at. Or start from the files that an earlier run wrote
+    # at its end. Let that end be in a dry time: the files do not hold the
+    # water that is on its way in the soil:
+    # start:
+    #   folder: ../spin_up/dhsvm/output
+    #   stamp: 10.01.2015.00.00.00  # the date in their names; without it,
+    #                         # the start of the period on DHSVM's clock
+    start: cold
+    # Optional, with the defaults for the first two:
+    # output:
+    #   streamflow: outlets   # or all, for the flow of every reach
+    #   state_at_end: true    # for a run that goes on from there
+    #   pixels:               # a file with every time step for a place
+    #     - {name: ridge, x: 266633, y: 3896366}
+    #   maps:                 # at these times, each the end of a step. A
+    #                         # wrong name gets the list of the right ones
+    #     - {variable: Snow.Swq, times: [2016-04-01T00:00]}
+    #     - {variable: Soil.Moist, layer: 1, times: [2016-04-01T00:00]}

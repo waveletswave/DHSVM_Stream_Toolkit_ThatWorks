@@ -17,7 +17,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from casewright import downloads
-from casewright.downloads import DownloadError, about, fetched, kept
+from casewright.downloads import (DownloadError, NotThereError, about,
+                                  bucket_file, fetched, is_kept, kept)
 
 REQUEST = {"address": "https://example.org/", "layers": ["a", "b"],
            "rows": [3, 9], "columns": [4, 5]}
@@ -98,6 +99,7 @@ class Server:
             return 404, {}, b""
         md5 = base64.b64encode(hashlib.md5(content).digest()).decode()
         headers = {
+            "ETag": f'"{hashlib.md5(content).hexdigest()}"',
             "Accept-Ranges": "bytes",
             "Last-Modified": formatdate(path.stat().st_mtime, usegmt=True),
             "x-goog-generation": version,
@@ -161,6 +163,8 @@ def test_every_part_of_a_request_counts(change, tmp_path):
     assert len(calls) == 2 and other.folder != first.folder
     assert other.record["request"] == {"product": "soil", **REQUEST,
                                        **change}
+    assert is_kept(tmp_path, "soil", dict(reversed(REQUEST.items())))
+    assert not is_kept(tmp_path, "land", REQUEST)
     kept(tmp_path, "land", REQUEST, writes(calls))
     assert len(calls) == 3
 
@@ -276,6 +280,44 @@ def test_an_empty_answer_is_asked_again(tmp_path):
         with pytest.raises(DownloadError, match="/a.tif: the answer is empty"):
             fetched(server.address + "a.tif")
         assert len(server.asked) == downloads.TRIES
+
+
+def test_a_file_in_a_bucket_is_what_the_bucket_says(tmp_path, monkeypatch):
+    path = tmp_path / "0.14.21"
+    path.write_bytes(b"0123456789")
+    said = {"bytes": 10, "md5": hashlib.md5(b"0123456789").hexdigest(),
+            "changed": datetime.fromtimestamp(
+                int(path.stat().st_mtime), timezone.utc).isoformat()}
+    with Server(tmp_path) as server:
+        address = server.address + "0.14.21"
+        assert bucket_file(address) == (b"0123456789", said)
+        # one bit is wrong on the way: it is asked for again
+        found, wrong = server.found, [2]
+
+        def answer(*request):
+            status, headers, content = found(*request)
+            if wrong[0]:
+                wrong[0] -= 1
+                content = b"0123456788"
+            return status, headers, content
+        monkeypatch.setattr(server, "found", answer)
+        server.asked = []
+        assert bucket_file(address) == (b"0123456789", said)
+        assert len(server.asked) == 3
+        # it stays wrong
+        server.asked, wrong[0] = [], 10**6
+        with pytest.raises(DownloadError, match="/0.14.21: what came is not "
+                                                "what the server says of "):
+            bucket_file(address)
+        assert len(server.asked) == downloads.TRIES
+        # a file that was put there in parts has no md5 as its tag
+        monkeypatch.setattr(server, "found", lambda *request: (
+            200, {"ETag": '"0a1b2c-2"'}, b"0123456789"))
+        assert bucket_file(address) == (b"0123456789",
+                                        {**said, "changed": None})
+        monkeypatch.setattr(server, "found", found)
+        with pytest.raises(NotThereError, match="/0.14.22: 404 Not Found"):
+            bucket_file(server.address + "0.14.22")
 
 
 def test_without_a_network():

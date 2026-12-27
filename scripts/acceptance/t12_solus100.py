@@ -180,16 +180,20 @@ def build(path, environment=()):
 
 
 def twice(basin, product, **sections):
-    """Build a case from the start twice, with the soil of SOLUS100 and these
-    sections of the configuration, the second time without a network; and
-    once more without both a network and what was kept of ``product``. Returns
-    the folder of the first and of the second build, what the first one said
-    and what the last one did."""
+    """built_twice() for a case from the start, with the soil of SOLUS100 and
+    these sections of the configuration."""
     folder, data = t16.from_the_start(basin, "pyflwdir")
-    path = folder / "case.yaml"
     data["soil"] = {**soils(basin)["solus100"],
                     "depth": data["soil"]["depth"]}
-    data |= sections
+    return built_twice(basin, folder, data | sections, product)
+
+
+def built_twice(basin, folder, data, product):
+    """Build the configuration ``data`` in ``folder`` twice, the second time
+    without a network; and once more without both a network and what was kept
+    of ``product``. Returns the folder of the first and of the second build,
+    what the first one said and what the last one did."""
+    path = folder / "case.yaml"
 
     def built(cache, environment=()):
         data["case"]["cache_dir"] = str(cache)

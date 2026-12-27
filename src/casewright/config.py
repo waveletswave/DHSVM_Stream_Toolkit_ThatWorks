@@ -21,7 +21,7 @@ import yaml
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
-from casewright import nlcd
+from casewright import aorc, nlcd
 from casewright.basin import (MAX_OUTLET_DISTANCE, MIN_OVERLAP,
                               OTHER_OUTLETS_LIMIT)
 from casewright.channels import CUT_FRACTION, REGIONS, HydraulicGeometry
@@ -29,7 +29,8 @@ from casewright.dhsvm.settings import (CONSTANTS, GRADIENTS, MAP_VARIABLES,
                                        canopy_problems, constant_problems,
                                        layer_count)
 from casewright.dhsvm.states import STAMP
-from casewright.forcing import clock_name
+from casewright.downloads import DownloadError
+from casewright.forcing import AORC, clock_name
 from casewright.grid import (check_discretization, check_routing_resolution,
                              crs_problem)
 from casewright.routing import ENGINES
@@ -47,7 +48,6 @@ MODELS = ("dhsvm", "ef5")
 PLANNED_MODELS = ("wflow_sbm",)
 SOIL_MAPS = ("uniform", "file", "solus100")
 VEGETATION_MAPS = ("uniform", "file", "nlcd")
-PLANNED_FORCING_FORMS = ("aorc",)
 STAMPS = ("start", "end")
 CACHE = "cache"             # beside the configuration, for what is fetched
 
@@ -183,7 +183,7 @@ class ForcingOptions:
     """Where the forcing comes from, and how its files are read; see
     forcing.py."""
 
-    form: str                   # one of FORCING_FORMS
+    form: str                   # one of FORCING_FORMS, or AORC
     utc_offset: timedelta       # of the clock of the time stamps
     stamp: str                  # one of STAMPS: which end of an interval
     interpolation: str          # one of INTERPOLATIONS
@@ -198,7 +198,7 @@ class ForcingOptions:
     crs: CRS | None = None      # None: the file names it,
     variables: dict | None = None   # {name: (name in the file, unit or None
     #                                 for the one in the file)}
-    missing_in_basin: str = "stop"  # or "nearest"
+    missing_in_basin: str = "stop"  # or "nearest"; for "grid" and AORC
 
 
 @dataclass(frozen=True)
@@ -361,7 +361,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
         models=check.models(data),
     )
     values["vegetation"] = check.vegetation(data, values["period"])
-    values["forcing"] = check.forcing(data)
+    values["forcing"] = check.forcing(data, values["period"])
     soil = data.get("soil")
     if not isinstance(soil, dict) or soil.get("depth") is None:
         for key in ("cut_depth", "cut_depth_fraction"):
@@ -787,36 +787,72 @@ class _Checker:
             return None
         return BurnOptions(path, described, classes)
 
-    def forcing(self, data):
-        """The forcing section; None if there is none or it is not
-        usable."""
+    def forcing(self, data, period):
+        """The forcing section for a period, which is None if it is not
+        usable; None if there is no such section or it is not usable."""
         if data.get("forcing") is None:         # optional, as soil is
             return None
         stations, grid = FORCING_FORMS
-        keys = {stations: ("stations", "columns", "header_lines"),
+        of_files = ("utc_offset_hours", "stamp", "wind_height_m", *_SOURCE)
+        keys = {stations: ("stations", "columns", "header_lines", *of_files),
                 grid: ("path", "crs", "variables", "elevation",
-                       "missing_in_basin")}
+                       "missing_in_basin", *of_files),
+                AORC: ("missing_in_basin",)}
+        every = dict.fromkeys(key for names in keys.values() for key in names)
         section = self.section(data, "forcing", (
-            "form", "utc_offset_hours", "stamp", *keys[stations],
-            *keys[grid], *_SOURCE, "fill_gaps_up_to", "interpolation",
-            "on_clock_problem", "wind_height_m"))
+            "form", *every, "fill_gaps_up_to", "interpolation",
+            "on_clock_problem"))
         if isinstance(section, _Absent):
             return None
         before = len(self.problems)
         form = self._get(section, "forcing.form")
-        if form in PLANNED_FORCING_FORMS:
-            self.problem("forcing.form", f"{form} is planned but not "
-                                         "supported yet")
-        elif form is not None and form not in FORCING_FORMS:
+        if form in keys:
+            for key in every:           # nothing would read the others
+                if key in section and key not in keys[form]:
+                    self.problem(f"forcing.{key}",
+                                 f"is not used with form: {form}")
+        elif form is not None:
             self.problem("forcing.form", "must be one of "
-                         + ", ".join(FORCING_FORMS) + f", got {form!r}")
-        for other, names in keys.items():
-            if form in FORCING_FORMS and form != other:
-                for key in names:       # nothing would read them
-                    if key in section:
-                        self.problem(f"forcing.{key}",
-                                     f"is not used with form: {form}")
-        # the two have no default: the time stamps do not say them
+                         + ", ".join(keys) + f", got {form!r}")
+        options = dict(
+            form=form,
+            interpolation=self.choice(
+                {"interpolation": "inverse_distance" if form == stations
+                 else "nearest", **section}, "forcing.interpolation",
+                INTERPOLATIONS),
+            longest_gap=self.count(section, "forcing.fill_gaps_up_to"),
+            on_clock_problem=self.choice(
+                section, "forcing.on_clock_problem", ("stop", "report")))
+        if form == AORC:
+            options.update(utc_offset=timedelta(0), stamp="end",
+                           wind_height=aorc.WIND_HEIGHT)
+            try:
+                if period is not None:
+                    aorc.moments(period)
+            except DownloadError as exc:
+                self.problem("period.start", str(exc))
+        else:
+            options.update(self.file_clock(section))
+        if form == stations:
+            options.update(
+                stations=self.stations(section, options["described"]),
+                columns=self.columns(section),
+                header_lines=self.count(section, "forcing.header_lines"))
+        elif form == grid:
+            options.update(
+                path=self.path(section, "forcing.path"),
+                crs=self.any_crs(section, "forcing.crs"),
+                variables=self.grid_variables(section))
+        if form != stations:
+            options["missing_in_basin"] = self.choice(
+                section, "forcing.missing_in_basin", ("stop", "nearest"))
+        if len(self.problems) > before:
+            return None
+        return ForcingOptions(**options)
+
+    def file_clock(self, section):
+        """What the configuration says of the user's own forcing files."""
+        # the first two have no default: the time stamps do not say them
         hours = self._get(section, "forcing.utc_offset_hours")
         if hours is not None and not (
                 type(hours) in (int, float) and -12 <= hours <= 14
@@ -828,35 +864,12 @@ class _Checker:
             hours = None
         if self._get(section, "forcing.stamp") is not None:
             self.choice(section, "forcing.stamp", STAMPS)
-        described = self.source(section, "forcing")
-        options = dict(
-            form=form, stamp=section.get("stamp"),
+        return dict(
             utc_offset=None if hours is None else timedelta(hours=hours),
-            interpolation=self.choice(
-                {"interpolation": "inverse_distance" if form == stations
-                 else "nearest", **section}, "forcing.interpolation",
-                INTERPOLATIONS),
-            longest_gap=self.count(section, "forcing.fill_gaps_up_to"),
-            on_clock_problem=self.choice(
-                section, "forcing.on_clock_problem", ("stop", "report")),
+            stamp=section.get("stamp"),
             wind_height=None if section.get("wind_height_m") is None
-            else self.positive(section, "forcing.wind_height_m"))
-        if form == stations:
-            options.update(
-                stations=self.stations(section, described),
-                columns=self.columns(section),
-                header_lines=self.count(section, "forcing.header_lines"))
-        elif form == grid:
-            options.update(
-                path=self.path(section, "forcing.path"), described=described,
-                crs=self.any_crs(section, "forcing.crs"),
-                variables=self.grid_variables(section),
-                missing_in_basin=self.choice(
-                    section, "forcing.missing_in_basin",
-                    ("stop", "nearest")))
-        if len(self.problems) > before:
-            return None
-        return ForcingOptions(**options)
+            else self.positive(section, "forcing.wind_height_m"),
+            described=self.source(section, "forcing"))
 
     def stations(self, section, described):
         """The stations of the forcing, or None."""

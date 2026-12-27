@@ -33,6 +33,7 @@ dependencies = [
     "pyproj>=3.5",
     "pyflwdir>=0.5.12",
     "certifi>=2023.7.22",
+    "zstandard>=0.22",
 ]
 
 [project.optional-dependencies]

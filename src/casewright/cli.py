@@ -21,7 +21,8 @@ from casewright.dhsvm.directions import (StrandedWaterError,
 from casewright.dhsvm.forcing import MAX_STATIONS
 from casewright.dhsvm.input_set import write_input_set
 from casewright.downloads import DownloadError
-from casewright.forcing import ForcingError, add_forcing, clock_name
+from casewright.forcing import (AORC, ForcingError, add_forcing,
+                                clock_name)
 from casewright.network import NetworkError
 from casewright.routing import RoutingError
 from casewright.soil import SoilError, add_soil
@@ -113,7 +114,8 @@ def _build(args):
         if config.forcing is not None:
             notes += add_forcing(
                 case, config.forcing, config.period,
-                MAX_STATIONS if "dhsvm" in config.models else None)
+                MAX_STATIONS if "dhsvm" in config.models else None,
+                config.dem_path, config.cache_dir, _say)
         print("\n".join(notes), flush=True)     # a long series takes a while
         if config.dhsvm is None:
             write_case(case, folder)
@@ -137,6 +139,11 @@ def _build(args):
     return 0
 
 
+def _say(line):
+    """Print what a download is doing, while it does it."""
+    print(line, flush=True)
+
+
 def _validate(args):
     try:
         config = load_config(args.config, check_files=True)
@@ -157,7 +164,8 @@ def _validate(args):
         dhsvm = "  dhsvm      no settings: no input files are written\n"
     if config.forcing is not None:
         weather = config.forcing.form + ", " + (
-            str(config.forcing.path) if config.forcing.path
+            f"kept in {config.cache_dir}" if config.forcing.form == AORC
+            else str(config.forcing.path) if config.forcing.path
             else ", ".join(s.name for s in config.forcing.stations))
     if vegetation is not None:
         plants = f"{vegetation.map}, " + (

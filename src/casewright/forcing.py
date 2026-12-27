@@ -7,14 +7,16 @@ Where it comes from, ``forcing.form`` in the configuration:
                position and its elevation, and says what the columns hold
     grid       a NetCDF file with the variables as (time, y, x) on a regular
                grid of its own, and the elevation of its cells
+    aorc       AORC, hourly on a grid of 30 arc seconds, fetched for the cells
+               that the basin needs (aorc.py). From there on it is a grid
 
-Both give the six variables of standard_case.FORCING_VALUES for intervals of
+All give the six variables of standard_case.FORCING_VALUES for intervals of
 equal length. The case keeps the time step of the source; an adapter makes
-the means and sums that its model needs. A value that the source gives for a
-moment counts as the value of the interval with its stamp.
+the means and sums that its model needs. A value that a file of the user
+gives for a moment counts as the value of the interval with its stamp.
 
 The clock. A time stamp does not say which clock it comes from, nor whether
-its interval begins or ends there. The configuration says both,
+its interval begins or ends there. The configuration says both for a file,
 ``utc_offset_hours`` and ``stamp``, and neither has a default. What it says
 is tested with the sun: the shortwave of a record cannot be above the
 radiation at the top of the atmosphere in the same interval (sun.py). A
@@ -46,11 +48,13 @@ from pyproj.exceptions import CRSError as ProjError
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
+from casewright import aorc
 from casewright.standard_case import (FORCING_FORMS, FORCING_VALUES, GROUND,
                                       Forcing, file_source, forcing_limits)
 from casewright.sun import sky_radiation
 from casewright.units import converted, known_unit, unit_problem
 
+AORC = "aorc"           # the form that is fetched and then is a grid
 # The share of the records with shortwave that may lie above the top of the
 # atmosphere. Read rightly, the clear-sky series of tests/test_forcing.py has
 # none of them, and one hour off it has 9% (docs/plan/PLAN.md 2.5).
@@ -377,10 +381,12 @@ def needed_cells(basin, cells, has):
 
 class _File:
     """A NetCDF file with the forcing on a grid: the variables, the unit of
-    each, the grid and the time stamps."""
+    each, the grid and the time stamps. aorc.Weather is read in the same
+    way."""
 
     def __init__(self, nc, options):
-        self.path = options.path
+        self.path, self.described = options.path, options.described
+        self.title = f"the grid in {options.path.name}"
         self.variables, self.units = {}, {}
         for name, (own, unit) in options.variables.items():
             variable = nc.variables.get(own)
@@ -399,7 +405,29 @@ class _File:
         self.crs = options.crs or self._own_crs(nc)
 
     def stop(self, text):
-        raise ForcingError(f"{self.path}: {text}")
+        _stop(self, text)
+
+    def elevation(self, window):
+        return _plain_numbers(self.variables["elevation"][window])
+
+    def record(self, name, number, window):
+        """A record of a variable in a window of the cells."""
+        return _plain_numbers(self.variables[name][(number, *window)])
+
+    def series(self, name, records, rows, cols):
+        """A slice of the records in some cells, as (record, cell)."""
+        return series_of(self.variables[name], records, rows, cols)
+
+    def sources(self):
+        return {"forcing": file_source(self.path, self.described)}
+
+    def settings(self):
+        return {"variables": {name: {"name": variable.name,
+                                     "units": self.units[name]}
+                              for name, variable in self.variables.items()}}
+
+    def notes(self, rows, cols):
+        return []
 
     def _read_axes(self, nc, options):
         first = self.variables[next(iter(FORCING_VALUES))]
@@ -493,7 +521,9 @@ class _File:
 
     def check_axis_units(self):
         """Stop where the coordinates are not in the unit of the coordinate
-        system."""
+        system, or that is not m."""
+        if self.crs.is_projected and self.crs.linear_units_factor[1] != 1:
+            self.stop("its coordinate system is not in m")
         for unit in self.axis_units:
             degrees = unit.lower().startswith("degree")
             if degrees != self.crs.is_geographic or not (
@@ -504,29 +534,73 @@ class _File:
                                       else "m"))
 
 
+def _stop(source, text):
+    raise ForcingError(f"{source.path}: {text}")
+
+
 def _grid(case, options, period, most):
     """Read the cells of a grid that the basin needs."""
     try:
         with netCDF4.Dataset(options.path) as nc:
-            return _from_file(_File(nc, options), case, options, period,
-                              most)
+            file = _File(nc, options)
+            file.check_axis_units()
+            cut = _cut(file.stamps, options, period, file.path)
+            found = _cells_of_basin(
+                file, case, options,
+                lambda window: _has_data(file, window, cut.records))
+            _check_number(file, found[0], most)
+            return _cells(file, *found, cut, options, period)
     except (OSError, RuntimeError) as exc:
         raise ForcingError(f"{options.path}: cannot be read as NetCDF: "
                            f"{exc}") from exc
 
 
-def _from_file(file, case, options, period, most):
-    if file.crs.is_projected and file.crs.linear_units_factor[1] != 1:
-        file.stop("its coordinate system is not in m")
-    file.check_axis_units()
-    cut = _cut(file.stamps, options, period, options.path)
-    rows, cols, filled = _cells_of_basin(file, case, options, cut)
-    many = _count(rows, "cell")
-    if most is not None and len(rows) > most:
-        file.stop(f"the basin needs {many} of the grid, and {most:,} is the "
-                  "most that can be written. A coarser grid needs fewer; "
-                  "joining cells is not supported yet")
+def _aorc(case, options, period, most, dem, cache, say):
+    """Fetch the cells of AORC that the basin needs, and read them as a grid.
+    What can stop the build is looked at before that: the number of cells
+    without fetching anything, and which cells have data in the first days
+    alone."""
+    whole, moments = aorc.cells(), aorc.moments(period)
+    cut = _cut(aorc.stamps(moments), options, period, whole.path)
+    looked = []
 
+    def weather(moments, window):
+        return aorc.Weather(moments, window, dem, cache, say)
+
+    def has_data(window):
+        if rows.min() - window[0].start > aorc.FAR:
+            _stop(whole, "a part of the basin is more than 30 cells, about "
+                  "20 km, away from the next cell that has data. Is the "
+                  "basin in the conterminous United States?")
+        looked.append(window)
+        first = moments[:aorc.PIECE[0]]
+        return _has_data(weather(first, window), window,
+                         slice(0, len(first) - 1))
+    rows, cols, _ = _cells_of_basin(
+        whole, case, options, lambda window: np.ones(
+            [part.stop - part.start for part in window], dtype=bool))
+    _check_number(whole, rows, most)
+    rows, cols, filled = _cells_of_basin(whole, case, options, has_data)
+    _check_number(whole, rows, most)
+    # the cells alone, where that takes fewer files; else what is there
+    window = min(looked[-1], tuple(
+        slice(int(v.min()), int(v.max()) + 1) for v in (rows, cols)),
+        key=aorc.pieces)
+    return _cells(weather(moments, window), rows, cols, filled, cut, options,
+                  period)
+
+
+def _check_number(source, rows, most):
+    if most is not None and len(rows) > most:
+        _stop(source, f"the basin needs {_count(rows, 'cell')} of the grid, "
+              f"and {most:,} is the most that can be written. A coarser grid "
+              "needs fewer; joining cells is not supported yet")
+
+
+def _cells(file, rows, cols, filled, cut, options, period):
+    """Read these cells of a grid, a _File or an aorc.Weather. ``filled`` are
+    the notes of _cells_of_basin."""
+    many = _count(rows, "cell")
     top, left = int(rows.min()), int(cols.min())
     shape = int(rows.max()) - top + 1, int(cols.max()) - left + 1
     at = rows - top, cols - left
@@ -535,15 +609,16 @@ def _from_file(file, case, options, period, most):
     def series(name):
         out = np.full((cut.size, len(rows)), np.nan)
         out[cut.rows] = converted(
-            series_of(file.variables[name], cut.records, rows, cols), name,
+            file.series(name, cut.records, rows, cols), name,
             file.units[name], cut.step)
         return out
     values, record, notes = _usable(series, names, cut, options, period)
     x, y = file.x[left:left + shape[1]], file.y[top:top + shape[0]]
     lons, lats = _moved(file.crs, _DEGREES, x[at[1]], y[at[0]])
-    notes = [f"forcing: {many} of the grid in {options.path.name} "
+    notes = [f"forcing: {many} of {file.title} "
              f"serve{'s' if len(rows) == 1 else ''} the basin; "
-             + _timing_note(cut, options)] + filled + notes
+             + _timing_note(cut, options), *file.notes(rows, cols),
+             *filled, *notes]
     notes += _sun_notes(names, lats, lons, values, period, cut, options,
                         record)
     needed = np.zeros(shape, dtype=bool)
@@ -553,30 +628,26 @@ def _from_file(file, case, options, period, most):
         whole[name] = np.full((cut.count, *shape), np.nan,
                               dtype=values[name].dtype)
         whole[name][:, *at] = values.pop(name)
-    elevation = _plain_numbers(file.variables["elevation"][
-        top:top + shape[0], left:left + shape[1]])
-    settings = {
-        "variables": {name: {"name": variable.name,
-                             "units": file.units[name]}
-                      for name, variable in file.variables.items()},
-        "missing_in_basin": options.missing_in_basin}
+    elevation = file.elevation(np.s_[top:top + shape[0],
+                                     left:left + shape[1]])
     return (dict(values=whole, elevation=elevation, x=x, y=y, crs=file.crs,
-                 needed=needed), cut,
-            {"forcing": file_source(options.path, options.described)},
-            settings, record, notes)
+                 needed=needed), cut, file.sources(),
+            {**file.settings(), "missing_in_basin": options.missing_in_basin},
+            record, notes)
 
 
-def _cells_of_basin(file, case, options, cut):
+def _cells_of_basin(file, case, options, has_data):
     """The cells of the grid that are the nearest to a cell of the basin, as
     rows and columns, and notes. Only the part of the grid around the basin
-    is looked at; the file may cover a continent."""
+    is looked at; the file may cover a continent. ``has_data(window)`` says
+    which cells of a window can be taken."""
     x, y = case.grid.centres(*np.nonzero(
         case.fields["basin_mask"].values == 1))
     basin = np.stack([x, y], axis=1)
     gx, gy = _moved(case.grid.crs, file.crs, x, y)
     if not np.isfinite([gx, gy]).all():
-        file.stop("its coordinate system has no place for the basin; check "
-                  "it")
+        _stop(file, "its coordinate system has no place for the basin; check "
+              "it")
     if file.crs.is_geographic:      # longitudes may run from 0 to 360
         middle = (file.x[0] + file.x[-1]) / 2
         gx += 360 * np.round((middle - gx) / 360)
@@ -597,7 +668,7 @@ def _cells_of_basin(file, case, options, cut):
         whole = (low == 0).all() and (high == shape).all()
         if (low < high).all():
             window = tuple(slice(*map(int, v)) for v in zip(low, high))
-            has = _has_data(file, window, cut)
+            has = has_data(window)
             inside = ((place >= low) & (place < high)).all(axis=1)
             served = np.zeros(len(basin), dtype=bool)
             served[inside] = has[tuple((place[inside] - low).T)]
@@ -619,11 +690,12 @@ def _cells_of_basin(file, case, options, cut):
         margin *= 4
     if missing and (options.missing_in_basin == "stop"
                     or not np.isfinite(distance).all()):
-        file.stop(f"{missing} cells of the basin, {missing / len(basin):.1%} "
-                  "of it, lie where the grid has no data: outside of it, or "
-                  "in a cell without a value of every variable and an "
-                  "elevation. Set forcing.missing_in_basin to nearest to "
-                  "give them the series of the nearest cell that has data")
+        _stop(file, f"{missing} cells of the basin, "
+              f"{missing / len(basin):.1%} of it, lie where the grid has no "
+              "data: outside of it, or in a cell without a value of every "
+              "variable and an elevation. Set forcing.missing_in_basin to "
+              "nearest to give them the series of the nearest cell that has "
+              "data")
     used = np.unique(nearest)
     notes = [] if not missing else [
         f"note: {missing} cells of the basin lie where the grid has no data "
@@ -632,17 +704,18 @@ def _cells_of_basin(file, case, options, cut):
     return rows[used], cols[used], notes
 
 
-def _has_data(file, window, cut):
+def _has_data(file, window, records):
     """Which cells in the window have an elevation and numbers in every
-    variable. Three records are looked at: a gap in time is found later."""
+    variable. Three of the records, a slice, are looked at: a gap in time is
+    found later."""
     low, high = GROUND
-    ground = _plain_numbers(file.variables["elevation"][window])
+    ground = file.elevation(window)
     has = (ground >= low) & (ground <= high)
-    first, last = cut.records.start, cut.records.stop - 1
+    first, last = records.start, records.stop - 1
     for name in FORCING_VALUES:
-        has &= np.any([np.isfinite(_plain_numbers(
-            file.variables[name][(record, *window)]))
-            for record in sorted({first, (first + last) // 2, last})], axis=0)
+        has &= np.any([np.isfinite(file.record(name, record, window))
+                       for record in sorted({first, (first + last) // 2,
+                                             last})], axis=0)
     return has
 
 
@@ -825,14 +898,23 @@ def _warmest(starts, step, temperature, lons):
 
 
 # ----------------------------- the case --------------------------------
-def add_forcing(case, options, period, most=None):
+def add_forcing(case, options, period, most=None, dem=None, cache=None,
+                say=print):
     """Give ``case`` its forcing from the checked options of the
     configuration (config.ForcingOptions) for its ``period``; return notes
     for the user. ``most`` is the number of stations or grid cells that a
     model of the case can take; more of them stop the build, before any
-    series is read."""
-    if options.form == FORCING_FORMS[0]:
+    series is read.
+
+    AORC alone needs the last three: the file with the DEM of the case, the
+    folder in which downloads are kept, and what is called with a line on how
+    far a download is."""
+    form = options.form
+    if form == FORCING_FORMS[0]:
         found = _stations(case, options, period, most)
+    elif form == AORC:
+        form = FORCING_FORMS[1]
+        found = _aorc(case, options, period, most, dem, cache, say)
     else:
         found = _grid(case, options, period, most)
     parts, cut, sources, settings, record, notes = found
@@ -845,7 +927,7 @@ def add_forcing(case, options, period, most=None):
     # nothing of the case is touched before all of it can be made
     case.sources.update(sources)
     case.forcing = Forcing(
-        form=options.form, start=period.start.astimezone(timezone.utc),
+        form=form, start=period.start.astimezone(timezone.utc),
         step=timedelta(seconds=cut.step), sources=tuple(sources),
         interpolation=options.interpolation, settings=settings,
         record=record, **parts)

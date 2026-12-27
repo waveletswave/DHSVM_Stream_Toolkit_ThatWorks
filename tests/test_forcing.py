@@ -1180,8 +1180,7 @@ def without(section, key):
 @pytest.mark.parametrize("section, said", [
     (without(FORCING, "form"), "forcing.form: is missing"),
     ({**FORCING, "form": "radar"}, "forcing.form: must be one of stations, "
-     "grid"),
-    ({**FORCING, "form": "aorc"}, "forcing.form: aorc is planned"),
+     "grid, aorc"),
     (without(FORCING, "utc_offset_hours"),
      "forcing.utc_offset_hours: is missing"),
     ({**FORCING, "utc_offset_hours": 30}, "forcing.utc_offset_hours: must be"),
@@ -1266,19 +1265,23 @@ def test_a_missing_file_is_reported_by_validate(tmp_path):
                    for p in exc.value.problems)
 
 
-def test_the_template_has_a_forcing_section_to_uncomment(tmp_path):
-    """Its files are the user's, so the section is commented out."""
+def test_the_forcings_of_the_template(tmp_path):
+    """AORC is the active one. The two for files of the user are comments,
+    and each can take its place."""
     text = template_text()
-    assert yaml.safe_load(text).get("forcing") is None
-    lines = text.splitlines()
-    first = lines.index("# forcing:")
-    last = next(i for i in range(first, len(lines)) if not lines[i])
-    section = yaml.safe_load("\n".join(
-        line[2:] for line in lines[first:last]))
-    data = {**yaml.safe_load(text), **section}
+    assert yaml.safe_load(text)["forcing"] == {"form": "aorc"}
     path = tmp_path / "case.yaml"
-    path.write_text(yaml.safe_dump(data))
-    assert load_config(path).forcing.form == "stations"
+    for form in ("aorc", "stations", "grid"):
+        lines = text.splitlines()
+        if form != "aorc":
+            first = lines.index(f"  # form: {form}")
+            last = next(i for i in range(first, len(lines)) if not lines[i])
+            lines[first:last] = [line.replace("  # ", "  ", 1)
+                                 for line in lines[first:last]]
+            lines = [line for line in lines
+                     if not line.startswith("  form: aorc")]
+        path.write_text("\n".join(lines))
+        assert load_config(path).forcing.form == form
 
 
 # ----------------------------- the command -----------------------------
