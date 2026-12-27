@@ -137,7 +137,10 @@ leaves the region.
 finished cases: it generates nothing and depends on no generator. This package
 therefore has no checker of its own, only tests of its generation steps
 (units, missing data, conservation of totals, encodings). wader rules are
-cited by full name, such as `DHSVM-NET-006`.
+cited by full name, such as `DHSVM-NET-006`. Where a case keeps something on
+purpose that a rule calls an error, as the comparison with PNNL's Chiwawa run
+does, the error is listed beforehand with its reason, and there is no other
+(decided by the maintainer on 2026-12-27; the list is in TASKS.md, T18).
 
 ### 2.5 Forcing: point stations and grids
 
@@ -959,7 +962,7 @@ measured in it and not repeated here.
 | A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point | T24; any use of the default values |
 | A gap in the rain is filled by a straight line, as one in the temperature is, and that adds rain. After an hour of 5 mm and before a dry one, a gap of 25 hours gets 62.5 mm. The build says how many hours it filled, and should say how many mm | the first use of `fill_gaps_up_to` with rain |
 | The notes of a build are on the screen alone. A text file beside the case would keep them | T19 |
-| The acceptance scripts run the rules of wader at `ecd5ca3`. Its newer ones for soil, vegetation and water without a way out come with the next pin. The last of them will find on Chiwawa what the build tells: 8 places with pyflwdir's network, 12 with GRASS's | T18 |
+| The acceptance scripts run the rules of wader at `ecd5ca3`. Its newer ones for soil, vegetation and water without a way out come with the next pin. The last of them will find on Chiwawa what the build tells: 8 places with pyflwdir's network, 12 with GRASS's. A later one, for the clock of the forcing, will find that PNNL's example reads its tables three hours late. Both are expected and listed in TASKS.md | T18 |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
 Results made with the earlier pipeline stay reproducible from the tag

@@ -282,8 +282,26 @@ files, then AORC, fetched for the basin and cached.
 
 **T18 DHSVM end to end: Chiwawa, Camp Branch, Arrowwood.**
 - Accepted when: one command writes the whole input set; wader reports no
-  error; DHSVM ends normally with a mass-balance error of the same size as in
-  existing runs. **Both engines**, compared as in T11.
+  error but those that were listed beforehand, each with its reason; DHSVM
+  ends normally with a mass-balance error of the same size as in existing
+  runs. **Both engines**, compared as in T11.
+- **The expected errors are listed before the runs** (decided by the
+  maintainer on 2026-12-27). An error that is not on the list fails the task.
+  One on the list that does not come means that the list is wrong, and it is
+  corrected. The scripts of M2 pin wader `ecd5ca3`, whose 14 rules find
+  nothing. Of the rules that came later (reported: wader pull requests 9 and
+  10) two are expected to find on Chiwawa what is known and kept on purpose:
+
+  | rule | with | finding | reason |
+  |---|---|---|---|
+  | `DHSVM-CFG-001`, the clock of the forcing against the sun | either engine | 1 error | the tables keep PNNL's reading (`stamp: start`, below), which is three hours late. With `stamp: end` the error should be gone, but the year then has 5.2% more flow and cannot be held against PNNL's |
+  | `DHSVM-NET-014`, water that reaches no channel | pyflwdir | 8 warnings | the 8 places on the flats of PNNL's DEM that the build names (below) |
+  | the same | GRASS | 12 errors | the 12 places that it names with that network |
+
+- How many rules there are is asked of wader (`wader rules`) and stands in no
+  script. `t12_solus100.py`, `t14_nlcd.py`, `t15_aorc.py` and
+  `t16_input_set.py` have the number 14 in them, which goes when the pin
+  moves.
 - The limits of T11 hold for runs with the soil and vegetation values of the
   present input files, given in the configuration; Camp Branch's carries its
   `Exponential Decrease` of 3.5 and the `Moisture Threshold` of 0.15 of its
