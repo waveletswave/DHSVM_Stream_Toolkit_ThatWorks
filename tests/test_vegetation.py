@@ -1340,6 +1340,29 @@ def test_a_burn_class_holds_from_its_limit_up(tmp_path):
         add_vegetation(*options(tmp_path, burn=BURN))
 
 
+def test_a_burn_that_leaves_bare_soil(tmp_path):
+    """The raster may hold the share of bare soil in a cell, and a class can
+    take both canopy layers."""
+    share = [[0, 0.4999, 0.5], [0.51, 1, -1], [0.2, 0.7, 0], [1, 1, 1]]
+    case, given = aligned(tmp_path, share, burn={
+        "path": "rdnbr.tif", "classes": {"bare": {"from": 0.5, "change": {
+            "without": ["overstory", "understory"]}}}})
+    add_vegetation(case, given)
+    assert case.fields["vegetation_class"].values.tolist() == [
+        [1, 1, 2], [2, 2, 1], [1, 2, 1], [1, 1, 1]]
+    assert case.vegetation.burn.basin["cells"] == {"forest": 5,
+                                                   "forest_bare": 4}
+    assert case.vegetation.burn.basin["cells_without_burn_severity"] == 1
+    bare = case.vegetation.classes[1]
+    assert (bare.name, bare.canopy, bare.values) == ("forest_bare", (), {})
+    assert case.problems() == []
+    found = entries(vegetation_entries(case.vegetation, case.soil))
+    assert found["VEGETATION DESCRIPTION 2"] == "forest_bare"
+    assert found["OVERSTORY PRESENT 2"] == "FALSE"
+    assert found["UNDERSTORY PRESENT 2"] == "FALSE"
+    assert "HEIGHT 2" not in found and found["HEIGHT 1"] == "20 1.5"
+
+
 def test_burn_classes_on_several_vegetation_classes(tmp_path):
     cover = [[5, 5, 9], [5, 9, 9], [9, 9, 5], [5, 5, 5]]
     # changes that fit a forest and a grass: both have an understory

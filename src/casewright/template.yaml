@@ -260,9 +260,10 @@ vegetation:
   #     rpc: 10
 
   # A case after a fire: a raster of a burn severity index on any grid, such
-  # as RdNBR. A cell of the basin takes the mean of the raster over its area
-  # and with it a burn class, or none below the lowest `from`. A vegetation
-  # class that a burn class falls on gives a new class, such as
+  # as RdNBR, or of another number that grows with the burn, such as the
+  # share of bare soil. A cell of the basin takes the mean of the raster over
+  # its area and with it a burn class, or none below the lowest `from`. A
+  # vegetation class that a burn class falls on gives a new class, such as
   # evergreen_forest_high, with the changes of the burn class laid over its
   # values. A class without the canopy layer that is changed keeps what it
   # has, and the build says so. The limits and the changes have no default:
@@ -281,7 +282,8 @@ vegetation:
   #       from: 541
   #       change:
   #         source: field plots, 2017
-  #         without: [understory]     # canopy layers that the burn took
+  #         without: [understory]     # canopy layers that the burn took;
+  #                                   # without both the ground is bare
   #         overstory: {lai: 0.5, cover: 0.3}
 
 # The weather of every interval of the period. DHSVM needs this section.

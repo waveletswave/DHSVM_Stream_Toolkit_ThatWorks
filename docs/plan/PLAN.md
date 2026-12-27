@@ -592,11 +592,13 @@ wilting point, and close at once; `casewright build` names each canopy layer
 and soil of the basin where that is so.
 
 **Burn severity.** `vegetation.burn` names a raster of a burn severity index,
-such as RdNBR, and burn classes with the severity from which each holds. A
-cell of the basin takes the mean of the raster over its area and with it a
-burn class; a cell without a value there counts as not burned, and the number
-of these is printed. A burn class says which canopy layers are gone and which
-values are replaced, and so makes new classes, such as `forest_high`. Limits
+such as RdNBR, and burn classes with the severity from which each holds. Any
+number that grows with the burn will do, such as the share of bare soil in a
+cell. A cell of the basin takes the mean of the raster over its area and with
+it a burn class; a cell without a value there counts as not burned, and the
+number of these is printed. A burn class says which canopy layers are gone and
+which values are replaced, and so makes new classes, such as `forest_high`.
+Without both layers the ground is bare, as it can be after a fire. Limits
 and changes have no default: they depend on the index, the sensor and the
 stand. One change serves every vegetation class it falls on. Where it
 changes a canopy layer that a class does not have, as the overstory of
