@@ -251,7 +251,7 @@ files, then AORC, fetched for the basin and cached.
   `Ground Roughness` or above (PLAN.md, section 4).
 - Warm-up: a cold start is seen for 7 months on Chiwawa and for 13 on Camp
   Branch (PLAN.md 2.9).
-- Status: PR #@PR, `docs/audit/input_set_2026_12_27.md`.
+- Status: PR #64, `docs/audit/input_set_2026_12_27.md`.
 
 ## M3
 
