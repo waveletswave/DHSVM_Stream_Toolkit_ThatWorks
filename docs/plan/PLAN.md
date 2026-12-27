@@ -936,11 +936,25 @@ public descriptions, not on a systematic review.
 | Terms of the EF5 parameter data sets | T20 |
 | The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.4% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.3% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two | a comparison of years before and after 2016; any snow basin after 2015, T23 |
 | Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
-| DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). Where it then leaves water on the ground was not looked at; the check of section 2.3 is for 8 | a case that sets 4 |
+| DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
 | How a user repairs a DEM that stops the build for water that reaches no channel. A fill alone does not: it leaves flats | the user guide, T24 |
 | Shading. DHSVM reads maps of the shadows for each month and hour and one of the visible sky; its repository has programs that make them (`DHSVM/program/make_shade_maps_bin.c`). v0.1 leaves them out, and on Chiwawa that is worth 7% of the flow of the year and 27% of its highest flows (section 2.9) | a basin with deep valleys, after v0.1 |
 | Authorship and acknowledgements | T25 |
 | Package name; `casewright` is a working name | T25 |
+
+**From the review of M2, for later.** The review of the pull requests 57 to
+67, on 2026-12-27, found what had to change before they are merged, which is
+done there, and these points that can wait. What is marked with (review) was
+measured in it and not repeated here.
+
+| point | needed for |
+|---|---|
+| Water that has no way out can get one without a change of the DEM: one more record in `stream.map` for a cell of each loop, to the nearest reach. With 6, 8 and 12 of them, for the three networks of Chiwawa, no cell is left without a way. In a year with GRASS's network the water on the ground at the end falls from 48.21 to 0.15 mm, the flow at the outlet rises by 3.8%, and the mass error is -0.028 mm. The water enters a reach 90 to 382 m away, and once 726 m (review). The package only checks (section 2.3); this could be offered to users | the user guide, T24 |
+| The first state of PNNL's Chiwawa example has 57.9 mm of water on the ground, 25.8 million m3, of which 99.9% is in 34 cells, up to 433 m deep. They are the cells that have no way out with four neighbours, so the state was probably made with four; the example runs with eight, and 53 mm leave in the first five days, most of the flow of the first month (review). In 3,130 of the 55,046 cells of the basin the same state has less than no water in the deep layer, down to -548 m3 for each m3 of soil; DHSVM takes that for field capacity without a word (`InitModelState.c:320-332`). So T18 compares runs from their own states after a full year | T18 |
+| A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point | T24; any use of the default values |
+| A gap in the rain is filled by a straight line, as one in the temperature is, and that adds rain. After an hour of 5 mm and before a dry one, a gap of 25 hours gets 62.5 mm. The build says how many hours it filled, and should say how many mm | the first use of `fill_gaps_up_to` with rain |
+| The notes of a build are on the screen alone. A text file beside the case would keep them | T19 |
+| The acceptance scripts run the rules of wader at `ecd5ca3`. Its newer ones for soil, vegetation and water without a way out come with the next pin. The last of them will find on Chiwawa what the build tells: 8 places with pyflwdir's network, 12 with GRASS's | T18 |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
 Results made with the earlier pipeline stay reproducible from the tag
