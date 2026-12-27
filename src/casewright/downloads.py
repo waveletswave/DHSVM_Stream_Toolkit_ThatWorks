@@ -108,8 +108,7 @@ def _record(folder, request):
 def about(address):
     """What a server says about a file without sending it: its size, its md5
     and its version ("" where it names none), and when it was changed."""
-    with _ask(address, "HEAD") as answer:
-        said = answer.headers
+    said, _ = _ask(address, "HEAD")
     sums = dict(part.strip().split("=", 1) for line
                 in said.get_all("x-goog-hash", []) for part in line.split(","))
     changed = said.get("Last-Modified")
@@ -120,9 +119,15 @@ def about(address):
         "changed": changed and parsedate_to_datetime(changed).isoformat()}
 
 
+def fetched(address):
+    """What a server sends for an address, as bytes."""
+    return _ask(address, "GET")[1]
+
+
 def _ask(address, method):
-    """The answer of a server. One that is busy or cannot be reached is asked
-    again; what it does not have is not asked for twice."""
+    """The headers and the content of a server's answer. One that is busy,
+    cannot be reached or breaks off is asked again; what it does not have is
+    not asked for twice."""
     context = ssl.create_default_context()
     # Python on a Mac may have no list of authorities; rasterio takes this
     context.load_verify_locations(certifi.where())
@@ -130,8 +135,9 @@ def _ask(address, method):
         if number:
             time.sleep(WAIT * 2 ** (number - 1))
         try:
-            return urlopen(Request(address, method=method), timeout=TIMEOUT,
-                           context=context)
+            with urlopen(Request(address, method=method), timeout=TIMEOUT,
+                         context=context) as answer:
+                return answer.headers, answer.read()
         except HTTPError as exc:
             exc.close()
             reason = f"{exc.code} {exc.reason}"

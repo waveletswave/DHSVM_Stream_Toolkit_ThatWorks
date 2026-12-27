@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from casewright import downloads
-from casewright.downloads import DownloadError, about, kept
+from casewright.downloads import DownloadError, about, fetched, kept
 
 REQUEST = {"address": "https://example.org/", "layers": ["a", "b"],
            "rows": [3, 9], "columns": [4, 5]}
@@ -32,6 +32,7 @@ class Server:
         self.folder = Path(folder)
         self.asked = []         # (method, path) of every request
         self.busy = 0           # so many answers say 503 before the next
+        self.cut = 0            # so many answers break off half way
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -63,43 +64,47 @@ class Server:
         self.http.server_close()
 
     def answer(self, request, body):
-        parts = urlsplit(request.path)
         self.asked.append((request.command, request.path))
-        path = self.folder / parts.path.lstrip("/")
-        status, headers, content = 200, {}, b""
         if self.busy:
             self.busy -= 1
-            status = 503
-        elif not path.is_file():
-            status = 404
+            status, headers, content = 503, {}, b""
         else:
-            content = path.read_bytes()
-            version = str(path.stat().st_mtime_ns)
-            wanted = parse_qs(parts.query).get("generation", [version])
-            md5 = base64.b64encode(hashlib.md5(content).digest()).decode()
-            headers = {
-                "Accept-Ranges": "bytes",
-                "Last-Modified": formatdate(path.stat().st_mtime,
-                                            usegmt=True),
-                "x-goog-generation": version,
-                "x-goog-hash": f"crc32c=AAAAAA==,md5={md5}"}
-            if wanted != [version]:
-                status, headers, content = 404, {}, b""
-            elif "Range" in request.headers:
-                first, _, last = request.headers["Range"].partition(
-                    "=")[2].partition("-")
-                size = len(content)
-                last = min(int(last or size), size - 1)
-                content = content[int(first):last + 1]
-                headers["Content-Range"] = f"bytes {first}-{last}/{size}"
-                status = 206
+            status, headers, content = self.found(urlsplit(request.path),
+                                                  request.headers)
         request.send_response(status)
         for name, value in headers.items():
             request.send_header(name, value)
         request.send_header("Content-Length", str(len(content)))
         request.end_headers()
+        if body and content and self.cut:   # the line goes dead half way
+            self.cut -= 1
+            content = content[:len(content) // 2]
+            request.close_connection = True
         if body:
             request.wfile.write(content)
+
+    def found(self, address, asked):
+        """Status, headers and content for an address."""
+        path = self.folder / address.path.lstrip("/")
+        if not path.is_file():
+            return 404, {}, b""
+        content = path.read_bytes()
+        version = str(path.stat().st_mtime_ns)
+        if parse_qs(address.query).get("generation", [version]) != [version]:
+            return 404, {}, b""
+        md5 = base64.b64encode(hashlib.md5(content).digest()).decode()
+        headers = {
+            "Accept-Ranges": "bytes",
+            "Last-Modified": formatdate(path.stat().st_mtime, usegmt=True),
+            "x-goog-generation": version,
+            "x-goog-hash": f"crc32c=AAAAAA==,md5={md5}"}
+        if "Range" not in asked:
+            return 200, headers, content
+        first, _, last = asked["Range"].partition("=")[2].partition("-")
+        size = len(content)
+        last = min(int(last or size), size - 1)
+        headers["Content-Range"] = f"bytes {first}-{last}/{size}"
+        return 206, headers, content[int(first):last + 1]
 
 
 @pytest.fixture(autouse=True)
@@ -238,6 +243,24 @@ def test_a_busy_server_is_asked_again(tmp_path):
         assert len(server.asked) == 1
 
 
+def test_what_a_server_sends(tmp_path):
+    (tmp_path / "a.tif").write_bytes(b"0123456789")
+    with Server(tmp_path) as server:
+        assert fetched(server.address + "a.tif") == b"0123456789"
+        assert server.asked == [("GET", "/a.tif")]
+        # an answer that breaks off is no answer: it is asked for again
+        server.asked, server.busy, server.cut = [], 1, 2
+        assert fetched(server.address + "a.tif") == b"0123456789"
+        assert len(server.asked) == 4
+        server.asked, server.cut = [], downloads.TRIES
+        with pytest.raises(DownloadError, match="/a.tif: .*5 bytes read, 5 "
+                                                "more expected"):
+            fetched(server.address + "a.tif")
+        assert len(server.asked) == downloads.TRIES
+        with pytest.raises(DownloadError, match="/b.tif: 404 Not Found"):
+            fetched(server.address + "b.tif")
+
+
 def test_without_a_network():
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
@@ -245,3 +268,5 @@ def test_without_a_network():
     with pytest.raises(DownloadError, match=f"http://127.0.0.1:{port}/a.tif: "
                                             ".*refused"):
         about(f"http://127.0.0.1:{port}/a.tif")
+    with pytest.raises(DownloadError, match=".*refused"):
+        fetched(f"http://127.0.0.1:{port}/a.tif")
