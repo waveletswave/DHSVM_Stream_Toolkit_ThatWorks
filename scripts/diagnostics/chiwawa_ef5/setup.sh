@@ -28,7 +28,7 @@ WORK="${CHI_WORK:-$HOME/chiwawa_ef5}"
 export WADER_CACHE="${WADER_CACHE:-$WORK/cache}"
 WADER_DIR="${WADER_DIR:-$WORK/wader}"
 PYTHON="${PYTHON:-/usr/bin/python3.12}"        # the Python that apt's osgeo is built for
-WADER_COMMIT=8f14c04a237f5c24c8d5c0464c6593e5a7c578b0
+WADER_COMMIT=ecd5ca3419db153d70474f2f29d5571fbfb6fa44
 FORK_COMMIT=ac5b5132d1997829ff1f097731219da8991e83af
 OFFICIAL_COMMIT=d71621b
 mkdir -p "$WORK/results"
@@ -53,7 +53,17 @@ if [ ! -x "$WORK/venv/bin/python" ]; then
 fi
 
 echo ">>> DHSVM and the Chiwawa case"
-[ -d "$WADER_DIR" ] || checkout https://github.com/waveletswave/wader.git "$WADER_COMMIT" "$WADER_DIR"
+if [ -d "$WADER_DIR" ]; then
+  # A folder that is there is used as it is, so that a working copy of wader
+  # can be tried. Say so when it is not the pinned version.
+  found="$(git -C "$WADER_DIR" rev-parse HEAD 2>/dev/null || echo "no git commit")"
+  if [ "$found" != "$WADER_COMMIT" ]; then
+    echo "warning: $WADER_DIR is at $found, not at the pinned $WADER_COMMIT." >&2
+    echo "         The records were made with the pinned version, which is fetched when this folder is not there." >&2
+  fi
+else
+  checkout https://github.com/waveletswave/wader.git "$WADER_COMMIT" "$WADER_DIR"
+fi
 "$WORK/venv/bin/pip" install -q -e "$WADER_DIR"
 bash "$WADER_DIR/scripts/build_dhsvm.sh"
 [ -f "$WADER_CACHE/cases/chiwawa-e6f333d/MANIFEST.json" ] ||
