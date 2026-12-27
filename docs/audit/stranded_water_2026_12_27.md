@@ -1,9 +1,11 @@
 # Water that reaches no channel in DHSVM: the check of `casewright build` (issue #58), 2026-12-27
 
 DHSVM-PNNL `e6f333d`, wader `ecd5ca3` (runs the Chiwawa case), pyflwdir 0.6.0,
-GRASS 8.3.2. Script: `scripts/acceptance/stranded_water.py`, a few seconds;
+GRASS 8.3.2. Script: `scripts/acceptance/stranded_water.py`, 15 seconds;
 tables in `stranded_water_2026_12_27/`. The model runs behind it are those of
-`t11_chiwawa_flows.py` and `t09_camp_branch_flows.py`.
+`t11_chiwawa_flows.py` and `t09_camp_branch_flows.py`. Changed on the same day
+after a review: the limit and the record in the case, see "What the review
+changed".
 
 ## The fault and the decision
 
@@ -46,11 +48,19 @@ is written (`src/casewright/cli.py`, `src/casewright/dhsvm/directions.py`).
   their share of the basin, and the places: for each, the coordinates of one
   cell of the loop, the cells whose water ends there and the cells of the
   loop. The places with the most cells come first, ten at most.
-- `routing.on_stranded_water: report` lets the build go on. The same lines
-  are then among its notes, and the choice is kept among the parameters of
-  the case, as for `routing.on_outlet_problem`.
+- `routing.max_stranded_share` lets the build go on up to a share of the
+  basin's cells. The default is 0: any such cell stops the build. The message
+  names the least share that is enough for the case, and with a limit that is
+  enough the same lines are among the notes of the build.
+- The manifest of the case has what was counted, under `checks`,
+  `dhsvm.stranded_water`: the cells of the basin, those without a way to a
+  channel, their share, and every place, not ten at most, with its
+  coordinates, its cells and the cells of its loop. A case that was checked
+  and has no such cell holds zeros and an empty list. The limit is among the
+  parameters.
 
-A case that is not for DHSVM is not checked: EF5 reads flow directions.
+A case that is not for DHSVM is not checked, and its manifest has no such
+entry: EF5 reads flow directions.
 
 ## What it says on the two basins
 
@@ -65,10 +75,23 @@ from 47,571.5 m2. `build_check.csv`:
 | Camp Branch | pyflwdir | 4,276 | 284 | 0 | | | | writes the case |
 | Camp Branch | GRASS | 4,297 | 244 | 0 | | | | writes the case |
 
-On Chiwawa no case is written. With `routing.on_stranded_water: report` both
-cases are written with exit status 0, the notes carry the same count and the
-same places, and the count is the one found again in the files of the
-written case (the script reads the case back).
+The last column is for the default limit. With others on Chiwawa:
+
+| engine | share | 0 | 0.005 | the least that the message names | 0.0001 less | 0.02 |
+|---|---|---|---|---|---|---|
+| pyflwdir | 0.43% | stops | goes on | 0.0043: goes on | stops | |
+| GRASS | 1.81% | stops | stops | 0.0182: goes on | stops | goes on |
+
+**A limit of 0.005 lets the network of pyflwdir pass on this DEM and not that
+of GRASS.** T18 runs both engines, so on Chiwawa it needs 0.0182 or more, such
+as 0.02, for GRASS, and gives the count of each next to its flows.
+
+A case that is written ends the build with exit status 0. Its notes have the
+count and the places, and its manifest has them all (`places.csv`, 8 for
+pyflwdir and 12 for GRASS). The script counts them again in the files of the
+written case with a second version of the rule, the one of
+`tests/test_dhsvm_directions.py` that works out one cell at a time: the same
+cells, the same places and the same loops on both basins with both engines.
 
 What a user sees, here for Chiwawa with pyflwdir (`build_messages.txt` has
 all of them):
@@ -84,7 +107,7 @@ casewright: DHSVM would leave water on the ground:
   - x 668603.6 y 5305187.1: 11 cells; the water goes round in 2 of them
   - x 670313.6 y 5305097.1: 8 cells; the water goes round in 3 of them
   - x 668693.6 y 5305637.1: 6 cells; the water goes round in 2 of them
-repair the DEM at these places, so that the water finds a way down to a channel, or set routing.on_stranded_water to report to go on anyway
+repair the DEM at these places, so that the water finds a way down to a channel, or raise routing.max_stranded_share from 0 to 0.0043 or more to go on anyway
 ```
 
 The build counts in the basin that it derives from the polygon, with the
@@ -120,6 +143,26 @@ instead. That is why GRASS has 997 cells here and 1,000 there; pyflwdir has
   on Camp Branch. The rule about 0 m was added after these runs. Neither DEM
   has a cell at 0 m (the lowest of the two basins are at 643 and 827 m), and
   every cell has the same neighbour with that rule as without it.
+
+## What the review changed
+
+The first version of this check had a switch, `routing.on_stranded_water`,
+with `stop` and `report`. A review of the pull request found two faults, and
+both are there in its code (commit `3ba8534`):
+
+- **The case did not say what was let through.** With `report` the manifest
+  held the word `report` and nothing else. The 234 and 997 cells of Chiwawa
+  were in the notes on the screen only, so nobody who gets such a case could
+  tell how much of the basin gives no water, or where.
+- **`report` let any amount through.** In the valley of the tests with a level
+  shelf over most of its eastern side (rows 2 to 18 and columns 9 to 14 at one
+  height) the build wrote a case in which 64 of the 300 cells, 21%, had no way
+  to a channel. And whoever set it for the 0.43% of one network would not have
+  been stopped by the 1.81% of the other.
+
+The switch is gone; it was in no release. A configuration that has it gets an
+error for an unknown key. The tests that hold the new behaviour fail on
+`3ba8534`.
 
 ## What this does not show
 
