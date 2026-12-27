@@ -30,7 +30,8 @@ time, and counted. What a sensor reads just outside the range, a little below
 (JUST_BELOW, JUST_ABOVE).
 
 The place. The elevation of a station is kept as the user gave it; the build
-says so when the DEM differs from it by more than ELEVATION_NOTE. Of a grid
+says so when the DEM differs from it by more than ELEVATION_NOTE. It also
+says how far a station lies from the grid of the case, above FAR. Of a grid
 the case holds the cells that are the nearest one to at least one cell of the
 basin. A basin that no cell centre lies in gets the cells around it.
 """
@@ -44,7 +45,6 @@ import pyproj
 from pyproj.exceptions import CRSError as ProjError
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
-from rasterio.warp import transform
 
 from casewright.standard_case import (FORCING_FORMS, FORCING_VALUES, GROUND,
                                       Forcing, file_source, forcing_limits)
@@ -52,16 +52,25 @@ from casewright.sun import sky_radiation
 from casewright.units import converted, known_unit, unit_problem
 
 # The share of the records with shortwave that may lie above the top of the
-# atmosphere. Read rightly, a clear-sky series has none of them, and one hour
-# off it has 15% (docs/plan/PLAN.md 2.9).
+# atmosphere. Read rightly, the clear-sky series of tests/test_forcing.py has
+# none of them, and one hour off it has 9% (docs/plan/PLAN.md 2.9).
 CLOCK_LIMIT = 0.02
 # W/m2; below it a record does not count as one with shortwave. A sensor
 # reads a few W/m2 at night and before sunrise.
 LIGHT = 10.0
-# How far outside its range a sensor may read, in the unit of the variable.
-JUST_BELOW = {"shortwave": 15.0}
+# How far outside its range a number may be, in the unit of the variable.
+JUST_BELOW = {
+    # at night a pyranometer reads below 0; ISO 9060:1990 allows one of the
+    # first class an offset of 15 W/m2
+    "shortwave": 15.0,
+    # files that store whole numbers with a scale miss 0 by their rounding
+    "precipitation": 0.01,
+}
+# In wet air capacitive sensors come to read too high, such as 100% at 95%
+# (WMO-No. 8, 2018, part I, 4.2.5).
 JUST_ABOVE = {"relative_humidity": 5.0}
 ELEVATION_NOTE = 100.0      # m
+FAR = 50e3                  # m
 MISSING = ("", "na", "n/a", "nan", "null")      # texts of a table, any case
 LISTED = 12                 # lines of a message with many
 
@@ -76,6 +85,14 @@ _DIRECTIONS = {
 
 class ForcingError(Exception):
     """The forcing of a case cannot be made; the message says why."""
+
+
+def _moved(source, target, x, y):
+    """Places in another coordinate system, as (x, y); infinite where it has
+    no place for them."""
+    x, y = pyproj.Transformer.from_crs(source, target, always_xy=True
+                                       ).transform(x, y)
+    return np.asarray(x), np.asarray(y)
 
 
 # ----------------------------- time ------------------------------------
@@ -232,8 +249,20 @@ def read_table(path, columns, header_lines=0):
             {name: values[:, i] for i, name in enumerate(names)})
 
 
-def _stations(case, options, period):
+def _stations(case, options, period, most):
     """Read the tables of the stations."""
+    names = tuple(station.name for station in options.stations)
+    if most is not None and len(names) > most:
+        raise ForcingError(f"the forcing has {_count(names, 'station')}, and "
+                           f"{most} is the most that can be written")
+    x, y, elevation = (np.array([getattr(s, key) for s in options.stations],
+                                "float64") for key in ("x", "y", "elevation"))
+    lons, lats = _moved(case.grid.crs, _DEGREES, x, y)
+    for name, lon, lat in zip(names, lons, lats):
+        if not np.isfinite([lon, lat]).all():
+            raise ForcingError(f"station {name} lies nowhere on the earth in "
+                               f"{case.grid.crs.to_string()}; check its x "
+                               "and y")
     cut, tables = None, []
     units = dict(options.columns)
     for station in options.stations:
@@ -252,17 +281,13 @@ def _stations(case, options, period):
             table[name][cut.rows] = converted(
                 numbers[cut.records], name, units[name], cut.step)
         tables.append(table)
-    names = tuple(station.name for station in options.stations)
-    x, y, elevation = (np.array([getattr(s, key) for s in options.stations],
-                                "float64") for key in ("x", "y", "elevation"))
     values, record, notes = _usable(
         lambda name: np.stack([table[name] for table in tables], axis=1),
         names, cut, options, period)
-    lons, lats = transform(case.grid.crs, _DEGREES, x, y)
     notes = [f"forcing: {_count(names, 'station')}, {', '.join(names)}; "
              + _timing_note(cut, options)] + notes
     notes += _sun_notes(names, lats, lons, values, period, cut, options,
-                        record) + _elevation_notes(case, options.stations)
+                        record) + _place_notes(case, options.stations)
     sources = {f"forcing_{s.name}": file_source(s.path, s.described)
                for s in options.stations}
     settings = {"columns": [{what: how} for what, how in options.columns],
@@ -271,15 +296,22 @@ def _stations(case, options, period):
             cut, sources, settings, record, notes)
 
 
-def _elevation_notes(case, stations):
-    """A line for each station on the grid of the case where the DEM is far
-    from the elevation that the user gave."""
+def _place_notes(case, stations):
+    """A line for each station that lies far from the grid of the case, or
+    on it where the DEM is far from the elevation that the user gave."""
     grid, dem = case.grid, case.fields["elevation"].values
     notes = []
     for station in stations:
         row = int(np.floor((grid.north - station.y) / grid.dy))
         col = int(np.floor((station.x - grid.west) / grid.dx))
         if not (0 <= row < grid.rows and 0 <= col < grid.cols):
+            away = np.hypot(
+                max(-col, col + 1 - grid.cols, 0) * grid.dx,
+                max(-row, row + 1 - grid.rows, 0) * grid.dy)
+            if away > FAR:
+                notes.append(f"note: {station.name} lies {away / 1000:,.0f} "
+                             "km from the grid of the case; check its x and "
+                             "y if that is not so")
             continue
         if abs(dem[row, col] - station.elevation) > ELEVATION_NOTE:
             notes.append(
@@ -508,7 +540,7 @@ def _from_file(file, case, options, period, most):
         return out
     values, record, notes = _usable(series, names, cut, options, period)
     x, y = file.x[left:left + shape[1]], file.y[top:top + shape[0]]
-    lons, lats = transform(file.crs, _DEGREES, x[at[1]], y[at[0]])
+    lons, lats = _moved(file.crs, _DEGREES, x[at[1]], y[at[0]])
     notes = [f"forcing: {many} of the grid in {options.path.name} "
              f"serve{'s' if len(rows) == 1 else ''} the basin; "
              + _timing_note(cut, options)] + filled + notes
@@ -541,7 +573,10 @@ def _cells_of_basin(file, case, options, cut):
     x, y = case.grid.centres(*np.nonzero(
         case.fields["basin_mask"].values == 1))
     basin = np.stack([x, y], axis=1)
-    gx, gy = map(np.array, transform(case.grid.crs, file.crs, x, y))
+    gx, gy = _moved(case.grid.crs, file.crs, x, y)
+    if not np.isfinite([gx, gy]).all():
+        file.stop("its coordinate system has no place for the basin; check "
+                  "it")
     if file.crs.is_geographic:      # longitudes may run from 0 to 360
         middle = (file.x[0] + file.x[-1]) / 2
         gx += 360 * np.round((middle - gx) / 360)
@@ -551,7 +586,7 @@ def _cells_of_basin(file, case, options, cut):
     place = np.floor(np.stack([(gy - file.y[0]) / dy, (gx - file.x[0]) / dx],
                               axis=1) + 0.5).astype(int)
     # the shorter side of a cell in m, at the basin
-    corner = np.stack(transform(
+    corner = np.stack(_moved(
         file.crs, case.grid.crs, gx[0] + np.array([0, dx, 0]),
         gy[0] + np.array([0, 0, dy])), axis=1)
     side = np.hypot(*(corner[1:] - corner[0]).T).min()
@@ -572,8 +607,8 @@ def _cells_of_basin(file, case, options, cut):
             rows, cols = (v.ravel() for v in np.meshgrid(
                 *(np.arange(s.start, s.stop) for s in window),
                 indexing="ij"))
-            cells = np.stack(transform(file.crs, case.grid.crs,
-                                       file.x[cols], file.y[rows]), axis=1)
+            cells = np.stack(_moved(file.crs, case.grid.crs, file.x[cols],
+                                    file.y[rows]), axis=1)
             nearest, distance = needed_cells(basin, cells, has.ravel())
             # no cell outside the window is nearer than its margin
             if whole or distance.max() <= (margin - 0.5) * side:
@@ -592,7 +627,8 @@ def _cells_of_basin(file, case, options, cut):
     used = np.unique(nearest)
     notes = [] if not missing else [
         f"note: {missing} cells of the basin lie where the grid has no data "
-        "and take the series of the nearest cell that has"]
+        "and take the series of the nearest cell that has, up to "
+        f"{distance[~served].max() / 1000:,.1f} km away"]
     return rows[used], cols[used], notes
 
 
@@ -748,21 +784,27 @@ def _sun_notes(names, lats, lons, values, period, cut, options, record):
         shifts = sorted(range(-12, 13), key=abs)
         shares = [above_the_sky(starts + _seconds(hours * 3600), step,
                                 *one)[0] for hours in shifts]
-        best = int(np.argmin(shares))
-        text = (
-            f"the clock of the forcing looks wrong: {said}, and "
-            f"{CLOCK_LIMIT:.0%} are allowed. The stamps were read as the "
-            f"{options.stamp} of an interval on a clock of "
-            f"{_clock(options.utc_offset)}")
-        if shares[best] <= CLOCK_LIMIT:
-            hours = shifts[best]
-            text += (f"; with every interval {abs(hours)} h "
-                     f"{'later' if hours > 0 else 'earlier'} it would be "
-                     f"{shares[best]:.1%}")
+        hours = shifts[int(np.argmin(shares))]
+        said = (
+            f"{said}, and {CLOCK_LIMIT:.0%} are allowed. The stamps were "
+            f"read as the {options.stamp} of an interval on a clock of "
+            f"{_clock(options.utc_offset)}, at {_place(lats[worst], 'NS')}, "
+            f"{_place((lons[worst] + 180) % 360 - 180, 'EW')}")
+        check = "Check forcing.utc_offset_hours, forcing.stamp and the place"
+        if min(shares) < share[worst] / 2:
+            text = (f"the clock of the forcing looks wrong: {said}; with "
+                    f"every interval {abs(hours)} h "
+                    f"{'later' if hours > 0 else 'earlier'} it would be "
+                    f"{min(shares):.1%}")
+        else:
+            text = (f"the shortwave of the forcing does not fit the sun: "
+                    f"{said}; no other shift by whole hours halves it")
+            check += (", and the unit of the shortwave; a series made from "
+                      "daily values can also have a sun of its own")
         if options.on_clock_problem == "stop":
             raise ForcingError(
-                text + ". Check forcing.utc_offset_hours and forcing.stamp; "
-                "forcing.on_clock_problem: report goes on with this clock")
+                f"{text}. {check}. forcing.on_clock_problem: report goes on "
+                "with this clock")
         notes.append(f"note: {text}")
     return notes
 
@@ -785,11 +827,11 @@ def _warmest(starts, step, temperature, lons):
 def add_forcing(case, options, period, most=None):
     """Give ``case`` its forcing from the checked options of the
     configuration (config.ForcingOptions) for its ``period``; return notes
-    for the user. ``most`` is the number of grid cells that a model of the
-    case can take; a basin that needs more stops the build, before any
+    for the user. ``most`` is the number of stations or grid cells that a
+    model of the case can take; more of them stop the build, before any
     series is read."""
     if options.form == FORCING_FORMS[0]:
-        found = _stations(case, options, period)
+        found = _stations(case, options, period, most)
     else:
         found = _grid(case, options, period, most)
     parts, cut, sources, settings, record, notes = found
@@ -827,6 +869,11 @@ def _timing_note(cut, options):
     return (f"{cut.count} intervals of {cut.step / 60:g} minutes, stamped "
             f"with the {options.stamp} of the interval on a clock of "
             f"{_clock(options.utc_offset)}")
+
+
+def _place(degrees, sides):
+    """A latitude or a longitude for a message, such as 35.18 N."""
+    return f"{abs(degrees):.2f} {sides[0 if degrees >= 0 else 1]}"
 
 
 def _count(what, noun):

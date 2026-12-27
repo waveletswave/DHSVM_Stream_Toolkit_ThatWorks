@@ -332,6 +332,34 @@ def test_tables_that_cannot_be_read(change, said, tmp_path):
     assert said in str(exc.value) and "valley.txt" in str(exc.value)
 
 
+def test_a_table_of_a_logger(tmp_path):
+    """Four lines of head, fields in quotes, NAN for a missing value."""
+    values = weather(24)
+    lines = ['"TOA5","valley","CR1000","1","std","prog","2","hour"',
+             '"TIMESTAMP","RECORD","T","U","RH","SW","LW","P"',
+             '"TS","RN","C","m/s","%","W/m2","W/m2","mm"',
+             '"","","Avg","Avg","Avg","Avg","Avg","Tot"']
+    for i in range(24):
+        at = START + (i - 4) * HOUR
+        lines.append(",".join([f'"{at:%Y-%m-%d %H:%M:%S}"', str(i)] + [
+            '"NAN"' if (name, i) == ("longwave", 5)
+            else repr(float(values[name][i])) for name in NAMES]))
+    (tmp_path / "valley.txt").write_text("\n".join(lines))
+    case = small_case()
+    add_forcing(case, options(tmp_path, header_lines=4, fill_gaps_up_to=1,
+                              columns=[{"time": "%Y-%m-%d %H:%M:%S"}, "skip",
+                                       {"air_temperature": "C"},
+                                       {"wind_speed": "m/s"},
+                                       {"relative_humidity": "%"},
+                                       {"shortwave": "W/m2"},
+                                       {"longwave": "W/m^2"},
+                                       {"precipitation": "mm"}]), period())
+    for name in NAMES:
+        assert case.forcing.values[name][:, 0] == pytest.approx(
+            values[name], abs=1e-4), name
+    assert case.forcing.record["filled"] == {"valley": {"longwave": 1}}
+
+
 def test_a_remark_and_an_empty_line_are_passed_over(tmp_path):
     path = table(tmp_path / "valley.txt", weather(24), head="# CS\n\n")
     stamps, values = read_table(path, options(tmp_path).columns)
@@ -470,6 +498,36 @@ def test_an_elevation_near_the_dem_is_not_reported(tmp_path):
     assert "the DEM" not in said
 
 
+def test_stations_need_one_step(tmp_path):
+    table(tmp_path / "ridge.txt", weather(8, step=3 * HOUR), step=3 * HOUR)
+    ridge = {**STATION, "name": "ridge", "path": "ridge.txt"}
+    refused(tmp_path, "ridge.txt: its intervals have 180 minutes and those "
+            "of valley.txt 60", stations=[STATION, ridge],
+            when=period(8, step=3 * HOUR))
+
+
+def test_a_station_in_a_wrong_place(tmp_path):
+    """100 km off, and with x and y in each other's place."""
+    _, said = forced(tmp_path, stations=[{**STATION, "x": X + 100e3}])
+    assert "valley lies 100 km from the grid" in said
+    _, said = forced(tmp_path, stations=[{**STATION, "x": X + 40e3}])
+    assert "from the grid" not in said
+    refused(tmp_path, "the clock", "at 2.10 N, 51.81 W",
+            stations=[{**STATION, "x": Y, "y": X}])
+    refused(tmp_path, "station valley lies nowhere on the earth",
+            stations=[{**STATION, "x": 5e8}])
+
+
+def test_more_stations_than_a_model_takes(tmp_path):
+    values = weather(24)
+    table(tmp_path / "valley.txt", values)
+    many = [{**STATION, "name": f"s{i}"} for i in range(4)]
+    with pytest.raises(ForcingError, match="4 stations, and 3 is the most"):
+        add_forcing(small_case(), options(tmp_path, stations=many), period(),
+                    3)
+    add_forcing(small_case(), options(tmp_path, stations=many), period(), 4)
+
+
 # ----------------------------- the clock -------------------------------
 @pytest.mark.parametrize("lat, day, height", [
     (0.0, "2016-03-20T04:30", 1 / np.pi),       # a day between the seasons
@@ -553,11 +611,43 @@ def test_a_wrong_clock_stops(shift, clock, stops, tmp_path):
                             utc_offset_hours=clock,
                             on_clock_problem="report")
         assert "clock" in said and "allowed" in said
-        assert case.forcing.record["above_the_sky"]["valley"] > 0.05
+        # the shift that puts it right is named
+        hours = {(1, -5): "1 h earlier", (-1, -5): "1 h later",
+                 (0, 0): "5 h later"}[shift, clock]
+        assert f"with every interval {hours} it would be 0.0%" in said
+        assert case.forcing.record["above_the_sky"]["valley"] == (
+            pytest.approx(0.095 if clock else 0.625, abs=0.005))
     else:
         case, said = forced(tmp_path, values, when=when, table_=table_)
         assert case.forcing.record["above_the_sky"]["valley"] == 0
         assert "warmest at 15" in said
+
+
+@pytest.mark.parametrize("stamp, words", [
+    # three hours late
+    ("start", ("the clock of the forcing looks wrong",
+               "with every interval 3 h earlier it would be")),
+    # read as what they are; no clock helps, for their sun itself is late
+    ("end", ("does not fit the sun", "no other shift by whole hours",
+             "unit"))])
+def test_a_series_with_a_sun_of_its_own_stops(stamp, words, tmp_path):
+    """Means of three hours that end at their stamps, made from daily values
+    with one share of the sky's radiation for the whole day and a sun that is
+    18 minutes late, as those of PNNL's Chiwawa example."""
+    start = datetime(2016, 1, 1, tzinfo=UTC)
+    step, count = 3 * HOUR, 366 * 8
+    made = weather(count + 16, start - 24 * HOUR, step)
+
+    def light(moments):
+        height, distance = sun(moments - np.timedelta64(18, "m"), LAT, LON)
+        return 0.75 * 1361 * distance * height
+    made["shortwave"] = np.round(average(
+        light, hours(count + 16, start - 24 * HOUR, step), step), 4)
+    said = refused(
+        tmp_path, "top of the atmosphere", *words, values=made,
+        when=period(count, start, step), stamp=stamp,
+        table_=dict(start=start - 24 * HOUR, step=step, stamp="end"))
+    assert ("no other shift" in said) == (stamp == "end")
 
 
 def test_twilight_is_no_wrong_clock():
@@ -634,6 +724,19 @@ def test_a_grid_in_degrees(tmp_path):
     assert abs(points.x[0] - X) < 5000 and abs(points.y[0] - Y) < 5000
 
 
+def test_a_grid_of_the_whole_earth(tmp_path):
+    """Its far cells have no place in the coordinate system of the case. The
+    cells near the basin have no data here, so all of them are looked at."""
+    dry = [(row, col) for row in range(3, 8) for col in range(18, 28)]
+    case, said = gridded(tmp_path, crs="EPSG:4326", west=0, north=80, dx=10,
+                         dy=10, shape=(17, 36), no_data=dry,
+                         more={"missing_in_basin": "nearest"})
+    points = case.forcing.points(case.grid.crs)
+    assert len(points.names) == 1
+    lon, lat = transform(case.grid.crs, "EPSG:4326", points.x, points.y)
+    assert (lon[0], lat[0]) == pytest.approx((-80, 40), abs=1e-6)
+
+
 def test_the_crs_can_come_from_the_configuration(tmp_path):
     refused(tmp_path, "names no coordinate system", "forcing.crs",
             by=gridded, crs=None)
@@ -651,7 +754,7 @@ def test_cells_without_data(tmp_path):
     points = case.forcing.points(case.grid.crs)
     assert (points.x, points.y) == (pytest.approx([X + 3000]),
                                     pytest.approx([Y + 1500]))
-    assert "9 cells of the basin" in said
+    assert "9 cells of the basin" in said and "up to 3.4 km away" in said
 
 
 def test_a_grid_that_does_not_reach_the_basin(tmp_path):
@@ -673,9 +776,43 @@ def test_a_grid_that_does_not_reach_the_basin(tmp_path):
      "has no variable RS; it has"),
     (dict(more={"elevation": "ELEV"}), "has no variable ELEV"),
     (dict(shape=(1, 2)), "at least two rows and two columns"),
+    (dict(x={"units": "km"}), "its coordinates are in km"),
+    (dict(crs="EPSG:4326", west=LON - 0.02, north=LAT + 0.02, dx=0.1, dy=0.1,
+          x={"units": "m"}), "its coordinates are in m"),
+    (dict(time={"units": "hours"}), "no units such as hours since"),
+    (dict(time={"calendar": "noleap"}), "the calendar noleap"),
 ])
 def test_grids_that_cannot_be_read(change, said, tmp_path):
     assert "met.nc" in refused(tmp_path, said, by=gridded, **change)
+
+
+@pytest.mark.parametrize("stamp", ["start", "end"])
+def test_time_bounds_say_where_a_stamp_lies(stamp, tmp_path):
+    raster(tmp_path / "met.nc", weather(24), X - 2000, Y + 1500, 5000, 5000,
+           stamp="end")
+    with netCDF4.Dataset(tmp_path / "met.nc", "a") as nc:
+        nc.createDimension("bnds", 2)
+        nc["time"].bounds = "time_bnds"
+        ends = nc["time"][:]
+        nc.createVariable("time_bnds", "f8", ("time", "bnds"))[:] = np.stack(
+            [ends - 1, ends], axis=1)
+    chosen = options(tmp_path, GRID, stamp=stamp)
+    if stamp == "end":
+        add_forcing(small_case(), chosen, period())
+    else:
+        with pytest.raises(ForcingError, match="not at the start of its int"):
+            add_forcing(small_case(), chosen, period(23, START + HOUR))
+
+
+def test_a_little_rain_below_nothing(tmp_path):
+    """Files that store numbers as whole numbers with a scale miss 0."""
+    values = weather(24)
+    values["precipitation"] = np.full(24, -4e-4)
+    case, said = gridded(tmp_path, values=values)
+    assert (case.forcing.values["precipitation"] == 0).all()
+    assert "precipitation 24" in said
+    values["precipitation"] = np.full(24, -0.02)
+    refused(tmp_path, "precipitation: 24 records", by=gridded, values=values)
 
 
 def test_a_grid_with_uneven_rows(tmp_path):
@@ -913,6 +1050,10 @@ def test_what_dhsvm_cannot_take(tmp_path):
     case, _ = forced(tmp_path)
     with pytest.raises(ForcingFileError, match="253"):
         station_entries(case, tmp_path / ("x" * 240))
+    with pytest.raises(ForcingFileError, match="up to its first #"):
+        station_entries(case, tmp_path / "run #2")
+    with pytest.raises(ForcingFileError, match="which are not the 12 steps"):
+        write_station_files(case, tmp_path, period(12), 0)
     f = case.forcing
     count = MAX_STATIONS + 1
     case.forcing = replace(
