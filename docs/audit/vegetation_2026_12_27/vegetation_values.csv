@@ -1,0 +1,73 @@
+basin,key,present,written,same
+chiwawa,Vegetation Description,Dry1,Dry1,yes
+chiwawa,Impervious Fraction,0.0,0.0,yes
+chiwawa,Detention Fraction,0,,not written
+chiwawa,Detention Decay,0,,not written
+chiwawa,Overstory Present,TRUE,TRUE,yes
+chiwawa,Understory Present,TRUE,TRUE,yes
+chiwawa,Fractional Coverage,0.15,0.15,yes
+chiwawa,Hemi Fract Coverage,,,not written
+chiwawa,Clumping Factor,,,not written
+chiwawa,Leaf Angle A,,,not written
+chiwawa,Leaf Angle B,,,not written
+chiwawa,Scattering Parameter,,,not written
+chiwawa,Trunk Space,0.33,0.33,yes
+chiwawa,Aerodynamic Attenuation,2.0,2,yes
+chiwawa,Radiation Attenuation,1.50,1.5,yes
+chiwawa,Diffuse Radiation Attenuation,0.2,0.2,yes
+chiwawa,Max Snow Int Capacity,0.02,0.02,yes
+chiwawa,Mass Release Drip Ratio,0.4,0.4,yes
+chiwawa,Snow Interception Eff,0.6,0.6,yes
+chiwawa,Height,2.5 0.5,2.5 0.5,yes
+chiwawa,Canopy Gap Diameter,60,,not written
+chiwawa,Overstory Monthly LAI,5.00 5.00 5.00 5.00 5.00 5.00 5.00 5.00 5.00 5.00 5.00 5.00,5 5 5 5 5 5 5 5 5 5 5 5,yes
+chiwawa,Understory Monthly LAI,3.00 3.00 3.00 3.00 3.00 3.00 3.00 3.00 3.00 3.00 3.00 3.00,3 3 3 3 3 3 3 3 3 3 3 3,yes
+chiwawa,Maximum Resistance,5000.0 3000.0,5000 3000,yes
+chiwawa,Minimum Resistance,666.0 200.0,666 200,yes
+chiwawa,Moisture Threshold,0.3 0.1,0.3 0.1,yes
+chiwawa,Vapor Pressure Deficit,4000.0 4000.0,4000 4000,yes
+chiwawa,Rpc,10 10,10 10,yes
+chiwawa,Overstory Monthly Alb,0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20,0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2,yes
+chiwawa,Understory Monthly Alb,0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20,0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2,yes
+chiwawa,Number of Root Zones,3,3,yes
+chiwawa,Root Zone Depths,0.060 0.130 0.210,0.06 0.13 0.21,yes
+chiwawa,Overstory Root Fraction,0.20 0.40 0.40,0.2 0.4 0.4,yes
+chiwawa,Understory Root Fraction,0.40 0.60 0.00,0.4 0.6 0,yes
+chiwawa,Monthly Light Extinction,0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065,0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065,yes
+chiwawa,Canopy View Adj Factor,1.0,1,yes
+camp_branch,Vegetation Description,Dry1,Dry1,yes
+camp_branch,Impervious Fraction,0.0,0.0,yes
+camp_branch,Detention Fraction,0,,not written
+camp_branch,Detention Decay,0,,not written
+camp_branch,Overstory Present,TRUE,TRUE,yes
+camp_branch,Understory Present,TRUE,TRUE,yes
+camp_branch,Fractional Coverage,0.95,0.95,yes
+camp_branch,Hemi Fract Coverage,,,not written
+camp_branch,Clumping Factor,,,not written
+camp_branch,Leaf Angle A,,,not written
+camp_branch,Leaf Angle B,,,not written
+camp_branch,Scattering Parameter,,,not written
+camp_branch,Trunk Space,0.33,0.33,yes
+camp_branch,Aerodynamic Attenuation,2.0,2,yes
+camp_branch,Radiation Attenuation,1.50,1.5,yes
+camp_branch,Diffuse Radiation Attenuation,0.2,0.2,yes
+camp_branch,Max Snow Int Capacity,0.02,0.02,yes
+camp_branch,Mass Release Drip Ratio,0.4,0.4,yes
+camp_branch,Snow Interception Eff,0.6,0.6,yes
+camp_branch,Height,20.0 1.5,20 1.5,yes
+camp_branch,Canopy Gap Diameter,60,,not written
+camp_branch,Overstory Monthly LAI,1.40  1.40  1.75  2.80  3.85  3.85  3.85  3.85  3.50  2.45  1.75  1.40,1.4 1.4 1.75 2.8 3.85 3.85 3.85 3.85 3.5 2.45 1.75 1.4,yes
+camp_branch,Understory Monthly LAI,0.70  0.70  1.05  1.75  2.10  2.10  2.10  2.10  1.75  1.40  1.05  0.70,0.7 0.7 1.05 1.75 2.1 2.1 2.1 2.1 1.75 1.4 1.05 0.7,yes
+camp_branch,Maximum Resistance,5000.0 3000.0,5000 3000,yes
+camp_branch,Minimum Resistance,200.0 150.0,200 150,yes
+camp_branch,Moisture Threshold,0.15 0.10,0.15 0.1,yes
+camp_branch,Vapor Pressure Deficit,4000.0 4000.0,4000 4000,yes
+camp_branch,Rpc,10 10,10 10,yes
+camp_branch,Overstory Monthly Alb,0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20,0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2,yes
+camp_branch,Understory Monthly Alb,0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20 0.20,0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2 0.2,yes
+camp_branch,Number of Root Zones,3,3,yes
+camp_branch,Root Zone Depths,0.20 0.60 1.10,0.2 0.6 1.1,yes
+camp_branch,Overstory Root Fraction,0.20 0.40 0.40,0.2 0.4 0.4,yes
+camp_branch,Understory Root Fraction,0.50 0.50 0.00,0.5 0.5 0,yes
+camp_branch,Monthly Light Extinction,0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065,0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065 0.065,yes
+camp_branch,Canopy View Adj Factor,1.0,1,yes

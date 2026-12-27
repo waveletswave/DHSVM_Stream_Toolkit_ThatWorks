@@ -161,11 +161,25 @@ serve as a comparison only. Adapted from PNNL; see PROVENANCE.md.
   outlet from November to March and lower the year's by 0.9%.
 - Status: PR #60, `docs/audit/soil_depth_2026_12_27.md`.
 
-**T14 Vegetation: class map, parameter table, LAI, fire scenarios.** Sources
-as in T12. Burn severity classes follow the existing RdNBR scripts in
-`qgis_CA/`.
+**T14 Vegetation: class map, parameter table, LAI, fire scenarios.** PLAN.md
+2.8; issue #54. Two pull requests: the class table with the maps `uniform`
+and `file` and the burn classes, then the Annual NLCD download with its
+table. Burn severity classes follow the existing RdNBR scripts in `qgis_CA/`.
 - Accepted when: root fractions sum to 1; monthly LAI is in a plausible range,
   with its source; every cell of the grid has a valid class.
+- Accepted when, with the values of the present input files given in the
+  configuration: the numbers of `[VEGETATION]` and the class map are the
+  present ones on Chiwawa and Camp Branch, and DHSVM writes the same output
+  files.
+- Accepted when, with the limits of the earlier scripts: every basin cell of
+  Camp Branch has the burn class of the earlier map, for all three maps.
+- Accepted when, in runs of one day, the package refuses what stops DHSVM and
+  writes what does not.
+- Reported, without a limit: the flow with each kind of canopy. Without any
+  canopy the flow from November to March is 24 to 40% higher on Chiwawa, and
+  the low flow 86% higher on Camp Branch.
+- Status: PR #62 for the first part, `docs/audit/vegetation_2026_12_27.md`.
+  The download is open.
 
 **T15 Forcing: point stations and grids; local files first, then AORC.** Cache
 keys contain every request parameter. PLAN.md 2.5.
@@ -205,6 +219,15 @@ keys contain every request parameter. PLAN.md 2.5.
   and the DEM and the mask are those of the standard case: `casewright build`
   checks with them, for eight neighbours, that DHSVM's own flow directions
   lead every cell to a channel (PLAN.md 2.3, issue #58).
+- The input file sets `Canopy radiation attenuation mode = FIXED`, for which
+  the vegetation entries are made, and no line of it has more than 253
+  characters (`casewright.dhsvm.entries`). What
+  `casewright.dhsvm.vegetation.notes` says of the classes is printed.
+- Two values of the configuration are judged with the canopies of the case.
+  `Reference Height` is above 0.76 of the tallest canopy, or the build
+  stops; the build says so when it is below the top of the trees. DHSVM
+  itself goes on and gives NaN. The trunk space of an overstory without an
+  understory ends at `Ground Roughness` or above (PLAN.md, section 4).
 
 ## M3
 

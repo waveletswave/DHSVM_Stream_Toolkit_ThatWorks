@@ -1,0 +1,4 @@
+map,limits,classes,basin_cells,same_basin,without_burn_severity,cells_that_differ
+veg_bs,62 541,3,4334,yes,0,0
+veg_bs_2c,541,2,4334,yes,0,0
+veg_bs_4c,62 181 541,4,4334,yes,0,0

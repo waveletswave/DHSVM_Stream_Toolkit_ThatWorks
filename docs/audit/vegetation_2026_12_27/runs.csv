@@ -1,0 +1,29 @@
+basin,run,started_from,mass_error_mm,evapotranspiration_mm,into_channels_mm,mean_outlet_m3_s
+chiwawa,reference,the state of the case,-0.035,174.35,1294.904,17.7849
+chiwawa,present_a,the state of the case,-0.035,174.35,1294.904,17.7849
+chiwawa,present_b,its own state after a year,0.003,177.587,1328.104,18.9587
+chiwawa,overstory_only_a,the state of the case,-0.034,149.493,1297.534,17.8218
+chiwawa,overstory_only_b,its own state after a year,0.003,152.476,1353.247,19.3127
+chiwawa,understory_only_a,the state of the case,-0.053,168.927,1269.32,17.419
+chiwawa,understory_only_b,its own state after a year,0.008,171.205,1301.303,18.5771
+chiwawa,no_canopy_a,the state of the case,-0.017,154.535,1259.54,17.2779
+chiwawa,no_canopy_b,its own state after a year,0.006,157.3,1315.167,18.7693
+chiwawa,same,the state of the case,-0.035,174.35,1294.904,17.7849
+chiwawa,kinds,the state of the case,-0.017,165.132,1273.826,17.4829
+chiwawa,turned,the state of the case,-0.017,165.132,1273.826,17.4829
+chiwawa,halves,the state of the case,-0.028,160.702,1296.305,17.8049
+chiwawa,burn,the state of the case,-0.028,160.702,1296.305,17.8049
+camp_branch,reference,the state of the case,-0.051,2314.911,2701.821,0.0986
+camp_branch,present_a,the state of the case,-0.051,2314.911,2701.821,0.0986
+camp_branch,present_b,its own state after a year,-0.051,2314.924,2793.803,0.1018
+camp_branch,overstory_only_a,the state of the case,-0.049,2263.169,2753.406,0.1005
+camp_branch,overstory_only_b,its own state after a year,-0.04,2263.292,2858.904,0.1042
+camp_branch,understory_only_a,the state of the case,-0.044,2262.778,2750.572,0.1004
+camp_branch,understory_only_b,its own state after a year,-0.034,2262.637,2849.801,0.1038
+camp_branch,no_canopy_a,the state of the case,-0.01,2234.369,2786.155,0.1017
+camp_branch,no_canopy_b,its own state after a year,0.032,2238.456,2967.695,0.108
+camp_branch,same,the state of the case,-0.051,2314.911,2701.821,0.0986
+camp_branch,kinds,the state of the case,-0.032,2270.412,2750.428,0.1004
+camp_branch,turned,the state of the case,-0.032,2270.412,2750.428,0.1004
+camp_branch,halves,the state of the case,-0.05,2282.635,2733.969,0.0998
+camp_branch,burn,the state of the case,-0.05,2282.635,2733.969,0.0998

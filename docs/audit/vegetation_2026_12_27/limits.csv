@@ -1,0 +1,12 @@
+change,entry,package,dhsvm_exit_status,dhsvm_says,mass_error_mm,nan_in_aggregated_values
+nothing,,written,0,,0.033,0
+overstory without leaves in December,Overstory Monthly LAI 1,refused,255,Overstory LAI must be > 0,,
+overstory almost without leaves in December,Overstory Monthly LAI 1,written,0,,0.033,0
+understory without leaves in January,Understory Monthly LAI 1,"written, with a note",0,,0.021,0
+crown down to 0.05 of the height,Trunk Space 1,refused,48,"Wind profile error: Trunk space height below ""center"" of lower boundary",,
+crown down to 0.06 of the height,Trunk Space 1,written,0,,0.009,0
+a thirteenth monthly albedo,Overstory Monthly Alb 1,refused,51,Key not found or invalid entry: OVERSTORY MONTHLY ALB 1,,
+a class named glacier,Vegetation Description 1,"written, with a note",0,snow set to 5 m 4334 times,4999.989,0
+blanks up to a line of 253 characters,Understory Monthly LAI 1,written,0,,0.033,0
+blanks up to a line of 254 characters,Understory Monthly LAI 1,refused,51,Key not found or invalid entry: OUTPUT DIRECTORY,,
+reference height of 10 m,Reference Height,not judged here (T16),0,,nan,390

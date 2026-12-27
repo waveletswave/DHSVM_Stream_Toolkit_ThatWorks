@@ -51,8 +51,9 @@ small case that runs.
 Contents: grid and mask; the original DEM and, separately, the DEM used for
 routing; flow direction and drainage area; tables of reaches, channel cells
 and outlets; a soil class for every cell, the table of the classes with the
-source of each value, and soil depth; vegetation class, cover, monthly LAI
-and root depth; forcing; PET and how it was computed; and a
+source of each value, and soil depth; a vegetation class for every cell with
+the day from which the map holds, and the table of the classes with the
+source of each value; forcing; PET and how it was computed; and a
 manifest with data versions, download dates, checksums, licences, software
 versions, parameter values and the reason for each. Rasters and forcing are
 NetCDF; the network is a vector file with tables.
@@ -220,8 +221,8 @@ from the configuration.
 
 **Layers.** `soil.layers_m` gives the thickness of the layers once for the
 case. In DHSVM the layers of a cell are the root zones of its vegetation
-class (section 4), so T14 writes these thicknesses as the root zones of every
-vegetation class.
+class (section 4), so these thicknesses are written as the root zones of
+every vegetation class (2.8).
 
 **Measured** on Chiwawa and Camp Branch, each with the rest of its present
 input:
@@ -329,6 +330,87 @@ and 6 m of the earlier pipeline:
   basin has no restrictive layer within the 2.03 m that the survey
   describes; under the other 30% it lists bedrock at 0.38 m in the median.
 
+### 2.8 Vegetation
+
+The maintainer chose Annual NLCD and a table of values for each class on
+2026-12-26, and confirmed the design with issue #54. Record:
+`docs/audit/vegetation_2026_12_27.md`.
+
+**The class of a cell**, `vegetation.map` in the configuration:
+
+| `map` | the class comes from |
+|---|---|
+| `uniform` | one class for the whole grid |
+| `file` | a local raster of class numbers on any grid, with a list that says which number is which class; a cell takes the class at its centre |
+| `nlcd` | Annual NLCD of the year that the configuration names. Second pull request of T14; refused until then |
+
+Every cell of the grid gets a class, filled and counted as for the soil. The
+map holds from `vegetation.date` on, the day the period starts unless
+another is given. In the standard case it has a time axis, with this one day
+on it so far: DHSVM reads one map for a run (source:
+`InitTerrainMaps.c:569-595`), and a second one belongs to the land-use change
+over time that is left for v0.2 (section 4). A class raster may cover a whole
+country; only the part under the grid is read.
+
+**The values of a class.** `canopy` says which layers it has: an overstory,
+an understory, both, or none. An overstory has nineteen values and an
+understory nine, each with its source in the manifest. The first of these
+that has the value gives it:
+
+1. the configuration: `vegetation.classes` for one class,
+   `vegetation.every_class` for all;
+2. for the values that say how a canopy passes light, wind and snow and how
+   its stomata close, twelve of an overstory and four of an understory,
+   PNNL's Chiwawa example, the same for every class. They are not
+   calibrated, and `casewright build` names each class that relies on them.
+
+The other values say which vegetation it is and have no default: cover,
+height, trunk space, leaf area and albedo of each month, the least
+resistance of the stomata, and the share of the roots in each soil layer.
+Those shares have to add up to 1, which DHSVM does not check.
+
+The default moisture thresholds are one number for every soil. That of the
+understory, 0.1, is not above the wilting point of nine of the twelve texture
+classes of 2.6. On such a soil the stomata stay open until the soil is at its
+wilting point, and close at once; `casewright build` names each canopy layer
+and soil of the basin where that is so.
+
+**Burn severity.** `vegetation.burn` names a raster of a burn severity index,
+such as RdNBR, and burn classes with the severity from which each holds. A
+cell of the basin takes the mean of the raster over its area and with it a
+burn class; a cell without a value there counts as not burned, and the number
+of these is printed. A burn class says which canopy layers are gone and which
+values are replaced, and so makes new classes, such as `forest_high`. Limits
+and changes have no default: they depend on the index, the sensor and the
+stand. One change serves every vegetation class it falls on, and where it
+does not fit a class the build stops. The case before a fire and the case
+after it are two builds.
+
+**For DHSVM** the adapter writes the 28 keys of a class, of 35, that DHSVM
+can read with the options of v0.1 (section 4). It refuses a class that would
+stop DHSVM, and names two kinds that DHSVM takes in its own way: a class
+whose name starts with glacier, and an understory without leaf area in a
+month. DHSVM can also take the cover and the monthly leaf area of an
+overstory from maps of their own (source: `InitTerrainMaps.c:547-549`);
+v0.1 writes neither.
+
+**Measured** on Chiwawa and Camp Branch, each with the rest of its present
+input:
+
+- With the values of the present input files in the configuration, the
+  package writes the same numbers and the same map, and DHSVM writes the same
+  output files, byte for byte, without the lines that it does not read.
+- A table of four classes, one with both canopy layers, one with each alone
+  and one with none, gives the same output whichever number a class has. A
+  class that a burn makes gives the output of the same class from a map.
+- In runs of one day the package refused what stops DHSVM and wrote what does
+  not.
+- With the limits of the three earlier scripts in `qgis_CA/`, the burn
+  classes are those of their maps in every basin cell of Camp Branch.
+- Without any canopy the flow from November to March is 24 to 40% higher on
+  Chiwawa and the year within 1%; on Camp Branch the volume is 6% higher and
+  the low flow 86%. Each run started from its own state.
+
 ## 3. Measurements behind the plan
 
 Made on 2026-12-23 and 2026-12-25 with the pipeline at `d806329`. Unless a
@@ -434,6 +516,17 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | In the soil table the conductivities and `Maximum Infiltration` are in m/s, `Bubbling Pressure` and `Capillary Drive` in m, `Bulk Density` in kg/m3. A lateral conductivity given as a map is divided by 1000 when read; the value of the table is not | source: `UnsaturatedFlow.c:173-177`, `CalcTransmissivity.c:41`, `MassEnergyBalance.c:492`, `Desorption.c:43-46`, `CalcKhDry.c:43`, `data.h:430-438`, `InitTerrainMaps.c:295-298` |
 | A state is changed when it is read: soil moisture below the wilting point is raised to it in the root zones, and moisture below field capacity is raised to it in the layer under them. A state made for one soil table is another state under another table | source: `InitModelState.c:318-337` |
 | In the basin, soil is deeper than the total root depth of the vegetation class | source: `CheckOut.c:137-145` |
+| A line of the input file has at most 253 characters. DHSVM reads a longer one in pieces, as lines of their own, and as many pieces as the file has lines, so it never gets to the last line. It says nothing | source: `GetInit.c:431-438`, `getinit.h:16`; run: with one line of 254 characters the key in the last line is not found, `docs/audit/vegetation_2026_12_27.md` |
+| Which keys a vegetation class needs depends on its canopy layers, on two options and on its impervious fraction. Seven of the 35 are never read with `Canopy radiation attenuation mode = FIXED` and an impervious fraction of 0, and are not written: `Hemi Fract Coverage`, `Clumping Factor`, `Leaf Angle A`, `Leaf Angle B`, `Scattering Parameter`, `Detention Fraction`, `Detention Decay`. `Canopy Gap Diameter`, which PNNL's example has, is not a key of DHSVM | source: `InitTables.c:271-306`, `355-615`; run: the same output without them, `docs/audit/vegetation_2026_12_27.md` |
+| A line of a vegetation class holds exactly as many numbers as DHSVM reads from it: one for each canopy layer, the overstory first; twelve for a monthly value; one for each root zone | source: `GetInit.c:311-327`; run: a thirteenth monthly albedo stops DHSVM with status 51 |
+| An overstory has a leaf area index above 0 in all twelve months. DHSVM tests all twelve at the start, whatever the period | source: `CheckOut.c:101-107`; run: 0 in December stops a run of one day in January, with status 255 |
+| An understory may be without leaf area, but in such a month neither it nor the soil under it gives off water: the soil evaporates only where a class has no understory | source: `MassEnergyBalance.c:400`, `CanopyResistance.c:73`; run: DHSVM goes on, without NaN |
+| The trunk space of an overstory ends at 0.76 of the height of the understory or above it; without an understory, at `Ground Roughness` or above | source: `CalcAerodynamic.c:115-128`, `constants.h:26`, `56`; run: 1.0 m above an understory of 1.5 m stops DHSVM with status 48, 1.2 m does not |
+| `Reference Height` is above 0.76 of the tallest canopy. Below that the wind in the canopy comes out negative, below 0.63 it is no number, and DHSVM goes on: with 10 m over trees of 20 m, evapotranspiration and mass error are NaN, the exit status is 0, and the flow of the first day still looks right | source: `CalcAerodynamic.c:102-103`, `131-137`; run: `docs/audit/vegetation_2026_12_27.md` |
+| A vegetation class whose name starts with glacier, in small letters or capitals, is ice: where less than 1 m of snow water is left on it, DHSVM sets 5 m | source: `InitTables.c:344-351`, `MassEnergyBalance.c:314-320`; run: all 4,334 cells of Camp Branch on the first day |
+| `Diffuse Radiation Attenuation` is the share of the diffuse light that passes the overstory. With `Canopy radiation attenuation mode = VARIABLE` DHSVM computes that share itself, from a leaf area that it never sets, and always gets 1; this package writes `FIXED` | source: `RadiationBalance.c:311-312`, `data.h:565`, `InitTables.c:433`, `InitNewMonth.c:140-149` |
+| An impervious fraction above 0 needs a routing file for impervious surfaces, which v0.1 has no data for, so 0.0 is written | source: `InitTables.c:384-393`, `618-624` |
+| The stomata of a canopy layer close between `Moisture Threshold` and the wilting point of the soil layer. A threshold that is not above the wilting point never limits them | source: `CanopyResistance.c:64-71` |
 | Every cell of the grid has a soil depth that is a number. The map is read for every cell, and the test above is the only one: a depth that is no number is not less than or equal to anything, so it passes | source: `InitTerrainMaps.c:249-272`, `CheckOut.c:139-146` |
 | The cut depth does not exceed the soil depth of its cell. DHSVM would replace it by 0.95 x soil depth, with a warning only | source: `channel_grid.c:297-301`; run: no such line in any run of `docs/audit/soil_depth_2026_12_27.md` |
 | A channel cell drains the soil only while the water table is above the cut depth | source: `RouteSubSurface.c:272-275` |
@@ -480,7 +573,8 @@ public descriptions, not on a systematic review.
 |---|---|
 | Forcing and DHSVM input file of Camp Branch and Arrowwood, and an Arrowwood DEM: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
-| Land cover and LAI: the maintainer chose Annual NLCD and a class table on 2026-12-26; the tables are set with issue #54. Soil is in section 2.6 | T14 |
+| Values for the classes of Annual NLCD: which tables they come from is set with issue #54; they are not built yet | second pull request of T14 |
+| The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run; T23 |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets | T20 |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). Where it then leaves water on the ground was not looked at; the check of section 2.3 is for 8 | a case that sets 4 |
