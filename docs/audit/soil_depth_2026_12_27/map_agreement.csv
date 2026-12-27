@@ -1,0 +1,10 @@
+basin,map,cells,count,mean_m,median_m,min_m,max_m,largest_m,above_0.01_m,above_0.1_m,above_0.5_m
+chiwawa,formula,inside the basin,53331,+0.0000,+0.0000,-0.0000,+0.0000,4.8e-07,0,0,0
+chiwawa,formula,"at the edge, every neighbour has an elevation",1703,+0.1536,+0.0711,-0.4962,+1.6147,1.6,1332,859,165
+chiwawa,formula,"at the edge, a neighbour has no elevation",12,+0.4336,+0.3826,+0.1151,+0.9274,0.93,12,12,2
+camp_branch,clipped,inside the basin,4016,+0.0000,+0.0000,-0.0000,+0.0000,2.4e-07,0,0,0
+camp_branch,clipped,"at the edge, a neighbour has no elevation",318,+0.3302,+0.3084,-0.1012,+1.0992,1.1,308,278,64
+camp_branch,"build, pyflwdir",inside the basin,4016,-0.0003,+0.0000,-0.0274,+0.0168,0.027,72,0,0
+camp_branch,"build, pyflwdir","at the edge, every neighbour has an elevation",318,+0.2340,+0.1761,-0.1565,+1.1348,1.1,296,215,47
+camp_branch,"build, grass",inside the basin,4016,-0.0003,+0.0000,-0.0274,+0.0168,0.027,72,0,0
+camp_branch,"build, grass","at the edge, every neighbour has an elevation",318,+0.2340,+0.1761,-0.1565,+1.1348,1.1,296,215,47

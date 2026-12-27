@@ -1,0 +1,11 @@
+basin,depth,cells,of_the_basin_pct,cells_at_0_m,p05_m,median_m,p95_m
+chiwawa,"SSURGO, to bedrock",26078,47.4,8402,0.00,0.99,2.03
+chiwawa,"SSURGO, to the first restrictive layer",46645,84.7,8402,0.00,0.84,1.32
+chiwawa,"SSURGO, to the end of what is described",54983,99.9,0,0.86,1.52,1.52
+chiwawa,"soil depth map, this package, 2 to 6 m",55046,100.0,0,2.00,2.30,3.63
+chiwawa,"soil depth map, PNNL's map",55046,100.0,0,0.97,1.37,1.52
+camp_branch,"SSURGO, to bedrock",1288,29.7,265,0.00,0.38,0.91
+camp_branch,"SSURGO, to the first restrictive layer",1288,29.7,265,0.00,0.38,0.91
+camp_branch,"SSURGO, to the end of what is described",4334,100.0,0,2.03,2.03,2.03
+camp_branch,"soil depth map, this package, 2 to 6 m",4334,100.0,0,2.04,2.34,2.83
+camp_branch,"soil depth map, the earlier pipeline, 2 to 6 m",4334,100.0,0,2.03,2.34,2.79
