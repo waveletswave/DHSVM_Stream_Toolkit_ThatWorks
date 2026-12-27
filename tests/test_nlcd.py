@@ -173,13 +173,19 @@ def test_herbs_have_the_resistance_of_a_leaf():
         "crops": 85.0}
     assert found["crops"][1].startswith("1000 / 12, rounded: 12 mm/s is ")
     assert found["pasture"][1].endswith("; not calibrated")
+    # who reads the source of the 170 sees that it is not that of grass alone
+    for name in ("grassland", "pasture", "herbaceous_wetland"):
+        assert ("natural vegetation, trees and herbs together, Kelliher et "
+                "al. (1995), page 8; grassland alone has 8.0 mm/s, 125 s/m "
+                "(Table 1)") in found[name][1]
+    assert "together" not in found["crops"][1]
     # the others have that of Noah's table as before
     assert {name: number for name, (number, source) in found.items()
             if source.startswith("RS, ")} == {
         "developed_open": 200.0, "developed_low": 200.0,
         "deciduous_forest": 125.0, "evergreen_forest": 140.0,
         "mixed_forest": 125.0, "shrub": 300.0, "woody_wetland": 100.0}
-    for conductance, resistance in nlcd.LEAF.values():
+    for conductance, resistance, _ in nlcd.LEAF.values():
         assert resistance == pytest.approx(1000 / conductance, rel=0.025)
 
 

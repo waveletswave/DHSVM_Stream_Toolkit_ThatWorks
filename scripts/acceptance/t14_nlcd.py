@@ -116,8 +116,9 @@ LARGEST_LEAF_AREA = 8
 POINTS = 250                # cells whose class the server is asked for
 # Year, class, canopy layer and the values that are tried in the place of the
 # table's (s/m): that of Noah's table for grass, that of the forest it stands
-# for and that of the understory in PNNL's Chiwawa example; that of the trees
-# of the same example.
+# for, which is also the mean of grassland alone in Kelliher et al. (1995),
+# and that of the understory in PNNL's Chiwawa example; that of the trees of
+# the same example.
 TRIED = {"camp_branch": (2017, "grassland", "understory", (40, 125, 200)),
          "chiwawa": (LATEST, "evergreen_forest", "overstory", (666,))}
 # Part 6: a value, and what the classes have in the place of the table's.
@@ -128,13 +129,14 @@ SETS = {
     # vegetation (Kelliher et al. 1995), which herbs have in the table
     "one_mean": ("minimum_resistance", dict.fromkeys(
         (*FORESTS, "woody_wetland"), 170)),
-    # the numbers of the same paper by type, as Yan et al. (2012), section
-    # 4.1, quote them: 6.3 mm/s in temperate deciduous forest, 8.1 in
-    # conifers, 12 in temperate grassland and 12.2 in crops
+    # the means of the same paper by type of vegetation: 4.6 mm/s in
+    # temperate deciduous forest, 5.7 in conifers, 8.0 in temperate grassland
+    # (Table 1) and 11.6 in crops (page 7); mixed forest has the mean of the
+    # first two
     "by_type": ("minimum_resistance", {
-        "deciduous_forest": 160, "evergreen_forest": 125,
-        "mixed_forest": 140, "woody_wetland": 160, "grassland": 85,
-        "pasture": 85, "herbaceous_wetland": 85, "crops": 80}),
+        "deciduous_forest": 217, "evergreen_forest": 175,
+        "mixed_forest": 194, "woody_wetland": 217, "grassland": 125,
+        "pasture": 125, "herbaceous_wetland": 125, "crops": 86}),
     # Zhou et al. (2006), a table for models of evaporation
     "zhou": ("minimum_resistance", {
         **dict.fromkeys(FORESTS, 150), "woody_wetland": 65,

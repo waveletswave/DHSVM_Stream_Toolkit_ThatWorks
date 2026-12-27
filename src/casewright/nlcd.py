@@ -62,10 +62,11 @@ Noah's table gives every kind of herbs a least resistance of 40 s/m, less
 than a third of that of its forests, and holds them back with a second
 number, for the light, that DHSVM is not given here. With 40 s/m grass gave
 off much more water in DHSVM than the forest that it replaced, which is not
-what catchments show. So herbs have a mean of what was measured on leaves. It
-is one over natural vegetation, forests among it, and says nothing of grass
-alone. Why it stands beside Noah's forests, and what other sources give, is
-in docs/audit/nlcd_2026_12_27.md.
+what catchments show. So herbs have the mean of what was measured on leaves of
+all natural vegetation, trees among it. Grassland alone has 125 s/m in the
+same paper, from five species; herbs and trees do not differ there at the 5%
+level. Why 170 was taken and stands beside Noah's forests, and what other
+numbers do, is in docs/audit/nlcd_2026_12_27.md.
 
 The leaf area is that of the ground under the canopy, in both models. DHSVM
 multiplies it by the cover (InitNewMonth.c:124 at e6f333d), and so does
@@ -160,11 +161,14 @@ LEAVES = {
 }
 LEAF_TABLE = "WRF run/MPTABLE.TBL (v4.3, MODIS classes)"
 # The largest conductance of a single leaf in mm/s, the mean of what was
-# measured (Kelliher et al. 1995, abstract), and with it the least resistance
-# of the stomata in s/m: 1000 / 6 and 1000 / 12, rounded.
+# measured on leaves that had water and light enough; with it the least
+# resistance of the stomata in s/m: 1000 / 6 and 1000 / 12, rounded; and what
+# the mean is of, for the source of the value.
 LEAF = {
-    "natural vegetation": (6, 170.0),
-    "crops": (12, 85.0),
+    "natural vegetation": (6, 170.0, (
+        "natural vegetation, trees and herbs together, Kelliher et al. "
+        "(1995), page 8; grassland alone has 8.0 mm/s, 125 s/m (Table 1)")),
+    "crops": (12, 85.0, "crops, Kelliher et al. (1995), page 8"),
 }
 # Of the roots, 1 - beta^d lie in the upper d cm.
 BETA = {
@@ -256,11 +260,10 @@ def _canopy(item, layers):
     row = f"{item.noah!r} in {NOAH_TABLE}"
     stomata = resistance, f"RS, {row}"
     if item.leaf:
-        conductance, resistance = LEAF[item.leaf]
+        conductance, resistance, measured = LEAF[item.leaf]
         stomata = resistance, (
             f"1000 / {conductance}, rounded: {conductance} mm/s is the mean "
-            f"of the largest conductance of a leaf in {item.leaf}, Kelliher "
-            "et al. (1995)")
+            f"of the largest conductance of a leaf in {measured}")
     leaves, stems = LEAVES[item.leaves]
     lai = [max(pair) for pair in zip(leaves, stems)]
     height = top, f"ZTOPV, {row}"
