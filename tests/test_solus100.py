@@ -3,6 +3,7 @@ what is refused. A server on this computer stands in for the real one."""
 
 import hashlib
 import json
+import time
 
 import numpy as np
 import pytest
@@ -247,6 +248,28 @@ def test_a_file_that_changes_meanwhile_is_not_read(server, tmp_path,
     with pytest.raises(DownloadError, match=LAYERS[7]):
         texture(grid, tmp_path / "cache")
     assert list((tmp_path / "cache").iterdir()) == []
+
+
+def test_a_server_that_falls_silent(server, tmp_path, monkeypatch):
+    """GDAL waits without end for an answer unless it is told not to. The
+    server of this test hangs up after 30 s."""
+    monkeypatch.setattr(solus100, "SILENT", 1)
+    grid = make_grid((9, 9), 30.0)
+    publish(server.folder, grid, two_soils)
+    begun = time.monotonic()
+    # the start of the first layer, and in the second try what comes after it
+    server.silent = 1, 3
+    found = texture(grid, tmp_path / "a")
+    assert server.parts > 3
+    assert (found.values == texture(grid, tmp_path / "b").values).all()
+    server.silent = range(10**6)        # it does not come back
+    with pytest.raises(DownloadError) as said:
+        texture(grid, tmp_path / "c")
+    assert str(said.value).startswith(
+        f"{server.address}{LAYERS[0]}: the server does not answer, or stops "
+        f"half way, in {downloads.TRIES} tries of 1 s or more; the last: ")
+    assert list((tmp_path / "c").iterdir()) == []
+    assert time.monotonic() - begun < 25
 
 
 @pytest.mark.parametrize("other", [

@@ -32,6 +32,9 @@ class Server:
         self.folder = Path(folder)
         self.asked = []         # (method, path) of every request
         self.busy = 0           # so many answers say 503 before the next
+        self.parts = 0          # requests for a part of a file so far
+        self.silent = ()        # those of them that get no answer, from 1 on
+        self.closed = threading.Event()
         server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -59,6 +62,7 @@ class Server:
         return self
 
     def __exit__(self, *exc):
+        self.closed.set()
         self.http.shutdown()
         self.http.server_close()
 
@@ -67,6 +71,11 @@ class Server:
         self.asked.append((request.command, request.path))
         path = self.folder / parts.path.lstrip("/")
         status, headers, content = 200, {}, b""
+        self.parts += "Range" in request.headers
+        if "Range" in request.headers and self.parts in self.silent:
+            self.closed.wait(30)        # then it hangs up, without a word
+            request.close_connection = True
+            return
         if self.busy:
             self.busy -= 1
             status = 503

@@ -610,6 +610,9 @@ SOLUS100 is the first source that `casewright build` downloads; Annual NLCD
   is not as it was when it was fetched stops the build.
 - **No silent fallback.** A server that is busy is asked four times. After
   that the build stops and names the address; nothing half fetched is left.
+- **No waiting without end.** A request to which nothing comes for a minute,
+  or for 20 s where GDAL reads a part of a file, is given up and made again,
+  four times at most.
 - **What was read** is in the manifest of the case: version, address, day,
   the files on the server with their checksums. Where a product has a
   version whose checksums are known here, other files are named as such.

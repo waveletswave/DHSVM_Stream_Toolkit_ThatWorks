@@ -25,6 +25,7 @@ neighbours. A depth without a value takes that of the nearest depth above, and
 the surface that of the first depth below.
 """
 
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -79,10 +80,9 @@ MAP = Affine(100, 0, -2540000, 0, -100, 3258000)
 SHAPE = (31390, 49810)
 NO_VALUE = 255
 KEPT = "layers.tif"
-# GDAL looks for no other files beside a layer, and asks a busy server again.
-GDAL = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
-        "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif",
-        "GDAL_HTTP_MAX_RETRY": str(TRIES - 1), "GDAL_HTTP_RETRY_DELAY": "1"}
+# s without a byte from the server before GDAL gives a request up; it makes up
+# to four of them in one try to read a layer
+SILENT = 20
 
 
 @dataclass(frozen=True)
@@ -153,7 +153,7 @@ def _fetch(window, folder):
     """Read ``window`` of every layer from the server into one file in
     ``folder``; return what the server says about each layer."""
     said, bands = {}, []
-    with rasterio.Env(**GDAL):
+    with rasterio.Env(**_gdal()):
         for name in MD5:
             said[name] = about(ADDRESS + name)
             bands.append(_read(name, said[name]["generation"], window))
@@ -168,18 +168,42 @@ def _fetch(window, folder):
     return said
 
 
+def _gdal():
+    """How GDAL reads a layer from the server. It looks for no other files
+    beside it and asks a busy server again. Where nothing comes it would wait
+    without end, so it gives up after a while; and it keeps nothing of what
+    came in its memory, or the next try would get the same half again."""
+    return {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
+            "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif",
+            "CPL_VSIL_CURL_NON_CACHED": f"/vsicurl/{ADDRESS}",
+            "GDAL_HTTP_MAX_RETRY": str(TRIES - 1),
+            "GDAL_HTTP_RETRY_DELAY": "1",
+            "GDAL_HTTP_CONNECTTIMEOUT": str(SILENT),
+            "GDAL_HTTP_LOW_SPEED_TIME": str(SILENT),
+            "GDAL_HTTP_LOW_SPEED_LIMIT": "1"}       # bytes per second
+
+
 def _read(name, generation, window):
     """``window`` of a layer, of the version of the file that ``generation``
-    names: the server refuses it once the file has another."""
+    names: the server refuses it once the file has another. A server that
+    stops sending is asked again."""
     address = f"{ADDRESS}{name}"
     version = f"?generation={generation}" if generation else ""
-    try:
-        with rasterio.open(f"/vsicurl/{address}{version}") as src:
-            if (src.crs.to_epsg(), src.transform, src.shape, src.dtypes,
-                    src.nodata) != (MAP_CRS.to_epsg(), MAP, SHAPE,
-                                    ("uint8",), NO_VALUE):
-                raise DownloadError(f"{address}: is not laid out as SOLUS100 "
-                                    f"{VERSION} is")
-            return src.read(1, window=Window(*window.flatten()))
-    except RasterioError as exc:
-        raise DownloadError(f"{address}: {exc}") from exc
+    for _ in range(TRIES):
+        begun = time.monotonic()
+        try:
+            with rasterio.open(f"/vsicurl/{address}{version}") as src:
+                if (src.crs and src.crs.to_epsg(), src.transform, src.shape,
+                        src.dtypes, src.nodata) == (
+                        MAP_CRS.to_epsg(), MAP, SHAPE, ("uint8",), NO_VALUE):
+                    return src.read(1, window=Window(*window.flatten()))
+            said = f"is not laid out as SOLUS100 {VERSION} is"
+        except RasterioError as exc:
+            said = exc
+        # where GDAL gave up it does not always say so: a layer without its
+        # head looks like one of another layout
+        if time.monotonic() - begun < SILENT:
+            raise DownloadError(f"{address}: {said}")
+    raise DownloadError(
+        f"{address}: the server does not answer, or stops half way, in "
+        f"{TRIES} tries of {SILENT} s or more; the last: {said}")
