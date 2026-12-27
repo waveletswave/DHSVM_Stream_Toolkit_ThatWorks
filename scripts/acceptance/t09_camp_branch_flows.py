@@ -27,6 +27,10 @@ Compared without the first five days, for the whole time, for November to
 March and per year, at the outlet and at every reach of the old network. Six
 runs of about 1.5 minutes, four at a time. There is no limit to pass: the
 maintainer chooses the default from the result.
+
+standing_water.csv, added on 2026-12-27: what is on the ground and the canopy
+at the end of each run, and the cells from which DHSVM's own flow directions
+lead to no channel cell of the run's network (dhsvm_directions.py).
 """
 
 import argparse
@@ -48,6 +52,8 @@ from casewright.channels import REGIONS, bank_cut_depths, cut_depths
 from casewright.config import load_config
 from casewright.dhsvm.streams import write_streams
 from casewright.terrain import terrain_case
+
+from dhsvm_directions import dhsvm_targets, stranded
 
 ROOT = Path(__file__).resolve().parents[2]
 OLD = ROOT / "standalone_CA"
@@ -213,6 +219,22 @@ def run(name):
     return float(error[1])
 
 
+def standing_water(name):
+    """What a run leaves on the ground, and where DHSVM's own directions, on
+    the DEM that the run reads, lead to no channel cell of its network."""
+    folder = WORK / "runs" / name
+    dem = np.fromfile(BINS / "dem.bin", "<f4").reshape(SHAPE)
+    mask = np.fromfile(BINS / "mask.bin", "i1").reshape(SHAPE) > 0
+    channels = np.zeros(SHAPE, bool)
+    for col, row, *_ in data_lines(folder / "stream.map.dat"):
+        channels[int(row), int(col)] = True
+    lost, loop, _ = stranded(dhsvm_targets(dem, mask, CELL), channels, mask)
+    left = re.search(r"Final Surface\s*\.+\s+(\S+)", (
+        folder / "output" / "Mass.Final.Balance").read_text())
+    return {"run": name, "final_surface_mm": left[1],
+            "stranded_cells": int(lost.sum()), "loop_cells": len(loop)}
+
+
 def flows(name):
     """Hourly outflow, m3, of every reach; and the reaches at the outlet."""
     folder = WORK / "runs" / name
@@ -267,8 +289,10 @@ def main():
                           series["old_soil"][0][reach])}
                for name in ("old", "old_bank")
                for reach in series["old_soil"][0]]
+    water = [standing_water(name) for name in RUNS]
     for name, rows in (("networks", networks), ("flow_bias", bias),
-                       ("flow_bias_reaches", reaches)):
+                       ("flow_bias_reaches", reaches),
+                       ("standing_water", water)):
         print(f"\n{name}\n" + pd.DataFrame(rows).to_string(index=False))
         if options.write:
             options.write.mkdir(parents=True, exist_ok=True)

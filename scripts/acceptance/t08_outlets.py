@@ -10,7 +10,8 @@ Camp Branch they are those of the clipped 74 x 82 grid.
 outlets.csv     both basins, both engines, with the polygon as it is, moved
                 by one or two cells, and one cell larger and smaller
 neighbours.csv  tributaries of the Chiwawa: the polygon is the tributary's
-                true basin plus one cell of another river next to its mouth.
+                true basin plus one cell of another river next to its mouth,
+                one line for each such cell, so a reach can have several.
                 Compared: the largest drainage area in the polygon (the
                 first idea), the same with a limit of 5% on the difference
                 in area, and the best overlap (what derive_basin does)
@@ -176,6 +177,9 @@ def main():
     neighbours = list(neighbour_lines(dem, grid, threshold))
     for engine in sorted({n["engine"] for n in neighbours}):
         part = [n for n in neighbours if n["engine"] == engine]
+        mouths = {(n["mouth_row"], n["mouth_col"]) for n in part}
+        print(f"neighbours, {engine}: {len(part)} polygons at {len(mouths)} "
+              "reaches")
         for rule in ("largest_area", "with_5pct_limit", "best_overlap"):
             counts = {k: sum(n[rule] == k for n in part)
                       for k in ("right", "stopped", "wrong")}

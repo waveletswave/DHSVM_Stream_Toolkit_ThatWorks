@@ -277,6 +277,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | The model clock is the standard time of `Time Zone Meridian`; the clock of this package is UTC | source: `CalcSolar.c:62-76` |
 | The path of the initial state folder, with its closing `/`, has at most 85 characters | source: `InitModelState.c:77-80`, `settings.h:94` |
 | No road files in v0.1: a misplaced parenthesis keeps this version from reading road classes | source: `DHSVMChannel.c:107-108`; reported |
+| Every cell of the mask needs a way to a channel cell along DHSVM's own flow directions. DHSVM reads none: it takes them from the DEM by steepest descent, counts a level neighbour as downhill, and lets a pit give to its lowest neighbour. Where cells pass the water round on a flat or in a pit, it stays on the ground unless one of them has a channel. DHSVM gives no message and ends with status 0. PNNL's Chiwawa case has 147 such cells, 0.27% of the basin; the package does not check this yet (issue #58) | source: `SlopeAspect.c:178-227`, `282-308`, `RouteSurface.c:61-114`, `DHSVMChannel.c:240-251`; run: `docs/audit/chiwawa_flows_2026_12_26.md` |
 
 DHSVM has no dynamic vegetation in this version. Land-use change over time
 means consecutive runs linked by state files; that is left for v0.2.
