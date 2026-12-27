@@ -20,6 +20,7 @@ from casewright.soil import SoilError, add_soil
 from casewright.soil_depth import add_cut_depths, add_soil_depth
 from casewright.standard_case import CaseError, write_case
 from casewright.terrain import InputError, terrain_case
+from casewright.vegetation import VegetationError, add_vegetation
 
 
 def main(argv=None):
@@ -50,14 +51,14 @@ def _parser():
     validate.set_defaults(run=_validate)
 
     build = commands.add_parser(
-        "build", help="build the standard case: terrain, channel network "
-                      "and soil",
+        "build", help="build the standard case: terrain, channel network, "
+                      "soil and vegetation",
         description="Route the DEM, derive the basin and its channel "
-                    "network, give every cell its soil class and its soil "
-                    "depth and every channel cell its cut depth, and write "
-                    "them as a standard case to the folder standard_case in "
-                    "case.output_dir. Vegetation, forcing and model input "
-                    "are not made yet.")
+                    "network, give every cell its soil class, its soil "
+                    "depth and its vegetation class and every channel cell "
+                    "its cut depth, and write them as a standard case to "
+                    "the folder standard_case in case.output_dir. Forcing "
+                    "and model input are not made yet.")
     build.add_argument("config", type=Path, help="configuration file")
     build.set_defaults(run=_build)
     return parser
@@ -87,10 +88,12 @@ def _build(args):
             if config.soil.depth is not None:
                 notes += add_soil_depth(case, config.soil.depth)
                 notes += add_cut_depths(case, config.channels)
+        if config.vegetation is not None:
+            notes += add_vegetation(case, config.vegetation, config.period)
         write_case(case, folder)
     except (ConfigError, CaseError, InputError, RoutingError, BasinError,
-            NetworkError, OutletError, SoilError, RasterioIOError,
-            DataSourceError) as exc:
+            NetworkError, OutletError, SoilError, VegetationError,
+            RasterioIOError, DataSourceError) as exc:
         print(f"casewright: {exc}", file=sys.stderr)
         return 1
     print("\n".join(notes))
@@ -104,8 +107,16 @@ def _validate(args):
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 1
-    period, soil = config.period, config.soil
-    depth = "none"
+    period, soil, vegetation = config.period, config.soil, config.vegetation
+    depth = plants = "none"
+    if vegetation is not None:
+        plants = (f"{vegetation.map}, "
+                  + ", ".join(c.name for c in vegetation.classes)
+                  + f"; the map of {vegetation.date}")
+        if vegetation.burn is not None:
+            plants += "; burn classes " + ", ".join(
+                f"{item.name} from {item.lowest:g}"
+                for item in vegetation.burn.classes)
     if soil is None:
         described = "none"
     else:
@@ -128,6 +139,7 @@ def _validate(args):
           f"cell size {config.resolution:g} m\n"
           f"  soil       {described}\n"
           f"  soil depth {depth}\n"
+          f"  vegetation {plants}\n"
           f"  period     {period.start:%Y-%m-%d %H:%M} to "
           f"{period.end:%Y-%m-%d %H:%M} UTC, {period.steps} steps\n"
           f"  output     {config.output_dir}")

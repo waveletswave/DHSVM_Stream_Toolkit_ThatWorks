@@ -30,12 +30,16 @@ from casewright.routing import ENGINES
 from casewright.soil import build_classes
 from casewright.soil_depth import CUT_DEPTHS, Formula, formula_from, too_deep
 from casewright.standard_case import MAX_SOIL_DEPTH, SOIL_DEPTH_MAPS
+from casewright.vegetation import build_classes as build_vegetation_classes
+from casewright.vegetation import burn_classes_from, burned_name_problems
 
 SCHEMA_VERSION = 1
 MODELS = ("dhsvm", "ef5")
 PLANNED_MODELS = ("wflow_sbm",)
 SOIL_MAPS = ("uniform", "file")
 PLANNED_SOIL_MAPS = ("solus100",)
+VEGETATION_MAPS = ("uniform", "file")
+PLANNED_VEGETATION_MAPS = ("nlcd",)
 
 _SOURCE = ("source", "version", "licence")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -120,6 +124,31 @@ class SoilOptions:
 
 
 @dataclass(frozen=True)
+class BurnOptions:
+    """Burn severity to lay over the vegetation classes; see
+    vegetation.py."""
+
+    path: Path                  # the raster of a burn severity index,
+    described: tuple            # its title, version and licence
+    classes: tuple              # vegetation.BurnClass; least severe first
+
+
+@dataclass(frozen=True)
+class VegetationOptions:
+    """Where the vegetation class of a cell comes from, and the classes; see
+    vegetation.py."""
+
+    map: str                    # "uniform" or "file"
+    date: str                   # the day from which the map holds
+    classes: tuple              # standard_case.VegetationClass; class 1 first
+    path: Path | None = None    # for "file": the raster of class numbers,
+    described: tuple = ("", "", "")     # its title, version and licence,
+    numbers: dict | None = None         # {its number: number of the class}
+    missing_in_basin: str = "stop"      # or "nearest"
+    burn: BurnOptions | None = None     # None: no burn is laid on the map
+
+
+@dataclass(frozen=True)
 class Config:
     """A checked configuration. Paths are absolute."""
 
@@ -136,6 +165,7 @@ class Config:
     period: Period
     models: tuple
     soil: SoilOptions | None = None     # None: the case gets no soil
+    vegetation: VegetationOptions | None = None     # None: no vegetation
 
 
 def template_text():
@@ -176,7 +206,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     check = _Checker(base_dir)
     check.known_keys("", data, ("schema_version", "case", "basin", "grid",
                                 "dem", "routing", "channels", "soil",
-                                "period", "models"))
+                                "vegetation", "period", "models"))
     case = check.section(data, "case", ("name", "output_dir"))
     basin = check.section(data, "basin", ("polygon", "huc", *_SOURCE))
     grid = check.section(data, "grid", ("crs", "resolution", "discretization",
@@ -225,6 +255,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
         period=check.period(period),
         models=check.models(data),
     )
+    values["vegetation"] = check.vegetation(data, values["period"])
     soil = data.get("soil")
     if not isinstance(soil, dict) or soil.get("depth") is None:
         for key in ("cut_depth", "cut_depth_fraction"):
@@ -285,6 +316,7 @@ class _Checker:
     def __init__(self, base_dir):
         self.base_dir = Path(base_dir)
         self.problems = []
+        self.soil_layers = None     # the checked soil layers, once known
 
     def problem(self, key, text):
         self.problems.append(f"{key}: {text}")
@@ -363,6 +395,15 @@ class _Checker:
         depth = soil and soil.depth
         if depth and depth.path and not depth.path.is_file():
             self.problem("soil.depth.path", f"no such file: {depth.path}")
+        vegetation = values["vegetation"]
+        if vegetation and vegetation.path \
+                and not vegetation.path.is_file():
+            self.problem("vegetation.path",
+                         f"no such file: {vegetation.path}")
+        burn = vegetation and vegetation.burn
+        if burn and not burn.path.is_file():
+            self.problem("vegetation.burn.path",
+                         f"no such file: {burn.path}")
         output = values["output_dir"]
         if output and output.exists() and not output.is_dir():
             self.problem("case.output_dir", f"is a file: {output}")
@@ -464,30 +505,10 @@ class _Checker:
                          "m, each above 0, from the surface down; got "
                          f"{layers!r}")
             layers = None
+        self.soil_layers = layers
         options = dict(map=kind, depth=self.soil_depth(section, layers))
-        names = {}
-        if kind == "uniform":
-            name = self._text(section, "soil.class")
-            names = {} if name is None else {name: "soil.class"}
-        elif kind == "file":
-            options["path"] = self.path(section, "soil.path")
-            options["described"] = self.source(section, "soil")
-            options["missing_in_basin"] = self.choice(
-                section, "soil.missing_in_basin", ("stop", "nearest"))
-            numbers = self._get(section, "soil.numbers")
-            if numbers is not None and not (
-                    isinstance(numbers, dict) and numbers and all(
-                        type(k) is int and isinstance(v, str)
-                        for k, v in numbers.items())):
-                self.problem("soil.numbers", "must say what the numbers of "
-                             "the raster mean, such as {1: sand, 2: loam}; "
-                             f"got {numbers!r}")
-            elif numbers is not None:
-                for number in sorted(numbers):
-                    names.setdefault(numbers[number], "soil.numbers")
-                order = list(names)
-                options["numbers"] = {k: order.index(v) + 1
-                                      for k, v in numbers.items()}
+        names = self.class_map(section, "soil", kind, options,
+                               "{1: sand, 2: loam}")
         if layers is None or not names:
             return None
         classes, found = build_classes(
@@ -499,6 +520,126 @@ class _Checker:
             return None
         return SoilOptions(layers=tuple(float(v) for v in layers),
                            classes=classes, **options)
+
+    def class_map(self, section, name, kind, options, example):
+        """The classes that a class map of ``kind`` in the section ``name``
+        asks for, as {class: the key that asked for it}. For a raster, its
+        path and what its numbers mean go into ``options``."""
+        names = {}
+        if kind == "uniform":
+            only = self._text(section, f"{name}.class")
+            names = {} if only is None else {only: f"{name}.class"}
+        elif kind == "file":
+            options["path"] = self.path(section, f"{name}.path")
+            options["described"] = self.source(section, name)
+            options["missing_in_basin"] = self.choice(
+                section, f"{name}.missing_in_basin", ("stop", "nearest"))
+            numbers = self._get(section, f"{name}.numbers")
+            if numbers is not None and not (
+                    isinstance(numbers, dict) and numbers and all(
+                        type(k) is int and isinstance(v, str)
+                        for k, v in numbers.items())):
+                self.problem(f"{name}.numbers", "must say what the numbers "
+                             f"of the raster mean, such as {example}; got "
+                             f"{numbers!r}")
+            elif numbers is not None:
+                for number in sorted(numbers):
+                    names.setdefault(numbers[number], f"{name}.numbers")
+                order = list(names)
+                options["numbers"] = {k: order.index(v) + 1
+                                      for k, v in numbers.items()}
+        return names
+
+    def vegetation(self, data, period):
+        """The vegetation section; None if there is none or it is not
+        usable. ``period`` is the checked period, or None."""
+        if data.get("vegetation") is None:      # optional, as soil is
+            return None
+        section = self.section(data, "vegetation", (
+            "map", "date", "class", "path", *_SOURCE, "numbers",
+            "missing_in_basin", "every_class", "classes", "burn"))
+        if isinstance(section, _Absent):
+            return None
+        before = len(self.problems)
+        if data.get("soil") is None:
+            self.problem("vegetation", "needs the section soil: the roots "
+                         "of a class are given for each layer of "
+                         "soil.layers_m")
+        kind = self._get(section, "vegetation.map")
+        if kind in PLANNED_VEGETATION_MAPS:
+            self.problem("vegetation.map", f"{kind} is planned but not "
+                                           "supported yet")
+        elif kind is not None and kind not in VEGETATION_MAPS:
+            self.problem("vegetation.map", "must be one of "
+                         + ", ".join(VEGETATION_MAPS) + f", got {kind!r}")
+        # keys of the other kind would be read by nothing
+        other = {"uniform": ("path", *_SOURCE, "numbers", "missing_in_basin"),
+                 "file": ("class",)}.get(kind, ())
+        for key in other:
+            if key in section:
+                self.problem(f"vegetation.{key}",
+                             f"is not used with map: {kind}")
+        day = section.get("date")
+        if day is None:     # the map holds from the start of the period
+            day = period and f"{period.start:%Y-%m-%d}"
+        else:
+            day = self.day(day, "vegetation.date")
+        options = dict(map=kind, date=day)
+        names = self.class_map(section, "vegetation", kind, options,
+                               "{41: forest, 71: grass}")
+        layers = self.soil_layers
+        options["burn"] = self.burn(section, layers, names)
+        if layers is None or not names:
+            return None
+        classes, found = build_vegetation_classes(
+            names, len(layers), section.get("every_class"),
+            section.get("classes"))
+        for key, text in found:
+            self.problem(key, text)
+        if len(self.problems) > before or day is None:
+            return None
+        return VegetationOptions(classes=classes, **options)
+
+    def day(self, value, key):
+        """A day as text, such as 2016-01-01; None if it is not one."""
+        if isinstance(value, date) and not isinstance(value, datetime):
+            return value.isoformat()
+        if isinstance(value, str):
+            try:
+                if date.fromisoformat(value).isoformat() == value:
+                    return value
+            except ValueError:
+                pass
+        self.problem(key, f"must be a day such as 2016-01-01, got {value!r}")
+        return None
+
+    def burn(self, vegetation, layers, names):
+        """The section ``vegetation.burn``; None if there is none or it is
+        not usable. ``layers`` are the checked soil layers, or None, and
+        ``names`` the classes of the map."""
+        section = vegetation.get("burn")
+        if section is None:     # optional, also with every line commented
+            return None
+        if not isinstance(section, dict):
+            self.problem("vegetation.burn", "must be a mapping with path "
+                                            "and classes")
+            return None
+        before = len(self.problems)
+        self.known_keys("vegetation.burn.", section,
+                        ("path", *_SOURCE, "classes"))
+        path = self.path(section, "vegetation.burn.path")
+        described = self.source(section, "vegetation.burn")
+        given = self._get(section, "vegetation.burn.classes")
+        if given is None or layers is None:
+            return None
+        classes, found = burn_classes_from(given, len(layers))
+        for key, text in found:
+            self.problem(key, text)
+        for text in burned_name_problems(names, classes):
+            self.problem("vegetation.burn.classes", text)
+        if len(self.problems) > before:
+            return None
+        return BurnOptions(path, described, classes)
 
     def soil_depth(self, soil, layers):
         """The section ``soil.depth``; None if there is none or it is not

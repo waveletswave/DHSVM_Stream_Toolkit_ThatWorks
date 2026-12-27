@@ -5,16 +5,19 @@ A case is a folder that no model is assumed in:
     terrain.nc      rasters on the grid of the case (NetCDF-4, CF names)
     network.gpkg    reaches, channel cells and outlets
     manifest.json   sources, licences, parameters, the soil classes and how
-                    the soil depth was made, versions, checksums
+                    the soil depth was made, the vegetation classes,
+                    versions, checksums
 
-VARIABLES, TABLES and SOIL_VALUES list what may be in it, with units and
-types. A case is checked when it is written and again when it is read: an
-unknown name, a wrong shape or type, or a file that changed since it was
-written stops with a message that names it.
+VARIABLES, TABLES, SOIL_VALUES and VEGETATION_VALUES list what may be in it,
+with units and types. A case is checked when it is written and again when it
+is read: an unknown name, a wrong shape or type, or a file that changed since
+it was written stops with a message that names it.
 
 Values live in memory as they are on disk, so a case is the same after
 writing and reading. The geometry of the network is made from its cell table
-when the file is written, for use in a GIS; it is not read back.
+when the file is written, for use in a GIS; it is not read back. The
+vegetation classes have a time axis in the file, which holds one day in this
+version; in memory they are the map of that day.
 """
 
 import hashlib
@@ -23,7 +26,7 @@ import platform
 import shutil
 import tempfile
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
 
@@ -79,9 +82,16 @@ VARIABLES = {
     "soil_depth": Variable(
         "float32", "m", "depth of the soil, from the surface to its lower "
         "end", np.nan),
+    "vegetation_class": Variable(
+        "uint8", "1", "vegetation class: 1 is the first class of the "
+        "vegetation table"),
 }
 REQUIRED = ("basin_mask", "elevation")
+# Variables with a time axis in the file, and the name of that axis.
+TIMED = {"vegetation_class": "vegetation_time"}
+EPOCH = date(1970, 1, 1)
 MAX_SOIL_CLASSES = 255      # one byte for a cell
+MAX_VEGETATION_CLASSES = 255
 # Deeper soil than this is taken for a depth in another unit, such as cm.
 MAX_SOIL_DEPTH = 100.0      # m
 SOIL_DEPTH_MAPS = ("formula", "file", "uniform")
@@ -142,6 +152,62 @@ SOIL_VALUES = {
     "capillary_drive": ("m", False, 0.0, 10.0),
     "surface_albedo": ("1", False, 0.0, 1.0),
 }
+
+# The canopy layers a vegetation class may have, the upper one first.
+CANOPY_LAYERS = ("overstory", "understory")
+# How many numbers a value of a canopy layer has: one, one for each month
+# from January on, or one for each soil layer from the surface down.
+ONE, MONTHLY, ROOTS = "one", "monthly", "roots"
+MONTHS = 12
+# Value of a canopy layer: (units, how many numbers, lowest, highest). The
+# limits are wide, as those of SOIL_VALUES are.
+VEGETATION_VALUES = {
+    "height": ("m", ONE, 0.01, 150.0),
+    "lai": ("m2 m-2", MONTHLY, 0.0, 20.0),          # one-sided leaf area
+    "albedo": ("1", MONTHLY, 0.0, 1.0),
+    # of the stomata, with all the light and water they can use
+    "minimum_resistance": ("s m-1", ONE, 0.1, 1e5),
+    "maximum_resistance": ("s m-1", ONE, 0.1, 1e6),
+    # soil moisture below which the stomata begin to close
+    "moisture_threshold": ("m3 m-3", ONE, 0.0001, 0.999),
+    # vapour pressure deficit at which they are closed
+    "vapour_pressure_deficit": ("Pa", ONE, 100.0, 1e5),
+    # visible light at which their resistance is twice the minimum
+    "rpc": ("W m-2", ONE, 0.001, 1e4),
+    # share of the roots in each soil layer; the shares add up to 1
+    "root_fraction": ("1", ROOTS, 0.0, 1.0),
+}
+# Values that only an overstory has. The understory of a class covers the
+# whole cell.
+OVERSTORY_VALUES = {
+    "cover": ("1", ONE, 0.001, 1.0),        # share of the cell under it
+    # share of its height that is trunk, below the crown
+    "trunk_space": ("1", ONE, 0.0, 0.999),
+    # how fast the wind falls off inside the canopy (exponent)
+    "wind_attenuation": ("1", ONE, 0.001, 100.0),
+    # of the direct beam, for each unit of leaf area (exponent)
+    "radiation_attenuation": ("1", ONE, 0.0, 100.0),
+    # share of the diffuse light that passes the canopy
+    "diffuse_transmittance": ("1", ONE, 0.0, 1.0),
+    # of the direct beam, for each metre of its way through the canopy
+    "light_extinction": ("m-1", MONTHLY, 0.0, 100.0),
+    # sky that the canopy hides, as a multiple of the cover
+    "canopy_view_adjustment": ("1", ONE, 0.0, 100.0),
+    "snow_interception_capacity": ("m", ONE, 0.0, 1.0),  # water equivalent
+    # of the snow that leaves the canopy: mass release over meltwater drip
+    "mass_release_drip_ratio": ("1", ONE, 0.0, 100.0),
+    "snow_interception_efficiency": ("1", ONE, 0.0, 1.0),
+}
+# The root shares of a layer may miss 1 by this much: three decimals.
+ROOT_SUM_TOLERANCE = 0.001
+
+
+def layer_values(layer):
+    """The values a canopy layer has: {name: (units, how many, lowest,
+    highest)}."""
+    if layer == CANOPY_LAYERS[0]:
+        return {**OVERSTORY_VALUES, **VEGETATION_VALUES}
+    return VEGETATION_VALUES
 
 
 class CaseError(Exception):
@@ -285,6 +351,72 @@ class Soil:
                                                  for v in self.filled))
 
 
+@dataclass(frozen=True)
+class VegetationClass:
+    """A class of the vegetation table.
+
+    ``canopy`` names the layers the class has, of CANOPY_LAYERS: both, one
+    or none. ``values[layer]`` holds every name of layer_values(layer): a
+    number, twelve numbers from January on, or a number for each soil layer,
+    as the tables say. ``sources[layer][name]`` says where each comes from.
+    """
+
+    name: str
+    canopy: tuple
+    values: dict
+    sources: dict
+
+    def __post_init__(self):
+        # as they come back from JSON, so that a case reads as it was written
+        object.__setattr__(self, "canopy", tuple(self.canopy))
+        object.__setattr__(self, "values", {
+            layer: {k: [float(x) for x in v] if isinstance(v, (list, tuple))
+                    else float(v) for k, v in dict(values).items()}
+            for layer, values in dict(self.values).items()})
+        object.__setattr__(self, "sources", {
+            layer: dict(sources)
+            for layer, sources in dict(self.sources).items()})
+
+
+@dataclass(frozen=True)
+class Burn:
+    """How burn severity changed the vegetation classes of a case.
+
+    ``settings`` holds what the configuration gave for it, and ``basin``
+    what was counted in the basin; both come back from JSON as they went in.
+    """
+
+    settings: dict
+    basin: dict
+
+    def __post_init__(self):
+        for name in ("settings", "basin"):
+            object.__setattr__(self, name, _plain(dict(getattr(self, name))))
+
+
+@dataclass(frozen=True)
+class Vegetation:
+    """The vegetation of a case: its classes, and the day they stand for.
+
+    Every cell has one class, the variable ``vegetation_class``; class i
+    there is ``classes[i - 1]``. ``date`` is the day from which the map
+    holds, as text such as 2016-01-01. A case has one map in this version.
+    ``filled`` counts the cells that had no class in the source and took
+    that of the nearest cell that had one: outside the basin, and inside it.
+    ``burn`` is None where no burn severity was laid on the classes.
+    """
+
+    date: str
+    classes: tuple
+    filled: tuple = (0, 0)
+    burn: Burn | None = None
+
+    def __post_init__(self):
+        object.__setattr__(self, "classes", tuple(self.classes))
+        object.__setattr__(self, "filled", tuple(int(v)
+                                                 for v in self.filled))
+
+
 @dataclass
 class StandardCase:
     """A case in memory."""
@@ -297,6 +429,7 @@ class StandardCase:
     parameters: dict = field(default_factory=dict)
     software: dict = field(default_factory=dict)    # programs outside Python
     soil: Soil | None = None
+    vegetation: Vegetation | None = None
 
     def problems(self):
         """Return everything that makes this case unusable."""
@@ -309,6 +442,8 @@ class StandardCase:
                   for name in self.sources if len(name.split()) != 1]
         found += _soil_problems(self.soil, self.fields.get("soil_class"))
         found += _soil_depth_problems(self.soil, self.fields)
+        found += _vegetation_problems(self.vegetation, self.soil,
+                                      self.fields.get("vegetation_class"))
         if not found:
             inside = self.fields["basin_mask"].values == 1
             if not inside.any():
@@ -493,6 +628,134 @@ def _soil_depth_problems(soil, fields):
     return found
 
 
+def vegetation_class_problems(item, soil_layers):
+    """What is wrong with one class of the vegetation table, as (place,
+    text); a place is a layer and a value, such as ``overstory.lai``.
+    ``soil_layers`` is the number of soil layers."""
+    canopy = item.canopy
+    if any(layer not in CANOPY_LAYERS for layer in canopy) or list(canopy) \
+            != [layer for layer in CANOPY_LAYERS if layer in canopy]:
+        return [("canopy", "must name the layers the class has, of "
+                 + " and ".join(CANOPY_LAYERS) + f", each once; got "
+                 f"{list(canopy)}")]
+    found = []
+    for layer in CANOPY_LAYERS:
+        if (layer in item.values or layer in item.sources) \
+                and layer not in canopy:
+            found.append((layer, "has values, and the class has no "
+                          + layer))
+    for layer in set(item.values) | set(item.sources):
+        if layer not in CANOPY_LAYERS:
+            found.append((layer, "unknown layer; expected one of "
+                          + ", ".join(CANOPY_LAYERS)))
+    for layer in canopy:
+        found += [(f"{layer}.{name}", text) for name, text
+                  in _layer_problems(layer, item.values.get(layer, {}),
+                                     item.sources.get(layer, {}),
+                                     soil_layers)]
+    return found
+
+
+def _layer_problems(layer, values, sources, soil_layers):
+    """What is wrong with the values of one canopy layer of a class."""
+    known = layer_values(layer)
+    found = [(name, "unknown value; expected one of " + ", ".join(known))
+             for name in set(values) | set(sources) if name not in known]
+    counts = {ONE: None, MONTHLY: MONTHS, ROOTS: soil_layers}
+    for name, (units, shape, low, high) in known.items():
+        if name not in values:
+            found.append((name, "is missing"))
+            continue
+        source = sources.get(name)
+        if not isinstance(source, str) or not source.strip():
+            found.append((name, "has no source"))
+        value, count = values[name], counts[shape]
+        if isinstance(value, list) != (count is not None):
+            found.append((name, "must be one number" if count is None else
+                          "must be a number for each month" if shape
+                          == MONTHLY else "must be a number for each soil "
+                          "layer"))
+            continue
+        numbers = [value] if count is None else value
+        if count is not None and len(numbers) != count:
+            found.append((name, f"has {len(numbers)} values for " + (
+                f"{count} months" if shape == MONTHLY
+                else f"{count} soil layers")))
+            continue
+        wrong = [v for v in numbers if not low <= v <= high]   # NaN too
+        if wrong:
+            found.append((name, outside(wrong[0], units, low, high)))
+    if found:
+        return found
+    total = sum(values["root_fraction"])
+    if abs(total - 1) > ROOT_SUM_TOLERANCE + 1e-9:
+        found.append(("root_fraction", "the shares of the soil layers add "
+                      f"up to {total:.6g}, not to 1"))
+    if values["minimum_resistance"] > values["maximum_resistance"]:
+        found.append((
+            "minimum_resistance", f"{values['minimum_resistance']:g} s m-1 "
+            "is above the maximum resistance, "
+            f"{values['maximum_resistance']:g}"))
+    hidden = values.get("cover", 0) * values.get("canopy_view_adjustment", 0)
+    if hidden > 1 + 1e-9:
+        found.append((
+            "canopy_view_adjustment", f"with a cover of {values['cover']:g} "
+            f"the canopy would hide {hidden:g} of the sky; the two may "
+            "multiply to 1 at most"))
+    return found
+
+
+def outside(value, units, low, high):
+    """The text for a value of a class that is outside its limits."""
+    plain = units == "1"
+    return (f"{value:g}" + ("" if plain else f" {units}") + f" is outside "
+            f"{low:g} to {high:g}" + (
+                "; is it a percentage?" if plain and high <= 1 < value
+                else "" if plain else "; is it in another unit?"))
+
+
+def _vegetation_problems(vegetation, soil, classes):
+    if vegetation is None and classes is None:
+        return []
+    if vegetation is None or classes is None:
+        return ["vegetation: the vegetation table and the variable "
+                "vegetation_class come together"]
+    if soil is None:
+        return ["vegetation: the vegetation comes with the soil: the roots "
+                "of a class are given for each soil layer"]
+    found = []
+    try:
+        if date.fromisoformat(vegetation.date).isoformat() \
+                != vegetation.date:
+            raise ValueError
+    except (TypeError, ValueError):
+        found.append("vegetation: date must be a day such as 2016-01-01, "
+                     f"got {vegetation.date!r}")
+    count = len(vegetation.classes)
+    if not 1 <= count <= MAX_VEGETATION_CLASSES:
+        found.append(f"vegetation: {count} classes; there may be 1 to "
+                     f"{MAX_VEGETATION_CLASSES}")
+    names = [item.name for item in vegetation.classes]
+    if len(set(names)) != count or not all(
+            isinstance(n, str) and len(n.split()) == 1 for n in names):
+        found.append("vegetation: every class needs a name of its own, "
+                     f"without spaces; got {names}")
+    for item in vegetation.classes:
+        found += [f"vegetation class {item.name}: {place}: {text}"
+                  for place, text
+                  in vegetation_class_problems(item, len(soil.layers))]
+    if len(vegetation.filled) != 2 or min(vegetation.filled) < 0:
+        found.append("vegetation: filled must be two counts, got "
+                     f"{vegetation.filled}")
+    values = classes.values
+    if values.dtype == "uint8" and count and (
+            (values < 1) | (values > count)).any():
+        wrong = int(((values < 1) | (values > count)).sum())
+        found.append(f"vegetation_class: {wrong} cells have a class that is "
+                     f"not in the table, which has classes 1 to {count}")
+    return found
+
+
 def _table_problems(name, table):
     found = []
     columns = TABLES[name]
@@ -649,6 +912,19 @@ def _manifest(case, checksums):
                     case.soil.depth.filled),
             },
         },
+        "vegetation": None if case.vegetation is None else {
+            "date": case.vegetation.date,
+            "months": "January first",
+            "units": {k: v[0] for k, v
+                      in layer_values(CANOPY_LAYERS[0]).items()},
+            "classes": [asdict(item) for item in case.vegetation.classes],
+            "cells_filled_from_the_nearest": _filled(
+                case.vegetation.filled),
+            "burn": None if case.vegetation.burn is None else {
+                "settings": case.vegetation.burn.settings,
+                "in_the_basin": case.vegetation.burn.basin,
+            },
+        },
         "files": checksums,
     }
 
@@ -679,9 +955,20 @@ def _write_terrain(case, path):
         # the numbers the grid is rebuilt from, without rounding
         crs.grid_origin_and_cell_size = np.array(
             [grid.west, grid.north, grid.dx, grid.dy], dtype="f8")
+        if case.vegetation is not None:
+            # one day in this version; the axis is there for more
+            axis = TIMED["vegetation_class"]
+            nc.createDimension(axis, 1)
+            var = nc.createVariable(axis, "i4", (axis,))
+            var.units = f"days since {EPOCH.isoformat()}"
+            var.calendar = "proleptic_gregorian"
+            var.standard_name = "time"
+            var.long_name = "day from which a vegetation map holds"
+            var[:] = [_day_number(case.vegetation.date)]
         for name, item in case.fields.items():
             known = VARIABLES[name]
-            var = nc.createVariable(name, known.dtype, ("y", "x"), zlib=True,
+            axes = ((TIMED[name],) if name in TIMED else ()) + ("y", "x")
+            var = nc.createVariable(name, known.dtype, axes, zlib=True,
                                     fill_value=known.fill)
             var.units = known.units
             var.long_name = known.long_name
@@ -691,7 +978,13 @@ def _write_terrain(case, path):
             var.sources = " ".join(item.sources)
             var.method = item.method
             var.set_auto_maskandscale(False)
-            var[:] = item.values
+            var[:] = item.values[np.newaxis] if name in TIMED \
+                else item.values
+
+
+def _day_number(day):
+    """A day as text, such as 2016-01-01, as days since EPOCH."""
+    return (date.fromisoformat(day) - EPOCH).days
 
 
 def _write_network(case, path):
@@ -739,7 +1032,13 @@ def read_case(folder):
         if _sha256(path) != checksum:
             raise CaseError(f"{path}: changed since the case was written")
 
-    grid, fields = _read_terrain(folder / TERRAIN)
+    grid, fields, days = _read_terrain(folder / TERRAIN)
+    vegetation = _read_vegetation(manifest.get("vegetation"))
+    if vegetation is not None:
+        axis = TIMED["vegetation_class"]
+        if days.get(axis) != [_day_number(vegetation.date)]:
+            raise CaseError(f"{folder / TERRAIN}: the days of {axis} are "
+                            f"not those of the manifest")
     case = StandardCase(
         name=manifest["name"], grid=grid, fields=fields,
         sources={k: Source(**v) for k, v in manifest["sources"].items()},
@@ -747,7 +1046,7 @@ def read_case(folder):
         parameters={k: Parameter(**v)
                     for k, v in manifest["parameters"].items()},
         software=manifest["other_software"],
-        soil=_read_soil(manifest.get("soil")))
+        soil=_read_soil(manifest.get("soil")), vegetation=vegetation)
     problems = case.problems()
     if problems:
         raise CaseError(_listed(f"{folder} is not a usable case", problems))
@@ -755,7 +1054,8 @@ def read_case(folder):
 
 
 def _read_terrain(path):
-    fields = {}
+    """The grid, the variables, and the days of each time axis."""
+    fields, days = {}, {}
     with netCDF4.Dataset(path) as nc:
         crs = nc["crs"]
         west, north, dx, dy = (float(v) for v in
@@ -766,13 +1066,25 @@ def _read_terrain(path):
             if name in ("x", "y", "crs"):
                 continue
             var.set_auto_maskandscale(False)
+            if name in TIMED.values():
+                days[name] = [int(v) for v in var[:]]
+                continue
             known = VARIABLES.get(name)
             if known is not None and var.units != known.units:
                 raise CaseError(f"{path}: {name} is in {var.units}, expected "
                                 f"{known.units}")
-            fields[name] = Field(np.asarray(var[:]),
-                                 tuple(var.sources.split()), var.method)
-    return grid, fields
+            values = np.asarray(var[:])
+            if name in TIMED:
+                if var.dimensions != (TIMED[name], "y", "x") \
+                        or values.shape[0] != 1:
+                    raise CaseError(
+                        f"{path}: {name} has the axes {var.dimensions} with "
+                        f"{values.shape[0]} days; this version reads one "
+                        f"day on ({TIMED[name]}, y, x)")
+                values = values[0]
+            fields[name] = Field(values, tuple(var.sources.split()),
+                                 var.method)
+    return grid, fields, days
 
 
 def _read_network(path, described):
@@ -803,6 +1115,29 @@ def _read_soil(described):
                 counts(depth)))
     except (KeyError, TypeError, ValueError, CaseError) as exc:
         raise CaseError(f"the soil in the manifest cannot be read: "
+                        f"{exc!r}") from exc
+
+
+def _read_vegetation(described):
+    if described is None:       # a case without vegetation, or of before
+        return None
+
+    def counts(item):
+        filled = item["cells_filled_from_the_nearest"]
+        return filled["outside_the_basin"], filled["in_the_basin"]
+    try:
+        _day_number(described["date"])
+        burn = described["burn"]
+        return Vegetation(
+            date=described["date"],
+            classes=[VegetationClass(**item)
+                     for item in described["classes"]],
+            filled=counts(described),
+            burn=None if burn is None else Burn(burn["settings"],
+                                                burn["in_the_basin"]))
+    except (KeyError, TypeError, ValueError, AttributeError,
+            CaseError) as exc:
+        raise CaseError(f"the vegetation in the manifest cannot be read: "
                         f"{exc!r}") from exc
 
 

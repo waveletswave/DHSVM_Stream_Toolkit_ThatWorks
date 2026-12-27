@@ -13,13 +13,13 @@ The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` an
 
 ## The new preprocessor (`casewright`, in development)
 
-`casewright` is the next version of this toolkit: an installable package that will turn one configuration file into input for more than one distributed model, DHSVM and EF5/CREST first. So far it builds the terrain, the channel network with its cut depths, the soil classes and the soil depth of a model-neutral case; it does not write a whole model input yet, so use the standalone pipeline for that. Python 3.11 or later:
+`casewright` is the next version of this toolkit: an installable package that will turn one configuration file into input for more than one distributed model, DHSVM and EF5/CREST first. So far it builds the terrain, the channel network with its cut depths, the soil classes, the soil depth and the vegetation classes of a model-neutral case; it does not write a whole model input yet, so use the standalone pipeline for that. Python 3.11 or later:
 
 ```bash
 pip install .
 casewright init my_basin.yaml       # write a commented example configuration
 casewright validate my_basin.yaml   # check it, and the files it names
-casewright build my_basin.yaml      # route the DEM; write basin, network and soil
+casewright build my_basin.yaml      # route the DEM; write basin, network, soil and vegetation
 ```
 
 The scripts below stay where they are and keep working until the package replaces them. Their state before this work is the tag `toolkit-2026.9.0`.

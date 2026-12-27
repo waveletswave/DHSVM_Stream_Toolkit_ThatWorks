@@ -825,17 +825,19 @@ def test_the_template_has_a_soil_section(tmp_path):
     soil = load_config(path).soil
     assert (soil.map, soil.layers) == ("uniform", (0.1, 0.3, 0.6))
     assert [c.name for c in soil.classes] == ["sandy_loam"]
-    # the commented lines are valid too, and are the defaults
-    text = re.sub(r"(?m)^  # (every_class:|  \w+: [\[0-9])", r"  \1",
-                  template_text())
+    # the commented lines are valid too, and are the defaults; the sections
+    # after the soil stay as they are
+    before, after = template_text().split("\nvegetation:\n")
+    after = "\nvegetation:\n" + after
+    text = re.sub(r"(?m)^  # (every_class:|  \w+: [\[0-9])", r"  \1", before)
     assert "\n  every_class:\n    lateral_conductivity: 0.0001848" in text
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text + after, encoding="utf-8")
     again = load_config(path).soil.classes[0]
     assert again.values == soil.classes[0].values
     assert again.sources["thermal_capacity"] == "configuration"
     text = re.sub(r"(?m)^  # (classes:|  sandy_loam:|    \w+: .*)", r"  \1",
-                  template_text())
-    path.write_text(text, encoding="utf-8")
+                  before)
+    path.write_text(text + after, encoding="utf-8")
     own = load_config(path).soil.classes[0]
     assert own.sources["porosity"] == "calibrated on the gauge, 2026"
     assert own.values["vertical_conductivity"] == [5.23e-6] * 3

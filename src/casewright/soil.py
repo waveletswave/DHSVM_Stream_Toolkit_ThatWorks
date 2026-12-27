@@ -392,13 +392,13 @@ def nearest_with_a_value(has):
     return place
 
 
-def fill_from_nearest(classes):
+def fill_from_nearest(classes, error=SoilError, what="soil"):
     """Give every cell with class 0 the class of the nearest cell that has
     one; see nearest_with_a_value for what is near."""
     classes = np.asarray(classes)
     place = nearest_with_a_value(classes != 0)
     if place is None:
-        raise SoilError("no cell has a soil class")
+        raise error(f"no cell has a {what} class")
     return classes.ravel()[place]
 
 
@@ -415,7 +415,7 @@ def add_soil(case, options):
         method = f"{names[0]} in every cell"
         notes = [f"soil: {method}"]
     else:
-        classes, filled = _classes_from_file(options, case.grid, mask)
+        classes, filled = classes_from_file(options, case.grid, mask)
         case.sources["soil"] = file_source(options.path, options.described)
         method = ("the class at the centre of each cell; cells without one "
                   "take that of the nearest cell that has one")
@@ -437,17 +437,21 @@ def add_soil(case, options):
     return notes
 
 
-def _classes_from_file(options, grid, mask):
-    numbers = read_numbers(options.path, grid)
+def classes_from_file(options, grid, mask, error=SoilError, section="soil",
+                      **reading):
+    """The class of every cell from the raster of class numbers that the
+    options of ``section`` name, and how many cells had none: outside the
+    basin, and inside it. ``reading`` goes to read_numbers."""
+    numbers = read_numbers(options.path, grid, error, **reading)
     has = np.isfinite(numbers)
     if not has.any():
-        raise SoilError(f"{options.path}: no cell of the grid has a class; "
-                        "does the raster cover the basin?")
+        raise error(f"{options.path}: no cell of the grid has a class; "
+                    "does the raster cover the basin?")
     unknown = sorted(set(np.unique(numbers[has]).tolist())
                      - set(options.numbers))
     if unknown:
-        raise SoilError(
-            f"{options.path}: soil.numbers does not say what "
+        raise error(
+            f"{options.path}: {section}.numbers does not say what "
             + ", ".join(f"{v:g}" for v in unknown[:10])
             + (" and others" if len(unknown) > 10 else "")
             + f" mean; {int(np.isin(numbers, unknown).sum())} cells of the "
@@ -458,9 +462,9 @@ def _classes_from_file(options, grid, mask):
         classes[numbers == number] = index
     filled = (int((~has & ~mask).sum()), int((~has & mask).sum()))
     if filled[1] and options.missing_in_basin == "stop":
-        raise SoilError(
+        raise error(
             f"{options.path}: {filled[1]} cells of the basin, "
             f"{filled[1] / mask.sum():.1%} of it, have no class. Set "
-            "soil.missing_in_basin to nearest to give them the class of the "
-            "nearest cell that has one")
-    return fill_from_nearest(classes), filled
+            f"{section}.missing_in_basin to nearest to give them the class "
+            "of the nearest cell that has one")
+    return fill_from_nearest(classes, error, section), filled
