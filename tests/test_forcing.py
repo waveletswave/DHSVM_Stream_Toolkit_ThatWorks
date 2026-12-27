@@ -20,6 +20,7 @@ from casewright.config import (ConfigError, Period, load_config, parse_config,
                                template_text)
 from casewright.dhsvm.forcing import (MAX_STATIONS, ForcingFileError,
                                       station_entries, write_station_files)
+from casewright.dhsvm.forcing import notes as forcing_notes
 from casewright.forcing import (ForcingError, above_the_sky, add_forcing,
                                 needed_cells, read_table)
 from casewright.standard_case import (FORCING_VALUES, CaseError, read_case,
@@ -633,13 +634,13 @@ def test_a_wrong_clock_stops(shift, clock, stops, tmp_path):
 def test_a_series_with_a_sun_of_its_own_stops(stamp, words, tmp_path):
     """Means of three hours that end at their stamps, made from daily values
     with one share of the sky's radiation for the whole day and a sun that is
-    18 minutes late, as those of PNNL's Chiwawa example."""
+    17 minutes late, as those of PNNL's Chiwawa example."""
     start = datetime(2016, 1, 1, tzinfo=UTC)
     step, count = 3 * HOUR, 366 * 8
     made = weather(count + 16, start - 24 * HOUR, step)
 
     def light(moments):
-        height, distance = sun(moments - np.timedelta64(18, "m"), LAT, LON)
+        height, distance = sun(moments - np.timedelta64(17, "m"), LAT, LON)
         return 0.75 * 1361 * distance * height
     made["shortwave"] = np.round(average(
         light, hours(count + 16, start - 24 * HOUR, step), step), 4)
@@ -1065,6 +1066,65 @@ def test_what_dhsvm_cannot_take(tmp_path):
                   lambda: write_station_files(case, tmp_path, period(), 0)):
         with pytest.raises(ForcingFileError, match="1,001 stations"):
             write()
+
+
+def cell_in_dhsvm(entries, grid):
+    """Row and column of station 1 as InitMetSources.c:182-183 finds them:
+    the position and the cell size are 4-byte floats."""
+    found = dict(line.split(" = ") for line in entries)
+    y, x = (float(np.float32(found[f"{key} Coordinate 1"]))
+            for key in ("North", "East"))
+    size = float(np.float32(grid.dy))
+    places = ((grid.north - 0.5 * size - y) / size,
+              (x - (grid.west + 0.5 * size)) / size)
+    return tuple(int(np.copysign(np.floor(abs(v) + 0.5), v)) for v in places)
+
+
+@pytest.mark.parametrize("row, col, written", [
+    # one cell beyond the last row or column: InitInterpolationWeights.c:70-79
+    # takes that for a cell of the grid and reads the maps past their end
+    ("rows", 0, (1, 0)), ("rows", 2, (1, 0)), ("rows", "cols", (1, 0)),
+    (2, "cols", (0, 1)), (0, "cols", (0, 1)),
+    # every other cell is one of the grid or known to be none
+    (0, 0, (0, 0)), (-1, 2, (0, 0)), (2, -1, (0, 0)), (-1, "cols", (0, 0)),
+    ("rows", -1, (0, 0))])
+@pytest.mark.parametrize("off", [-0.45, 0, 0.45])
+def test_a_station_beside_the_last_row_or_column(row, col, written, off,
+                                                 tmp_path):
+    case, _ = forced(tmp_path)
+    grid = case.grid
+    row, col = (getattr(grid, v) if isinstance(v, str) else v
+                for v in (row, col))
+    case.forcing = replace(
+        case.forcing, y=np.array([grid.north - (row + 0.5 + off) * grid.dy]),
+        x=np.array([grid.west + (col + 0.5 - off) * grid.dx]))
+    entries = station_entries(case, tmp_path)
+    assert cell_in_dhsvm(entries, grid) == (row + written[0],
+                                            col + written[1])
+    said = forcing_notes(case)
+    if any(written):
+        assert len(said) == 1 and "valley" in said[0]
+        return
+    assert said == []       # and the position is the one that was given
+    points = case.forcing.points(grid.crs)
+    found = dict(line.split(" = ") for line in entries)
+    assert float(found["North Coordinate 1"]) == points.y[0]
+    assert float(found["East Coordinate 1"]) == points.x[0]
+
+
+def test_stations_beside_the_grid_are_named(tmp_path):
+    case, _ = forced(tmp_path)
+    grid, f = case.grid, case.forcing
+    count = 9
+    case.forcing = replace(
+        f, names=tuple(f"s{i}" for i in range(count)),
+        x=np.full(count, grid.west + grid.dx),
+        y=np.full(count, grid.north - (grid.rows + 0.5) * grid.dy),
+        elevation=np.repeat(f.elevation, count),
+        values={k: np.repeat(v, count, axis=1) for k, v in f.values.items()})
+    note, = forcing_notes(case)
+    assert "s0, s1, s2, s3, s4 and 4 more" in note
+    assert "InitInterpolationWeights.c:70-79" in note
 
 
 @pytest.mark.parametrize("count, around", [

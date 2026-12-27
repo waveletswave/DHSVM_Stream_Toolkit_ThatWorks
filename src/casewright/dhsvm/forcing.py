@@ -15,21 +15,30 @@ What DHSVM does with them (source, at e6f333d):
 
 - It reads the record whose date is that of the step that it computes, and
   passes over those before (ReadMetRecord.c:61-82). A step has the date of
-  its start. A date that is missing stops it, with status 28, or 23 at the
-  end of the file.
+  its start. A date that is missing sends it to the end of the file, where
+  it stops with status 23.
 - A record has six numbers with `Precipitation Source = STATION`, `Wind
   Source = STATION`, `Sensible Heat Flux = FALSE`, `Precipitation Separation
   = FALSE` and neither lapse rate VARIABLE. With other options DHSVM takes
   more or fewer of them (ReadMetRecord.c:109-151).
 - It opens the files of all stations at the start and keeps them open
   (InitMetSources.c:192). A process may have 1,024 files open on most
-  systems: 1,010 stations run, and 1,100 stop (docs/plan/PLAN.md 2.5).
+  systems: 1,000 stations run, and 1,100 stop with status 3
+  (docs/audit/forcing_2026_12_27.md).
 - A station outside the grid of the DEM is left out without a message, unless
   `Outside = TRUE` (InitMetSources.c:195-202). The step that writes the
   configuration sets that.
 - The position of a station is rounded to a cell (InitMetSources.c:182-183).
   Its elevation is taken as it is written (InitMetSources.c:185), and the
   lapse rates start from there (MakeLocalMetData.c:135-137, 257-259).
+- A station in the row of cells just south of the grid, or in the column just
+  east of it, passes for one in the grid when DHSVM prints its table of
+  stations, because the test there is off by one (InitInterpolationWeights.c:
+  70-79). It then reads its maps past their end; for the row that ends the
+  run with a segmentation fault (docs/audit/forcing_2026_12_27.md). Such a
+  station is written one cell further out, at the centre of that cell, and
+  notes() says so. The distances from which DHSVM makes its weights are
+  whole cells already.
 - `Interpolation = INVDIST` weighs each station with the inverse square of
   its distance and keeps the weights as whole numbers of 255
   (CalcWeights.c:126-137). A cell that holds a station takes that one alone.
@@ -76,7 +85,8 @@ def station_entries(case, folder):
     """The lines of [METEOROLOGY] that describe the stations of ``case``,
     whose files are in ``folder``."""
     points = _points(case)
-    lost = _without_weight(case, points)
+    rows, cols, _ = _cells(case.grid, points)
+    lost = _without_weight(case, rows, cols)
     if lost:
         raise ForcingFileError(
             f"{lost} cells of the basin get no weight from any of the "
@@ -84,18 +94,34 @@ def station_entries(case, folder):
             f"number of {WEIGHTS} (CalcWeights.c:134-137) and then divides "
             "by their sum, 0. Take forcing.interpolation: nearest, or fewer "
             "stations")
+    x, y = _positions(case.grid, points)
     lines = [f"Number of Stations = {len(points.names)}"]
     for i, name in enumerate(points.names):
         entries = (
             ("Station Name", name),
-            ("North Coordinate", *numbers(points.y[i])),
-            ("East Coordinate", *numbers(points.x[i])),
+            ("North Coordinate", *numbers(y[i])),
+            ("East Coordinate", *numbers(x[i])),
             ("Elevation", *numbers(points.elevation[i])),
             ("Station File", str(_file(folder, name))))
         found = [f"{key} {i + 1} = {value}" for key, value in entries]
         check_lines(found, f"station {name}", ForcingFileError)
         lines += found
     return lines
+
+
+def notes(case):
+    """What a user should know about how the stations are written."""
+    points = _points(case)
+    *_, moved = _cells(case.grid, points)
+    names = [points.names[i] for i in np.flatnonzero(moved)]
+    if not names:
+        return []
+    more = "" if len(names) <= 5 else f" and {len(names) - 5} more"
+    return ["note: DHSVM takes a station in the row of cells just south of "
+            "the grid, or in the column just east of it, for one in the grid "
+            "and reads its maps past their end "
+            "(InitInterpolationWeights.c:70-79). In its files these are one "
+            f"cell further out: {', '.join(names[:5])}{more}"]
 
 
 def write_station_files(case, folder, period, utc_offset_hours):
@@ -149,17 +175,36 @@ def _points(case):
     return points
 
 
-def _without_weight(case, points):
+def _cells(grid, points):
+    """The row and the column in which DHSVM will find each station, and
+    which of the stations are not written at their own place for that."""
+    # as InitMetSources.c:182-183 finds them: the positions and the size of
+    # a cell in 4 bytes, the rest in 8
+    size = float(np.float32(grid.dy))
+    x, y = (v.astype("float32").astype("float64")
+            for v in (points.x, points.y))
+    rows = _rounded((grid.north - 0.5 * size - y) / size)
+    cols = _rounded((x - (grid.west + 0.5 * size)) / size)
+    south = (rows == grid.rows) & (cols >= 0) & (cols <= grid.cols)
+    east = (cols == grid.cols) & (rows >= 0) & (rows < grid.rows)
+    return rows + south, cols + east, south | east
+
+
+def _positions(grid, points):
+    """x and y of the stations as they are written."""
+    rows, cols, moved = _cells(grid, points)
+    x, y = grid.centres(rows, cols)
+    return np.where(moved, x, points.x), np.where(moved, y, points.y)
+
+
+def _without_weight(case, rows, cols):
     """In how many cells of the basin DHSVM would round the weight of every
     station to 0."""
     # the nearest of n stations has at least 1/n of the weight
     if case.forcing.interpolation != "inverse_distance" \
-            or len(points.names) < 2 * WEIGHTS:
+            or len(rows) < 2 * WEIGHTS:
         return 0
-    grid = case.grid
-    station = np.stack([
-        _rounded((grid.north - grid.dy / 2 - points.y) / grid.dy),
-        _rounded((points.x - grid.west - grid.dx / 2) / grid.dx)], axis=1)
+    station = np.stack([rows, cols], axis=1)
     cells = np.argwhere(case.fields["basin_mask"].values == 1)
     lost = 0
     for start in range(0, len(cells), 2000):
