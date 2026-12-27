@@ -248,7 +248,10 @@ class Chiwawa:
         return self._run(folder.name)
 
     def _run(self, name):
-        code, said = chi.run(name, 1)       # the first pass: a folder cw_*
+        # up to the end that the INPUT file has
+        text = (chi.OUT / name / "INPUT").read_text()
+        code, said = chi.run(        # the first pass: a folder cw_*
+            name, 1, entries(text, "TIME")["Model End"])
         if code:
             raise SystemExit(f"chiwawa, {name}: {said}")
         summary = CASE / "run" / f"cw_{name}" / "summary.json"

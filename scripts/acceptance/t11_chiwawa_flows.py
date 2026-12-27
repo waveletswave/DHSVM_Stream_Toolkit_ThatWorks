@@ -243,12 +243,12 @@ def write_second_input(name):
         {"Initial State Directory": f"{state}/"}))
 
 
-def run(name, year):
+def run(name, year, end=END):
     done = subprocess.run(
         [sys.executable, str(WADER / "cases" / "chiwawa" / "run.py"),
          "--case", str(CASE), "--dhsvm", str(DHSVM), "--input",
          str(OUT / name / ("INPUT" if year == 1 else "INPUT.pass2")),
-         "--name", f"{RUNS[year]}_{name}", "--end", END],
+         "--name", f"{RUNS[year]}_{name}", "--end", end],
         capture_output=True, text=True)
     lines = [x for x in done.stderr.splitlines() if x.strip()]
     return done.returncode, lines[-1] if lines else ""
