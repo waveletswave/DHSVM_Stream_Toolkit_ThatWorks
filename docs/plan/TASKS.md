@@ -124,6 +124,10 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   -7.3% for November to March at the outlet with a correct network (reported,
   review of #33).
 - Status: done (PR #47), `docs/audit/chiwawa_flows_2026_12_26.md`.
+- Found with the second pass of this benchmark on 2026-12-27: DHSVM leaves
+  water on the ground where its own flow directions lead to no channel.
+  `casewright build` checks a case for DHSVM for it and stops (issue #58;
+  PLAN.md 2.3, `docs/audit/stranded_water_2026_12_27.md`).
 
 ## M2
 
