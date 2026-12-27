@@ -10,7 +10,8 @@ What DHSVM does with them (source, at e6f333d):
 
 - It looks for 35 keys for a class (InitTables.c:271-306, 334-338); a key
   that is not there is an empty text. Which of them it needs depends on the
-  canopy layers of the class and on three options (InitTables.c:355-615):
+  canopy layers of the class, on two options and on the impervious fraction
+  (InitTables.c:355-615):
 
       always                 Vegetation Description, Overstory Present,
                              Understory Present, Impervious Fraction, Number

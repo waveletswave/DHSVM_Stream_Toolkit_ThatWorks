@@ -248,7 +248,7 @@ class Chiwawa:
         return self._run(folder.name)
 
     def _run(self, name):
-        code, said = chi.run(name)
+        code, said = chi.run(name, 1)       # the first pass: a folder cw_*
         if code:
             raise SystemExit(f"chiwawa, {name}: {said}")
         summary = CASE / "run" / f"cw_{name}" / "summary.json"
