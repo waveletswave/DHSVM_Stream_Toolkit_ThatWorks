@@ -53,7 +53,7 @@ from casewright.units import converted, known_unit, unit_problem
 
 # The share of the records with shortwave that may lie above the top of the
 # atmosphere. Read rightly, the clear-sky series of tests/test_forcing.py has
-# none of them, and one hour off it has 9% (docs/plan/PLAN.md 2.9).
+# none of them, and one hour off it has 9% (docs/plan/PLAN.md 2.5).
 CLOCK_LIMIT = 0.02
 # W/m2; below it a record does not count as one with shortwave. A sensor
 # reads a few W/m2 at night and before sunrise.
@@ -254,7 +254,7 @@ def _stations(case, options, period, most):
     names = tuple(station.name for station in options.stations)
     if most is not None and len(names) > most:
         raise ForcingError(f"the forcing has {_count(names, 'station')}, and "
-                           f"{most} is the most that can be written")
+                           f"{most:,} is the most that can be written")
     x, y, elevation = (np.array([getattr(s, key) for s in options.stations],
                                 "float64") for key in ("x", "y", "elevation"))
     lons, lats = _moved(case.grid.crs, _DEGREES, x, y)
@@ -523,7 +523,7 @@ def _from_file(file, case, options, period, most):
     rows, cols, filled = _cells_of_basin(file, case, options, cut)
     many = _count(rows, "cell")
     if most is not None and len(rows) > most:
-        file.stop(f"the basin needs {many} of the grid, and {most} is the "
+        file.stop(f"the basin needs {many} of the grid, and {most:,} is the "
                   "most that can be written. A coarser grid needs fewer; "
                   "joining cells is not supported yet")
 

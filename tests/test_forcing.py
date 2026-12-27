@@ -1063,30 +1063,34 @@ def test_what_dhsvm_cannot_take(tmp_path):
         values={k: np.repeat(v, count, axis=1) for k, v in f.values.items()})
     for write in (lambda: station_entries(case, tmp_path),
                   lambda: write_station_files(case, tmp_path, period(), 0)):
-        with pytest.raises(ForcingFileError, match="1001 stations"):
+        with pytest.raises(ForcingFileError, match="1,001 stations"):
             write()
 
 
-def test_stations_that_give_no_cell_a_weight(tmp_path):
+@pytest.mark.parametrize("count, around", [
+    (600, True), (600, False), (510, False)])
+def test_stations_that_give_no_cell_a_weight(count, around, tmp_path):
     """DHSVM rounds the weight of a station to whole numbers of 255: of 600
-    stations at about one distance none is left, and it divides by 0."""
+    stations at about one distance none is left, and it divides by 0. With
+    510 at one place each weight is a half, and DHSVM's sum of so many
+    numbers brings it just below."""
     case, _ = forced(tmp_path)
     f = case.forcing
 
-    def many(count, far):
-        angle = np.linspace(0, 2 * np.pi, count, endpoint=False)
+    def many(count):
+        angle = np.linspace(0, 2 * np.pi * around, count, endpoint=False)
         return replace(
             f, names=tuple(f"s{i}" for i in range(count)),
-            x=f.x[0] + far * np.cos(angle), y=f.y[0] + far * np.sin(angle),
+            x=f.x[0] + 5e4 * np.cos(angle), y=f.y[0] + 5e4 * np.sin(angle),
             elevation=np.repeat(f.elevation, count),
             values={k: np.repeat(v, count, axis=1)
                     for k, v in f.values.items()})
-    case.forcing = many(600, 50000)
+    case.forcing = many(count)
     with pytest.raises(ForcingFileError, match="no weight"):
         station_entries(case, tmp_path)
     case.forcing = replace(case.forcing, interpolation="nearest")
-    assert len(station_entries(case, tmp_path)) == 1 + 5 * 600
-    case.forcing = many(400, 50000)
+    assert len(station_entries(case, tmp_path)) == 1 + 5 * count
+    case.forcing = many(400)
     assert len(station_entries(case, tmp_path)) == 1 + 5 * 400
 
 

@@ -35,7 +35,8 @@ What DHSVM does with them (source, at e6f333d):
   (CalcWeights.c:126-137). A cell that holds a station takes that one alone.
   Each value is divided by the sum of the weights that are left
   (MakeLocalMetData.c:125-134), which is 0 where every weight was rounded to
-  0: from about 510 stations at one distance on. Such a case is refused here.
+  0: from 510 stations at one distance on. DHSVM then stops at the first
+  temperature, which is no number. Such a case is refused here.
 - `Interpolation = NEAREST` takes the first of the nearest stations
   (CalcWeights.c:155-181).
 - Shortwave is set to 0 in a step in which DHSVM's own sun does not rise
@@ -142,8 +143,8 @@ def _points(case):
     points = case.forcing.points(case.grid.crs)
     if len(points.names) > MAX_STATIONS:
         raise ForcingFileError(
-            f"the forcing has {len(points.names)} stations, and DHSVM keeps "
-            f"a file open for each; {MAX_STATIONS} is the most that is "
+            f"the forcing has {len(points.names):,} stations, and DHSVM keeps "
+            f"a file open for each; {MAX_STATIONS:,} is the most that is "
             "written")
     return points
 
@@ -153,7 +154,7 @@ def _without_weight(case, points):
     station to 0."""
     # the nearest of n stations has at least 1/n of the weight
     if case.forcing.interpolation != "inverse_distance" \
-            or len(points.names) <= 2 * WEIGHTS:
+            or len(points.names) < 2 * WEIGHTS:
         return 0
     grid = case.grid
     station = np.stack([
@@ -167,7 +168,8 @@ def _without_weight(case, points):
         nearest = square.min(axis=1)
         with np.errstate(divide="ignore", invalid="ignore"):
             share = (1 / nearest) / (1 / square).sum(axis=1)
-        lost += int(((nearest > 0) & (share * WEIGHTS < 0.5)).sum())
+        # a half can come out just below in the sum that DHSVM makes
+        lost += int(((nearest > 0) & (share * WEIGHTS < 0.5 + 1e-6)).sum())
     return lost
 
 
