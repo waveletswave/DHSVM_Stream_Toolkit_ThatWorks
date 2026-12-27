@@ -30,7 +30,7 @@ maintainer chooses the default from the result.
 
 standing_water.csv, added on 2026-12-27: what is on the ground and the canopy
 at the end of each run, and the cells from which DHSVM's own flow directions
-lead to no channel cell of the run's network (dhsvm_directions.py).
+lead to no channel cell of the run's network (casewright.dhsvm.directions).
 """
 
 import argparse
@@ -50,10 +50,9 @@ import yaml
 
 from casewright.channels import REGIONS, bank_cut_depths, cut_depths
 from casewright.config import load_config
+from casewright.dhsvm.directions import dhsvm_targets, stranded
 from casewright.dhsvm.streams import write_streams
 from casewright.terrain import terrain_case
-
-from dhsvm_directions import dhsvm_targets, stranded
 
 ROOT = Path(__file__).resolve().parents[2]
 OLD = ROOT / "standalone_CA"
@@ -233,11 +232,12 @@ def standing_water(name):
     channels = np.zeros(SHAPE, bool)
     for col, row, *_ in data_lines(folder / "stream.map.dat"):
         channels[int(row), int(col)] = True
-    lost, loop, _ = stranded(dhsvm_targets(dem, mask, CELL), channels, mask)
+    place, loop = stranded(dhsvm_targets(dem, mask, CELL), channels, mask)
     left = re.search(r"Final Surface\s*\.+\s+(\S+)", (
         folder / "output" / "Mass.Final.Balance").read_text())
     return {"run": name, "final_surface_mm": left[1],
-            "stranded_cells": int(lost.sum()), "loop_cells": len(loop)}
+            "stranded_cells": int((place > 0).sum()),
+            "loop_cells": int(loop.sum())}
 
 
 def flows(name):

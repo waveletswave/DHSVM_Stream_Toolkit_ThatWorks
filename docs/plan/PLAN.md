@@ -115,6 +115,18 @@ leaves the region.
    depth, configurable, computed from the soil depth map DHSVM finally reads
    (section 2.7). See the caution in section 3.3.
 7. Writers put a valid soil and vegetation class outside the basin too.
+8. **A case for DHSVM is checked against DHSVM's own flow directions.** DHSVM
+   reads none: it takes them from the DEM, whatever directions the network
+   was made from (section 4, last rule). `casewright build` follows them on
+   the DEM of the case, for eight routing neighbours, and stops where they
+   lead from a cell of the basin to no channel cell, because the water of
+   that cell would stay on the ground without a message. It names the number
+   of cells, their share of the basin and the places with their coordinates.
+   The DEM is not changed: DHSVM gets the original one, and the user repairs
+   it, or allows the water with `routing.on_stranded_water: report`. The
+   maintainer decided this on 2026-12-27 (issue #58). PNNL's Chiwawa DEM
+   stops the build with 234 cells for pyflwdir and 997 for GRASS; Camp Branch
+   passes (`docs/audit/stranded_water_2026_12_27.md`).
 
 ### 2.4 Checks
 
@@ -438,7 +450,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | The model clock is the standard time of `Time Zone Meridian`; the clock of this package is UTC | source: `CalcSolar.c:62-76` |
 | The path of the initial state folder, with its closing `/`, has at most 85 characters | source: `InitModelState.c:77-80`, `settings.h:94` |
 | No road files in v0.1: a misplaced parenthesis keeps this version from reading road classes | source: `DHSVMChannel.c:107-108`; reported |
-| Every cell of the mask needs a way to a channel cell along DHSVM's own flow directions. DHSVM reads none: it takes them from the DEM by steepest descent, counts a level neighbour as downhill, and lets a pit give to its lowest neighbour. Where cells pass the water round on a flat or in a pit, it stays on the ground unless one of them has a channel. DHSVM gives no message and ends with status 0. PNNL's Chiwawa case has 147 such cells, 0.27% of the basin; the package does not check this yet (issue #58) | source: `SlopeAspect.c:178-227`, `282-308`, `RouteSurface.c:61-114`, `DHSVMChannel.c:240-251`; run: `docs/audit/chiwawa_flows_2026_12_26.md` |
+| Every cell of the mask needs a way to a channel cell along DHSVM's own flow directions. DHSVM reads none: it takes them from the DEM by steepest descent, counts a level neighbour as downhill, and lets a pit give to its lowest neighbour. Where cells pass the water round on a flat or in a pit, it stays on the ground unless one of them has a channel. DHSVM gives no message and ends with status 0. PNNL's Chiwawa case has 147 such cells, 0.27% of the basin. `casewright build` checks this and stops (section 2.3); the check holds for `Routing Neighbors = 8`, which the input file has to set | source: `SlopeAspect.c:178-227`, `282-308`, `RouteSurface.c:61-114`, `DHSVMChannel.c:240-251`; run: `docs/audit/chiwawa_flows_2026_12_26.md`, `docs/audit/stranded_water_2026_12_27.md` |
 
 DHSVM has no dynamic vegetation in this version. Land-use change over time
 means consecutive runs linked by state files; that is left for v0.2.
@@ -471,6 +483,8 @@ public descriptions, not on a systematic review.
 | Land cover and LAI: the maintainer chose Annual NLCD and a class table on 2026-12-26; the tables are set with issue #54. Soil is in section 2.6 | T14 |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets | T20 |
+| DHSVM with `Routing Neighbors = 4`, its default, spreads the water of a cell over several neighbours. Where it then leaves water on the ground was not looked at; the check of section 2.3 is for 8 | a case that sets 4 |
+| How a user repairs a DEM that stops the build for water that reaches no channel. A fill alone does not: it leaves flats | the user guide, T24 |
 | Authorship and acknowledgements | T25 |
 | Package name; `casewright` is a working name | T25 |
 

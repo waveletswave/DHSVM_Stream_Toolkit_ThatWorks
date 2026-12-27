@@ -16,6 +16,12 @@ twice. All ten runs were made from the start, with wader `ecd5ca3`;
 `networks.csv` and `flow_bias.csv` came out byte for byte as they were, and
 every run ended with status 0 and a mass error below 0.04 mm.
 
+Later on 2026-12-27 the code that follows DHSVM's directions moved from
+`scripts/acceptance/dhsvm_directions.py` into the package
+(`casewright.dhsvm.directions`, issue #58). All ten runs were made from the
+start once more with it, and the nine tables came out byte for byte as they
+were.
+
 ## The networks
 
 | | pyflwdir | GRASS |
@@ -191,9 +197,9 @@ to be filled first, and that a "flat area will confuse the model"
 
 PNNL's DEM has such cells: 847 of the 55,046 cells of the mask give their
 water to a cell that is not lower (the script prints the count).
-`scripts/acceptance/dhsvm_directions.py` follows DHSVM's directions on PNNL's
-DEM and mask without running the model, and counts the cells from which they
-lead to no channel cell of a network. The runs show the water standing where
+`casewright.dhsvm.directions` follows DHSVM's directions on PNNL's DEM and
+mask without running the model, and counts the cells from which they lead to
+no channel cell of a network. The runs show the water standing where
 it says (`standing_water.csv`):
 
 | | PNNL's network | pyflwdir | GRASS |
@@ -225,10 +231,16 @@ by 0.00%.
 
 The limits of T11 are met with this water missing. But the networks of this
 package leave more of the basin without a way to a channel than PNNL's does,
-that of GRASS most. The package does not check this, and DHSVM gives no
-message: every run ended with status 0 and a mass error below 0.04 mm. On Camp
-Branch the count is 0 cells for the networks of T09
-(`channels_2026_12_26.md`). What to do about it is issue #58.
+that of GRASS most. DHSVM gives no message: every run ended with status 0 and
+a mass error below 0.04 mm. On Camp Branch the count is 0 cells for the
+networks of T09 (`channels_2026_12_26.md`).
+
+When these runs were made the package did not check this. With issue #58 it
+does: `casewright build` follows DHSVM's directions on the DEM of a case that
+is for DHSVM and stops where they lead to no channel cell. The DEM stays as it
+is, and the user repairs it. On this DEM the build stops, with 234 cells for
+pyflwdir and 997 for GRASS in the basins that it derives itself
+(`stranded_water_2026_12_27.md`).
 
 ## What this does not show
 

@@ -41,7 +41,7 @@ water_balance.csv          DHSVM's Mass.Final.Balance of the ten runs, in mm
 standing_water.csv         the water on the ground at the start and the end
                            of each run, and the part of the basin from which
                            DHSVM's own flow directions lead to no channel
-                           cell (dhsvm_directions.py)
+                           cell (casewright.dhsvm.directions)
 cut_depth_placeholder.csv  no run of this script: the placeholder cut depth
                            of the earlier pipeline against 0.95 x soil depth
                            on the same network, from flow_bias.csv of the
@@ -71,12 +71,13 @@ from common import (BASELINE, CASE, CELL, CHI, DHSVM,  # noqa: E402
                     INTERIOR, KM2, NCOLS, NROWS, RECORD, START_TAG, WADER,
                     WORK, add_save, grid as pnnl_grid, map_cells,
                     set_entries, streamflow)
-from dhsvm_directions import dhsvm_targets, stranded  # noqa: E402
 from t08_outlets import chiwawa  # noqa: E402
 
 from casewright.basin import derive_basin, outlet_problems  # noqa: E402
 from casewright.channels import (REGIONS, bank_cut_depths,  # noqa: E402
                                  cut_depths, reach_slopes)
+from casewright.dhsvm.directions import (dhsvm_targets,  # noqa: E402
+                                         stranded)
 from casewright.dhsvm.streams import write_streams  # noqa: E402
 from casewright.network import build_network  # noqa: E402
 from casewright.routing import (ENGINES, downstream_cell,  # noqa: E402
@@ -428,7 +429,8 @@ def standing_water(names):
             channels = np.zeros(mask.shape, bool)
             for cells in map_cells(folder / "stream.map.dat").values():
                 channels[tuple(zip(*cells))] = True
-            lost, loop, loops = stranded(targets, channels, mask)
+            place, loop = stranded(targets, channels, mask)
+            lost = place > 0
             state = CHI / "modelstate" if year == 1 else OUT / name / "state2"
             water = [np.where(mask, surface_water(path), 0) for path in (
                 state / f"Soil.State.{START_TAG}.bin",
@@ -437,14 +439,15 @@ def standing_water(names):
                 "pass": year, "network": name,
                 **{f"surface_{when}_mm": fixed(1000 * w.sum() / mask.sum(), 3)
                    for when, w in zip(("start", "end"), water)},
-                "in_loops_pct": fixed(100 * water[1].ravel()[loop].sum()
+                "in_loops_pct": fixed(100 * water[1][loop].sum()
                                       / water[1].sum(), 1),
                 "cells_above_0.1m": int((water[1] > DEEP).sum()),
                 "deepest_m": fixed(water[1].max(), 1),
                 "stranded_cells": int(lost.sum()),
                 "stranded_km2": fixed(lost.sum() * KM2),
                 "stranded_pct": fixed(100 * lost.sum() / mask.sum()),
-                "loops": loops, "loop_cells": len(loop)})
+                "loops": int(place.max()),
+                "loop_cells": int(loop.sum())})
     return show(lines)
 
 

@@ -188,6 +188,10 @@ keys contain every request parameter. PLAN.md 2.5.
   five days carry 55.91 m3/s and the other 26 days 1.39: most of it is water
   that the state files of the case release at the start. Judge a start by
   the days after the fifth (`docs/audit/soil_depth_2026_12_27.md`).
+- The input file sets `Routing Neighbors = 8`, and the DEM and the mask are
+  those of the standard case: `casewright build` checks with them, for eight
+  neighbours, that DHSVM's own flow directions lead every cell to a channel
+  (PLAN.md 2.3, issue #58).
 
 ## M3
 
@@ -204,6 +208,11 @@ keys contain every request parameter. PLAN.md 2.5.
   next to it, without a limit: the default soil table alone moves the
   November to March flow on Chiwawa by 21 to 30%
   (`docs/audit/soil_2026_12_27.md`).
+- On PNNL's Chiwawa DEM the build stops for water that reaches no channel in
+  DHSVM: 234 cells with pyflwdir and 997 with GRASS; PNNL's own case has 147.
+  A benchmark that keeps this DEM sets `routing.on_stranded_water: report`
+  and gives the count next to the flows
+  (`docs/audit/stranded_water_2026_12_27.md`). Camp Branch has none.
 - Runs that differ in soil or vegetation values start each from its own
   state (AGENTS.md, "Comparing flows").
 - Chiwawa keeps PNNL's soil depth map as a raster (`soil.depth.map: file`):

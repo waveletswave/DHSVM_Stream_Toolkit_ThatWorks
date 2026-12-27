@@ -89,6 +89,7 @@ def test_an_optional_section_with_nothing_in_it():
     ("routing.engine", "taudem", "routing.engine: must be one of pyflwdir"),
     ("routing.min_overlap", 5, "must be a number from 0 to below 1"),
     ("routing.on_outlet_problem", "ignore", "must be one of stop, report"),
+    ("routing.on_stranded_water", "ignore", "must be one of stop, report"),
     ("channels", {"hydraulic_geometry": "alps"},
      "channels.hydraulic_geometry: must be one of conterminous_us"),
     ("channels", {"hydraulic_geometry": {"width": [2, 0.4]}},

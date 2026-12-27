@@ -1,0 +1,7 @@
+basin,engine,on_stranded_water,exit_status,case_written,said_cells,said_share,said_places,basin_cells,channel_cells,counted_cells,counted_places,cells_in_loops,choice_in_case
+chiwawa,pyflwdir,default,1,no,234,0.43%,8,,,,,,
+chiwawa,pyflwdir,report,0,yes,234,0.43%,8,55056,4113,234,8,18,report
+chiwawa,grass,default,1,no,997,1.81%,12,,,,,,
+chiwawa,grass,report,0,yes,997,1.81%,12,55033,3660,997,12,26,report
+camp_branch,pyflwdir,default,0,yes,0,0%,0,4276,284,0,0,0,stop
+camp_branch,grass,default,0,yes,0,0%,0,4297,244,0,0,0,stop
