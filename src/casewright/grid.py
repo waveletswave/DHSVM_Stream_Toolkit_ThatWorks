@@ -146,7 +146,11 @@ def resampled(values, where, crs, grid, resampling):
     """``values`` of a raster on the cells of ``grid``; NaN is no value, on
     both sides."""
     out = np.full(grid.shape, np.nan)
+    # tolerance=0: the place of every cell is computed. By default GDAL
+    # interpolates it between the ends of a row and may be an eighth of a
+    # cell of the raster off, and some cells take the value of the next one
     reproject(values, out, src_transform=where, src_crs=crs,
               src_nodata=np.nan, dst_transform=grid.transform,
-              dst_crs=grid.crs, dst_nodata=np.nan, resampling=resampling)
+              dst_crs=grid.crs, dst_nodata=np.nan, resampling=resampling,
+              tolerance=0)
     return out

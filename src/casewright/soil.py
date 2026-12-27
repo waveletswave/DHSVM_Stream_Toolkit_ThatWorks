@@ -561,7 +561,7 @@ def _how_made(found, grid, mask):
     reproject(mask.astype("uint8"), where, src_transform=grid.transform,
               src_crs=grid.crs, dst_transform=found.transform,
               dst_crs=found.crs, dst_nodata=beside,
-              resampling=Resampling.nearest)
+              resampling=Resampling.nearest, tolerance=0)
 
     def count(cells):
         return {"outside_the_basin": int((cells & (where == outside)).sum()),

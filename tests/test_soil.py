@@ -20,6 +20,7 @@ from test_standard_case import case as small_case, same
 from casewright.cli import main
 from casewright.config import load_config, parse_config
 from casewright.dhsvm.soil import SoilFileError, soil_entries, write_soil_map
+from casewright.grid import RegularGrid
 from casewright.soil import (COSBY, EVERY_CLASS, TEXTURE_VALUES, TEXTURES,
                              SoilError, add_soil, build_classes,
                              fill_from_nearest, read_numbers, texture_class,
@@ -551,6 +552,28 @@ def test_classes_from_a_raster_on_another_grid(tmp_path, capsys):
     assert (f"note: {built.soil.filled[0]} cells outside the basin and "
             f"{built.soil.filled[1]} inside it have no class in the file") \
         in out
+
+
+def test_a_cell_takes_the_number_that_holds_its_centre(tmp_path):
+    """Also where the centre is close to the border of a raster cell. GDAL's
+    own transformation may be an eighth of a cell of the raster off: 0.7% of
+    the cells of such a grid took the number of the next one."""
+    # the place of PNNL's Chiwawa example, and a raster that is turned by 17
+    # degrees against it; every cell of the raster has another number
+    grid = RegularGrid(CRS.from_epsg(32610), 651368.6, 5338622.1, 90.0, 90.0,
+                       425, 300)
+    x, y = Transformer.from_crs(grid.crs, 5070, always_xy=True).transform(
+        *grid.centres(*np.indices(grid.shape)))
+    west, north, cell = -2415585.0, 3314805.0, 30.0
+    row, col = (np.floor(v).astype(int) for v in ((north - y) / cell,
+                                                  (x - west) / cell))
+    first = row.min() - 3, col.min() - 3
+    values = np.arange((np.ptp(row) + 7) * (np.ptp(col) + 7)).reshape(
+        np.ptp(row) + 7, -1)
+    class_raster(tmp_path / "turned.tif", values, west + first[1] * cell,
+                 north - first[0] * cell, cell, crs=5070, dtype="int32")
+    found = read_numbers(tmp_path / "turned.tif", grid)
+    assert (found == values[row - first[0], col - first[1]]).all()
 
 
 def file_case(tmp_path, values, numbers, nodata=None, **more):
