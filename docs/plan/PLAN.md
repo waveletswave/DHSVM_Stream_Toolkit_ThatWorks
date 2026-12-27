@@ -124,10 +124,12 @@ leaves the region.
    stay on the ground without a message. It names the number of cells, their
    share of the basin and the places with their coordinates.
    The DEM is not changed: DHSVM gets the original one, and the user repairs
-   it, or allows the water with `routing.on_stranded_water: report`. The
-   maintainer decided this on 2026-12-27 (issue #58). PNNL's Chiwawa DEM
-   stops the build with 234 cells for pyflwdir and 997 for GRASS; Camp Branch
-   passes (`docs/audit/stranded_water_2026_12_27.md`).
+   it, or allows such cells up to a share of the basin,
+   `routing.max_stranded_share`, 0 by default. The manifest keeps the count,
+   the share and every place, zeros too. The maintainer decided on 2026-12-27
+   that the build checks and changes no DEM (issue #58). PNNL's Chiwawa DEM
+   stops it with 234 cells for pyflwdir (0.43%) and 997 for GRASS (1.81%);
+   Camp Branch passes (`docs/audit/stranded_water_2026_12_27.md`).
 
 ### 2.4 Checks
 
@@ -185,6 +187,15 @@ outside the range of its variable stops the build, with a count and the first
 of them. Gaps of up to `fill_gaps_up_to` records are filled on request, by a
 straight line in time. What a sensor reads just outside the range, such as a
 little below 0 at night, is set to the limit. Both are counted and printed.
+
+**Means.** A wrong unit can leave every number inside its range where 0 is in
+it: a relative humidity as a share that is declared as percent, W m-2 that are
+declared as J m-2, a shortwave that is always 0. So every build prints the
+mean of each variable over the period, of the shortwave also its share of what
+reaches the top of the atmosphere, and of the precipitation the amount and its
+rate in a year. Outside of wide limits, which are a choice (`LIKELY` in
+`forcing.py`), a note says that the mean is unlikely; nothing stops. Both are
+kept in the manifest.
 
 **The cells of a grid.** The case takes those that are the nearest one to at
 least one cell of the basin. So a basin that no cell centre lies in gets the

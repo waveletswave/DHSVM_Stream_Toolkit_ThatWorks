@@ -271,8 +271,10 @@ class Chiwawa(Basin, t15.Chiwawa):
 
     def terrain(self, folder, engine="pyflwdir"):
         found = chiwawa_files(CHI / "input", folder)
-        # DHSVM has the DEM of PNNL as it is (issue #58)
-        found["routing"] |= {"engine": engine, "on_stranded_water": "report"}
+        # DHSVM has the DEM of PNNL as it is (issue #58). From 0.43% of the
+        # basin its flow directions lead to no channel with the network of
+        # pyflwdir, and from 1.81% with that of GRASS
+        found["routing"] |= {"engine": engine, "max_stranded_share": 0.02}
         return found
 
     def network(self, config):
