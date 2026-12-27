@@ -34,6 +34,9 @@ goes with it into the case:
     cover, height, trunk space,     the rows for NLCD in the table of the
     albedo and least resistance     Noah land surface model as WRF
     of the stomata                  distributes it (NOAH)
+    the least resistance of grass,  the largest conductance of a leaf in
+    pasture, herbaceous wetland     Kelliher et al. (1995), turned round
+    and crops                       (LEAF)
     leaf area of each month         the table of Noah-MP in WRF (LEAVES), by
                                     way of its classes. Where the stems have
                                     a larger area than the leaves, theirs:
@@ -49,7 +52,19 @@ Every other value is the default that vegetation.py has for every class.
     Schulze, E.D. (1996): A global analysis of root distributions for
     terrestrial biomes. Oecologia 108, 389-411, doi:10.1007/BF00333714.
 
+    Kelliher, F.M., Leuning, R., Raupach, M.R., Schulze, E.D. (1995): Maximum
+    conductances for evaporation from global vegetation types. Agricultural
+    and Forest Meteorology 73, 1-16, doi:10.1016/0168-1923(94)02178-M.
+
 WRF is in the public domain; its notice is in LICENSES/WRF.txt.
+
+Noah's table gives every kind of herbs a least resistance of 40 s/m, less
+than a third of that of its forests, and holds them back with a second
+number, for the light, that DHSVM is not given here. With 40 s/m grass gave
+off more water in DHSVM than the forest that it replaced, against what was
+measured. So herbs have the value of another source. It is a mean over
+natural vegetation, forests among it, and says nothing of grass alone
+(docs/audit/nlcd_2026_12_27.md).
 
 The leaf area is that of the ground under the canopy, in both models. DHSVM
 multiplies it by the cover (InitNewMonth.c:124 at e6f333d), and so does
@@ -143,6 +158,13 @@ LEAVES = {
         (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.4, 0.5, 0.4, 0.3, 0.3, 0.3)),
 }
 LEAF_TABLE = "WRF run/MPTABLE.TBL (v4.3, MODIS classes)"
+# The largest conductance of a single leaf in mm/s, the mean of what was
+# measured (Kelliher et al. 1995, abstract), and with it the least resistance
+# of the stomata in s/m: 1000 / 6 and 1000 / 12, rounded.
+LEAF = {
+    "natural vegetation": (6, 170.0),
+    "crops": (12, 85.0),
+}
 # Of the roots, 1 - beta^d lie in the upper d cm.
 BETA = {
     "temperate deciduous forest": 0.966,
@@ -163,17 +185,20 @@ class Cover:
     """A class of the map with vegetation: its rows in NOAH and in LEAVES,
     and those of BETA whose mean its roots have. A ``forest`` has an
     overstory with these values and the understory UNDER_A_FOREST; the other
-    classes have an understory with these values and no overstory."""
+    classes have an understory with these values and no overstory. ``leaf``
+    is the row of LEAF that takes the place of the resistance in NOAH."""
 
     noah: str
     leaves: str
     roots: tuple
     forest: bool = False
+    leaf: str = ""
 
 
 DECIDUOUS = "temperate deciduous forest",
 CONIFERS = "temperate coniferous forest",
 MEADOW = "temperate grassland",
+NATURAL = "natural vegetation"
 # The number of a class on the map and its name in a case.
 CLASSES = {
     11: "open_water",
@@ -205,13 +230,14 @@ COVERS = {
                           DECIDUOUS + CONIFERS, True),
     "shrub": Cover("Shrub/Scrub", "Open Shrublands",
                    ("sclerophyllous shrubs",)),
-    "grassland": Cover(GRASS, "Grasslands", MEADOW),
-    "pasture": Cover("Pasture/Hay", "Grasslands", MEADOW),
-    "crops": Cover("Cultivated Crops", "Croplands", ("crops",)),
+    "grassland": Cover(GRASS, "Grasslands", MEADOW, leaf=NATURAL),
+    "pasture": Cover("Pasture/Hay", "Grasslands", MEADOW, leaf=NATURAL),
+    "crops": Cover("Cultivated Crops", "Croplands", ("crops",),
+                   leaf="crops"),
     "woody_wetland": Cover("Woody Wetland", "Permanent wetlands", DECIDUOUS,
                            True),
     "herbaceous_wetland": Cover("Emergent Herbaceous Wetland",
-                                "Permanent wetlands", MEADOW),
+                                "Permanent wetlands", MEADOW, leaf=NATURAL),
 }
 
 
@@ -227,6 +253,13 @@ def _canopy(item, layers):
     """The canopy layers of a class with their values."""
     share, resistance, darkest, brightest, top, bottom = NOAH[item.noah]
     row = f"{item.noah!r} in {NOAH_TABLE}"
+    stomata = resistance, f"RS, {row}"
+    if item.leaf:
+        conductance, resistance = LEAF[item.leaf]
+        stomata = resistance, (
+            f"1000 / {conductance}, rounded: {conductance} mm/s is the mean "
+            f"of the largest conductance of a leaf in {item.leaf}, Kelliher "
+            "et al. (1995)")
     leaves, stems = LEAVES[item.leaves]
     lai = [max(pair) for pair in zip(leaves, stems)]
     height = top, f"ZTOPV, {row}"
@@ -241,7 +274,7 @@ def _canopy(item, layers):
                    "ALBEDOMAX with the least leaf area of the year, "
                    "ALBEDOMIN with the most, in a straight line between "
                    f"them, {row}"),
-        "minimum_resistance": (resistance, f"RS, {row}"),
+        "minimum_resistance": stomata,
         "root_fraction": _roots(item.roots, layers),
     }
     if not item.forest:
