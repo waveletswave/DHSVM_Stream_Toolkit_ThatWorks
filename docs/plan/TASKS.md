@@ -118,10 +118,19 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
 
 ## M2
 
-**T12 Soil map and hydraulic parameters.** The issue lists candidate sources
-and the maintainer chooses.
+**T12 Soil map and hydraulic parameters.** PLAN.md 2.6; issue #52. The
+maintainer chose SOLUS100 on 2026-12-26. Two pull requests: the class table
+with the maps `uniform` and `file`, then the SOLUS100 download.
 - Accepted when: every class has parameters with a source; every cell of the
   grid, outside the basin too, has a valid class.
+- Accepted when, with the values of the present input files given in the
+  configuration: the numbers of `[SOILS]` and the class map are the present
+  ones on Chiwawa and Camp Branch, and DHSVM writes the same output files.
+- Reported, without a limit: the flow with the default table. From November
+  to March the table's sandy loam gives 21 to 30% less on Chiwawa and 11%
+  more on Camp Branch than the present values.
+- Status: PR #57 for the first part, `docs/audit/soil_2026_12_27.md`. The
+  download is open.
 
 **T13 Soil depth.** The PNNL terrain formula with configurable parameters.
 Bedrock-depth data serve as a comparison only. Adapted from PNNL; see
@@ -175,6 +184,14 @@ keys contain every request parameter. PLAN.md 2.5.
 - Accepted when: one command writes the whole input set; wader reports no
   error; DHSVM ends normally with a mass-balance error of the same size as in
   existing runs. **Both engines**, compared as in T11.
+- The limits of T11 hold for runs with the soil and vegetation values of the
+  present input files, given in the configuration; Camp Branch's carries its
+  `Exponential Decrease` of 3.5. A run with the default tables is reported
+  next to it, without a limit: the default soil table alone moves the
+  November to March flow on Chiwawa by 21 to 30%
+  (`docs/audit/soil_2026_12_27.md`).
+- Runs that differ in soil or vegetation values start each from its own
+  state (AGENTS.md, "Comparing flows").
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
 comparison, sources and parameters.
