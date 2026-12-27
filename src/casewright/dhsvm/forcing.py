@@ -60,6 +60,7 @@ from pathlib import Path
 
 import numpy as np
 
+from casewright.dhsvm import DhsvmFileError
 from casewright.dhsvm.entries import check_lines, numbers
 from casewright.standard_case import FORCING_VALUES
 
@@ -77,7 +78,7 @@ MAX_STATIONS = 1000
 WEIGHTS = 255                   # MAXUCHAR, the sum of the weights of a cell
 
 
-class ForcingFileError(Exception):
+class ForcingFileError(DhsvmFileError):
     """The forcing cannot be written for DHSVM."""
 
 

@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
+from casewright.dhsvm import DhsvmFileError
 from casewright.dhsvm.stream_files import check, write_network
 
 MAX_ID = 65535      # unsigned short, channel.h:16
@@ -34,7 +35,7 @@ NEEDED = {"reaches": ("slope", "width", "bank_height", "manning_n"),
           "channel_cells": ("cut_depth",)}
 
 
-class StreamFileError(Exception):
+class StreamFileError(DhsvmFileError):
     """The network cannot be written for DHSVM."""
 
 

@@ -128,7 +128,7 @@ def _seconds(number):
     return np.asarray(number).astype("timedelta64[s]")
 
 
-def _clock(offset):
+def clock_name(offset):
     """A clock for a message: UTC, UTC-5 or UTC+5:30."""
     minutes = round(offset.total_seconds() / 60)
     if not minutes:
@@ -788,7 +788,8 @@ def _sun_notes(names, lats, lons, values, period, cut, options, record):
         said = (
             f"{said}, and {CLOCK_LIMIT:.0%} are allowed. The stamps were "
             f"read as the {options.stamp} of an interval on a clock of "
-            f"{_clock(options.utc_offset)}, at {_place(lats[worst], 'NS')}, "
+            f"{clock_name(options.utc_offset)}, at "
+            f"{_place(lats[worst], 'NS')}, "
             f"{_place((lons[worst] + 180) % 360 - 180, 'EW')}")
         check = "Check forcing.utc_offset_hours, forcing.stamp and the place"
         if min(shares) < share[worst] / 2:
@@ -868,7 +869,7 @@ def _totals_note(case):
 def _timing_note(cut, options):
     return (f"{cut.count} intervals of {cut.step / 60:g} minutes, stamped "
             f"with the {options.stamp} of the interval on a clock of "
-            f"{_clock(options.utc_offset)}")
+            f"{clock_name(options.utc_offset)}")
 
 
 def _place(degrees, sides):

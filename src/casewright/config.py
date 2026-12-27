@@ -24,6 +24,11 @@ from rasterio.errors import CRSError
 from casewright.basin import (MAX_OUTLET_DISTANCE, MIN_OVERLAP,
                               OTHER_OUTLETS_LIMIT)
 from casewright.channels import CUT_FRACTION, REGIONS, HydraulicGeometry
+from casewright.dhsvm.settings import (CONSTANTS, GRADIENTS, MAP_VARIABLES,
+                                       canopy_problems, constant_problems,
+                                       layer_count)
+from casewright.dhsvm.states import STAMP
+from casewright.forcing import clock_name
 from casewright.grid import (check_discretization, check_routing_resolution,
                              crs_problem)
 from casewright.routing import ENGINES
@@ -190,6 +195,49 @@ class ForcingOptions:
 
 
 @dataclass(frozen=True)
+class GivenStates:
+    """The state files of an earlier run of DHSVM, to start from."""
+
+    folder: Path
+    stamp: str | None           # the date in their names, as 10.01.2015.00.
+    #                             00.00; None: that of the start of the period
+
+
+@dataclass(frozen=True)
+class Pixel:
+    """A place in the basin for which DHSVM writes every step."""
+
+    name: str
+    x: float                    # in the coordinate system of the grid
+    y: float
+
+
+@dataclass(frozen=True)
+class MapOutput:
+    """Maps that DHSVM shall write."""
+
+    variable: str               # a key of settings.MAP_VARIABLES
+    layer: int | None           # from 1 on; None where it has no layers
+    times: tuple                # UTC; each the end of a time step
+
+
+@dataclass(frozen=True)
+class DhsvmOptions:
+    """What DHSVM needs besides the case; see dhsvm/settings.py."""
+
+    meridian: float             # degrees east; its clock has the standard
+    #                             time of this meridian
+    gradient: str               # a key of settings.GRADIENTS
+    variable_light: bool        # Variable Light Transmittance
+    constants: dict             # {a key of settings.CONSTANTS: number}
+    start: GivenStates | None = None    # None: a cold start
+    streamflow: str = "outlets"         # or "all": reaches to write
+    state_at_end: bool = True
+    pixels: tuple = ()          # Pixel
+    maps: tuple = ()            # MapOutput
+
+
+@dataclass(frozen=True)
 class Config:
     """A checked configuration. Paths are absolute."""
 
@@ -208,6 +256,9 @@ class Config:
     soil: SoilOptions | None = None     # None: the case gets no soil
     vegetation: VegetationOptions | None = None     # None: no vegetation
     forcing: ForcingOptions | None = None       # None: no forcing
+    # None: for DHSVM, if it is among the models, the build stops at the
+    # standard case
+    dhsvm: DhsvmOptions | None = None
 
 
 def template_text():
@@ -308,8 +359,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
             if key in channels:     # it would be read by nothing
                 check.problem(f"channels.{key}", "needs soil.depth: a cut "
                               "depth is a part of the soil depth of its cell")
-    if values["period"] and "dhsvm" in (values["models"] or ()):
-        check.dhsvm_steps(values["period"])
+    values["dhsvm"] = check.dhsvm(data, values)
     if check_files:
         check.files(values)
     if check.problems:
@@ -459,6 +509,10 @@ class _Checker:
             for key, path in files.items():
                 if not path.is_file():
                     self.problem(key, f"no such file: {path}")
+        start = values["dhsvm"] and values["dhsvm"].start
+        if start and not start.folder.is_dir():
+            self.problem("models.dhsvm.start.folder",
+                         f"no such folder: {start.folder}")
         output = values["output_dir"]
         if output and output.exists() and not output.is_dir():
             self.problem("case.output_dir", f"is a file: {output}")
@@ -1064,24 +1118,12 @@ class _Checker:
             return None
         return Period(start, end, step)
 
-    def dhsvm_steps(self, period):
-        """DHSVM stops unless a day is a whole number of steps and one of
-        them starts at midnight (Calendar.c:403-414 at e6f333d). Midnight is
-        taken on the clock that period.start is written in."""
-        day, step = timedelta(days=1), period.timestep
-        if day % step:
-            self.problem("period.timestep_minutes",
-                         "DHSVM needs a step that divides 24 hours")
-            return
-        start = self.start_as_written
-        midnight = start.replace(hour=0, minute=0, second=0, microsecond=0)
-        if (start - midnight) % step:
-            self.problem("period.start", "DHSVM needs a start that is a "
-                                         "whole number of steps after "
-                                         "midnight")
-
     def models(self, data):
+        """The names of the models: a list of them, or a mapping with the
+        settings of each, or with nothing."""
         value = data.get("models")
+        if isinstance(value, dict):
+            value = list(value)
         if not isinstance(value, list) or not value:
             self.problem("models", "must be a list with at least one of "
                                    + ", ".join(MODELS))
@@ -1096,6 +1138,251 @@ class _Checker:
             elif model in value[:i]:
                 self.problem("models", f"{model} is listed twice")
         return tuple(value)
+
+    def dhsvm(self, data, values):
+        """The settings of DHSVM; None if there are none or they are not
+        usable. ``values`` are the checked sections, None where one is not
+        usable."""
+        models, period = data.get("models"), values["period"]
+        settings = models if isinstance(models, dict) else {}
+        if settings.get("ef5") is not None:
+            self.problem("models.ef5", "has no settings yet; leave it empty")
+        section, key = settings.get("dhsvm"), "models.dhsvm"
+        if section is None:
+            if period and "dhsvm" in (values["models"] or ()):
+                self.dhsvm_steps(period, self.start_as_written)
+            return None
+        if not isinstance(section, dict):
+            self.problem(key, "must be a mapping with time_zone_meridian, "
+                              f"gradient and so on; got {section!r}")
+            return None
+        before = len(self.problems)
+        self.known_keys(f"{key}.", section, (
+            "time_zone_meridian", "gradient", "variable_light_transmittance",
+            "constants", "start", "output"))
+        soil, vegetation = data.get("soil"), values["vegetation"]
+        for name, there in (
+                ("soil", soil), ("soil.depth", soil.get("depth") if
+                                 isinstance(soil, dict) else True),
+                ("vegetation", data.get("vegetation")),
+                ("forcing", data.get("forcing"))):
+            if there is None:
+                self.problem(key, "the input files of DHSVM need the section "
+                                  f"{name}")
+        meridian = self.meridian(section, f"{key}.time_zone_meridian")
+        if period:
+            self.dhsvm_steps(period, None if meridian is None else
+                             period.start.astimezone(timezone(
+                                 timedelta(hours=meridian / 15))), said=True)
+        if self._get(section, f"{key}.gradient") is not None:
+            self.choice(section, f"{key}.gradient", tuple(GRADIENTS))
+        made = dict(
+            meridian=meridian, gradient=section.get("gradient"),
+            variable_light=self.flag(
+                section, f"{key}.variable_light_transmittance"),
+            constants=self.constants(section, f"{key}.constants",
+                                     vegetation),
+            start=self.given_states(section, f"{key}.start"),
+            **self.dhsvm_output(section, f"{key}.output", values))
+        return None if len(self.problems) > before else DhsvmOptions(**made)
+
+    def dhsvm_steps(self, period, start, said=False):
+        """DHSVM stops unless a day is a whole number of steps and one of
+        them starts at midnight on its clock (Calendar.c:403-414 at e6f333d).
+        ``start`` is the start of the period on that clock, or None. Without
+        a meridian the clock that period.start is written in stands for it.
+        """
+        day, step = timedelta(days=1), period.timestep
+        if day % step:
+            self.problem("period.timestep_minutes",
+                         "DHSVM needs a step that divides 24 hours")
+            return
+        if start is None:
+            return
+        midnight = start.replace(hour=0, minute=0, second=0, microsecond=0)
+        if (start - midnight) % step:
+            self.problem(
+                "period.start", "DHSVM needs a start that is a whole number "
+                "of steps after midnight" + (
+                    f"; this is {start:%Y-%m-%d %H:%M} on its clock, "
+                    f"{clock_name(start.utcoffset())}" if said else ""))
+
+    def meridian(self, section, key):
+        """The meridian whose standard time is on the clock of DHSVM."""
+        value = self.number(section, key)
+        if value is None:
+            return None
+        if not -180 <= value <= 180:
+            self.problem(key, f"must be from -180 to 180, got {value:g}")
+            return None
+        # clocks differ from UTC by quarters of an hour
+        if value % 3.75:
+            self.problem(key, "must be the meridian of the standard time of "
+                         "the clock on which DHSVM shall run, 15 degrees for "
+                         "each hour ahead of UTC, such as -75 for Eastern "
+                         "Standard Time; it is not the longitude of the "
+                         f"basin. Got {value:g}")
+            return None
+        return value
+
+    def flag(self, section, key):
+        """A key that must be there and true or false."""
+        value = self._get(section, key)
+        if value is not None and not isinstance(value, bool):
+            self.problem(key, f"must be true or false, got {value!r}")
+        return value
+
+    def constants(self, section, key, vegetation):
+        """The constants of DHSVM, or None. ``vegetation`` is the checked
+        section, or None."""
+        given = self._get(section, key)
+        if given is None:
+            return None
+        if not isinstance(given, dict):
+            self.problem(key, f"must be a mapping, got {given!r}")
+            return None
+        before = len(self.problems)
+        self.known_keys(f"{key}.", given, tuple(CONSTANTS))
+        made = {}
+        for name, item in CONSTANTS.items():
+            made[name] = self.number(given, f"{key}.{name}")
+            problem = made[name] is not None and item.problem(made[name])
+            if problem:
+                self.problem(f"{key}.{name}", problem)
+        if len(self.problems) == before:
+            found = constant_problems(made)
+            if vegetation is not None:
+                found += canopy_problems(vegetation.classes, made)
+            for name, text in found:
+                self.problem(f"{key}.{name}", text)
+        return made
+
+    def given_states(self, section, key):
+        """The state files to start from; None for a cold start, or if they
+        are not usable."""
+        given = self._get(section, key)
+        if given is None or given == "cold":
+            return None
+        if not isinstance(given, dict):
+            self.problem(key, "must be cold, or the state files of an "
+                         "earlier run as {folder: ..., stamp: "
+                         f"10.01.2015.00.00.00}}; got {given!r}")
+            return None
+        self.known_keys(f"{key}.", given, ("folder", "stamp"))
+        folder, stamp = self.path(given, f"{key}.folder"), given.get("stamp")
+        if stamp is not None and not (isinstance(stamp, str)
+                                      and STAMP.fullmatch(stamp)):
+            self.problem(f"{key}.stamp", "must be the date in the names of "
+                         "the state files, such as 10.01.2015.00.00.00; got "
+                         f"{stamp!r}")
+        return GivenStates(folder, stamp)
+
+    def dhsvm_output(self, section, key, values):
+        """What DHSVM shall write, as values of DhsvmOptions."""
+        given = section.get("output")
+        if given is None:       # optional, also with every line commented
+            return {}
+        if not isinstance(given, dict):
+            self.problem(key, f"must be a mapping, got {given!r}")
+            return {}
+        self.known_keys(f"{key}.", given, ("streamflow", "state_at_end",
+                                           "pixels", "maps"))
+        return dict(
+            streamflow=self.choice(given, f"{key}.streamflow",
+                                   ("outlets", "all")),
+            state_at_end=self.flag({"state_at_end": True, **given},
+                                   f"{key}.state_at_end"),
+            pixels=self.pixels(given, f"{key}.pixels"),
+            maps=self.maps(given, f"{key}.maps", values))
+
+    def items(self, section, key, example):
+        """A list of mappings; () when the key is absent or not usable."""
+        given = section.get(key.rpartition(".")[2])
+        if given is None:
+            return ()
+        if not isinstance(given, list) or not all(
+                isinstance(item, dict) for item in given):
+            self.problem(key, f"must be a list, such as [{example}]; got "
+                              f"{given!r}")
+            return ()
+        return given
+
+    def pixels(self, section, key):
+        """The places for which DHSVM writes every step."""
+        made = []
+        for number, item in enumerate(self.items(
+                section, key, "{name: ridge, x: 266633, y: 3896366}"),
+                start=1):
+            name = self.name(item, f"{key}.{number}.name")
+            if name and name in [pixel.name for pixel in made]:
+                self.problem(key, f"{name!r} is there twice")
+                continue
+            place = f"{key}.{name or number}"
+            self.known_keys(f"{place}.", item, ("name", "x", "y"))
+            made.append(Pixel(name, *(self.number(item, f"{place}.{axis}")
+                                      for axis in "xy")))
+        return tuple(made)
+
+    def maps(self, section, key, values):
+        """The maps that DHSVM shall write."""
+        made = []
+        for number, item in enumerate(self.items(
+                section, key, "{variable: Snow.Swq, times: [2016-04-01]}"),
+                start=1):
+            place = f"{key}.{number}"
+            self.known_keys(f"{place}.", item, ("variable", "layer", "times"))
+            name = self._get(item, f"{place}.variable")
+            if name is None:
+                continue
+            if not isinstance(name, str) or name not in MAP_VARIABLES:
+                self.problem(f"{place}.variable", "must be one of "
+                             + ", ".join(MAP_VARIABLES) + f"; got {name!r}")
+                continue
+            layer = self.layer(item, f"{place}.layer", name, values)
+            if (name, layer) in [(m.variable, m.layer) for m in made]:
+                # DHSVM would write both to one file
+                self.problem(key, name + (f" layer {layer}" if layer else "")
+                             + " is there twice; give all its times at once")
+                continue
+            made.append(MapOutput(name, layer, self.map_times(
+                item, f"{place}.times", values["period"])))
+        return tuple(made)
+
+    def layer(self, section, key, name, values):
+        """The layer of the map variable ``name``, or None."""
+        variable, layer = MAP_VARIABLES[name], section.get("layer")
+        if not variable.layers:
+            if layer is not None:
+                self.problem(key, f"{name} has no layers")
+            return None
+        soil, vegetation = values["soil"], values["vegetation"]
+        if self._get(section, key) is None or None in (soil, vegetation):
+            return layer
+        count = layer_count(variable, vegetation.classes, len(soil.layers))
+        if type(layer) is not int or not 1 <= layer <= count:
+            self.problem(key, f"must be from 1 to {count}, got {layer!r}: "
+                              f"the number of the {variable.layers}")
+        return layer
+
+    def map_times(self, section, key, period):
+        """The times of the maps of a variable, in UTC, in their order."""
+        given = self._get(section, key)
+        if given is None:
+            return ()
+        if not isinstance(given, list) or not given:
+            self.problem(key, "must be a list of times such as "
+                              f"2016-04-01T00:00, got {given!r}")
+            return ()
+        times = [self.time({"times": item}, key) for item in given]
+        times = sorted({item.astimezone(timezone.utc) for item in times
+                        if item is not None})
+        for item in times if period else ():
+            if not period.start < item <= period.end \
+                    or (item - period.start) % period.timestep:
+                self.problem(key, f"{item:%Y-%m-%d %H:%M} UTC is not the end "
+                             "of a step of the period. A map holds the "
+                             "values at the end of a step")
+        return tuple(times)
 
 
 class _Absent(dict):

@@ -49,6 +49,7 @@ Numbers are written in full, without exponents.
 
 import numpy as np
 
+from casewright.dhsvm import DhsvmFileError
 from casewright.dhsvm.entries import check_lines, numbers
 from casewright.standard_case import MAX_SOIL_CLASSES
 
@@ -74,7 +75,7 @@ KEYS = (
 )
 
 
-class SoilFileError(Exception):
+class SoilFileError(DhsvmFileError):
     """The soil cannot be written for DHSVM."""
 
 

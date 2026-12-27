@@ -924,7 +924,7 @@ def test_a_line_that_dhsvm_would_cut():
     lai[11] = 0.12345678901234568
     with pytest.raises(VegetationFileError,
                        match="vegetation class forest: the line `Overstory "
-                             "Monthly LAI 1` has 254 characters, and DHSVM "
+                             "Monthly LAI 1` has 254 bytes, and DHSVM "
                              "takes 253"):
         lines(lai)
 
@@ -1061,9 +1061,10 @@ def test_the_template_has_a_vegetation_section(tmp_path):
                 [value] * 12 if name == "albedo" else value), (layer, name)
     # the commented lines of the defaults are valid, and are the defaults
     head, section = template_text().split("\nvegetation:\n")
+    section, rest = section.split("\n\n", 1)
     text = head + "\nvegetation:\n" + re.sub(
         r"(?m)^  # (every_class:|  (over|under)story:"
-        r"|    \w+: [\[0-9].*)$", r"  \1", section)
+        r"|    \w+: [\[0-9].*)$", r"  \1", section) + "\n\n" + rest
     assert "\n  every_class:\n    overstory:\n      wind_attenuation: 2.0" \
         in text
     path.write_text(text, encoding="utf-8")

@@ -27,6 +27,7 @@ import json
 import platform
 import shutil
 import tempfile
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from importlib.metadata import version
@@ -1042,6 +1043,25 @@ def _order_problems(network, mask):
 
 
 # ----------------------------- writing ---------------------------------
+@contextmanager
+def new_folder(folder):
+    """Yield a folder to write to, which gets the name ``folder`` at the end:
+    all of it is there then, or nothing. An existing one is never touched."""
+    folder = Path(folder)
+    if folder.exists():
+        raise CaseError(f"{folder} exists; it is never overwritten")
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    draft = Path(tempfile.mkdtemp(prefix=f".{folder.name}-",
+                                  dir=folder.parent))
+    try:
+        draft.chmod(0o755)
+        yield draft
+        draft.rename(folder)
+    except BaseException:
+        shutil.rmtree(draft, ignore_errors=True)
+        raise
+
+
 def write_case(case, folder):
     """Write a case into a new folder. An existing one is never touched."""
     folder = Path(folder)
@@ -1049,14 +1069,7 @@ def write_case(case, folder):
     if problems:
         raise CaseError(_listed(f"case {case.name} cannot be written",
                                 problems))
-    if folder.exists():
-        raise CaseError(f"{folder} exists; a case is never overwritten")
-    folder.parent.mkdir(parents=True, exist_ok=True)
-    # a complete case or none: build it next to its place, then rename
-    draft = Path(tempfile.mkdtemp(prefix=f".{folder.name}-",
-                                  dir=folder.parent))
-    try:
-        draft.chmod(0o755)
+    with new_folder(folder) as draft:
         _write_terrain(case, draft / TERRAIN)
         files = [TERRAIN]
         if case.network is not None:
@@ -1069,10 +1082,6 @@ def write_case(case, folder):
         (draft / MANIFEST).write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False,
                        allow_nan=False) + "\n", encoding="utf-8")
-        draft.rename(folder)
-    except BaseException:
-        shutil.rmtree(draft, ignore_errors=True)
-        raise
     return folder
 
 

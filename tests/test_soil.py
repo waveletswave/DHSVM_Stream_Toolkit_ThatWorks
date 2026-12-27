@@ -760,7 +760,7 @@ def test_soil_that_dhsvm_cannot_take(tmp_path):
             continue
         with pytest.raises(SoilFileError,
                            match="the line `Soil Description 1` has 254 "
-                                 "characters, and DHSVM takes 253"):
+                                 "bytes, and DHSVM takes 253"):
             soil_entries(soil)
 
 

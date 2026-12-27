@@ -86,6 +86,7 @@ Numbers are written in full, without exponents.
 
 import numpy as np
 
+from casewright.dhsvm import DhsvmFileError
 from casewright.dhsvm.entries import check_lines, numbers
 from casewright.standard_case import (CANOPY_LAYERS, MAX_VEGETATION_CLASSES,
                                       MONTHS)
@@ -118,7 +119,7 @@ Z0_MULTIPLIER, D0_MULTIPLIER = 0.13, 0.63
 GLACIER = "GLACIER"
 
 
-class VegetationFileError(Exception):
+class VegetationFileError(DhsvmFileError):
     """The vegetation cannot be written for DHSVM."""
 
 
