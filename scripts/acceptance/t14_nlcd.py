@@ -50,11 +50,18 @@ Part 4, the present DHSVM input with only the vegetation map and the section
   and once from its own state after a year, as in t14_vegetation.py.
 
 Part 5, one value exchanged, to see how much of the difference is its work:
-the minimum resistance of the grassland that stands on Camp Branch in 2017
+the least resistance of the grassland that stands on Camp Branch in 2017
 where forest burned, and that of the evergreen forest of Chiwawa. Reported
 without a limit.
 
-19 runs of DHSVM, four at a time, about 17 minutes. Of Camp Branch, whose
+Part 6, forests and herbs with the least resistance from one source, for
+each of three sources, and the forests with the threshold of the soil
+moisture that the case of Camp Branch has for its trees. On Camp Branch the
+land cover after the fire is compared with that before it, both with the same
+values, and on Chiwawa that of 2025 with the present vegetation. Reported
+without a limit.
+
+31 runs of DHSVM, four at a time, about 25 minutes. Of Camp Branch, whose
 station file is not in this repository, the tables have differences in
 percent only.
 
@@ -108,10 +115,36 @@ MARGIN = 0.1                # percentage points
 LARGEST_LEAF_AREA = 8
 POINTS = 250                # cells whose class the server is asked for
 # Year, class, canopy layer and the values that are tried in the place of the
-# table's (s/m): that of the forest it stands for and that of the understory in
-# PNNL's Chiwawa example; that of the trees of the same example.
-TRIED = {"camp_branch": (2017, "grassland", "understory", (125, 200)),
+# table's (s/m): that of Noah's table for grass, that of the forest it stands
+# for and that of the understory in PNNL's Chiwawa example; that of the trees
+# of the same example.
+TRIED = {"camp_branch": (2017, "grassland", "understory", (40, 125, 200)),
          "chiwawa": (LATEST, "evergreen_forest", "overstory", (666,))}
+# Part 6: a value, and what the classes have in the place of the table's.
+FORESTS = "deciduous_forest", "evergreen_forest", "mixed_forest"
+SETS = {
+    "table": ("minimum_resistance", {}),
+    # 6 mm/s, the mean of the largest conductance of a leaf in all natural
+    # vegetation (Kelliher et al. 1995), which herbs have in the table
+    "one_mean": ("minimum_resistance", dict.fromkeys(
+        (*FORESTS, "woody_wetland"), 170)),
+    # the numbers of the same paper by type, as Yan et al. (2012), section
+    # 4.1, quote them: 6.3 mm/s in temperate deciduous forest, 8.1 in
+    # conifers, 12 in temperate grassland and 12.2 in crops
+    "by_type": ("minimum_resistance", {
+        "deciduous_forest": 160, "evergreen_forest": 125,
+        "mixed_forest": 140, "woody_wetland": 160, "grassland": 85,
+        "pasture": 85, "herbaceous_wetland": 85, "crops": 80}),
+    # Zhou et al. (2006), a table for models of evaporation
+    "zhou": ("minimum_resistance", {
+        **dict.fromkeys(FORESTS, 150), "woody_wetland": 65,
+        "grassland": 115, "pasture": 115, "herbaceous_wetland": 65,
+        "crops": 90}),
+    # the table, and the trees with the threshold of the case Camp Branch
+    "threshold": ("moisture_threshold", dict.fromkeys(FORESTS, 0.15)),
+}
+# On Chiwawa the table has the threshold of the case already.
+SETS_OF = {"camp_branch": tuple(SETS), "chiwawa": tuple(SETS)[:-1]}
 PRESENT, FROM_THE_START = "the present one", "from the start"
 VIEW = nlcd.ADDRESS.removesuffix("wcs") + "wms"
 SEEN = 101                  # cells that the view of a point has, of 1 cm
@@ -264,6 +297,25 @@ def trials(basin):
         for value in values}
 
 
+def set_run(year, name):
+    """The run with one of SETS."""
+    return f"nlcd_{year}_{name if name != 'table' else 'a'}"
+
+
+def sets(basin):
+    """The sections of part 6: Annual NLCD with one of SETS."""
+    years = {"camp_branch": YEARS["camp_branch"], "chiwawa": (LATEST,)}
+    return {
+        set_run(year, name): {
+            "map": "nlcd", "year": year, "classes": {
+                item: {"source": "a value to try",
+                       "overstory" if nlcd.COVERS[item].forest
+                       else "understory": {SETS[name][0]: value}}
+                for item, value in SETS[name][1].items()}}
+        for name in SETS_OF[basin.name] if name != "table"
+        for year in years[basin.name]}
+
+
 def runs_of(job):
     """Run a vegetation from the state of the case, and from its own state
     too where its flow over the years is looked at (part 4); return a row for
@@ -323,6 +375,46 @@ def resistance_rows(basin):
              "evapotranspiration_pct": t12.percent(
                  t14.balance(basin, run)["evapotranspiration_mm"], water)}
             for value, run in runs.items()]
+
+
+def set_rows(basin):
+    """The flow with each of SETS, from the state of the case: on Camp Branch
+    the land cover after the fire against that before it, and that before it
+    against the same with the table; on Chiwawa the land cover of 2025
+    against the present vegetation."""
+    def row(name, run, other, vegetation, against):
+        key, given = SETS[name]
+        values = nlcd.table(basin.soil["layers_m"])
+
+        def resistance(item, layer):
+            if key == "minimum_resistance" and item in given:
+                return given[item]
+            return values[item][layer]["minimum_resistance"][0]
+        return {"basin": basin.name, "set": name,
+                **{f"{item}_s_per_m": resistance(item, layer)
+                   for item, layer in (("deciduous_forest", "overstory"),
+                                       ("evergreen_forest", "overstory"),
+                                       ("mixed_forest", "overstory"),
+                                       ("grassland", "understory"))},
+                "threshold_of_the_forests": 0.15
+                if key == "moisture_threshold" else 0.3,
+                "vegetation": vegetation, "against": against,
+                **t12.change(basin.flow(run)["outlet"],
+                             basin.flow(other)["outlet"]),
+                "evapotranspiration_pct": t12.percent(*(
+                    t14.balance(basin, one)["evapotranspiration_mm"]
+                    for one in (run, other)))}
+    names = SETS_OF[basin.name]
+    if basin.name == "chiwawa":
+        return [row(name, set_run(LATEST, name), "present_a",
+                    f"nlcd_{LATEST}", "present") for name in names]
+    before, after = YEARS[basin.name]
+    return [row(name, set_run(after, name), set_run(before, name),
+                f"nlcd_{after}", f"nlcd_{before} with the same values")
+            for name in names] + [
+        row(name, set_run(before, name), set_run(before, "table"),
+            f"nlcd_{before}", f"nlcd_{before} with the table")
+        for name in names if name != "table"]
 
 
 # ----------------------------- the script ------------------------------
@@ -396,7 +488,7 @@ def main():
     tables = {"values": value_rows(basins)}
     tables |= {name: [] for name in (
         "shares", "points", "second_build", "wader", "runs", "flow_change",
-        "resistance")}
+        "resistance", "sets")}
     jobs, starts, stopped = [], {}, []
     for basin in basins:
         cache = t16.empty(basin.folder / "cache")
@@ -404,7 +496,7 @@ def main():
                     "every_class": every_class(basin),
                     **{f"nlcd_{year}": {"map": "nlcd", "year": year}
                        for year in sorted({*YEARS[basin.name], LATEST})},
-                    **trials(basin)}
+                    **trials(basin), **sets(basin)}
         for name, section in sections.items():
             case, said = t14.build(basin, name, section, cache)
             print(f"\n[{basin.name}, {name}] " + "\n    ".join(said))
@@ -451,6 +543,7 @@ def main():
     for basin in basins:
         tables["flow_change"] += flow_rows(basin)
         tables["resistance"] += resistance_rows(basin)
+        tables["sets"] += set_rows(basin)
         for name in ("every_class", *(f"nlcd_{year}_a"
                                       for year in YEARS[basin.name])):
             tables["wader"] += wader_rows(PRESENT, name.removesuffix("_a"),
