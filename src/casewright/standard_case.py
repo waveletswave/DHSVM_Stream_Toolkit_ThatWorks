@@ -4,8 +4,8 @@ A case is a folder that no model is assumed in:
 
     terrain.nc      rasters on the grid of the case (NetCDF-4, CF names)
     network.gpkg    reaches, channel cells and outlets
-    manifest.json   sources, licences, parameters, the soil classes,
-                    versions, checksums
+    manifest.json   sources, licences, parameters, the soil classes and how
+                    the soil depth was made, versions, checksums
 
 VARIABLES, TABLES and SOIL_VALUES list what may be in it, with units and
 types. A case is checked when it is written and again when it is read: an
@@ -76,9 +76,15 @@ VARIABLES = {
         np.nan),
     "soil_class": Variable(
         "uint8", "1", "soil class: 1 is the first class of the soil table"),
+    "soil_depth": Variable(
+        "float32", "m", "depth of the soil, from the surface to its lower "
+        "end", np.nan),
 }
 REQUIRED = ("basin_mask", "elevation")
 MAX_SOIL_CLASSES = 255      # one byte for a cell
+# Deeper soil than this is taken for a depth in another unit, such as cm.
+MAX_SOIL_DEPTH = 100.0      # m
+SOIL_DEPTH_MAPS = ("formula", "file", "uniform")
 
 # Column: (type, units). Columns in OPTIONAL may be left out of a table.
 TABLES = {
@@ -230,18 +236,46 @@ class SoilClass:
 
 
 @dataclass(frozen=True)
+class SoilDepth:
+    """How the variable ``soil_depth`` of a case was made.
+
+    ``map`` is one of SOIL_DEPTH_MAPS. ``settings`` holds what the
+    configuration gave for it, and ``basin`` what was counted in the basin
+    while it was made; both come back from JSON as they went in. ``filled``
+    counts the cells that had no depth and took that of the nearest cell
+    that had one: outside the basin, and inside it.
+    """
+
+    map: str
+    settings: dict
+    basin: dict
+    filled: tuple = (0, 0)
+
+    def __post_init__(self):
+        for name in ("settings", "basin"):
+            object.__setattr__(self, name, _plain(dict(getattr(self, name))))
+        object.__setattr__(self, "filled", tuple(int(v)
+                                                 for v in self.filled))
+
+
+@dataclass(frozen=True)
 class Soil:
-    """The soil of a case: its layers and its classes.
+    """The soil of a case: its layers, its classes and its depth.
 
     Every cell has one class, the variable ``soil_class``, for all of its
     layers; class i there is ``classes[i - 1]``. ``filled`` counts the cells
     that had no class in the source and took that of the nearest cell that
     had one: outside the basin, and inside it.
+
+    The layers are the upper part of the soil. What lies below them reaches
+    down to the depth of the soil, the variable ``soil_depth``, which
+    ``depth`` describes; both are missing in a case that has no depth yet.
     """
 
     layers: tuple       # thickness of each layer from the surface down, m
     classes: tuple
     filled: tuple = (0, 0)
+    depth: SoilDepth | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "layers", tuple(float(v)
@@ -274,6 +308,7 @@ class StandardCase:
         found += [f"sources: {name!r} may not be empty or hold spaces"
                   for name in self.sources if len(name.split()) != 1]
         found += _soil_problems(self.soil, self.fields.get("soil_class"))
+        found += _soil_depth_problems(self.soil, self.fields)
         if not found:
             inside = self.fields["basin_mask"].values == 1
             if not inside.any():
@@ -411,6 +446,50 @@ def _soil_problems(soil, classes):
         wrong = int(((values < 1) | (values > count)).sum())
         found.append(f"soil_class: {wrong} cells have a class that is not "
                      f"in the table, which has classes 1 to {count}")
+    return found
+
+
+def _soil_depth_problems(soil, fields):
+    """What is wrong with the soil depth: every cell of the grid has one,
+    and in the basin the soil is deeper than its layers."""
+    item = fields.get("soil_depth")
+    described = None if soil is None else soil.depth
+    if item is None and described is None:
+        return []
+    if soil is None:
+        return ["soil_depth: the soil depth comes with the soil table"]
+    if item is None or described is None:
+        return ["soil: the variable soil_depth and its description in the "
+                "soil come together"]
+    found = []
+    if described.map not in SOIL_DEPTH_MAPS:
+        found.append(f"soil: the soil depth is made from {described.map!r}; "
+                     "expected one of " + ", ".join(SOIL_DEPTH_MAPS))
+    if len(described.filled) != 2 or min(described.filled) < 0:
+        found.append("soil: the cells filled for the soil depth must be two "
+                     f"counts, got {described.filled}")
+    values = item.values
+    mask = fields.get("basin_mask")
+    if values.dtype != "float32" or mask is None \
+            or values.shape != mask.values.shape:
+        return found            # reported with the variables
+    none = int((~(values > 0)).sum())       # no number counts as none
+    if none:
+        found.append(f"soil_depth: {none} cells of the grid have no depth "
+                     "above 0 m")
+    deep = int((values > MAX_SOIL_DEPTH).sum())
+    if deep:
+        found.append(f"soil_depth: {deep} cells are deeper than "
+                     f"{MAX_SOIL_DEPTH:g} m; is the depth in metres?")
+    # as they are stored: the depth in 4 bytes against the layers in 8
+    inside = values[mask.values == 1].astype("float64")
+    total = sum(soil.layers)
+    shallow = inside[(inside > 0) & (inside <= total)]
+    if shallow.size:
+        found.append(
+            f"soil_depth: {shallow.size} cells of the basin are not deeper "
+            f"than the soil layers, which add up to {total:g} m; the "
+            f"shallowest has {shallow.min():g} m")
     return found
 
 
@@ -560,12 +639,22 @@ def _manifest(case, checksums):
             "units": {"layers": "m",
                       **{k: v[0] for k, v in SOIL_VALUES.items()}},
             "classes": [asdict(item) for item in case.soil.classes],
-            "cells_filled_from_the_nearest": dict(
-                zip(("outside_the_basin", "in_the_basin"),
-                    case.soil.filled)),
+            "cells_filled_from_the_nearest": _filled(case.soil.filled),
+            "depth": None if case.soil.depth is None else {
+                "map": case.soil.depth.map,
+                "units": VARIABLES["soil_depth"].units,
+                "settings": case.soil.depth.settings,
+                "in_the_basin": case.soil.depth.basin,
+                "cells_filled_from_the_nearest": _filled(
+                    case.soil.depth.filled),
+            },
         },
         "files": checksums,
     }
+
+
+def _filled(counts):
+    return dict(zip(("outside_the_basin", "in_the_basin"), counts))
 
 
 def _write_terrain(case, path):
@@ -699,13 +788,20 @@ def _read_network(path, described):
 def _read_soil(described):
     if described is None:       # a case with terrain only
         return None
+
+    def counts(item):
+        filled = item["cells_filled_from_the_nearest"]
+        return filled["outside_the_basin"], filled["in_the_basin"]
     try:
-        filled = described["cells_filled_from_the_nearest"]
+        depth = described.get("depth")      # none in a case of before
         return Soil(
             layers=described["layers"],
             classes=[SoilClass(**item) for item in described["classes"]],
-            filled=(filled["outside_the_basin"], filled["in_the_basin"]))
-    except (KeyError, TypeError, ValueError) as exc:
+            filled=counts(described),
+            depth=None if depth is None else SoilDepth(
+                depth["map"], depth["settings"], depth["in_the_basin"],
+                counts(depth)))
+    except (KeyError, TypeError, ValueError, CaseError) as exc:
         raise CaseError(f"the soil in the manifest cannot be read: "
                         f"{exc!r}") from exc
 

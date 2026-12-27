@@ -27,6 +27,7 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `qgis_CA/generate_dhsvm_states.py`, `scripts/legacy/*/generate_dhsvm_states.py`, `standalone_CA/pipeline/states.py` | `DHSVM/program/MakeModelStateBin.c`, `DHSVM/program/MakeChannelState.scr` | what the state files hold; rewritten in Python |
 | `standalone_CA/run/CA.dhs.template` | `TestCase/*/INPUT*` | the DHSVM input file with its comments; values edited for Camp Branch |
 | `src/casewright/soil.py`, `src/casewright/template.yaml` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | eight values of its soil class, the defaults for what no texture table gives (`EVERY_CLASS`) |
+| `src/casewright/soil_depth.py`, `src/casewright/template.yaml` | `soildepthscript.py` at `e6f333d`, lines 41 to 52 and 67 to 78 | the depth formula and its nine numbers: the weights, maxima and powers of the three terms. The slope, the unit of the area term and the checks are written here; the head of the file says what differs |
 
 ## Values from WRF
 
@@ -54,8 +55,8 @@ that its notice stays with full or partial copies; it is in
 
 ## When adapted code moves into the package
 
-The channel classes (T07) were the first; the soil depth formula (T13) is
-next. In the same pull request: name the upstream file in the header of the
+The channel classes (T07) were the first, the soil depth formula (T13) the
+second. In the same pull request: name the upstream file in the header of the
 new file and add the file to the table above. `LICENSES/DHSVM-PNNL.txt` is in
 `license-files` in `pyproject.toml`, so the notice travels with the wheel.
 

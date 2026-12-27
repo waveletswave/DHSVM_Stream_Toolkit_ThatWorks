@@ -23,11 +23,13 @@ from rasterio.errors import CRSError
 
 from casewright.basin import (MAX_OUTLET_DISTANCE, MIN_OVERLAP,
                               OTHER_OUTLETS_LIMIT)
-from casewright.channels import REGIONS, HydraulicGeometry
+from casewright.channels import CUT_FRACTION, REGIONS, HydraulicGeometry
 from casewright.grid import (check_discretization, check_routing_resolution,
                              crs_problem)
 from casewright.routing import ENGINES
 from casewright.soil import build_classes
+from casewright.soil_depth import CUT_DEPTHS, Formula, formula_from, too_deep
+from casewright.standard_case import MAX_SOIL_DEPTH, SOIL_DEPTH_MAPS
 
 SCHEMA_VERSION = 1
 MODELS = ("dhsvm", "ef5")
@@ -83,6 +85,23 @@ class Channels:
     manning_n: float
     min_slope: float
     shortest_reach: float       # m; 0 keeps every reach
+    # What a channel cell cuts into the soil, where the case has a soil
+    # depth: "soil_depth" for ``cut_fraction`` of the soil depth of the
+    # cell, "bank_height" for the bank height where that is less.
+    cut_depth: str = CUT_DEPTHS[0]
+    cut_fraction: float = CUT_FRACTION
+
+
+@dataclass(frozen=True)
+class SoilDepthOptions:
+    """Where the soil depth of a cell comes from; see soil_depth.py."""
+
+    map: str                    # "formula", "file" or "uniform"
+    formula: Formula | None = None      # for "formula"
+    depth: float | None = None          # for "uniform": m, in every cell
+    path: Path | None = None    # for "file": the raster of depths in m,
+    described: tuple = ("", "", "")     # its title, version and licence
+    missing_in_basin: str = "stop"      # or "nearest"
 
 
 @dataclass(frozen=True)
@@ -97,6 +116,7 @@ class SoilOptions:
     described: tuple = ("", "", "")     # its title, version and licence,
     numbers: dict | None = None         # {its number: number of the class}
     missing_in_basin: str = "stop"      # or "nearest"
+    depth: SoilDepthOptions | None = None   # None: the case gets no depth
 
 
 @dataclass(frozen=True)
@@ -170,7 +190,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     if data.get("channels") is not None:
         channels = check.section(data, "channels", (
             "hydraulic_geometry", "manning_n", "min_slope",
-            "shortest_reach_m"))
+            "shortest_reach_m", "cut_depth", "cut_depth_fraction"))
     period = check.section(data, "period",
                            ("start", "end", "timestep_minutes"))
 
@@ -205,6 +225,12 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
         period=check.period(period),
         models=check.models(data),
     )
+    soil = data.get("soil")
+    if not isinstance(soil, dict) or soil.get("depth") is None:
+        for key in ("cut_depth", "cut_depth_fraction"):
+            if key in channels:     # it would be read by nothing
+                check.problem(f"channels.{key}", "needs soil.depth: a cut "
+                              "depth is a part of the soil depth of its cell")
     if values["period"] and "dhsvm" in (values["models"] or ()):
         check.dhsvm_steps(values["period"])
     if check_files:
@@ -334,6 +360,9 @@ class _Checker:
         soil = values["soil"]
         if soil and soil.path and not soil.path.is_file():
             self.problem("soil.path", f"no such file: {soil.path}")
+        depth = soil and soil.depth
+        if depth and depth.path and not depth.path.is_file():
+            self.problem("soil.depth.path", f"no such file: {depth.path}")
         output = values["output_dir"]
         if output and output.exists() and not output.is_dir():
             self.problem("case.output_dir", f"is a file: {output}")
@@ -387,7 +416,17 @@ class _Checker:
         shortest = section.get("shortest_reach_m", 0)
         if shortest != 0:
             shortest = self.positive(section, "channels.shortest_reach_m")
-        return Channels(region, geometry, shortest_reach=shortest, **values)
+        fraction = section.get("cut_depth_fraction", CUT_FRACTION)
+        if (isinstance(fraction, bool)
+                or not isinstance(fraction, (int, float))
+                or not 0 < fraction <= 1):
+            self.problem("channels.cut_depth_fraction", "must be a number "
+                         f"above 0 and at most 1, got {fraction!r}")
+            fraction = None
+        return Channels(
+            region, geometry, shortest_reach=shortest,
+            cut_depth=self.choice(section, "channels.cut_depth", CUT_DEPTHS),
+            cut_fraction=fraction and float(fraction), **values)
 
     def soil(self, data):
         """The soil section; None if there is none or it is not usable."""
@@ -395,7 +434,8 @@ class _Checker:
             return None
         section = self.section(data, "soil", (
             "map", "class", "layers_m", "path", *_SOURCE, "numbers",
-            "missing_in_basin", "class_per_layer", "every_class", "classes"))
+            "missing_in_basin", "class_per_layer", "every_class", "classes",
+            "depth"))
         before = len(self.problems)
         kind = self._get(section, "soil.map")
         if kind in PLANNED_SOIL_MAPS:
@@ -424,7 +464,7 @@ class _Checker:
                          "m, each above 0, from the surface down; got "
                          f"{layers!r}")
             layers = None
-        options = dict(map=kind)
+        options = dict(map=kind, depth=self.soil_depth(section, layers))
         names = {}
         if kind == "uniform":
             name = self._text(section, "soil.class")
@@ -459,6 +499,60 @@ class _Checker:
             return None
         return SoilOptions(layers=tuple(float(v) for v in layers),
                            classes=classes, **options)
+
+    def soil_depth(self, soil, layers):
+        """The section ``soil.depth``; None if there is none or it is not
+        usable. ``layers`` are the checked soil layers, or None."""
+        section = soil.get("depth")
+        if section is None:     # optional, also with every line commented
+            return None
+        if not isinstance(section, dict):
+            number = (isinstance(section, (int, float))
+                      and not isinstance(section, bool))
+            self.problem("soil.depth", "must be a mapping" + (
+                "; a depth for every cell is {map: uniform, depth_m: "
+                f"{section}}}" if number else " that starts with map: "
+                + ", ".join(SOIL_DEPTH_MAPS)))
+            return None
+        terms = ("least_m", "greatest_m", "slope", "drainage_area",
+                 "elevation")
+        file = ("path", *_SOURCE, "missing_in_basin")
+        self.known_keys("soil.depth.", section,
+                        ("map", *terms, *file, "depth_m"))
+        before = len(self.problems)
+        kind = self._get(section, "soil.depth.map")
+        if kind is not None and kind not in SOIL_DEPTH_MAPS:
+            self.problem("soil.depth.map", "must be one of "
+                         + ", ".join(SOIL_DEPTH_MAPS) + f", got {kind!r}")
+        # keys of the other kinds would be read by nothing
+        other = {"formula": (*file, "depth_m"), "file": (*terms, "depth_m"),
+                 "uniform": (*terms, *file)}.get(kind, ())
+        for key in other:
+            if key in section:
+                self.problem(f"soil.depth.{key}",
+                             f"is not used with map: {kind}")
+        options = dict(map=kind)
+        if kind == "formula":
+            options["formula"], found = formula_from(section)
+            for key, text in found:
+                self.problem(key, text)
+        elif kind == "file":
+            options["path"] = self.path(section, "soil.depth.path")
+            options["described"] = self.source(section, "soil.depth")
+            options["missing_in_basin"] = self.choice(
+                section, "soil.depth.missing_in_basin", ("stop", "nearest"))
+        elif kind == "uniform":
+            depth = self.positive(section, "soil.depth.depth_m")
+            if depth is not None and depth > MAX_SOIL_DEPTH:
+                self.problem("soil.depth.depth_m", too_deep(depth))
+            elif None not in (depth, layers) and depth <= sum(layers):
+                self.problem(
+                    "soil.depth.depth_m", f"{depth:g} m is not deeper than "
+                    f"the soil layers, which add up to {sum(layers):g} m")
+            options["depth"] = depth
+        if kind not in SOIL_DEPTH_MAPS or len(self.problems) > before:
+            return None
+        return SoilDepthOptions(**options)
 
     def choice(self, section, key, options):
         """One of ``options``; the first when the key is absent."""

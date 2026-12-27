@@ -351,16 +351,15 @@ def uncalibrated_notes(classes):
 
 
 # ----------------------------- the map ---------------------------------
-def read_numbers(path, grid):
-    """The numbers of a class raster at the cell centres of ``grid``; NaN
-    where it has none."""
+def read_numbers(path, grid, error=SoilError, one_band="A class for each "
+                 "layer is not supported yet; give a raster with one band"):
+    """The numbers of a raster at the cell centres of ``grid``; NaN where it
+    has none. A raster that cannot be used raises ``error``."""
     with rasterio.open(path) as src:
         if src.crs is None:
-            raise SoilError(f"{path}: names no coordinate system")
+            raise error(f"{path}: names no coordinate system")
         if src.count != 1:
-            raise SoilError(
-                f"{path}: holds {src.count} bands. A class for each layer "
-                "is not supported yet; give a raster with one band")
+            raise error(f"{path}: holds {src.count} bands. {one_band}")
         values = src.read(1, masked=True).astype("float64").filled(np.nan)
         out = np.full(grid.shape, np.nan)
         reproject(values, out, src_transform=src.transform, src_crs=src.crs,
@@ -370,26 +369,37 @@ def read_numbers(path, grid):
     return out
 
 
-def fill_from_nearest(classes):
-    """Give every cell with class 0 the class of the nearest cell that has
-    one.
+def nearest_with_a_value(has):
+    """For every cell, the place of the nearest cell where ``has`` is true,
+    as a position in the flattened grid; None if there is no such cell.
 
     Near is counted in steps to any of the eight neighbours: the cells next
-    to a class are filled first, then the cells next to those. Where several
-    neighbours have a class, the first of north, east, south, west and then
+    to a value are served first, then the cells next to those. Where several
+    neighbours have a value, the first of north, east, south, west and then
     the four corners gives its own.
     """
-    out = np.array(classes)
-    rows, cols = out.shape
-    while (out == 0).any():
-        known = np.pad(out, 1)
+    has = np.asarray(has, dtype=bool)
+    if not has.any():
+        return None
+    rows, cols = has.shape
+    place = np.where(has, np.arange(has.size).reshape(has.shape), -1)
+    while (place < 0).any():
+        known = np.pad(place, 1, constant_values=-1)
         for row, col in _NEIGHBOURS:
             near = known[1 + row:1 + row + rows, 1 + col:1 + col + cols]
-            take = (out == 0) & (near != 0)
-            out[take] = near[take]
-        if (known[1:-1, 1:-1] == out).all():
-            raise SoilError("no cell has a soil class")
-    return out
+            take = (place < 0) & (near >= 0)
+            place[take] = near[take]
+    return place
+
+
+def fill_from_nearest(classes):
+    """Give every cell with class 0 the class of the nearest cell that has
+    one; see nearest_with_a_value for what is near."""
+    classes = np.asarray(classes)
+    place = nearest_with_a_value(classes != 0)
+    if place is None:
+        raise SoilError("no cell has a soil class")
+    return classes.ravel()[place]
 
 
 def add_soil(case, options):

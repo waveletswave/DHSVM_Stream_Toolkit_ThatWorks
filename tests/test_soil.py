@@ -734,7 +734,7 @@ def test_the_soil_section():
 
 
 @pytest.mark.parametrize("change, said", [
-    ({"depth": 2}, "soil.depth: unknown key"),
+    ({"depths": 2}, "soil.depths: unknown key"),
     ({"map": None}, "soil.map: is missing"),
     ({"map": "solus100"}, "soil.map: solus100 is planned but not supported"),
     ({"map": "polaris"}, "soil.map: must be one of uniform, file, got"),
