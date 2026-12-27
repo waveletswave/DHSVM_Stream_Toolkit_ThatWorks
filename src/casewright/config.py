@@ -29,7 +29,10 @@ from casewright.grid import (check_discretization, check_routing_resolution,
 from casewright.routing import ENGINES
 from casewright.soil import build_classes
 from casewright.soil_depth import CUT_DEPTHS, Formula, formula_from, too_deep
-from casewright.standard_case import MAX_SOIL_DEPTH, SOIL_DEPTH_MAPS
+from casewright.standard_case import (FORCING_FORMS, FORCING_VALUES, GROUND,
+                                      INTERPOLATIONS, MAX_SOIL_DEPTH,
+                                      SOIL_DEPTH_MAPS)
+from casewright.units import known_unit, unit_problem
 from casewright.vegetation import build_classes as build_vegetation_classes
 from casewright.vegetation import burn_classes_from, burned_name_problems
 
@@ -40,6 +43,8 @@ SOIL_MAPS = ("uniform", "file")
 PLANNED_SOIL_MAPS = ("solus100",)
 VEGETATION_MAPS = ("uniform", "file")
 PLANNED_VEGETATION_MAPS = ("nlcd",)
+PLANNED_FORCING_FORMS = ("aorc",)
+STAMPS = ("start", "end")
 
 _SOURCE = ("source", "version", "licence")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -150,6 +155,41 @@ class VegetationOptions:
 
 
 @dataclass(frozen=True)
+class Station:
+    """A point with a series of the forcing in a text table."""
+
+    name: str
+    x: float                    # in the coordinate system of the grid
+    y: float
+    elevation: float            # m, as the user gives it
+    path: Path
+    described: tuple = ("", "", "")     # title, version and licence
+
+
+@dataclass(frozen=True)
+class ForcingOptions:
+    """Where the forcing comes from, and how its files are read; see
+    forcing.py."""
+
+    form: str                   # one of FORCING_FORMS
+    utc_offset: timedelta       # of the clock of the time stamps
+    stamp: str                  # one of STAMPS: which end of an interval
+    interpolation: str          # one of INTERPOLATIONS
+    longest_gap: int            # records, that may be filled; 0: none
+    on_clock_problem: str       # "stop" or "report"
+    wind_height: float | None   # m above ground, of the wind; None: unknown
+    stations: tuple = ()        # for "stations": Station,
+    columns: tuple = ()         # and (what, how), as forcing.read_table
+    header_lines: int = 0       # takes them
+    path: Path | None = None    # for "grid": the NetCDF file,
+    described: tuple = ("", "", "")     # its title, version and licence,
+    crs: CRS | None = None      # None: the file names it,
+    variables: dict | None = None   # {name: (name in the file, unit or None
+    #                                 for the one in the file)}
+    missing_in_basin: str = "stop"  # or "nearest"
+
+
+@dataclass(frozen=True)
 class Config:
     """A checked configuration. Paths are absolute."""
 
@@ -167,6 +207,7 @@ class Config:
     models: tuple
     soil: SoilOptions | None = None     # None: the case gets no soil
     vegetation: VegetationOptions | None = None     # None: no vegetation
+    forcing: ForcingOptions | None = None       # None: no forcing
 
 
 def template_text():
@@ -207,7 +248,8 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     check = _Checker(base_dir)
     check.known_keys("", data, ("schema_version", "case", "basin", "grid",
                                 "dem", "routing", "channels", "soil",
-                                "vegetation", "period", "models"))
+                                "vegetation", "forcing", "period",
+                                "models"))
     case = check.section(data, "case", ("name", "output_dir"))
     basin = check.section(data, "basin", ("polygon", "huc", *_SOURCE))
     grid = check.section(data, "grid", ("crs", "resolution", "discretization",
@@ -259,6 +301,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
         models=check.models(data),
     )
     values["vegetation"] = check.vegetation(data, values["period"])
+    values["forcing"] = check.forcing(data)
     soil = data.get("soil")
     if not isinstance(soil, dict) or soil.get("depth") is None:
         for key in ("cut_depth", "cut_depth_fraction"):
@@ -407,6 +450,15 @@ class _Checker:
         if burn and not burn.path.is_file():
             self.problem("vegetation.burn.path",
                          f"no such file: {burn.path}")
+        forcing = values["forcing"]
+        if forcing:
+            files = {f"forcing.stations.{station.name}.path": station.path
+                     for station in forcing.stations}
+            if forcing.path:
+                files["forcing.path"] = forcing.path
+            for key, path in files.items():
+                if not path.is_file():
+                    self.problem(key, f"no such file: {path}")
         output = values["output_dir"]
         if output and output.exists() and not output.is_dir():
             self.problem("case.output_dir", f"is a file: {output}")
@@ -643,6 +695,246 @@ class _Checker:
         if len(self.problems) > before:
             return None
         return BurnOptions(path, described, classes)
+
+    def forcing(self, data):
+        """The forcing section; None if there is none or it is not
+        usable."""
+        if data.get("forcing") is None:         # optional, as soil is
+            return None
+        stations, grid = FORCING_FORMS
+        keys = {stations: ("stations", "columns", "header_lines"),
+                grid: ("path", "crs", "variables", "elevation",
+                       "missing_in_basin")}
+        section = self.section(data, "forcing", (
+            "form", "utc_offset_hours", "stamp", *keys[stations],
+            *keys[grid], *_SOURCE, "fill_gaps_up_to", "interpolation",
+            "on_clock_problem", "wind_height_m"))
+        if isinstance(section, _Absent):
+            return None
+        before = len(self.problems)
+        form = self._get(section, "forcing.form")
+        if form in PLANNED_FORCING_FORMS:
+            self.problem("forcing.form", f"{form} is planned but not "
+                                         "supported yet")
+        elif form is not None and form not in FORCING_FORMS:
+            self.problem("forcing.form", "must be one of "
+                         + ", ".join(FORCING_FORMS) + f", got {form!r}")
+        for other, names in keys.items():
+            if form in FORCING_FORMS and form != other:
+                for key in names:       # nothing would read them
+                    if key in section:
+                        self.problem(f"forcing.{key}",
+                                     f"is not used with form: {form}")
+        # the two have no default: the time stamps do not say them
+        hours = self._get(section, "forcing.utc_offset_hours")
+        if hours is not None and not (
+                type(hours) in (int, float) and -12 <= hours <= 14
+                and (hours * 60) % 1 == 0):
+            self.problem("forcing.utc_offset_hours", "must be the hours that "
+                         "the clock of the time stamps is ahead of UTC, from "
+                         "-12 to 14, such as -5 for Eastern Standard Time; "
+                         f"got {hours!r}")
+            hours = None
+        if self._get(section, "forcing.stamp") is not None:
+            self.choice(section, "forcing.stamp", STAMPS)
+        described = self.source(section, "forcing")
+        options = dict(
+            form=form, stamp=section.get("stamp"),
+            utc_offset=None if hours is None else timedelta(hours=hours),
+            interpolation=self.choice(
+                {"interpolation": "inverse_distance" if form == stations
+                 else "nearest", **section}, "forcing.interpolation",
+                INTERPOLATIONS),
+            longest_gap=self.count(section, "forcing.fill_gaps_up_to"),
+            on_clock_problem=self.choice(
+                section, "forcing.on_clock_problem", ("stop", "report")),
+            wind_height=None if section.get("wind_height_m") is None
+            else self.positive(section, "forcing.wind_height_m"))
+        if form == stations:
+            options.update(
+                stations=self.stations(section, described),
+                columns=self.columns(section),
+                header_lines=self.count(section, "forcing.header_lines"))
+        elif form == grid:
+            options.update(
+                path=self.path(section, "forcing.path"), described=described,
+                crs=self.any_crs(section, "forcing.crs"),
+                variables=self.grid_variables(section),
+                missing_in_basin=self.choice(
+                    section, "forcing.missing_in_basin",
+                    ("stop", "nearest")))
+        if len(self.problems) > before:
+            return None
+        return ForcingOptions(**options)
+
+    def stations(self, section, described):
+        """The stations of the forcing, or None."""
+        given = self._get(section, "forcing.stations")
+        if given is None:
+            return None
+        if not isinstance(given, list) or not given or not all(
+                isinstance(item, dict) for item in given):
+            self.problem("forcing.stations", "must be a list with name, x, "
+                         "y, elevation_m and path of each station; got "
+                         f"{given!r}")
+            return None
+        made = []
+        for number, item in enumerate(given, start=1):
+            name = self.name(item, f"forcing.stations.{number}.name")
+            key = f"forcing.stations.{name or number}"
+            if name and name in [station.name for station in made]:
+                self.problem("forcing.stations", f"{name!r} is there twice")
+                continue
+            self.known_keys(f"{key}.", item, ("name", "x", "y",
+                                              "elevation_m", "path",
+                                              *_SOURCE))
+            x, y = (self.number(item, f"{key}.{axis}") for axis in "xy")
+            if None not in (x, y) and abs(x) <= 360 and abs(y) <= 90:
+                self.problem(f"{key}.x", f"{x:g} and {key}.y: {y:g}: are "
+                             "they degrees? A position is in the coordinate "
+                             "system of grid.crs, in m")
+            elevation = self.number(item, f"{key}.elevation_m")
+            low, high = GROUND
+            if elevation is not None and not low <= elevation <= high:
+                self.problem(f"{key}.elevation_m", f"must be from {low:g} to "
+                             f"{high:g} m, got {elevation:g}")
+            own = self.source(item, key)
+            made.append(Station(name, x, y, elevation,
+                                self.path(item, f"{key}.path"),
+                                own if any(own) else described))
+        return tuple(made)
+
+    def columns(self, section):
+        """What the columns of a station table hold, as (what, how) for
+        forcing.read_table; None if that is not usable."""
+        key = "forcing.columns"
+        given = self._get(section, key)
+        if given is None:
+            return None
+        example = ("must say what each column holds, such as [{time: "
+                   "\"%m/%d/%Y-%H:%M\"}, {air_temperature: degC}, skip]")
+        if not isinstance(given, list) or not given:
+            self.problem(key, f"{example}; got {given!r}")
+            return None
+        found = []
+        for item in given:
+            if item == "skip":
+                found.append(("skip", ""))
+                continue
+            if not isinstance(item, dict) or len(item) != 1 or not all(
+                    isinstance(v, str) for pair in item.items()
+                    for v in pair):
+                self.problem(key, f"{example}; got {item!r}")
+                return None
+            (what, how), = item.items()
+            if what in FORCING_VALUES:
+                unit = known_unit(what, how)
+                if unit is None:
+                    self.problem(key, unit_problem(what, how))
+                how = unit
+            elif what != "time":
+                self.problem(key, f"{what!r} is no variable of the forcing; "
+                             "expected time, skip or one of "
+                             + ", ".join(FORCING_VALUES))
+            found.append((what, how))
+        held = [what for what, _ in found]
+        if "time" not in held:
+            self.problem(key, "no column holds the time")
+        else:
+            self.time_form(" ".join(how for what, how in found
+                                    if what == "time"), key)
+        for name in FORCING_VALUES:
+            if held.count(name) != 1:
+                self.problem(key, ("two columns hold" if name in held
+                                   else "no column holds") + f" {name}")
+        return tuple(found)
+
+    def time_form(self, form, key):
+        """Report a form of the time stamps that does not give one moment."""
+        if "%z" in form or "%Z" in form:
+            self.problem(key, f"the form of the time, {form!r}, reads a time "
+                         "zone. The clock of the stamps is given once, with "
+                         "forcing.utc_offset_hours")
+            return
+        midnight, later = datetime(2003, 11, 25), datetime(2003, 11, 25, 13)
+        for moment in (midnight, later):    # days alone are a form too
+            try:
+                read = datetime.strptime(moment.strftime(form), form)
+            except ValueError as exc:
+                self.problem(key, f"{form!r} is no form of a time: {exc}")
+                return
+            if read.date() != moment.date() or (
+                    read != moment and read != midnight):
+                self.problem(key, f"the form of the time, {form!r}, has no "
+                             "year" if read.year != moment.year else
+                             f"the form of the time, {form!r}, does not give "
+                             "one day and hour")
+                return
+
+    def grid_variables(self, section):
+        """Where the variables of a grid are in its file, and the elevation
+        of its cells, as {name: (name in the file, unit or None)}."""
+        given = self._get(section, "forcing.variables")
+        if given is not None and not isinstance(given, dict):
+            self.problem("forcing.variables", "must say what each variable "
+                         "is called in the file, such as {air_temperature: "
+                         f"T2D}}; got {given!r}")
+            given = None
+        found = {}
+        for name in (*FORCING_VALUES, "elevation"):
+            place, key = section, f"forcing.{name}"
+            if name in FORCING_VALUES:
+                if given is None:
+                    continue
+                place, key = given, f"forcing.variables.{name}"
+            item = self._get(place, key)
+            if isinstance(item, str) and item.strip():
+                item = {"name": item}
+            if item is None:
+                continue
+            if not isinstance(item, dict) or "name" not in item or not all(
+                    isinstance(v, str) and v.strip() for v in item.values()):
+                self.problem(key, "must be a name in the file, or {name: "
+                             f"..., units: ...}}; got {item!r}")
+                continue
+            self.known_keys(f"{key}.", item, ("name", "units"))
+            unit = item.get("units")
+            if unit is not None and known_unit(name, unit) is None:
+                self.problem(key, unit_problem(name, unit))
+            found[name] = (item["name"], unit)
+        if given is not None:
+            self.known_keys("forcing.variables.", given,
+                            tuple(FORCING_VALUES))
+        return found
+
+    def number(self, section, key):
+        """Any finite number."""
+        value = self._get(section, key)
+        if value is None:
+            return None
+        if type(value) not in (int, float) or not math.isfinite(value):
+            self.problem(key, f"must be a number, got {value!r}")
+            return None
+        return float(value)
+
+    def count(self, section, key):
+        """A whole number from 0 on; 0 when the key is absent."""
+        value = section.get(key.rpartition(".")[2], 0)
+        if type(value) is not int or value < 0:
+            self.problem(key, "must be a whole number, 0 or above; got "
+                              f"{value!r}")
+        return value
+
+    def any_crs(self, section, key):
+        """A coordinate system of any kind; None when the key is absent."""
+        if section.get(key.rpartition(".")[2]) is None:
+            return None
+        value = self._text(section, key)
+        try:
+            return value and CRS.from_user_input(value)
+        except CRSError:
+            self.problem(key, f"not a coordinate system: {value!r}")
+            return None
 
     def soil_depth(self, soil, layers):
         """The section ``soil.depth``; None if there is none or it is not

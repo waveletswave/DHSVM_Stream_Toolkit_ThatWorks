@@ -225,6 +225,65 @@ vegetation:
   #         without: [understory]     # canopy layers that the burn took
   #         overstory: {lai: 0.5, cover: 0.3}
 
+# The weather of every interval of the period. DHSVM needs this section. Its
+# files are yours, so it is a comment here: name them, and take the "# " off
+# each line.
+# forcing:
+#   form: stations            # a text table for each station; or grid, below
+#   # The clock of the time stamps. Neither of the two has a default. The
+#   # build tests them: a record cannot hold more shortwave than reaches the
+#   # top of the atmosphere in its interval.
+#   utc_offset_hours: -5      # how far it is ahead of UTC; -5 is Eastern
+#                             # Standard Time. It must be one all year,
+#                             # without summer time
+#   stamp: end                # or start: where in its interval a stamp lies
+#   stations:
+#     - name: valley
+#       x: 266633             # in the coordinate system of grid.crs
+#       y: 3896366
+#       elevation_m: 731.5    # what the series is made for; a model starts
+#                             # its lapse rates there. The case keeps it,
+#                             # whatever the DEM says
+#       path: data/valley.txt
+#   columns:                  # of the tables, from the left. A column that
+#                             # nothing needs is called skip
+#     - time: "%m/%d/%Y-%H:%M"      # as in Python's strptime
+#     - air_temperature: degC       # or K, degF
+#     - wind_speed: m s-1           # or km h-1, mph
+#     - relative_humidity: "%"      # or "1" for a share
+#     - shortwave: W m-2            # or J m-2, kJ m-2, MJ m-2
+#     - longwave: W m-2
+#     - precipitation: m            # rain and snow as water; or mm, cm, in,
+#                                   # kg m-2, or a rate such as mm h-1
+#   # Optional, with their defaults:
+#   # header_lines: 0         # above the first record
+#   # fill_gaps_up_to: 0      # records. A longer gap stops the build, and so
+#   #                         # does a value that cannot be, such as -999
+#   # interpolation: inverse_distance   # between stations; or nearest
+#   # on_clock_problem: stop  # or report
+#   # Optional: how high above ground the wind was measured
+#   # wind_height_m: 10
+#   #
+#   # A NetCDF file on a regular grid of its own, instead of stations: the
+#   # variables as (time, y, x), and the elevation of the cells as (y, x).
+#   # The case takes the cells that are the nearest one to a cell of the
+#   # basin. For DHSVM these may be 1,000 at most.
+#   # form: grid
+#   # path: data/forcing.nc
+#   # crs: EPSG:4326          # where the file does not name it
+#   # variables:              # their names in the file, or, for a variable
+#   #                         # without a unit, {name: T2D, units: K}
+#   #   air_temperature: T2D
+#   #   wind_speed: WIND
+#   #   relative_humidity: RH
+#   #   shortwave: SWDOWN
+#   #   longwave: LWDOWN
+#   #   precipitation: RAIN
+#   # elevation: HGT
+#   # missing_in_basin: stop  # or nearest: cells of the basin that lie where
+#   #                         # the grid has no data take the nearest series
+#   # interpolation: nearest  # or inverse_distance
+
 period:                     # UTC, unless a value carries its own offset
   start: 2015-10-01T00:00
   end: 2016-10-01T00:00     # the end of the last time step

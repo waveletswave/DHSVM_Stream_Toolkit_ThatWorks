@@ -4,14 +4,16 @@ A case is a folder that no model is assumed in:
 
     terrain.nc      rasters on the grid of the case (NetCDF-4, CF names)
     network.gpkg    reaches, channel cells and outlets
+    forcing.nc      the weather, by station or by the cells of a grid of its
+                    own (NetCDF-4, CF names)
     manifest.json   sources, licences, parameters, the soil classes and how
-                    the soil depth was made, the vegetation classes,
-                    versions, checksums
+                    the soil depth was made, the vegetation classes, how the
+                    forcing was read, versions, checksums
 
-VARIABLES, TABLES, SOIL_VALUES and VEGETATION_VALUES list what may be in it,
-with units and types. A case is checked when it is written and again when it
-is read: an unknown name, a wrong shape or type, or a file that changed since
-it was written stops with a message that names it.
+VARIABLES, TABLES, SOIL_VALUES, VEGETATION_VALUES and FORCING_VALUES list
+what may be in it, with units and types. A case is checked when it is written
+and again when it is read: an unknown name, a wrong shape or type, or a file
+that changed since it was written stops with a message that names it.
 
 Values live in memory as they are on disk, so a case is the same after
 writing and reading. The geometry of the network is made from its cell table
@@ -26,7 +28,7 @@ import platform
 import shutil
 import tempfile
 from dataclasses import asdict, dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from importlib.metadata import version
 from pathlib import Path
 
@@ -36,6 +38,7 @@ import numpy as np
 import pandas as pd
 import rasterio
 from rasterio.crs import CRS
+from rasterio.warp import transform
 from shapely.geometry import LineString, Point
 
 from casewright.grid import (REGULAR, SAME_RESOLUTION, RegularGrid,
@@ -45,6 +48,7 @@ FORMAT_VERSION = 1
 MANIFEST = "manifest.json"
 TERRAIN = "terrain.nc"
 NETWORK = "network.gpkg"
+FORCING = "forcing.nc"
 
 # Flow direction, ESRI codes: clockwise from east, as (row step, col step).
 ESRI_STEPS = {1: (0, 1), 2: (1, 1), 4: (1, 0), 8: (1, -1),
@@ -200,6 +204,56 @@ OVERSTORY_VALUES = {
 }
 # The root shares of a layer may miss 1 by this much: three decimals.
 ROOT_SUM_TOLERANCE = 0.001
+
+
+@dataclass(frozen=True)
+class ForcingVariable:
+    """What a variable of the forcing is. Its number for an interval is
+    ``how`` over the interval, the mean or the sum. The limits are wide, as
+    those of SOIL_VALUES are; that of a sum is for an hour."""
+
+    dtype: str
+    units: str
+    lowest: float
+    highest: float
+    how: str
+    standard_name: str
+
+
+# Precipitation has 8 bytes: it changes its unit on the way to a model, and
+# the numbers of a table shall come out as they went in.
+FORCING_VALUES = {
+    "air_temperature": ForcingVariable(
+        "float32", "degC", -90.0, 60.0, "mean", "air_temperature"),
+    "wind_speed": ForcingVariable(
+        "float32", "m s-1", 0.0, 100.0, "mean", "wind_speed"),
+    "relative_humidity": ForcingVariable(
+        "float32", "%", 0.0, 100.0, "mean", "relative_humidity"),
+    # from the whole sky on level ground
+    "shortwave": ForcingVariable(
+        "float32", "W m-2", 0.0, 1380.0, "mean",
+        "surface_downwelling_shortwave_flux_in_air"),
+    "longwave": ForcingVariable(
+        "float32", "W m-2", 50.0, 700.0, "mean",
+        "surface_downwelling_longwave_flux_in_air"),
+    # rain and snow, as water
+    "precipitation": ForcingVariable(
+        "float64", "mm", 0.0, 400.0, "sum",
+        "lwe_thickness_of_precipitation_amount"),
+}
+FORCING_FORMS = ("stations", "grid")
+# How the series of the places are spread over the basin.
+INTERPOLATIONS = ("nearest", "inverse_distance")
+GROUND = (-500.0, 9000.0)       # m, elevations of a station or a cell
+
+
+def forcing_limits(name, step):
+    """The lowest and the highest number of a forcing variable for an
+    interval of length ``step``."""
+    known = FORCING_VALUES[name]
+    hours = max(1.0, step.total_seconds() / 3600) if known.how == "sum" \
+        else 1.0
+    return known.lowest, known.highest * hours
 
 
 def layer_values(layer):
@@ -417,6 +471,72 @@ class Vegetation:
                                                  for v in self.filled))
 
 
+@dataclass(frozen=True)
+class Points:
+    """Places in the coordinates of a case, with a series each."""
+
+    names: tuple
+    x: np.ndarray           # m
+    y: np.ndarray
+    elevation: np.ndarray   # m, of the place that the series is made for
+    values: dict            # {name of FORCING_VALUES: (time, place)}
+
+
+@dataclass(frozen=True)
+class Forcing:
+    """The weather of a case, for intervals of equal length that follow each
+    other without a gap.
+
+    ``form`` is "stations" or "grid". ``values`` has every name of
+    FORCING_VALUES, as (time, station) or (time, y, x). A station has a name,
+    a position in the coordinate system of the case and an elevation. A grid
+    has a coordinate system of its own; ``x`` and ``y`` are the centres of
+    its columns and rows, and ``needed`` marks the cells that serve the
+    basin. The other cells have no values.
+
+    ``interpolation`` is one of INTERPOLATIONS. ``settings`` holds what the
+    configuration gave, and ``record`` what was counted while the forcing was
+    read; both come back from JSON as they went in.
+    """
+
+    form: str
+    start: datetime         # UTC, where the first interval begins
+    step: timedelta         # the length of every interval
+    values: dict
+    elevation: np.ndarray   # m, (station,) or (y, x); as in the source
+    x: np.ndarray
+    y: np.ndarray
+    interpolation: str
+    sources: tuple
+    names: tuple = ()               # of the stations
+    crs: CRS | None = None          # of the grid
+    needed: np.ndarray | None = None        # (y, x)
+    settings: dict = field(default_factory=dict)
+    record: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        for name in ("settings", "record"):
+            object.__setattr__(self, name, _plain(dict(getattr(self, name))))
+        for name in ("names", "sources"):
+            value = getattr(self, name)
+            object.__setattr__(self, name, value if isinstance(value, str)
+                               else tuple(value))
+
+    def points(self, crs):
+        """The places that serve the basin, in the coordinate system ``crs``
+        of the case: every station, or every needed cell of the grid."""
+        if self.form == FORCING_FORMS[0]:
+            return Points(self.names, self.x, self.y, self.elevation,
+                          self.values)
+        rows, cols = np.nonzero(self.needed)
+        x, y = transform(self.crs, crs, self.x[cols], self.y[rows])
+        return Points(
+            tuple(f"cell_{row}_{col}" for row, col in zip(rows, cols)),
+            np.array(x, "float64"), np.array(y, "float64"),
+            self.elevation[rows, cols],
+            {name: v[:, rows, cols] for name, v in self.values.items()})
+
+
 @dataclass
 class StandardCase:
     """A case in memory."""
@@ -430,6 +550,7 @@ class StandardCase:
     software: dict = field(default_factory=dict)    # programs outside Python
     soil: Soil | None = None
     vegetation: Vegetation | None = None
+    forcing: Forcing | None = None
 
     def problems(self):
         """Return everything that makes this case unusable."""
@@ -450,6 +571,10 @@ class StandardCase:
                 found.append("basin_mask: no cell is inside the basin")
             for name, item in self.fields.items():
                 found += _basin_problems(name, item.values[inside])
+        if self.forcing is not None:
+            found += self._source_problems("forcing", self.forcing)
+            found += [f"forcing: {text}"
+                      for text in _forcing_problems(self.forcing)]
         if self.network is not None:
             found += self._source_problems("network", self.network)
             mask = self.fields.get("basin_mask")
@@ -756,6 +881,82 @@ def _vegetation_problems(vegetation, soil, classes):
     return found
 
 
+def _forcing_problems(forcing):
+    """What is wrong with the forcing."""
+    if forcing.form not in FORCING_FORMS:
+        return [f"form {forcing.form!r}; expected one of "
+                + ", ".join(FORCING_FORMS)]
+    stations = forcing.form == FORCING_FORMS[0]
+    found = []
+    if not isinstance(forcing.start, datetime) \
+            or forcing.start.utcoffset() != timedelta(0) \
+            or forcing.start.microsecond:
+        found.append(f"start must be a time in UTC, got {forcing.start!r}")
+    if forcing.step <= timedelta(0) or forcing.step.microseconds:
+        found.append("the step must be a whole number of seconds above 0, "
+                     f"got {forcing.step}")
+    if forcing.interpolation not in INTERPOLATIONS:
+        found.append(f"interpolation {forcing.interpolation!r}; expected one "
+                     "of " + ", ".join(INTERPOLATIONS))
+    if stations:
+        shape = (len(forcing.names),)
+        if not shape[0] or len(set(forcing.names)) != shape[0] or not all(
+                isinstance(n, str) and len(n.split()) == 1
+                for n in forcing.names):
+            found.append("every station needs a name of its own, without "
+                         f"spaces; got {forcing.names}")
+        sizes = {"x": shape, "y": shape, "elevation": shape}
+    else:
+        shape = (len(forcing.y), len(forcing.x))
+        sizes = {"x": shape[1:], "y": shape[:1], "elevation": shape,
+                 "needed": shape}
+        if forcing.crs is None:
+            found.append("a grid needs its coordinate system")
+    for name, size in sizes.items():
+        values = getattr(forcing, name)
+        dtype = "bool" if name == "needed" else "float64"
+        if values is None or values.dtype != dtype or values.shape != size:
+            found.append(f"{name} must hold {dtype} in the shape {size}")
+    if found:
+        return found
+    used = np.s_[:] if stations else forcing.needed
+    if not stations and not forcing.needed.any():
+        return ["no cell of the grid serves the basin"]
+    for name in ("x", "y"):
+        if not np.isfinite(getattr(forcing, name)).all():
+            found.append(f"{name} holds values that are no numbers")
+    low, high = GROUND
+    ground = forcing.elevation[used]
+    if not ((ground >= low) & (ground <= high)).all():
+        found.append(f"elevation: every place needs one from {low:g} to "
+                     f"{high:g} m")
+    found += [f"{name}: unknown variable; expected one of "
+              + ", ".join(FORCING_VALUES)
+              for name in forcing.values if name not in FORCING_VALUES]
+    counts = {v.shape[0] for v in forcing.values.values() if v.ndim}
+    count = max(counts, default=0)
+    if not count:
+        found.append("holds no interval")
+    for name, known in FORCING_VALUES.items():
+        values = forcing.values.get(name)
+        if values is None:
+            found.append(f"{name}: variable is missing")
+        elif values.dtype != known.dtype:
+            found.append(f"{name}: type {values.dtype}, expected "
+                         f"{known.dtype}")
+        elif values.shape != (count, *shape):
+            found.append(f"{name}: shape {values.shape}, expected "
+                         f"{(count, *shape)}")
+        else:
+            low, high = forcing_limits(name, forcing.step)
+            values = values[:, used] if not stations else values
+            wrong = int((~((values >= low) & (values <= high))).sum())
+            if wrong:
+                found.append(f"{name}: {wrong} values are missing or outside "
+                             f"{low:g} to {high:g} {known.units}")
+    return found
+
+
 def _table_problems(name, table):
     found = []
     columns = TABLES[name]
@@ -861,6 +1062,9 @@ def write_case(case, folder):
         if case.network is not None:
             _write_network(case, draft / NETWORK)
             files.append(NETWORK)
+        if case.forcing is not None:
+            _write_forcing(case, draft / FORCING)
+            files.append(FORCING)
         manifest = _manifest(case, {f: _sha256(draft / f) for f in files})
         (draft / MANIFEST).write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False,
@@ -925,6 +1129,15 @@ def _manifest(case, checksums):
                 "in_the_basin": case.vegetation.burn.basin,
             },
         },
+        "forcing": None if case.forcing is None else {
+            "form": case.forcing.form,
+            "clock": "UTC",
+            "units": {k: v.units for k, v in FORCING_VALUES.items()},
+            "interpolation": case.forcing.interpolation,
+            "sources": list(case.forcing.sources),
+            "settings": case.forcing.settings,
+            "record": case.forcing.record,
+        },
         "files": checksums,
     }
 
@@ -980,6 +1193,77 @@ def _write_terrain(case, path):
             var.set_auto_maskandscale(False)
             var[:] = item.values[np.newaxis] if name in TIMED \
                 else item.values
+
+
+def _write_forcing(case, path):
+    """The forcing as a file of its own: a series for each station, or for
+    each cell of its own grid."""
+    forcing = case.forcing
+    stations = forcing.form == FORCING_FORMS[0]
+    count = len(forcing.values["precipitation"])
+    first = int(forcing.start.timestamp())
+    step = int(forcing.step.total_seconds())
+    with netCDF4.Dataset(path, "w") as nc:
+        nc.Conventions = "CF-1.10"
+        nc.title = case.name
+        nc.createDimension("time", count)
+        nc.createDimension("bnds", 2)
+        starts = first + step * np.arange(count, dtype="int64")
+        time = nc.createVariable("time", "i8", ("time",), zlib=True)
+        time.units = "seconds since 1970-01-01 00:00:00"
+        time.calendar = "standard"
+        time.standard_name = "time"
+        time.long_name = "start of the interval, UTC"
+        time.bounds = "time_bnds"
+        time[:] = starts
+        bounds = nc.createVariable("time_bnds", "i8", ("time", "bnds"),
+                                   zlib=True)
+        bounds[:] = np.stack([starts, starts + step], axis=1)
+        crs = nc.createVariable("crs", "i4")
+        crs.crs_wkt = (case.grid.crs if stations else forcing.crs).to_wkt()
+        crs.spatial_ref = crs.crs_wkt
+        places, coordinates = ("y", "x"), "elevation"
+        if stations:
+            places, coordinates = ("station",), "station_name x y elevation"
+            nc.featureType = "timeSeries"
+            nc.createDimension("station", len(forcing.names))
+            names = nc.createVariable("station_name", str, places)
+            names.cf_role = "timeseries_id"
+            for i, name in enumerate(forcing.names):
+                names[i] = name
+        else:
+            nc.createDimension("y", len(forcing.y))
+            nc.createDimension("x", len(forcing.x))
+        degrees = not stations and forcing.crs.is_geographic
+        for axis in ("y", "x"):
+            var = nc.createVariable(axis, "f8",
+                                    places if stations else (axis,))
+            var.standard_name = {"y": "latitude", "x": "longitude"}[axis] \
+                if degrees else f"projection_{axis}_coordinate"
+            var.units = {"y": "degrees_north", "x": "degrees_east"}[axis] \
+                if degrees else "m"
+            var[:] = getattr(forcing, axis)
+        ground = nc.createVariable("elevation", "f8", places,
+                                   fill_value=np.nan)
+        ground.units = "m"
+        ground.standard_name = "surface_altitude"
+        ground.long_name = "elevation that the series is made for"
+        ground[:] = forcing.elevation
+        if not stations:
+            needed = nc.createVariable("needed", "u1", places)
+            needed.units = "1"
+            needed.long_name = "1 where a cell serves the basin"
+            needed[:] = forcing.needed
+        for name, known in FORCING_VALUES.items():
+            var = nc.createVariable(name, known.dtype, ("time", *places),
+                                    zlib=True, fill_value=np.nan)
+            var.units = known.units
+            var.standard_name = known.standard_name
+            var.cell_methods = f"time: {known.how}"
+            var.coordinates = coordinates
+            var.grid_mapping = "crs"
+            var.set_auto_maskandscale(False)
+            var[:] = forcing.values[name]
 
 
 def _day_number(day):
@@ -1046,7 +1330,8 @@ def read_case(folder):
         parameters={k: Parameter(**v)
                     for k, v in manifest["parameters"].items()},
         software=manifest["other_software"],
-        soil=_read_soil(manifest.get("soil")), vegetation=vegetation)
+        soil=_read_soil(manifest.get("soil")), vegetation=vegetation,
+        forcing=_read_forcing(folder / FORCING, manifest.get("forcing")))
     problems = case.problems()
     if problems:
         raise CaseError(_listed(f"{folder} is not a usable case", problems))
@@ -1095,6 +1380,43 @@ def _read_network(path, described):
               for name in TABLES}
     return Network(**tables, sources=tuple(described["sources"]),
                    method=described["method"])
+
+
+def _read_forcing(path, described):
+    if described is None:       # a case without, or one of before
+        return None
+    try:
+        with netCDF4.Dataset(path) as nc:
+            nc.set_auto_maskandscale(False)
+            bounds = np.asarray(nc["time_bnds"][:])
+            start, end = (int(v) for v in bounds[0])
+            if (bounds != start + (end - start) * (
+                    np.arange(len(bounds))[:, None] + [0, 1])).any():
+                raise CaseError(f"{path}: the intervals are not of one "
+                                "length, each at the end of the one before")
+            stations = described["form"] == FORCING_FORMS[0]
+            values = {}
+            for name, known in FORCING_VALUES.items():
+                if nc[name].units != known.units:
+                    raise CaseError(f"{path}: {name} is in {nc[name].units}, "
+                                    f"expected {known.units}")
+                values[name] = np.asarray(nc[name][:])
+            return Forcing(
+                form=described["form"],
+                start=datetime.fromtimestamp(start, timezone.utc),
+                step=timedelta(seconds=end - start), values=values,
+                elevation=np.asarray(nc["elevation"][:]),
+                x=np.asarray(nc["x"][:]), y=np.asarray(nc["y"][:]),
+                interpolation=described["interpolation"],
+                sources=described["sources"],
+                names=[str(v) for v in nc["station_name"][:]] if stations
+                else (),
+                crs=None if stations else CRS.from_wkt(nc["crs"].crs_wkt),
+                needed=None if stations else nc["needed"][:] == 1,
+                settings=described["settings"], record=described["record"])
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise CaseError(f"{path}: the forcing cannot be read: {exc!r}") \
+            from exc
 
 
 def _read_soil(described):

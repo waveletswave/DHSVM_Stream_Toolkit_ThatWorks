@@ -1,0 +1,842 @@
+"""The forcing of a standard case: the weather of every interval of the
+period, at stations or in the cells of a grid.
+
+Where it comes from, ``forcing.form`` in the configuration:
+
+    stations   a text table for each station; the configuration gives its
+               position and its elevation, and says what the columns hold
+    grid       a NetCDF file with the variables as (time, y, x) on a regular
+               grid of its own, and the elevation of its cells
+
+Both give the six variables of standard_case.FORCING_VALUES for intervals of
+equal length. The case keeps the time step of the source; an adapter makes
+the means and sums that its model needs. A value that the source gives for a
+moment counts as the value of the interval with its stamp.
+
+The clock. A time stamp does not say which clock it comes from, nor whether
+its interval begins or ends there. The configuration says both,
+``utc_offset_hours`` and ``stamp``, and neither has a default. What it says
+is tested with the sun: the shortwave of a record cannot be above the
+radiation at the top of the atmosphere in the same interval (sun.py). A
+clear day that is read an hour late or early breaks this at sunrise or at
+sunset. Above CLOCK_LIMIT the build stops, unless ``on_clock_problem`` says
+``report``.
+
+Values. A record that is missing and a value outside the range of its
+variable stop the build, because a model reads -999 as a number. Gaps of up
+to ``fill_gaps_up_to`` records are filled on request, by a straight line in
+time, and counted. What a sensor reads just outside the range, a little below
+0 at night or a little over saturation, is set to the limit and counted
+(JUST_BELOW, JUST_ABOVE).
+
+The place. The elevation of a station is kept as the user gave it; the build
+says so when the DEM differs from it by more than ELEVATION_NOTE. Of a grid
+the case holds the cells that are the nearest one to at least one cell of the
+basin. A basin that no cell centre lies in gets the cells around it.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+
+import netCDF4
+import numpy as np
+import pyproj
+from pyproj.exceptions import CRSError as ProjError
+from rasterio.crs import CRS
+from rasterio.errors import CRSError
+from rasterio.warp import transform
+
+from casewright.standard_case import (FORCING_FORMS, FORCING_VALUES, GROUND,
+                                      Forcing, file_source, forcing_limits)
+from casewright.sun import sky_radiation
+from casewright.units import converted, known_unit, unit_problem
+
+# The share of the records with shortwave that may lie above the top of the
+# atmosphere. Read rightly, a clear-sky series has none of them, and one hour
+# off it has 15% (docs/plan/PLAN.md 2.9).
+CLOCK_LIMIT = 0.02
+# W/m2; below it a record does not count as one with shortwave. A sensor
+# reads a few W/m2 at night and before sunrise.
+LIGHT = 10.0
+# How far outside its range a sensor may read, in the unit of the variable.
+JUST_BELOW = {"shortwave": 15.0}
+JUST_ABOVE = {"relative_humidity": 5.0}
+ELEVATION_NOTE = 100.0      # m
+MISSING = ("", "na", "n/a", "nan", "null")      # texts of a table, any case
+LISTED = 12                 # lines of a message with many
+
+_DEGREES = "EPSG:4326"
+_DIRECTIONS = {
+    "x": ("x", "longitude", "projection_x_coordinate", "degrees_east",
+          "degree_east", "lon", "easting"),
+    "y": ("y", "latitude", "projection_y_coordinate", "degrees_north",
+          "degree_north", "lat", "northing"),
+}
+
+
+class ForcingError(Exception):
+    """The forcing of a case cannot be made; the message says why."""
+
+
+# ----------------------------- time ------------------------------------
+@dataclass(frozen=True)
+class _Cut:
+    """What the period takes of a series: ``count`` intervals of ``step``
+    seconds, and ``pad`` more on each side for the gaps that begin or end
+    there. The records ``records`` of the series go into the rows ``rows`` of
+    an array of ``size`` rows."""
+
+    step: int
+    count: int
+    pad: int
+    records: slice
+    rows: np.ndarray
+
+    @property
+    def size(self):
+        return self.count + 2 * self.pad
+
+    @property
+    def period(self):
+        return slice(self.pad, self.pad + self.count)
+
+
+def _say(moment):
+    """A moment for a message, such as 2016-06-01 05:00."""
+    return str(np.datetime64(moment, "m")).replace("T", " ")
+
+
+def _seconds(number):
+    """A number of seconds, or an array of them, as a length of time."""
+    return np.asarray(number).astype("timedelta64[s]")
+
+
+def _clock(offset):
+    """A clock for a message: UTC, UTC-5 or UTC+5:30."""
+    minutes = round(offset.total_seconds() / 60)
+    if not minutes:
+        return "UTC"
+    hours, rest = divmod(abs(minutes), 60)
+    return f"UTC{'-' if minutes < 0 else '+'}{hours}" + (
+        f":{rest:02d}" if rest else "")
+
+
+def _cut(stamps, options, period, path):
+    """Find the period in the time stamps of a series (datetime64, as they
+    are written); return a _Cut."""
+    if not len(stamps):
+        raise ForcingError(f"{path}: holds no record")
+    if len(stamps) == 1:
+        raise ForcingError(f"{path}: holds 1 record; the length of an "
+                           "interval is the time from one to the next")
+    gaps = np.diff(stamps).astype("int64")
+    if (gaps <= 0).any():
+        i = int(np.argmax(gaps <= 0))
+        raise ForcingError(
+            f"{path}: the time stamps do not rise: {_say(stamps[i + 1])} "
+            f"follows {_say(stamps[i])}. A clock with summer time does this "
+            "in autumn; the stamps must be on one clock all year")
+    steps, counts = np.unique(gaps, return_counts=True)
+    step = int(steps[counts.argmax()])
+    index, rest = np.divmod((stamps - stamps[0]).astype("int64"), step)
+    if rest.any():
+        i = int(np.argmax(rest != 0))
+        raise ForcingError(
+            f"{path}: the time from one record to the next is mostly "
+            f"{step / 60:g} minutes, and the record of {_say(stamps[i])} "
+            "does not fit into that")
+
+    # from here on the start of the intervals, in s since 1970 UTC
+    first = int(stamps[0].astype("int64")) - int(
+        options.utc_offset.total_seconds()) - (
+            step if options.stamp == "end" else 0)
+    last = first + (int(index[-1]) + 1) * step
+    start, end = int(period.start.timestamp()), int(period.end.timestamp())
+    model = int(period.timestep.total_seconds())
+    if step > model:
+        raise ForcingError(f"{path}: a record is for {step / 60:g} minutes, "
+                           "longer than the time step of the period, "
+                           f"{model / 60:g}")
+    if model % step:
+        raise ForcingError(f"{path}: the time step of the period, "
+                           f"{model / 60:g} minutes, is not a whole number "
+                           f"of its intervals of {step / 60:g} minutes")
+
+    def say(seconds):
+        return _say(np.datetime64(seconds, "s"))
+    if first > start:
+        raise ForcingError(f"{path}: begins at {say(first)} UTC, after the "
+                           f"period does, at {say(start)}")
+    if (start - first) % step:
+        raise ForcingError(f"{path}: no interval of the forcing begins at "
+                           f"{say(start)} UTC, where the period does")
+    if last < end:
+        raise ForcingError(f"{path}: ends at {say(last)} UTC, before the "
+                           f"period does, at {say(end)}")
+    count = (end - start) // step
+    pad = options.longest_gap + 1 if options.longest_gap else 0
+    rows = index - (start - first) // step + pad
+    low, high = np.searchsorted(rows, (0, count + 2 * pad))
+    return _Cut(step, count, pad, slice(int(low), int(high)), rows[low:high])
+
+
+# ----------------------------- a table ---------------------------------
+def read_table(path, columns, header_lines=0):
+    """The records of a station table: their time stamps, as they are
+    written, and {variable: numbers in the unit of its column}.
+
+    ``columns`` says of each column what it holds, as (what, how): ("time",
+    a form for strptime), (a variable, its unit) or ("skip", ""). Several
+    columns with the time are read together, with a blank between them.
+
+    A line is cut at its commas, or at its blanks where it has no comma.
+    Quotes around a field are taken off. An empty line and one that begins
+    with # are passed over. A field that is empty, or says NaN or NA, is a
+    missing value.
+    """
+    form = " ".join(how for what, how in columns if what == "time")
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ForcingError(f"{path}: cannot be read: {exc}") from exc
+    stamps, rows = [], []
+    for number, line in enumerate(lines, start=1):
+        line = line.strip()
+        if number <= header_lines or not line or line.startswith("#"):
+            continue
+        fields = [text.strip().strip('"') for text in line.split(
+            "," if "," in line else None)]
+        if len(fields) != len(columns):
+            raise ForcingError(f"{path}: line {number} has {len(fields)} "
+                               f"fields, and columns names {len(columns)}")
+        when = " ".join(text for text, (what, _) in zip(fields, columns)
+                        if what == "time")
+        try:
+            stamps.append(datetime.strptime(when, form))
+        except ValueError:
+            raise ForcingError(f"{path}: line {number}: {when!r} is no time "
+                               f"of the form {form}") from None
+        row = []
+        for text, (what, _) in zip(fields, columns):
+            if what not in ("time", "skip"):
+                try:
+                    row.append(np.nan if text.lower() in MISSING
+                               else float(text))
+                except ValueError:
+                    raise ForcingError(f"{path}: line {number}: {text!r} is "
+                                       f"no number ({what})") from None
+        rows.append(row)
+    names = [what for what, _ in columns if what not in ("time", "skip")]
+    values = np.array(rows, "float64").reshape(len(rows), len(names))
+    return (np.array(stamps, "datetime64[s]"),
+            {name: values[:, i] for i, name in enumerate(names)})
+
+
+def _stations(case, options, period):
+    """Read the tables of the stations."""
+    cut, tables = None, []
+    units = dict(options.columns)
+    for station in options.stations:
+        stamps, values = read_table(station.path, options.columns,
+                                    options.header_lines)
+        found = _cut(stamps, options, period, station.path)
+        if cut is not None and found.step != cut.step:
+            raise ForcingError(
+                f"{station.path}: its intervals have {found.step / 60:g} "
+                f"minutes and those of {options.stations[0].path.name} "
+                f"{cut.step / 60:g}; all stations need the same")
+        cut = found
+        table = {}
+        for name, numbers in values.items():
+            table[name] = np.full(cut.size, np.nan)
+            table[name][cut.rows] = converted(
+                numbers[cut.records], name, units[name], cut.step)
+        tables.append(table)
+    names = tuple(station.name for station in options.stations)
+    x, y, elevation = (np.array([getattr(s, key) for s in options.stations],
+                                "float64") for key in ("x", "y", "elevation"))
+    values, record, notes = _usable(
+        lambda name: np.stack([table[name] for table in tables], axis=1),
+        names, cut, options, period)
+    lons, lats = transform(case.grid.crs, _DEGREES, x, y)
+    notes = [f"forcing: {_count(names, 'station')}, {', '.join(names)}; "
+             + _timing_note(cut, options)] + notes
+    notes += _sun_notes(names, lats, lons, values, period, cut, options,
+                        record) + _elevation_notes(case, options.stations)
+    sources = {f"forcing_{s.name}": file_source(s.path, s.described)
+               for s in options.stations}
+    settings = {"columns": [{what: how} for what, how in options.columns],
+                "header_lines": options.header_lines}
+    return (dict(values=values, elevation=elevation, x=x, y=y, names=names),
+            cut, sources, settings, record, notes)
+
+
+def _elevation_notes(case, stations):
+    """A line for each station on the grid of the case where the DEM is far
+    from the elevation that the user gave."""
+    grid, dem = case.grid, case.fields["elevation"].values
+    notes = []
+    for station in stations:
+        row = int(np.floor((grid.north - station.y) / grid.dy))
+        col = int(np.floor((station.x - grid.west) / grid.dx))
+        if not (0 <= row < grid.rows and 0 <= col < grid.cols):
+            continue
+        if abs(dem[row, col] - station.elevation) > ELEVATION_NOTE:
+            notes.append(
+                f"note: elevation of {station.name}: {station.elevation:g} m "
+                f"in the configuration, {dem[row, col]:.0f} m in the DEM at "
+                "its position; the case keeps that of the configuration")
+    return notes
+
+
+# ----------------------------- a grid ----------------------------------
+def series_of(variable, records, rows, cols):
+    """The numbers of a variable (time, y, x) in the cells at ``rows`` and
+    ``cols``, for a slice of its records, as (record, cell); NaN where the
+    file has none."""
+    top, left = rows.min(), cols.min()
+    window = np.s_[top:rows.max() + 1, left:cols.max() + 1]
+    out = np.empty((records.stop - records.start, len(rows)))
+    for i in range(records.start, records.stop, 1000):
+        block = slice(i, min(i + 1000, records.stop))
+        out[i - records.start:block.stop - records.start] = _plain_numbers(
+            variable[(block, *window)])[:, rows - top, cols - left]
+    return out
+
+
+def _plain_numbers(values):
+    """Numbers of a NetCDF variable as float64, with NaN for no value."""
+    return np.ma.filled(np.ma.asarray(values).astype("float64"), np.nan)
+
+
+def needed_cells(basin, cells, has):
+    """For each place of ``basin`` the nearest of the ``cells`` that ``has``
+    data: its index, and its distance. Places are given as (x, y) in m.
+
+    The places are worked through in blocks. The nearest cell of any place
+    in a block is not farther from the middle of the block than the cell
+    nearest to the middle, by more than twice the radius of the block; only
+    such cells are compared.
+    """
+    index = np.zeros(len(basin), dtype=int)
+    distance = np.full(len(basin), np.inf)
+    usable = np.flatnonzero(has)
+    if not len(usable):
+        return index, distance
+    points = cells[usable]
+    low, high = basin.min(axis=0), basin.max(axis=0)
+    size = max((high - low).max(), 1.0) / max(1.0, (len(basin) / 500) ** 0.5)
+    block = np.floor((basin - low) / size).astype(int)
+    block = block[:, 0] * (block[:, 1].max() + 1) + block[:, 1]
+    order = np.argsort(block, kind="stable")
+    for group in np.split(order, np.flatnonzero(np.diff(block[order])) + 1):
+        here = basin[group]
+        middle = (here.min(axis=0) + here.max(axis=0)) / 2
+        far = np.hypot(*(points - middle).T)
+        radius = np.hypot(*(here - middle).T).max()
+        near = np.flatnonzero(far <= (far.min() + 2 * radius) * (1 + 1e-9))
+        between = np.hypot(here[:, :1] - points[near, 0],
+                           here[:, 1:] - points[near, 1])
+        best = between.argmin(axis=1)
+        index[group] = usable[near[best]]
+        distance[group] = between[np.arange(len(group)), best]
+    return index, distance
+
+
+class _File:
+    """A NetCDF file with the forcing on a grid: the variables, the unit of
+    each, the grid and the time stamps."""
+
+    def __init__(self, nc, options):
+        self.path = options.path
+        self.variables, self.units = {}, {}
+        for name, (own, unit) in options.variables.items():
+            variable = nc.variables.get(own)
+            if variable is None:
+                self.stop(f"has no variable {own}; it has "
+                          + ", ".join(nc.variables))
+            unit = unit or str(getattr(variable, "units", "")).strip()
+            if not unit:
+                self.stop(f"{own} has no units; give them in the "
+                          f"configuration as {{name: {own}, units: ...}}")
+            self.units[name] = known_unit(name, unit)
+            if self.units[name] is None:
+                self.stop(f"{own}: " + unit_problem(name, unit))
+            self.variables[name] = variable
+        self._read_axes(nc, options)
+        self.crs = options.crs or self._own_crs(nc)
+
+    def stop(self, text):
+        raise ForcingError(f"{self.path}: {text}")
+
+    def _read_axes(self, nc, options):
+        first = self.variables[next(iter(FORCING_VALUES))]
+        axes = first.dimensions
+        for name in FORCING_VALUES:
+            variable = self.variables[name]
+            if len(axes) != 3 or variable.dimensions != axes:
+                self.stop(f"{variable.name} has the dimensions "
+                          f"({', '.join(variable.dimensions)}); the six "
+                          "variables need the same three: time, y, x")
+        for axis in axes:
+            if axis not in nc.variables or nc[axis].dimensions != (axis,):
+                self.stop(f"has no coordinate variable {axis}({axis}). A "
+                          "grid needs one x for each column and one y for "
+                          "each row")
+        if self._direction(nc[axes[1]]) == "x" or self._direction(
+                nc[axes[2]]) == "y":
+            self.stop(f"{first.name} is ({', '.join(axes)}); the variables "
+                      "must be ordered time, y, x")
+        self.y, self.x = (_plain_numbers(nc[axis][:]) for axis in axes[1:])
+        if min(len(self.x), len(self.y)) < 2:
+            self.stop("needs at least two rows and two columns: the size of "
+                      "a cell is the distance between them")
+        for axis, values in zip(axes[1:], (self.y, self.x)):
+            widths = np.diff(values)
+            if not (np.abs(widths - widths.mean())
+                    < 0.01 * abs(widths.mean())).all():
+                self.stop(f"the values of {axis} are not evenly spaced")
+        ground = self.variables["elevation"]
+        if ground.dimensions != axes[1:]:
+            self.stop(f"{ground.name} has the dimensions "
+                      f"({', '.join(ground.dimensions)}); the elevation of "
+                      f"the cells needs ({', '.join(axes[1:])})")
+        self.stamps = self._time(nc, nc[axes[0]], options)
+        self.axis_units = {str(getattr(nc[axis], "units", "")).strip()
+                           for axis in axes[1:]} - {""}
+
+    @staticmethod
+    def _direction(variable):
+        """Where a coordinate runs, "x" or "y", from its attributes, or
+        else from its name; None if neither says so."""
+        said = [str(getattr(variable, key, "")).lower()
+                for key in ("axis", "standard_name", "units")]
+        for words in (said, [variable.name.lower()]):
+            for direction, known in _DIRECTIONS.items():
+                if set(words) & set(known):
+                    return direction
+        return None
+
+    def _time(self, nc, variable, options):
+        units = str(getattr(variable, "units", ""))
+        calendar = str(getattr(variable, "calendar", "standard")).lower()
+        if " since " not in units:
+            self.stop(f"{variable.name} has no units such as hours since "
+                      "2016-01-01")
+        if calendar not in ("standard", "gregorian", "proleptic_gregorian"):
+            self.stop(f"{variable.name} has the calendar {calendar}, which "
+                      "is not that of real days")
+        numbers = _plain_numbers(variable[:])
+        if not np.isfinite(numbers).all():
+            self.stop(f"{variable.name} has records without a time")
+        bounds = nc.variables.get(str(getattr(variable, "bounds", "")))
+        if bounds is not None and bounds.shape == (len(numbers), 2):
+            bounds = _plain_numbers(bounds[:])
+            side = bounds[:, 1 if options.stamp == "end" else 0]
+            if not (np.abs(side - numbers)
+                    <= 0.01 * np.abs(bounds[:, 1] - bounds[:, 0])).all():
+                self.stop(f"by its time bounds a stamp is not at the "
+                          f"{options.stamp} of its interval; check "
+                          "forcing.stamp")
+        moments = netCDF4.num2date(
+            numbers, units, calendar, only_use_cftime_datetimes=False,
+            only_use_python_datetimes=True)
+        return (np.array(moments, "datetime64[ms]")
+                + np.timedelta64(500, "ms")).astype("datetime64[s]")
+
+    def _own_crs(self, nc):
+        """The coordinate system that the file names, as CF does it."""
+        variable = self.variables[next(iter(FORCING_VALUES))]
+        name = str(getattr(variable, "grid_mapping", "")).split(":")[0]
+        mapping = nc.variables.get(name.strip())
+        if mapping is not None:
+            said = {key: mapping.getncattr(key) for key in mapping.ncattrs()}
+            try:
+                return CRS.from_wkt(pyproj.CRS.from_cf(said).to_wkt())
+            except (ProjError, CRSError, KeyError, ValueError) as exc:
+                self.stop(f"the coordinate system in {mapping.name} cannot "
+                          f"be read: {exc}. Give it as forcing.crs")
+        self.stop("names no coordinate system (CF grid_mapping); give it as "
+                  "forcing.crs, such as EPSG:4326 for degrees")
+
+    def check_axis_units(self):
+        """Stop where the coordinates are not in the unit of the coordinate
+        system."""
+        for unit in self.axis_units:
+            degrees = unit.lower().startswith("degree")
+            if degrees != self.crs.is_geographic or not (
+                    degrees or known_unit("elevation", unit)):
+                self.stop(f"its coordinates are in {unit}, and the "
+                          f"coordinate system {self.crs.to_string()[:60]} "
+                          "is in " + ("degrees" if self.crs.is_geographic
+                                      else "m"))
+
+
+def _grid(case, options, period, most):
+    """Read the cells of a grid that the basin needs."""
+    try:
+        with netCDF4.Dataset(options.path) as nc:
+            return _from_file(_File(nc, options), case, options, period,
+                              most)
+    except (OSError, RuntimeError) as exc:
+        raise ForcingError(f"{options.path}: cannot be read as NetCDF: "
+                           f"{exc}") from exc
+
+
+def _from_file(file, case, options, period, most):
+    if file.crs.is_projected and file.crs.linear_units_factor[1] != 1:
+        file.stop("its coordinate system is not in m")
+    file.check_axis_units()
+    cut = _cut(file.stamps, options, period, options.path)
+    rows, cols, filled = _cells_of_basin(file, case, options, cut)
+    many = _count(rows, "cell")
+    if most is not None and len(rows) > most:
+        file.stop(f"the basin needs {many} of the grid, and {most} is the "
+                  "most that can be written. A coarser grid needs fewer; "
+                  "joining cells is not supported yet")
+
+    top, left = int(rows.min()), int(cols.min())
+    shape = int(rows.max()) - top + 1, int(cols.max()) - left + 1
+    at = rows - top, cols - left
+    names = tuple(f"cell_{row}_{col}" for row, col in zip(*at))
+
+    def series(name):
+        out = np.full((cut.size, len(rows)), np.nan)
+        out[cut.rows] = converted(
+            series_of(file.variables[name], cut.records, rows, cols), name,
+            file.units[name], cut.step)
+        return out
+    values, record, notes = _usable(series, names, cut, options, period)
+    x, y = file.x[left:left + shape[1]], file.y[top:top + shape[0]]
+    lons, lats = transform(file.crs, _DEGREES, x[at[1]], y[at[0]])
+    notes = [f"forcing: {many} of the grid in {options.path.name} "
+             f"serve{'s' if len(rows) == 1 else ''} the basin; "
+             + _timing_note(cut, options)] + filled + notes
+    notes += _sun_notes(names, lats, lons, values, period, cut, options,
+                        record)
+    needed = np.zeros(shape, dtype=bool)
+    needed[at] = True
+    whole = {}
+    for name in list(values):
+        whole[name] = np.full((cut.count, *shape), np.nan,
+                              dtype=values[name].dtype)
+        whole[name][:, *at] = values.pop(name)
+    elevation = _plain_numbers(file.variables["elevation"][
+        top:top + shape[0], left:left + shape[1]])
+    settings = {
+        "variables": {name: {"name": variable.name,
+                             "units": file.units[name]}
+                      for name, variable in file.variables.items()},
+        "missing_in_basin": options.missing_in_basin}
+    return (dict(values=whole, elevation=elevation, x=x, y=y, crs=file.crs,
+                 needed=needed), cut,
+            {"forcing": file_source(options.path, options.described)},
+            settings, record, notes)
+
+
+def _cells_of_basin(file, case, options, cut):
+    """The cells of the grid that are the nearest to a cell of the basin, as
+    rows and columns, and notes. Only the part of the grid around the basin
+    is looked at; the file may cover a continent."""
+    x, y = case.grid.centres(*np.nonzero(
+        case.fields["basin_mask"].values == 1))
+    basin = np.stack([x, y], axis=1)
+    gx, gy = map(np.array, transform(case.grid.crs, file.crs, x, y))
+    if file.crs.is_geographic:      # longitudes may run from 0 to 360
+        middle = (file.x[0] + file.x[-1]) / 2
+        gx += 360 * np.round((middle - gx) / 360)
+    # the cell that each cell of the basin lies in
+    shape = np.array([len(file.y), len(file.x)])
+    dy, dx = np.diff(file.y).mean(), np.diff(file.x).mean()
+    place = np.floor(np.stack([(gy - file.y[0]) / dy, (gx - file.x[0]) / dx],
+                              axis=1) + 0.5).astype(int)
+    # the shorter side of a cell in m, at the basin
+    corner = np.stack(transform(
+        file.crs, case.grid.crs, gx[0] + np.array([0, dx, 0]),
+        gy[0] + np.array([0, 0, dy])), axis=1)
+    side = np.hypot(*(corner[1:] - corner[0]).T).min()
+    margin = 2
+    while True:
+        low = np.clip(place.min(axis=0) - margin, 0, shape)
+        high = np.clip(place.max(axis=0) + margin + 1, 0, shape)
+        whole = (low == 0).all() and (high == shape).all()
+        if (low < high).all():
+            window = tuple(slice(*map(int, v)) for v in zip(low, high))
+            has = _has_data(file, window, cut)
+            inside = ((place >= low) & (place < high)).all(axis=1)
+            served = np.zeros(len(basin), dtype=bool)
+            served[inside] = has[tuple((place[inside] - low).T)]
+            missing = int((~served).sum())
+            if missing and options.missing_in_basin == "stop":
+                break
+            rows, cols = (v.ravel() for v in np.meshgrid(
+                *(np.arange(s.start, s.stop) for s in window),
+                indexing="ij"))
+            cells = np.stack(transform(file.crs, case.grid.crs,
+                                       file.x[cols], file.y[rows]), axis=1)
+            nearest, distance = needed_cells(basin, cells, has.ravel())
+            # no cell outside the window is nearer than its margin
+            if whole or distance.max() <= (margin - 0.5) * side:
+                break
+        elif options.missing_in_basin == "stop":
+            missing = len(basin)
+            break
+        margin *= 4
+    if missing and (options.missing_in_basin == "stop"
+                    or not np.isfinite(distance).all()):
+        file.stop(f"{missing} cells of the basin, {missing / len(basin):.1%} "
+                  "of it, lie where the grid has no data: outside of it, or "
+                  "in a cell without a value of every variable and an "
+                  "elevation. Set forcing.missing_in_basin to nearest to "
+                  "give them the series of the nearest cell that has data")
+    used = np.unique(nearest)
+    notes = [] if not missing else [
+        f"note: {missing} cells of the basin lie where the grid has no data "
+        "and take the series of the nearest cell that has"]
+    return rows[used], cols[used], notes
+
+
+def _has_data(file, window, cut):
+    """Which cells in the window have an elevation and numbers in every
+    variable. Three records are looked at: a gap in time is found later."""
+    low, high = GROUND
+    ground = _plain_numbers(file.variables["elevation"][window])
+    has = (ground >= low) & (ground <= high)
+    first, last = cut.records.start, cut.records.stop - 1
+    for name in FORCING_VALUES:
+        has &= np.any([np.isfinite(_plain_numbers(
+            file.variables[name][(record, *window)]))
+            for record in sorted({first, (first + last) // 2, last})], axis=0)
+    return has
+
+
+# ----------------------------- values ----------------------------------
+def _usable(series, names, cut, options, period):
+    """Check the series of every variable, fill short gaps on request, and
+    stop where a value is missing. ``series(name)`` gives the numbers of a
+    variable as (row of the cut, place). Returns the values of the period in
+    the types of the standard case, the record and notes."""
+    values, problems = {}, []
+    filled = {name: {} for name in names}
+    moved = {name: {} for name in names}
+    start = np.datetime64(period.start.replace(tzinfo=None), "s")
+    for variable, known in FORCING_VALUES.items():
+        numbers = series(variable)
+        low, high = forcing_limits(variable, timedelta(seconds=cut.step))
+        with np.errstate(invalid="ignore"):
+            near = ((numbers < low)
+                    & (numbers >= low - JUST_BELOW.get(variable, 0))
+                    | (numbers > high)
+                    & (numbers <= high + JUST_ABOVE.get(variable, 0)))
+            numbers[near] = np.clip(numbers[near], low, high)
+            bad = ~((numbers >= low) & (numbers <= high))
+        was = numbers[cut.period].copy() if bad.any() else None
+        numbers[bad] = np.nan
+        done = _fill(numbers, options.longest_gap)
+        inside = numbers[cut.period]
+        for i in np.flatnonzero(near[cut.period].any(axis=0)):
+            moved[names[i]][variable] = int(near[cut.period][:, i].sum())
+        for i in np.flatnonzero(done[cut.period].any(axis=0)):
+            filled[names[i]][variable] = int(done[cut.period][:, i].sum())
+        for i in np.flatnonzero(np.isnan(inside).any(axis=0)):
+            open_ = np.isnan(inside[:, i])
+            first = int(np.argmax(open_))
+            odd = was[open_, i][np.isfinite(was[open_, i])]
+            problems.append(
+                f"{names[i]}: {variable}: {_count(open_.sum(), 'record')} "
+                f"missing or outside {low:g} to {high:g} {known.units}"
+                + (f", such as {odd[0]:g}" if len(odd) else "")
+                + f"; the first at {_say(start + _seconds(first * cut.step))}"
+                f" UTC, the longest gap is of "
+                f"{_count(_longest(open_), 'record')}")
+        values[variable] = inside.astype(known.dtype)
+    if problems:
+        raise ForcingError(
+            "the forcing has gaps:\n" + _listed(problems)
+            + "\nforcing.fill_gaps_up_to: N fills gaps of up to N records "
+            "between two good ones by a straight line in time")
+    record = {key: {place: counts for place, counts in found.items()
+                    if counts}
+              for key, found in (("filled", filled),
+                                 ("set_to_the_limit", moved))}
+    return values, record, [
+        f"note: {said}: " + ", ".join(
+            f"{variable} {count}" for variable, count in _sums(
+                record[key]).items())
+        + ("" if len(names) == 1 else
+           f"; at {len(record[key])} of {len(names)} places")
+        for key, said in (
+            ("filled", "records filled by a straight line in time"),
+            ("set_to_the_limit", "records just outside the range, set to its "
+             "limit")) if record[key]]
+
+
+def _sums(counts):
+    """Counts of each place, {place: {variable: count}}, added up."""
+    out = {}
+    for found in counts.values():
+        for variable, count in found.items():
+            out[variable] = out.get(variable, 0) + count
+    return out
+
+
+def _fill(numbers, longest):
+    """Fill, in place, each gap of at most ``longest`` rows that has a number
+    on both sides; return where."""
+    gaps = np.isnan(numbers)
+    if not longest or not gaps.any():
+        return np.zeros_like(gaps)
+    rows = np.arange(len(numbers))[:, None]
+    before = np.maximum.accumulate(np.where(gaps, -1, rows), axis=0)
+    after = np.minimum.accumulate(
+        np.where(gaps, len(numbers), rows)[::-1], axis=0)[::-1]
+    take = gaps & (before >= 0) & (after < len(numbers)) & (
+        after - before - 1 <= longest)
+    row, place = np.nonzero(take)
+    low, high = before[take], after[take]
+    one, other = numbers[low, place], numbers[high, place]
+    numbers[take] = one + (other - one) * (row - low) / (high - low)
+    return take
+
+
+def _longest(gaps):
+    """The length of the longest run of True."""
+    edges = np.flatnonzero(np.diff(np.r_[False, gaps, False]))
+    return int((edges[1::2] - edges[::2]).max())
+
+
+# ----------------------------- the sun ---------------------------------
+def above_the_sky(starts, step, shortwave, lats, lons):
+    """The share of the records with shortwave, for each place, that hold
+    more of it than reaches the top of the atmosphere in the same interval.
+
+    ``starts`` are the starts of the intervals in UTC, ``step`` is their
+    length, and ``shortwave`` holds their means in W/m2 as (interval,
+    place). A record of LIGHT or less does not count as one with shortwave.
+    """
+    share = np.zeros(len(lats))
+    for i, (lat, lon) in enumerate(zip(lats, lons)):
+        lit = shortwave[:, i] > LIGHT
+        if lit.any():
+            sky = sky_radiation(starts[lit], step, [lat], [lon])[:, 0]
+            share[i] = (shortwave[lit, i] > sky).mean()
+    return share
+
+
+def _sun_notes(names, lats, lons, values, period, cut, options, record):
+    """Test the clock with the sun: stop, or give the lines to print."""
+    step = timedelta(seconds=cut.step)
+    starts = (np.datetime64(period.start.replace(tzinfo=None), "s")
+              + _seconds(np.arange(cut.count) * cut.step))
+    light = values["shortwave"]
+    share = above_the_sky(starts, step, light, lats, lons)
+    record["above_the_sky"] = dict(zip(names, share.tolist()))
+    worst = int(share.argmax())
+    said = (f"{share[worst]:.1%} of the records with shortwave"
+            + (f" at {names[worst]}" if len(names) > 1 else "")
+            + " lie above the top of the atmosphere")
+    notes = [f"forcing: {said}"]
+    warmest = _warmest(starts, cut.step, values["air_temperature"], lons)
+    if warmest is not None:
+        low, high = f"{warmest.min():.0f}", f"{warmest.max():.0f}"
+        notes[0] += "; the mean day is warmest at " + (
+            low if low == high else f"{low} to {high}") + " h solar time"
+        record["warmest_hour"] = dict(zip(names, warmest.tolist()))
+    if share[worst] > CLOCK_LIMIT:
+        # the shift of the clock that would bring the fewest
+        one = light[:, [worst]], [lats[worst]], [lons[worst]]
+        shifts = sorted(range(-12, 13), key=abs)
+        shares = [above_the_sky(starts + _seconds(hours * 3600), step,
+                                *one)[0] for hours in shifts]
+        best = int(np.argmin(shares))
+        text = (
+            f"the clock of the forcing looks wrong: {said}, and "
+            f"{CLOCK_LIMIT:.0%} are allowed. The stamps were read as the "
+            f"{options.stamp} of an interval on a clock of "
+            f"{_clock(options.utc_offset)}")
+        if shares[best] <= CLOCK_LIMIT:
+            hours = shifts[best]
+            text += (f"; with every interval {abs(hours)} h "
+                     f"{'later' if hours > 0 else 'earlier'} it would be "
+                     f"{shares[best]:.1%}")
+        if options.on_clock_problem == "stop":
+            raise ForcingError(
+                text + ". Check forcing.utc_offset_hours and forcing.stamp; "
+                "forcing.on_clock_problem: report goes on with this clock")
+        notes.append(f"note: {text}")
+    return notes
+
+
+def _warmest(starts, step, temperature, lons):
+    """The hour of the mean day at which it is warmest, in the solar time of
+    each place: the middle of the interval. None for a series of less than a
+    day, or with intervals that do not show a day."""
+    day = 86400
+    if step > day // 4 or day % step or len(starts) * step < day:
+        return None
+    slot = (starts - starts.astype("datetime64[D]")).astype(int)
+    slots = np.unique(slot)
+    mean = np.array([temperature[slot == v].mean(axis=0) for v in slots])
+    middle = (slots[mean.argmax(axis=0)] + step / 2) / 3600
+    return (middle + np.asarray(lons) / 15) % 24
+
+
+# ----------------------------- the case --------------------------------
+def add_forcing(case, options, period, most=None):
+    """Give ``case`` its forcing from the checked options of the
+    configuration (config.ForcingOptions) for its ``period``; return notes
+    for the user. ``most`` is the number of grid cells that a model of the
+    case can take; a basin that needs more stops the build, before any
+    series is read."""
+    if options.form == FORCING_FORMS[0]:
+        found = _stations(case, options, period)
+    else:
+        found = _grid(case, options, period, most)
+    parts, cut, sources, settings, record, notes = found
+    settings = {
+        "utc_offset_hours": options.utc_offset.total_seconds() / 3600,
+        "stamp": options.stamp, **settings,
+        "fill_gaps_up_to": options.longest_gap,
+        "on_clock_problem": options.on_clock_problem,
+        "wind_height_m": options.wind_height}
+    # nothing of the case is touched before all of it can be made
+    case.sources.update(sources)
+    case.forcing = Forcing(
+        form=options.form, start=period.start.astimezone(timezone.utc),
+        step=timedelta(seconds=cut.step), sources=tuple(sources),
+        interpolation=options.interpolation, settings=settings,
+        record=record, **parts)
+    return notes + [_totals_note(case)]
+
+
+def _totals_note(case):
+    """The totals of the period: a unit that was named wrongly shows here."""
+    values = case.forcing.points(case.grid.crs).values
+    ranges = []
+    for name, numbers, form in (
+            ("precipitation", values["precipitation"].sum(axis=0), ",.0f"),
+            ("air temperature", values["air_temperature"].mean(
+                axis=0, dtype="float64"), ".1f")):
+        low, high = f"{numbers.min():{form}}", f"{numbers.max():{form}}"
+        ranges.append(name + " " + (low if low == high
+                                    else f"{low} to {high}"))
+    return (f"forcing: over the period {ranges[0]} mm, mean {ranges[1]} degC")
+
+
+def _timing_note(cut, options):
+    return (f"{cut.count} intervals of {cut.step / 60:g} minutes, stamped "
+            f"with the {options.stamp} of the interval on a clock of "
+            f"{_clock(options.utc_offset)}")
+
+
+def _count(what, noun):
+    """A number, or how many there are of something, with its noun."""
+    number = len(what) if hasattr(what, "__len__") else int(what)
+    return f"{number:,} {noun}{'' if number == 1 else 's'}"
+
+
+def _listed(lines):
+    """Lines of a message under each other, the first LISTED of them."""
+    more = len(lines) - LISTED
+    return "\n".join([f"  - {line}" for line in lines[:LISTED]] + (
+        [f"  - and {more} more"] if more > 0 else []))

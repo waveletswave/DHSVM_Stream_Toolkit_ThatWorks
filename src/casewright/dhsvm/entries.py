@@ -7,11 +7,15 @@ the next call, as if it were a line of its own, and the last line of the
 file is never read. DHSVM does not say so. A run confirms it: with a line of
 254 characters DHSVM no longer found the key in the last line, with one of
 253 it did.
+
+A line ends for DHSVM at its first # (GetInit.c:245-248, getinit.h:28), in a
+file name too.
 """
 
 import numpy as np
 
 MAX_LINE = 253
+COMMENT = "#"
 
 
 def numbers(value):
@@ -25,6 +29,9 @@ def check_lines(lines, what, error):
     """Stop at a line that DHSVM would cut; ``what`` says whose lines these
     are."""
     for line in lines:
+        if COMMENT in line:
+            raise error(f"{what}: DHSVM reads a line up to its first "
+                        f"{COMMENT} (GetInit.c:245-248): `{line}`")
         if len(line) > MAX_LINE:
             raise error(
                 f"{what}: the line `{line.partition(' =')[0]}` has "

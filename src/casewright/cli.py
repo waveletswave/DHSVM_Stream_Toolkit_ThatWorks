@@ -16,6 +16,8 @@ from casewright.basin import BasinError, OutletError
 from casewright.config import ConfigError, load_config, template_text
 from casewright.dhsvm.directions import (StrandedWaterError,
                                          check_stranded_water)
+from casewright.dhsvm.forcing import MAX_STATIONS
+from casewright.forcing import ForcingError, add_forcing
 from casewright.network import NetworkError
 from casewright.routing import RoutingError
 from casewright.soil import SoilError, add_soil
@@ -54,15 +56,16 @@ def _parser():
 
     build = commands.add_parser(
         "build", help="build the standard case: terrain, channel network, "
-                      "soil and vegetation",
+                      "soil, vegetation and forcing",
         description="Route the DEM, derive the basin and its channel "
                     "network, give every cell its soil class, its soil "
                     "depth and its vegetation class and every channel cell "
-                    "its cut depth, and write them as a standard case to "
-                    "the folder standard_case in case.output_dir. A case "
-                    "for DHSVM is not written where DHSVM's own flow "
-                    "directions, which it takes from the DEM, lead to no "
-                    "channel. Forcing and model input are not made yet.")
+                    "its cut depth, read the forcing of the period, and "
+                    "write them as a standard case to the folder "
+                    "standard_case in case.output_dir. A case for DHSVM is "
+                    "not written where DHSVM's own flow directions, which "
+                    "it takes from the DEM, lead to no channel. Model input "
+                    "is not made yet.")
     build.add_argument("config", type=Path, help="configuration file")
     build.set_defaults(run=_build)
     return parser
@@ -97,13 +100,18 @@ def _build(args):
                 notes += add_cut_depths(case, config.channels)
         if config.vegetation is not None:
             notes += add_vegetation(case, config.vegetation, config.period)
+        if config.forcing is not None:
+            notes += add_forcing(
+                case, config.forcing, config.period,
+                MAX_STATIONS if "dhsvm" in config.models else None)
+        print("\n".join(notes), flush=True)     # a long series takes a while
         write_case(case, folder)
     except (ConfigError, CaseError, InputError, RoutingError, BasinError,
             NetworkError, OutletError, SoilError, StrandedWaterError,
-            VegetationError, RasterioIOError, DataSourceError) as exc:
+            VegetationError, ForcingError, RasterioIOError,
+            DataSourceError) as exc:
         print(f"casewright: {exc}", file=sys.stderr)
         return 1
-    print("\n".join(notes))
     print(f"wrote {folder}")
     return 0
 
@@ -115,7 +123,11 @@ def _validate(args):
         print(exc, file=sys.stderr)
         return 1
     period, soil, vegetation = config.period, config.soil, config.vegetation
-    depth = plants = "none"
+    depth = plants = weather = "none"
+    if config.forcing is not None:
+        weather = config.forcing.form + ", " + (
+            str(config.forcing.path) if config.forcing.path
+            else ", ".join(s.name for s in config.forcing.stations))
     if vegetation is not None:
         plants = (f"{vegetation.map}, "
                   + ", ".join(c.name for c in vegetation.classes)
@@ -147,6 +159,7 @@ def _validate(args):
           f"  soil       {described}\n"
           f"  soil depth {depth}\n"
           f"  vegetation {plants}\n"
+          f"  forcing    {weather}\n"
           f"  period     {period.start:%Y-%m-%d %H:%M} to "
           f"{period.end:%Y-%m-%d %H:%M} UTC, {period.steps} steps\n"
           f"  output     {config.output_dir}")
