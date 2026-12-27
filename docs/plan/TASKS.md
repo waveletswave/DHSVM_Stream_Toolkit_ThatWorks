@@ -193,8 +193,7 @@ table. Burn severity classes follow the existing RdNBR scripts in `qgis_CA/`.
   November to March is 24 to 40% higher on Chiwawa, and the low flow 86%
   higher on Camp Branch.
 - Status: PR #62 for the first part, `docs/audit/vegetation_2026_12_27.md`;
-  the pull request with this line for the download,
-  `docs/audit/nlcd_2026_12_27.md`.
+  PR #66 for the download, `docs/audit/nlcd_2026_12_27.md`.
 
 **T15 Forcing: point stations and grids; local files first, then AORC.**
 PLAN.md 2.5; issue #55. Two pull requests: stations and grids from local
