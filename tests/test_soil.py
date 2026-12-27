@@ -22,7 +22,7 @@ from casewright.config import load_config, parse_config
 from casewright.dhsvm.soil import SoilFileError, soil_entries, write_soil_map
 from casewright.grid import RegularGrid
 from casewright.soil import (COSBY, EVERY_CLASS, TEXTURE_VALUES, TEXTURES,
-                             SoilError, add_soil, build_classes,
+                             SoilError, add_soil, basin_shares, build_classes,
                              fill_from_nearest, read_numbers, texture_class,
                              texture_classes, uncalibrated,
                              uncalibrated_notes)
@@ -574,6 +574,19 @@ def test_a_cell_takes_the_number_that_holds_its_centre(tmp_path):
                  north - first[0] * cell, cell, crs=5070, dtype="int32")
     found = read_numbers(tmp_path / "turned.tif", grid)
     assert (found == values[row - first[0], col - first[1]]).all()
+
+
+def test_what_the_basin_has_of_each_class():
+    classes = [SoilClass(name, {}, {}) for name in "abcde"]
+    mask = np.array([[True, True, True], [True, False, False]])
+    assert basin_shares(np.array([[3, 1, 1], [2, 4, 4]]), mask, classes) == (
+        "of the basin a 50.0%, b 25.0%, c 25.0%; not in it: d, e")
+    # what is there is not said to be 0.0%
+    numbers = np.ones((1, 3000), int)
+    numbers[0, :2] = 2, 3
+    numbers[0, 3] = 3
+    assert basin_shares(numbers, numbers > 0, classes[:3]) == (
+        "of the basin a 99.9%, c 0.1%, b less than 0.1%")
 
 
 def file_case(tmp_path, values, numbers, nodata=None, **more):

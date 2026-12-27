@@ -462,13 +462,21 @@ def count_of(classes):
     return f"{len(classes)} class" + ("es" if len(classes) != 1 else "")
 
 
+def percent(share):
+    """A share above 0 as text; what is there is not said to be 0.0%."""
+    return f"{share:.1%}" if share >= 0.0005 else "less than 0.1%"
+
+
 def basin_shares(numbers, mask, classes):
-    """How much of the basin each class has, the largest first, as text."""
-    share = np.bincount(numbers[mask], minlength=len(classes) + 1)[1:]
+    """How much of the basin each class has, the largest first, and which
+    classes it does not have, as text."""
+    counts = np.bincount(numbers[mask], minlength=len(classes) + 1)[1:]
     names = [item.name for item in classes]
-    return "of the basin " + ", ".join(
-        f"{name} {count / mask.sum():.1%}" for count, name
-        in sorted(zip(share, names), reverse=True) if count)
+    there = ", ".join(f"{names[i]} {percent(counts[i] / mask.sum())}"
+                      for i in np.argsort(-counts, kind="stable") if counts[i])
+    absent = ", ".join(name for name, n in zip(names, counts) if not n)
+    return f"of the basin {there}" + (
+        f"; not in it: {absent}" if absent else "")
 
 
 def classes_from_file(options, grid, mask, error=SoilError, section="soil",

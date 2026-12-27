@@ -696,11 +696,16 @@ def test_what_the_table_does_not_hold_is_told(server, tmp_path):
     share = np.bincount(case.fields["vegetation_class"].values[:3].ravel(),
                         minlength=5)[1:] / 9
     assert share[:3].sum() == 1 and share.min() == 0
+    assert said[0].endswith("; not in it: deciduous_forest")
     assert (f"note: developed land is {share[1] + share[2]:.1%} of the "
             "basin. The case does not hold its sealed surfaces: rain goes "
             "into the soil there as elsewhere") in said
-    assert (f"note: open_water is {share[0]:.1%} of the basin and counts as "
+    assert (f"note: open_water ({share[0]:.1%} of the basin) counts as "
             "ground without vegetation") in said
+    # the forest lies outside the basin, where nothing is computed
+    assert ("note: vegetation class developed_open: every value is a default "
+            "of the package, not calibrated for this basin") in said
+    assert not any("deciduous_forest" in text for text in said[1:])
     assert ("note: vegetation.classes gives values for crops, and no cell "
             "of the grid has such a class") in said
 

@@ -60,7 +60,7 @@ from rasterio.warp import Resampling
 
 from casewright import nlcd
 from casewright.soil import (basin_shares, classes_from_file, count_of,
-                             on_grid)
+                             on_grid, percent)
 from casewright.standard_case import (CANOPY_LAYERS, MAX_VEGETATION_CLASSES,
                                       MONTHLY, MONTHS, ONE,
                                       OVERSTORY_VALUES, ROOTS, Burn, Field,
@@ -556,6 +556,7 @@ def add_vegetation(case, options, period=None, cache=None):
             notes += _land_cover_notes(classes, mask, options)
     if options.map != "nlcd":
         notes[0] += f"; the map of {options.date}"
+    computed = [options.classes[i - 1] for i in np.unique(classes[mask])]
     table, record, sources, origin = options.classes, None, {}, ("vegetation",)
     if options.burn is not None:
         classes, table, record, said = _lay_burn(options, classes, mask,
@@ -571,7 +572,7 @@ def add_vegetation(case, options, period=None, cache=None):
     case.sources.update(sources)
     case.fields["vegetation_class"] = Field(classes, origin, method)
     case.vegetation = Vegetation(options.date, table, filled, record)
-    notes += uncalibrated_notes(options.classes) + _threshold_notes(case, mask)
+    notes += uncalibrated_notes(computed) + _threshold_notes(case, mask)
     if period is not None and options.date > f"{period.start:%Y-%m-%d}":
         notes.append(f"note: the vegetation map is of {options.date}, after "
                      "the start of the period; the whole period runs with "
@@ -597,14 +598,15 @@ def _land_cover_notes(numbers, mask, options):
     built = sum(part for name, part in share.items()
                 if name.startswith("developed"))
     if built:
-        notes.append(f"note: developed land is {built:.1%} of the basin. The "
-                     "case does not hold its sealed surfaces: rain goes into "
-                     "the soil there as elsewhere")
-    wet = [f"{name} is {share[name]:.1%} of the basin"
+        notes.append(f"note: developed land is {percent(built)} of the "
+                     "basin. The case does not hold its sealed surfaces: rain "
+                     "goes into the soil there as elsewhere")
+    wet = [f"{name} ({percent(share[name])} of the basin)"
            for name in ("open_water", "ice_snow") if share.get(name)]
     if wet:
-        notes.append("note: " + " and ".join(wet) + " and counts as ground "
-                     "without vegetation")
+        notes.append("note: " + " and ".join(wet) + (
+            " count" if len(wet) > 1 else " counts")
+            + " as ground without vegetation")
     unused = [name for name in options.own if name not in share]
     if unused:
         notes.append("note: vegetation.classes gives values for "
