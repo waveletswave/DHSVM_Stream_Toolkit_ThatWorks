@@ -53,7 +53,7 @@ that its notice stays with full or partial copies; it is in
 | file here | source | what is taken |
 |---|---|---|
 | `src/casewright/nlcd.py` | Jackson et al. (1996), Oecologia 108, 389-411, doi:10.1007/BF00333714, Table 1 | the number that says how fast the roots thin out with depth, for five of its vegetation types (`BETA`) |
-| `src/casewright/nlcd.py` | Kelliher et al. (1995), Agricultural and Forest Meteorology 73, 1-16, doi:10.1016/0168-1923(94)02178-M, abstract | the mean of the largest conductance of a leaf in natural vegetation and in crops, 6 and 12 mm/s, for the least resistance of grassland, pasture, herbaceous wetland and crops (`LEAF`) |
+| `src/casewright/nlcd.py` | Kelliher et al. (1995), Agricultural and Forest Meteorology 73, 1-16, doi:10.1016/0168-1923(94)02178-M, Table 1 and page 8 | the mean of the largest conductance of a leaf in temperate grassland and in crops, 8 and 12 mm/s, for the least resistance of grassland, pasture, herbaceous wetland and crops (`LEAF`) |
 
 ## Written for this repository
 

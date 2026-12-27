@@ -12,8 +12,8 @@ The map of a year shows the state that the surface had for the greater part
 of it (User Guide LSDS-2103, version 1.2, section 2.1.1). The part under the
 grid is asked of the map server of the MRLC consortium, a Web Coverage
 Service, and kept in the cache folder (downloads.py). That server has the
-newest version of the collection alone and does not name it; when this was
-written, in December 2026, that was 1.3.
+newest version of the collection alone and does not name it; in December 2026
+that was version 1.2 of the maps of these states, of June 2026.
 
 What the server was seen to do (docs/audit/nlcd_2026_12_27.md), and what
 follows from it here:
