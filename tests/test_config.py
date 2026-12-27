@@ -58,7 +58,7 @@ def test_good_configuration(tmp_path):
 def test_template_is_a_valid_configuration(tmp_path):
     path = tmp_path / "casewright.yaml"
     path.write_text(template_text(), encoding="utf-8")
-    assert load_config(path).period.steps == 366 * 24
+    assert load_config(path).period.steps == 365 * 24
 
 
 def test_an_optional_section_with_nothing_in_it():

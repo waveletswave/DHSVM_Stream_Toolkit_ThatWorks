@@ -1093,7 +1093,7 @@ def test_the_template_has_a_vegetation_section(tmp_path):
                      if "\n  # map: " in part)
     uniform = uniform[uniform.index("  # map: "):] + "\n"
     found = given(uniform, theirs, nlcd=False)
-    assert (found.map, found.date) == ("uniform", "2016-01-01")
+    assert (found.map, found.date) == ("uniform", "2015-01-01")
     forest, = found.classes
     assert (forest.name, forest.canopy) == ("forest", CANOPY_LAYERS)
     for layer in CANOPY_LAYERS:

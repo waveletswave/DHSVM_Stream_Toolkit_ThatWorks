@@ -184,7 +184,7 @@ vegetation:
   # One class for the whole grid, instead of that map.
   # map: uniform
   # class: forest             # a class under classes, below
-  # date: 2016-01-01          # the day from which the map holds; without it,
+  # date: 2015-01-01          # the day from which the map holds; without it,
   #                           # the day the period starts
 
   # A raster of class numbers on any grid, instead of that map. A cell takes
@@ -193,7 +193,7 @@ vegetation:
   # path: data/land_cover.tif
   # numbers: {41: forest, 43: forest}   # what the numbers of the raster mean
   # missing_in_basin: stop    # or nearest, as for the soil classes
-  # date: 2016-01-01          # as above
+  # date: 2015-01-01          # as above
 
   # For these two maps the package has no values. A class has an overstory,
   # an understory, both, or neither (canopy: []). The values here say which
@@ -286,8 +286,9 @@ forcing:
   # DHSVM a basin may need 1,000 of its cells at most, which is 500 to 650
   # km2. AORC does not say for what elevation it is; here a cell has the mean
   # of dem.path over it. From 2016 on the terrain of AORC is smoother than
-  # the land, and the build says how far the two differ. AORC has no data on
-  # June 18, 2024: a period over that day needs fill_gaps_up_to: 25, below.
+  # the land, and the build says how far the two differ; so do not compare
+  # the years before 2016 with those after. AORC has no data on June 18,
+  # 2024: a period over that day needs fill_gaps_up_to: 25, below.
   form: aorc                # or stations or grid, below
   # missing_in_basin: stop  # or nearest: cells of the basin that lie where
   #                         # AORC has no data, such as at sea, take the
@@ -357,8 +358,8 @@ forcing:
   # on_clock_problem: stop    # or report
 
 period:                     # UTC, unless a value carries its own offset
-  start: 2015-10-01T00:00
-  end: 2016-10-01T00:00     # the end of the last time step
+  start: 2014-10-01T00:00
+  end: 2015-10-01T00:00     # the end of the last time step
   timestep_minutes: 60
 
 # The models to write for: dhsvm, ef5, or both. The build writes the standard
@@ -411,7 +412,7 @@ models:
     # water that is on its way in the soil:
     # start:
     #   folder: ../spin_up/dhsvm/output
-    #   stamp: 10.01.2015.00.00.00  # the date in their names; without it,
+    #   stamp: 10.01.2014.00.00.00  # the date in their names; without it,
     #                         # the start of the period on DHSVM's clock
     start: cold
     # Optional, with the defaults for the first two:
@@ -422,5 +423,5 @@ models:
     #     - {name: ridge, x: 266633, y: 3896366}
     #   maps:                 # at these times, each the end of a step. A
     #                         # wrong name gets the list of the right ones
-    #     - {variable: Snow.Swq, times: [2016-04-01T00:00]}
-    #     - {variable: Soil.Moist, layer: 1, times: [2016-04-01T00:00]}
+    #     - {variable: Snow.Swq, times: [2015-04-01T00:00]}
+    #     - {variable: Soil.Moist, layer: 1, times: [2015-04-01T00:00]}
