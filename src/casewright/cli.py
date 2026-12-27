@@ -16,6 +16,7 @@ from casewright.basin import BasinError, OutletError
 from casewright.config import ConfigError, load_config, template_text
 from casewright.network import NetworkError
 from casewright.routing import RoutingError
+from casewright.soil import SoilError, add_soil
 from casewright.standard_case import CaseError, write_case
 from casewright.terrain import InputError, terrain_case
 
@@ -48,11 +49,13 @@ def _parser():
     validate.set_defaults(run=_validate)
 
     build = commands.add_parser(
-        "build", help="build the standard case: terrain and channel network",
+        "build", help="build the standard case: terrain, channel network "
+                      "and soil",
         description="Route the DEM, derive the basin and its channel "
-                    "network, and write them as a standard case to the "
-                    "folder standard_case in case.output_dir. Soil, "
-                    "vegetation, forcing and model input are not made yet.")
+                    "network, give every cell its soil class, and write "
+                    "them as a standard case to the folder standard_case in "
+                    "case.output_dir. Soil depth, vegetation, forcing and "
+                    "model input are not made yet.")
     build.add_argument("config", type=Path, help="configuration file")
     build.set_defaults(run=_build)
     return parser
@@ -77,9 +80,11 @@ def _build(args):
         if folder.exists():             # before the work, not after it
             raise CaseError(f"{folder} exists; a case is never overwritten")
         case, notes = terrain_case(config)
+        if config.soil is not None:
+            notes += add_soil(case, config.soil)
         write_case(case, folder)
     except (ConfigError, CaseError, InputError, RoutingError, BasinError,
-            NetworkError, OutletError, RasterioIOError,
+            NetworkError, OutletError, SoilError, RasterioIOError,
             DataSourceError) as exc:
         print(f"casewright: {exc}", file=sys.stderr)
         return 1
@@ -94,7 +99,13 @@ def _validate(args):
     except ConfigError as exc:
         print(exc, file=sys.stderr)
         return 1
-    period = config.period
+    period, soil = config.period, config.soil
+    if soil is None:
+        described = "none"
+    else:
+        described = (f"{soil.map}, " + ", ".join(c.name for c in soil.classes)
+                     + "; layers " + ", ".join(f"{v:g}" for v in soil.layers)
+                     + " m")
     print(f"{args.config}: ok\n"
           f"  case       {config.name}\n"
           f"  models     {', '.join(config.models)}\n"
@@ -102,6 +113,7 @@ def _validate(args):
           f"  dem        {config.dem_path}\n"
           f"  grid       {config.crs.to_string()}, "
           f"cell size {config.resolution:g} m\n"
+          f"  soil       {described}\n"
           f"  period     {period.start:%Y-%m-%d %H:%M} to "
           f"{period.end:%Y-%m-%d %H:%M} UTC, {period.steps} steps\n"
           f"  output     {config.output_dir}")

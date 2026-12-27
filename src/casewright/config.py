@@ -27,10 +27,13 @@ from casewright.channels import REGIONS, HydraulicGeometry
 from casewright.grid import (check_discretization, check_routing_resolution,
                              crs_problem)
 from casewright.routing import ENGINES
+from casewright.soil import build_classes
 
 SCHEMA_VERSION = 1
 MODELS = ("dhsvm", "ef5")
 PLANNED_MODELS = ("wflow_sbm",)
+SOIL_MAPS = ("uniform", "file")
+PLANNED_SOIL_MAPS = ("solus100",)
 
 _SOURCE = ("source", "version", "licence")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -83,6 +86,20 @@ class Channels:
 
 
 @dataclass(frozen=True)
+class SoilOptions:
+    """Where the soil class of a cell comes from, and the classes; see
+    soil.py."""
+
+    map: str                    # "uniform" or "file"
+    layers: tuple               # thickness in m, from the surface down
+    classes: tuple              # standard_case.SoilClass; class 1 first
+    path: Path | None = None    # for "file": the raster of class numbers,
+    described: tuple = ("", "", "")     # its title, version and licence,
+    numbers: dict | None = None         # {its number: number of the class}
+    missing_in_basin: str = "stop"      # or "nearest"
+
+
+@dataclass(frozen=True)
 class Config:
     """A checked configuration. Paths are absolute."""
 
@@ -98,6 +115,7 @@ class Config:
     channels: Channels
     period: Period
     models: tuple
+    soil: SoilOptions | None = None     # None: the case gets no soil
 
 
 def template_text():
@@ -137,8 +155,8 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
 
     check = _Checker(base_dir)
     check.known_keys("", data, ("schema_version", "case", "basin", "grid",
-                                "dem", "routing", "channels", "period",
-                                "models"))
+                                "dem", "routing", "channels", "soil",
+                                "period", "models"))
     case = check.section(data, "case", ("name", "output_dir"))
     basin = check.section(data, "basin", ("polygon", "huc", *_SOURCE))
     grid = check.section(data, "grid", ("crs", "resolution", "discretization",
@@ -183,6 +201,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
             on_outlet_problem=check.choice(
                 routing, "routing.on_outlet_problem", ("stop", "report"))),
         channels=check.channels(channels),
+        soil=check.soil(data),
         period=check.period(period),
         models=check.models(data),
     )
@@ -225,6 +244,13 @@ class _UniqueKeyLoader(yaml.SafeLoader):
 
 _UniqueKeyLoader.add_constructor("tag:yaml.org,2002:int",
                                  _UniqueKeyLoader.construct_yaml_int)
+# PyYAML follows YAML 1.1, where a number with an exponent needs a dot and a
+# sign in the exponent: 1e-5 and 1.4e6 are text there. They are read as the
+# numbers they are.
+_UniqueKeyLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    re.compile(r"[-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)[eE][-+]?[0-9]+"),
+    list("-+0123456789."))
 
 
 class _Checker:
@@ -305,6 +331,9 @@ class _Checker:
         # some vector formats are folders, such as a file geodatabase
         if polygon and not polygon.exists():
             self.problem("basin.polygon", f"no such file: {polygon}")
+        soil = values["soil"]
+        if soil and soil.path and not soil.path.is_file():
+            self.problem("soil.path", f"no such file: {soil.path}")
         output = values["output_dir"]
         if output and output.exists() and not output.is_dir():
             self.problem("case.output_dir", f"is a file: {output}")
@@ -359,6 +388,77 @@ class _Checker:
         if shortest != 0:
             shortest = self.positive(section, "channels.shortest_reach_m")
         return Channels(region, geometry, shortest_reach=shortest, **values)
+
+    def soil(self, data):
+        """The soil section; None if there is none or it is not usable."""
+        if data.get("soil") is None:        # optional, as channels is
+            return None
+        section = self.section(data, "soil", (
+            "map", "class", "layers_m", "path", *_SOURCE, "numbers",
+            "missing_in_basin", "class_per_layer", "every_class", "classes"))
+        before = len(self.problems)
+        kind = self._get(section, "soil.map")
+        if kind in PLANNED_SOIL_MAPS:
+            self.problem("soil.map", f"{kind} is planned but not supported "
+                                     "yet")
+        elif kind is not None and kind not in SOIL_MAPS:
+            self.problem("soil.map", "must be one of " + ", ".join(SOIL_MAPS)
+                         + f", got {kind!r}")
+        # keys of the other kind would be read by nothing
+        other = {"uniform": ("path", *_SOURCE, "numbers", "missing_in_basin"),
+                 "file": ("class",)}.get(kind, ())
+        for key in other:
+            if key in section:
+                self.problem(f"soil.{key}", f"is not used with map: {kind}")
+        if section.get("class_per_layer", False) is not False:
+            self.problem("soil.class_per_layer", "a soil class for each "
+                         "layer is not supported yet: every layer of a cell "
+                         "has the class of the cell; leave the key out or "
+                         "set it to false")
+        layers = self._get(section, "soil.layers_m")
+        if layers is not None and not (
+                isinstance(layers, list) and layers and all(
+                    type(v) in (int, float) and math.isfinite(v) and v > 0
+                    for v in layers)):
+            self.problem("soil.layers_m", "must be a list of thicknesses in "
+                         "m, each above 0, from the surface down; got "
+                         f"{layers!r}")
+            layers = None
+        options = dict(map=kind)
+        names = {}
+        if kind == "uniform":
+            name = self._text(section, "soil.class")
+            names = {} if name is None else {name: "soil.class"}
+        elif kind == "file":
+            options["path"] = self.path(section, "soil.path")
+            options["described"] = self.source(section, "soil")
+            options["missing_in_basin"] = self.choice(
+                section, "soil.missing_in_basin", ("stop", "nearest"))
+            numbers = self._get(section, "soil.numbers")
+            if numbers is not None and not (
+                    isinstance(numbers, dict) and numbers and all(
+                        type(k) is int and isinstance(v, str)
+                        for k, v in numbers.items())):
+                self.problem("soil.numbers", "must say what the numbers of "
+                             "the raster mean, such as {1: sand, 2: loam}; "
+                             f"got {numbers!r}")
+            elif numbers is not None:
+                for number in sorted(numbers):
+                    names.setdefault(numbers[number], "soil.numbers")
+                order = list(names)
+                options["numbers"] = {k: order.index(v) + 1
+                                      for k, v in numbers.items()}
+        if layers is None or not names:
+            return None
+        classes, found = build_classes(
+            names, len(layers), section.get("every_class"),
+            section.get("classes"))
+        for key, text in found:
+            self.problem(key, text)
+        if len(self.problems) > before:
+            return None
+        return SoilOptions(layers=tuple(float(v) for v in layers),
+                           classes=classes, **options)
 
     def choice(self, section, key, options):
         """One of ``options``; the first when the key is absent."""

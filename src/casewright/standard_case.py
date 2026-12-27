@@ -4,12 +4,13 @@ A case is a folder that no model is assumed in:
 
     terrain.nc      rasters on the grid of the case (NetCDF-4, CF names)
     network.gpkg    reaches, channel cells and outlets
-    manifest.json   sources, licences, parameters, versions, checksums
+    manifest.json   sources, licences, parameters, the soil classes,
+                    versions, checksums
 
-VARIABLES and TABLES list what may be in it, with units and types. A case is
-checked when it is written and again when it is read: an unknown name, a
-wrong shape or type, or a file that changed since it was written stops with a
-message that names it.
+VARIABLES, TABLES and SOIL_VALUES list what may be in it, with units and
+types. A case is checked when it is written and again when it is read: an
+unknown name, a wrong shape or type, or a file that changed since it was
+written stops with a message that names it.
 
 Values live in memory as they are on disk, so a case is the same after
 writing and reading. The geometry of the network is made from its cell table
@@ -73,8 +74,11 @@ VARIABLES = {
     "drainage_area": Variable(
         "float64", "m2", "area that drains through the cell, itself included",
         np.nan),
+    "soil_class": Variable(
+        "uint8", "1", "soil class: 1 is the first class of the soil table"),
 }
 REQUIRED = ("basin_mask", "elevation")
+MAX_SOIL_CLASSES = 255      # one byte for a cell
 
 # Column: (type, units). Columns in OPTIONAL may be left out of a table.
 TABLES = {
@@ -108,6 +112,30 @@ TABLES = {
 }
 OPTIONAL = {"reaches": ("slope", "width", "bank_height", "manning_n"),
             "channel_cells": ("cut_depth",), "outlets": ()}
+
+# Value of a soil class: (units, one for each layer, lowest, highest). The
+# limits are wide: they catch another unit, such as g/cm3 or mm/h, and values
+# a model cannot compute with, not unusual soils.
+SOIL_VALUES = {
+    "porosity": ("m3 m-3", True, 0.001, 0.999),
+    "field_capacity": ("m3 m-3", True, 0.0001, 0.999),
+    "wilting_point": ("m3 m-3", True, 0.0001, 0.999),
+    "pore_size_distribution": ("1", True, 0.01, 5.0),
+    "bubbling_pressure": ("m", True, 0.0001, 5.0),
+    "bulk_density": ("kg m-3", True, 100.0, 2700.0),
+    "vertical_conductivity": ("m s-1", True, 1e-12, 0.1),
+    "thermal_conductivity": ("W m-1 K-1", True, 0.01, 20.0),
+    "thermal_capacity": ("J m-3 K-1", True, 1e4, 1e7),
+    # at the surface; it falls with depth z as exp(-exponential_decrease z)
+    "lateral_conductivity": ("m s-1", False, 1e-12, 0.1),
+    "exponential_decrease": ("m-1", False, 0.0, 100.0),
+    # below this depth the lateral flow falls in a straight line to nothing
+    # at the bottom of the soil
+    "depth_threshold": ("m", False, 0.0, 1000.0),
+    "maximum_infiltration": ("m s-1", False, 1e-12, 0.1),
+    "capillary_drive": ("m", False, 0.0, 10.0),
+    "surface_albedo": ("1", False, 0.0, 1.0),
+}
 
 
 class CaseError(Exception):
@@ -180,6 +208,49 @@ class Network:
     method: str
 
 
+@dataclass(frozen=True)
+class SoilClass:
+    """A class of the soil table.
+
+    ``values`` holds every name of SOIL_VALUES: a number, or a number for
+    each layer where SOIL_VALUES says so. ``sources`` says for each name
+    where the value comes from.
+    """
+
+    name: str
+    values: dict
+    sources: dict
+
+    def __post_init__(self):
+        # as they come back from JSON, so that a case reads as it was written
+        object.__setattr__(self, "values", {
+            k: [float(x) for x in v] if isinstance(v, (list, tuple))
+            else float(v) for k, v in self.values.items()})
+        object.__setattr__(self, "sources", dict(self.sources))
+
+
+@dataclass(frozen=True)
+class Soil:
+    """The soil of a case: its layers and its classes.
+
+    Every cell has one class, the variable ``soil_class``, for all of its
+    layers; class i there is ``classes[i - 1]``. ``filled`` counts the cells
+    that had no class in the source and took that of the nearest cell that
+    had one: outside the basin, and inside it.
+    """
+
+    layers: tuple       # thickness of each layer from the surface down, m
+    classes: tuple
+    filled: tuple = (0, 0)
+
+    def __post_init__(self):
+        object.__setattr__(self, "layers", tuple(float(v)
+                                                 for v in self.layers))
+        object.__setattr__(self, "classes", tuple(self.classes))
+        object.__setattr__(self, "filled", tuple(int(v)
+                                                 for v in self.filled))
+
+
 @dataclass
 class StandardCase:
     """A case in memory."""
@@ -191,6 +262,7 @@ class StandardCase:
     network: Network | None = None
     parameters: dict = field(default_factory=dict)
     software: dict = field(default_factory=dict)    # programs outside Python
+    soil: Soil | None = None
 
     def problems(self):
         """Return everything that makes this case unusable."""
@@ -201,6 +273,7 @@ class StandardCase:
             found += self._source_problems(name, item)
         found += [f"sources: {name!r} may not be empty or hold spaces"
                   for name in self.sources if len(name.split()) != 1]
+        found += _soil_problems(self.soil, self.fields.get("soil_class"))
         if not found:
             inside = self.fields["basin_mask"].values == 1
             if not inside.any():
@@ -257,6 +330,88 @@ def _basin_problems(name, values):
     if name == "drainage_area" and (values <= 0).any():
         return ["drainage_area: must be above 0 inside the basin"]
     return []
+
+
+def soil_class_problems(item, layers):
+    """What is wrong with one class of the soil table, as (name of the
+    value, text). ``layers`` is the number of soil layers."""
+    found = []
+    for name in set(item.values) | set(item.sources):
+        if name not in SOIL_VALUES:
+            found.append((name, "unknown value; expected one of "
+                          + ", ".join(SOIL_VALUES)))
+    for name, (units, layered, low, high) in SOIL_VALUES.items():
+        if name not in item.values:
+            found.append((name, "is missing"))
+            continue
+        source = item.sources.get(name)
+        if not isinstance(source, str) or not source.strip():
+            found.append((name, "has no source"))
+        value = item.values[name]
+        if isinstance(value, list) != layered:
+            found.append((name, "must be one number for each layer"
+                          if layered else "must be one number"))
+            continue
+        numbers = value if layered else [value]
+        if layered and len(numbers) != layers:
+            found.append((name, f"has {len(numbers)} values for {layers} "
+                                "layers"))
+            continue
+        wrong = [v for v in numbers if not low <= v <= high]   # NaN too
+        if wrong:
+            found.append((name, f"{wrong[0]:g} {units} is outside {low:g} "
+                                f"to {high:g}; is it in another unit?"))
+    if found:
+        return found
+    # A model divides by the differences: at porosity = field capacity DHSVM
+    # computes 0/0 for the water table (WaterTableDepth.c:128, 137 at
+    # e6f333d), though it accepts the table (InitTables.c:233-236).
+    rows = list(zip(*(item.values[k] for k in (
+        "porosity", "field_capacity", "wilting_point"))))
+    for i, (porosity, capacity, _) in enumerate(rows, start=1):
+        if not porosity > capacity:
+            found.append(("porosity", f"{porosity:g} must be above the field "
+                          f"capacity, {capacity:g}, in layer {i}"))
+            break
+    for i, (_, capacity, wilting) in enumerate(rows, start=1):
+        if not capacity >= wilting:
+            found.append(("field_capacity", f"{capacity:g} must be at least "
+                          f"the wilting point, {wilting:g}, in layer {i}"))
+            break
+    return found
+
+
+def _soil_problems(soil, classes):
+    if soil is None and classes is None:
+        return []
+    if soil is None or classes is None:
+        return ["soil: the soil table and the variable soil_class come "
+                "together"]
+    found = []
+    layers = soil.layers
+    if not layers or not all(np.isfinite(v) and v > 0 for v in layers):
+        found.append(f"soil: layers must be thicker than 0 m, got {layers}")
+    count = len(soil.classes)
+    if not 1 <= count <= MAX_SOIL_CLASSES:
+        found.append(f"soil: {count} classes; there may be 1 to "
+                     f"{MAX_SOIL_CLASSES}")
+    names = [item.name for item in soil.classes]
+    if len(set(names)) != count or not all(
+            isinstance(n, str) and len(n.split()) == 1 for n in names):
+        found.append("soil: every class needs a name of its own, without "
+                     f"spaces; got {names}")
+    for item in soil.classes:
+        found += [f"soil class {item.name}: {name}: {text}"
+                  for name, text in soil_class_problems(item, len(layers))]
+    if len(soil.filled) != 2 or min(soil.filled) < 0:
+        found.append(f"soil: filled must be two counts, got {soil.filled}")
+    values = classes.values
+    if values.dtype == "uint8" and count and (
+            (values < 1) | (values > count)).any():
+        wrong = int(((values < 1) | (values > count)).sum())
+        found.append(f"soil_class: {wrong} cells have a class that is not "
+                     f"in the table, which has classes 1 to {count}")
+    return found
 
 
 def _table_problems(name, table):
@@ -400,6 +555,15 @@ def _manifest(case, checksums):
                              for c in getattr(network, name).columns}
                       for name in TABLES},
         },
+        "soil": None if case.soil is None else {
+            "layers": list(case.soil.layers),
+            "units": {"layers": "m",
+                      **{k: v[0] for k, v in SOIL_VALUES.items()}},
+            "classes": [asdict(item) for item in case.soil.classes],
+            "cells_filled_from_the_nearest": dict(
+                zip(("outside_the_basin", "in_the_basin"),
+                    case.soil.filled)),
+        },
         "files": checksums,
     }
 
@@ -493,7 +657,8 @@ def read_case(folder):
         network=_read_network(folder / NETWORK, manifest["network"]),
         parameters={k: Parameter(**v)
                     for k, v in manifest["parameters"].items()},
-        software=manifest["other_software"])
+        software=manifest["other_software"],
+        soil=_read_soil(manifest.get("soil")))
     problems = case.problems()
     if problems:
         raise CaseError(_listed(f"{folder} is not a usable case", problems))
@@ -529,6 +694,39 @@ def _read_network(path, described):
               for name in TABLES}
     return Network(**tables, sources=tuple(described["sources"]),
                    method=described["method"])
+
+
+def _read_soil(described):
+    if described is None:       # a case with terrain only
+        return None
+    try:
+        filled = described["cells_filled_from_the_nearest"]
+        return Soil(
+            layers=described["layers"],
+            classes=[SoilClass(**item) for item in described["classes"]],
+            filled=(filled["outside_the_basin"], filled["in_the_basin"]))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise CaseError(f"the soil in the manifest cannot be read: "
+                        f"{exc!r}") from exc
+
+
+def file_source(path, described):
+    """The Source of an input file or folder; ``described`` is its title,
+    version and licence, "" where the configuration does not give one."""
+    title, version, licence = described
+    return Source(title or path.name, version or "not stated",
+                  licence or "not stated", sha256=checksum(path))
+
+
+def checksum(path):
+    """sha256 of a file, or of the names and contents of a folder."""
+    if path.is_dir():
+        total = hashlib.sha256()
+        for item in sorted(p for p in path.rglob("*") if p.is_file()):
+            total.update(f"{item.relative_to(path)}\0{checksum(item)}\n"
+                         .encode())
+        return total.hexdigest()
+    return _sha256(path)
 
 
 def _sha256(path):

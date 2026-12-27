@@ -72,7 +72,7 @@ def test_an_optional_section_with_nothing_in_it():
     ("case.name", "a/b", "case.name: may hold only"),
     ("case.name", 12, "case.name: must be text"),
     ("case.outputdir", "x", "case.outputdir: unknown key"),
-    ("soil", {}, "soil: unknown key"),
+    ("soils", {}, "soils: unknown key"),
     ("basin", REMOVE, "basin: section is missing"),
     ("basin", "basin.gpkg", "basin: must be a mapping"),
     ("basin.huc", "170200110101", "basin.huc: HUC codes are not supported"),

@@ -26,6 +26,18 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `qgis_CA/prep_dhsvm_inputs.py`, `scripts/legacy/*/prep_dhsvm_inputs.py`, `scripts/legacy/createstreamnetwork_legacy_*.py`, `scripts/legacy/standalone_CA_pre_tierE/stream_network.py`, `scripts/legacy/standalone_CA_pre_tierE/vector_attrs.py` | `createstreamnetwork.py`, `streammapfile.py` | the sequence of steps, the attribute names and the stream file layout |
 | `qgis_CA/generate_dhsvm_states.py`, `scripts/legacy/*/generate_dhsvm_states.py`, `standalone_CA/pipeline/states.py` | `DHSVM/program/MakeModelStateBin.c`, `DHSVM/program/MakeChannelState.scr` | what the state files hold; rewritten in Python |
 | `standalone_CA/run/CA.dhs.template` | `TestCase/*/INPUT*` | the DHSVM input file with its comments; values edited for Camp Branch |
+| `src/casewright/soil.py`, `src/casewright/template.yaml` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | eight values of its soil class, the defaults for what no texture table gives (`EVERY_CLASS`) |
+
+## Values from WRF
+
+[WRF](https://github.com/wrf-model/WRF) is in the public domain. UCAR asks
+that its notice stays with full or partial copies; it is in
+[LICENSES/WRF.txt](LICENSES/WRF.txt), which is in `license-files` too.
+
+| file here | upstream | what is taken |
+|---|---|---|
+| `src/casewright/soil.py` | `run/SOILPARM.TBL` at `e209f84` (v4.8.1), section `STAS`, rows 1 to 12 | four of its columns for the twelve USDA texture classes: BB, MAXSMC, SATPSI and SATDK (`COSBY`). Field capacity and wilting point are computed here and are not WRF's REFSMC and WLTSMC |
+| `tests/fixtures/wrf/SOILPARM_STAS_1_12.TBL` | the same file, lines 2 to 15 | copied unchanged: the head of section `STAS` and its rows 1 to 12. A test compares `COSBY` with them |
 
 ## Written for this repository
 
