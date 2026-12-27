@@ -77,7 +77,7 @@ from rasterio.crs import CRS
 from casewright.downloads import (DownloadError, NotThereError, bucket_file,
                                   is_kept, kept)
 from casewright.standard_case import Source
-from casewright.sun import sky_radiation
+from casewright.sun import curve_of_the_sun
 
 ADDRESS = "https://noaa-nws-aorc-v1-1-1km.s3.amazonaws.com"
 VERSION = "v1.1"
@@ -420,20 +420,6 @@ def _write(path, part, window, values):
 
 
 # ----------------------------- the weather -----------------------------
-def curve_of_the_sun(starts, lats, lons):
-    """What the mean of the shortwave at the two ends of an hour is
-    multiplied by to get the mean of the hour, as (hour, place): the ratio
-    of the two at the top of the atmosphere. 1 at night. ``starts`` are hours
-    that follow each other."""
-    second = np.timedelta64(1, "s")
-    starts = np.asarray(starts, "datetime64[s]")
-    ends = sky_radiation(np.append(starts, starts[-1] + _HOUR) - second,
-                         timedelta(seconds=2), lats, lons)
-    mean = (ends[:-1] + ends[1:]) / 2
-    hour = sky_radiation(starts, timedelta(hours=1), lats, lons)
-    return np.divide(hour, mean, out=np.ones_like(hour), where=mean > 0)
-
-
 def relative_humidity(specific, pressure, temperature):
     """Over liquid water, in %, from kg/kg, Pa and degC (WMO-No. 8, 2018,
     annex 4.B); above 100 in air above saturation."""
@@ -509,8 +495,9 @@ class Weather:
                 values -= 273.15
         mean = (values[:-1] + values[1:]) / 2
         if name == "shortwave":
-            mean *= curve_of_the_sun(self.moments[low:high], self.y[rows],
-                                     self.x[cols])
+            mean *= curve_of_the_sun(
+                self.moments[low:high], timedelta(hours=1), self.y[rows],
+                self.x[cols])
         return mean
 
     def _moments(self, name, low, high, rows, cols):

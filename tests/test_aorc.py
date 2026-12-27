@@ -27,7 +27,7 @@ from casewright.config import Period, parse_config
 from casewright.downloads import DownloadError
 from casewright.forcing import ForcingError, add_forcing
 from casewright.standard_case import FORCING_VALUES, read_case, write_case
-from casewright.sun import sky_radiation
+from casewright.sun import curve_of_the_sun, sky_radiation
 
 UTC = timezone.utc
 HOUR = timedelta(hours=1)
@@ -383,18 +383,33 @@ def test_the_sun_between_two_moments():
     lat, lon = np.array([35.18]), np.array([-83.56])
     start = np.datetime64("2016-01-02T00:00:00", "s")
     starts = start + np.arange(24) * np.timedelta64(3600, "s")
-    share = aorc.curve_of_the_sun(starts, lat, lon)[:, 0]
+    share = curve_of_the_sun(starts, HOUR, lat, lon)[:, 0]
     second = timedelta(seconds=2)
     at = sky_radiation(np.append(starts, starts[-1] + np.timedelta64(
         3600, "s")) - np.timedelta64(1, "s"), second, lat, lon)[:, 0]
     whole = sky_radiation(starts, HOUR, lat, lon)[:, 0]
-    assert share * (at[1:] + at[:-1]) / 2 == pytest.approx(whole, abs=1e-6)
+    # the ends have here a place of the sun of their own, half an hour away
+    assert share * (at[1:] + at[:-1]) / 2 == pytest.approx(whole, abs=0.05)
     night = (at[1:] == 0) & (at[:-1] == 0)
     assert night.sum() > 10 and (share[night] == 1).all()
     rises = (at[1:] > 0) & (at[:-1] == 0)
     assert rises.sum() == 1 and 0 < share[rises][0] < 1
     noon = at[1:].argmax()
     assert 1 < share[noon] < 1.01
+
+
+def test_an_hour_that_ends_at_sunrise_does_not_blow_up():
+    """In one of these places the sun rises within a second of 15:00. An hour
+    has never much more than the mean of its two ends: 4% at 49 N, in
+    December."""
+    lons = -121 + np.arange(1200) / 1200
+    share = curve_of_the_sun(np.array(["2017-11-05T14"], "datetime64[h]"),
+                             HOUR, np.full(1200, 48.0), lons)[0]
+    night = share == 1
+    assert 10 < night.sum() < 1190 and share[~night].max() < 0.1
+    december = np.arange("2017-12-21", "2017-12-22", dtype="datetime64[h]")
+    share = curve_of_the_sun(december, HOUR, np.full(1200, 49.0), lons)
+    assert 1.03 < share.max() < 1.04
 
 
 # ----------------------------- the elevation ---------------------------

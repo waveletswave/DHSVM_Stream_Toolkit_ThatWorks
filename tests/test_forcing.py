@@ -22,7 +22,7 @@ from casewright.dhsvm.forcing import (MAX_STATIONS, ForcingFileError,
                                       station_entries, write_station_files)
 from casewright.dhsvm.forcing import notes as forcing_notes
 from casewright.forcing import (ForcingError, above_the_sky, add_forcing,
-                                needed_cells, read_table)
+                                fill_shortwave, needed_cells, read_table)
 from casewright.standard_case import (FORCING_VALUES, CaseError, read_case,
                                       write_case)
 from casewright.sun import sky_radiation
@@ -451,6 +451,55 @@ def test_a_gap_that_is_longer_or_open_is_not_filled(tmp_path):
                      table_=dict(start=START - HOUR))
     assert case.forcing.values["longwave"][:, 0] == pytest.approx(
         np.linspace(301, 324, 24), abs=1e-3)
+
+
+def through(share, starts):
+    """The shortwave of hours in which this share of it comes through."""
+    return 1361 * share * average(
+        lambda at: np.prod(sun(at, LAT, LON), axis=0), starts, HOUR)
+
+
+def test_the_shortwave_in_a_gap_follows_the_sun(tmp_path):
+    """A gap of a day and an hour, from the light of one afternoon to that of
+    the next: a straight line between them would light the night."""
+    values = weather(72, shortwave=through(0.6, hours(72)))
+    broken = {name: numbers.copy() for name, numbers in values.items()}
+    for numbers in broken.values():
+        numbers[22:47] = -999
+    case, said = forced(tmp_path, broken, period(72), fill_gaps_up_to=25)
+    found = case.forcing.values["shortwave"][:, 0]
+    assert found == pytest.approx(values["shortwave"], abs=1.0)
+    night = values["shortwave"][22:47] == 0
+    assert night.sum() == 9 and (found[22:47][night] == 0).all()
+    assert "shortwave 25" in said
+    assert "its share of what reaches the top of the atmosphere" in said
+
+
+def test_the_share_that_comes_through_goes_in_a_straight_line():
+    """From 0.2 before to 0.6 after a gap of three hours, and as it is on the
+    one side of a gap that has daylight there alone."""
+    starts = hours(24)
+    share = np.where(np.arange(24) < 17, 0.2, 0.6)
+    light = through(share, starts)[:, None]
+    gaps = np.isin(np.arange(24), (16, 17, 18))[:, None]
+    light[gaps] = np.nan
+    fill_shortwave(light, gaps, starts, HOUR, [LAT], [LON])
+    assert light[16:19, 0] == pytest.approx(
+        through(np.array([0.3, 0.4, 0.5]), starts[16:19]), abs=1.0)
+    gaps = (np.arange(24) < 16)[:, None]
+    light[gaps] = np.nan
+    fill_shortwave(light, gaps, starts, HOUR, [LAT], [LON])
+    assert light[12:16, 0] == pytest.approx(
+        through(0.3, starts[12:16]), abs=1.0)
+
+
+def test_a_gap_with_all_the_daylight_there_is_stays_open():
+    starts = hours(24)
+    light = np.zeros((24, 1))
+    gaps = (through(1, starts) > 0)[:, None]
+    light[gaps] = np.nan
+    fill_shortwave(light, gaps, starts, HOUR, [LAT], [LON])
+    assert np.isnan(light[gaps]).all() and (light[~gaps] == 0).all()
 
 
 def test_what_a_sensor_reads_just_outside_the_range(tmp_path):

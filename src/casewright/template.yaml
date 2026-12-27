@@ -285,7 +285,9 @@ forcing:
   # basin that lies on an edge of the pieces in which NOAA keeps it. For
   # DHSVM a basin may need 1,000 of its cells at most, which is 500 to 650
   # km2. AORC does not say for what elevation it is; here a cell has the mean
-  # of dem.path over it.
+  # of dem.path over it. From 2016 on the terrain of AORC is smoother than
+  # the land, and the build says how far the two differ. AORC has no data on
+  # June 18, 2024: a period over that day needs fill_gaps_up_to: 25, below.
   form: aorc                # or stations or grid, below
   # missing_in_basin: stop  # or nearest: cells of the basin that lie where
   #                         # AORC has no data, such as at sea, take the
@@ -348,8 +350,10 @@ forcing:
   # # interpolation: nearest  # or inverse_distance
 
   # Optional for all three, with their defaults:
-  # fill_gaps_up_to: 0        # records. A longer gap stops the build, and so
-  #                           # does a value that cannot be, such as -999
+  # fill_gaps_up_to: 0        # records, by a straight line; the shortwave
+  #                           # follows the sun. A longer gap stops the build,
+  #                           # and so does a value that cannot be, such as
+  #                           # -999
   # on_clock_problem: stop    # or report
 
 period:                     # UTC, unless a value carries its own offset

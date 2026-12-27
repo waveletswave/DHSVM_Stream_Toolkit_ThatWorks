@@ -27,9 +27,9 @@ sunset. Above CLOCK_LIMIT the build stops, unless ``on_clock_problem`` says
 Values. A record that is missing and a value outside the range of its
 variable stop the build, because a model reads -999 as a number. Gaps of up
 to ``fill_gaps_up_to`` records are filled on request, by a straight line in
-time, and counted. What a sensor reads just outside the range, a little below
-0 at night or a little over saturation, is set to the limit and counted
-(JUST_BELOW, JUST_ABOVE).
+time, and counted; the shortwave follows the sun (fill_shortwave). What a
+sensor reads just outside the range, a little below 0 at night or a little
+over saturation, is set to the limit and counted (JUST_BELOW, JUST_ABOVE).
 
 The place. The elevation of a station is kept as the user gave it; the build
 says so when the DEM differs from it by more than ELEVATION_NOTE. It also
@@ -62,6 +62,9 @@ CLOCK_LIMIT = 0.02
 # W/m2; below it a record does not count as one with shortwave. A sensor
 # reads a few W/m2 at night and before sunrise.
 LIGHT = 10.0
+# W/m2 at the top of the atmosphere. With less, the sun stands less than 4
+# degrees high, and the share that comes through says little of the day.
+DAYLIGHT = 100.0
 # How far outside its range a number may be, in the unit of the variable.
 JUST_BELOW = {
     # at night a pyranometer reads below 0; ISO 9060:1990 allows one of the
@@ -287,7 +290,7 @@ def _stations(case, options, period, most):
         tables.append(table)
     values, record, notes = _usable(
         lambda name: np.stack([table[name] for table in tables], axis=1),
-        names, cut, options, period)
+        names, lats, lons, cut, options, period)
     notes = [f"forcing: {_count(names, 'station')}, {', '.join(names)}; "
              + _timing_note(cut, options)] + notes
     notes += _sun_notes(names, lats, lons, values, period, cut, options,
@@ -612,9 +615,10 @@ def _cells(file, rows, cols, filled, cut, options, period):
             file.series(name, cut.records, rows, cols), name,
             file.units[name], cut.step)
         return out
-    values, record, notes = _usable(series, names, cut, options, period)
     x, y = file.x[left:left + shape[1]], file.y[top:top + shape[0]]
     lons, lats = _moved(file.crs, _DEGREES, x[at[1]], y[at[0]])
+    values, record, notes = _usable(series, names, lats, lons, cut, options,
+                                    period)
     notes = [f"forcing: {many} of {file.title} "
              f"serve{'s' if len(rows) == 1 else ''} the basin; "
              + _timing_note(cut, options), *file.notes(rows, cols),
@@ -720,7 +724,7 @@ def _has_data(file, window, records):
 
 
 # ----------------------------- values ----------------------------------
-def _usable(series, names, cut, options, period):
+def _usable(series, names, lats, lons, cut, options, period):
     """Check the series of every variable, fill short gaps on request, and
     stop where a value is missing. ``series(name)`` gives the numbers of a
     variable as (row of the cut, place). Returns the values of the period in
@@ -742,6 +746,11 @@ def _usable(series, names, cut, options, period):
         was = numbers[cut.period].copy() if bad.any() else None
         numbers[bad] = np.nan
         done = _fill(numbers, options.longest_gap)
+        if variable == "shortwave":
+            fill_shortwave(
+                numbers, done,
+                start + _seconds((np.arange(cut.size) - cut.pad) * cut.step),
+                timedelta(seconds=cut.step), lats, lons)
         inside = numbers[cut.period]
         for i in np.flatnonzero(near[cut.period].any(axis=0)):
             moved[names[i]][variable] = int(near[cut.period][:, i].sum())
@@ -768,6 +777,10 @@ def _usable(series, names, cut, options, period):
                     if counts}
               for key, found in (("filled", filled),
                                  ("set_to_the_limit", moved))}
+    line = "records filled by a straight line in time"
+    if "shortwave" in _sums(record["filled"]):
+        line += (", for the shortwave by one of its share of what reaches the "
+                 "top of the atmosphere")
     return values, record, [
         f"note: {said}: " + ", ".join(
             f"{variable} {count}" for variable, count in _sums(
@@ -775,7 +788,7 @@ def _usable(series, names, cut, options, period):
         + ("" if len(names) == 1 else
            f"; at {len(record[key])} of {len(names)} places")
         for key, said in (
-            ("filled", "records filled by a straight line in time"),
+            ("filled", line),
             ("set_to_the_limit", "records just outside the range, set to its "
              "limit")) if record[key]]
 
@@ -806,6 +819,27 @@ def _fill(numbers, longest):
     one, other = numbers[low, place], numbers[high, place]
     numbers[take] = one + (other - one) * (row - low) / (high - low)
     return take
+
+
+def fill_shortwave(light, gaps, starts, step, lats, lons):
+    """Give the records ``gaps`` of the shortwave a value, in place. Both are
+    (interval, place), and the intervals are those of sky_radiation().
+
+    A straight line from one side of a gap to the other would light a night
+    in it and take the noon from a day. What goes in a straight line here is
+    the share of the radiation at the top of the atmosphere that comes
+    through, between the nearest records with DAYLIGHT on both sides, or on
+    the one that has any. Where no record has, a gap in which the sun is up
+    stays open.
+    """
+    for i in np.flatnonzero(gaps.any(axis=0)):
+        sky = sky_radiation(starts, step, [lats[i]], [lons[i]])[:, 0]
+        known = np.flatnonzero((sky > DAYLIGHT) & ~gaps[:, i]
+                               & np.isfinite(light[:, i]))
+        rows = np.flatnonzero(gaps[:, i])
+        share = np.nan if not len(known) else np.interp(
+            rows, known, np.minimum(light[known, i] / sky[known], 1))
+        light[rows, i] = np.where(sky[rows] > 0, share * sky[rows], 0)
 
 
 def _longest(gaps):
