@@ -23,16 +23,17 @@ basin fetches only what it does not share.
 The hours. Rain is the sum of the hour that ends at the stamp. Temperature is
 the value at the moment of the stamp (section 5.1 of the methods, below), and
 so are the others, which the store does not say. For the shortwave the sun
-does: in eleven years from 1979 to 2025, at most 1% of the records lie above
-the top of the atmosphere at that moment, and 4 to 16% if they are read as
-the mean of the hour before it (docs/audit/aorc_2026_12_27.md). An hour of
-the case holds
+does: in 24 days of each of nine years from 1979 to 2025, at most 1% of the
+records lie above the top of the atmosphere at that moment, and 6 to 10% if
+they are read as the mean of the hour before it
+(docs/audit/aorc_2026_12_27.md). An hour of the case holds
 
     precipitation       the number at its end
     shortwave           the mean of the numbers at its two ends, times what
                         the curve of the sun between them makes of such a
                         mean; without this an hour with sunrise in it has
-                        more than reaches the top of the atmosphere
+                        more than reaches the top of the atmosphere. None
+                        where the sun is up at neither end
     all others          the mean of the numbers at its two ends. The wind
                         speed and the relative humidity are made for each
                         end first
@@ -52,11 +53,12 @@ The elevation. AORC does not say which elevation its temperature is for. By
 the methods (section 4.2.1) that is the average height of the terrain in the
 area of a cell, so a cell has here the mean of the user's DEM over it. The
 pressure shows how right this is, because its mean belongs to a height. Until
-2015 the two agree; in steep land they are 30 to 40 m apart (standard
+2015 the two agree; in steep land they are 16 to 34 m apart (standard
 deviation). From 2016 on AORC comes from a grid of 2.5 km, of which the
-terrain is smoother, and in the same land they are 220 to 240 m apart
-(docs/audit/aorc_2026_12_27.md). The numbers of AORC are not changed for it.
-The build measures it for every basin and tells it where it is large.
+terrain is smoother, and in the same land they are 136 to 234 m apart. In a
+basin with snow that moves the melt in time; the same record says by how much
+in DHSVM. The numbers of AORC are not changed for it. The build measures it
+for every basin and tells it where it is large.
 """
 
 import hashlib

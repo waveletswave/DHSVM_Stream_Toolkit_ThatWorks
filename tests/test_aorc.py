@@ -313,6 +313,19 @@ def test_an_hour_of_rain_is_the_one_before_its_stamp(own, tmp_path):
     assert rain[6] == pytest.approx(12.5) and rain.sum() == rain[6].sum()
 
 
+def test_an_hour_before_sunrise_is_dark(own, tmp_path):
+    """AORC has some light at 12:00, 40 minutes before the sun rises. The hour
+    that ends there has none, as it would have next to none if the sun rose a
+    second before its end."""
+    def early(around):          # the stamp 2016-01-02 12:00
+        assert (around[36] == 0).all()
+        around[36] = 30
+    write_piece(own, 2016, "DSWRF_surface", 0, early)
+    case, _ = weathered(tmp_path)
+    light = case.forcing.points(case.grid.crs).values["shortwave"]
+    assert (light[:12] == 0).all() and (light[12] > 0).all()
+
+
 def test_the_cells_are_those_of_the_true_grid(server, tmp_path):
     """The axes of the store count in steps of 0.008333 degrees, which is a
     hundred metres and more short of the 30 arc seconds by then."""
@@ -391,7 +404,7 @@ def test_the_sun_between_two_moments():
     # the ends have here a place of the sun of their own, half an hour away
     assert share * (at[1:] + at[:-1]) / 2 == pytest.approx(whole, abs=0.05)
     night = (at[1:] == 0) & (at[:-1] == 0)
-    assert night.sum() > 10 and (share[night] == 1).all()
+    assert night.sum() > 10 and (share[night] == 0).all()
     rises = (at[1:] > 0) & (at[:-1] == 0)
     assert rises.sum() == 1 and 0 < share[rises][0] < 1
     noon = at[1:].argmax()
@@ -405,7 +418,7 @@ def test_an_hour_that_ends_at_sunrise_does_not_blow_up():
     lons = -121 + np.arange(1200) / 1200
     share = curve_of_the_sun(np.array(["2017-11-05T14"], "datetime64[h]"),
                              HOUR, np.full(1200, 48.0), lons)[0]
-    night = share == 1
+    night = share == 0
     assert 10 < night.sum() < 1190 and share[~night].max() < 0.1
     december = np.arange("2017-12-21", "2017-12-22", dtype="datetime64[h]")
     share = curve_of_the_sun(december, HOUR, np.full(1200, 49.0), lons)

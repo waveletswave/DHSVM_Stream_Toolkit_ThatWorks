@@ -87,7 +87,8 @@ def sky_radiation(starts, step, lats, lons):
 def curve_of_the_sun(starts, step, lats, lons):
     """What the mean of the shortwave at the two ends of an interval is
     multiplied by to get the mean over the interval, as (interval, place):
-    the ratio of the two at the top of the atmosphere. 1 at night.
+    the ratio of the two at the top of the atmosphere. It is 0 where the sun
+    is up at neither end: an interval is shorter than a day with its light.
 
     One place of the sun, that of the middle, serves the interval and both of
     its ends. With another one for an end, an hour that ends within seconds
@@ -98,4 +99,5 @@ def curve_of_the_sun(starts, step, lats, lons):
     ends = beam / 2 * sum(np.maximum(constant + swing * np.cos(angle), 0)
                           for angle in (first, first + width))
     whole = _mean(*course)
-    return np.divide(whole, ends, out=np.ones_like(whole), where=ends > NIGHT)
+    return np.divide(whole, ends, out=np.zeros_like(whole),
+                     where=ends > NIGHT)
