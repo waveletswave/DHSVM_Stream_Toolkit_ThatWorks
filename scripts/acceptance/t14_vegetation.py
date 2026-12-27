@@ -266,6 +266,7 @@ def build(basin, name, vegetation, cache="cache"):
     folder = basin.folder / name
     folder.mkdir(parents=True, exist_ok=True)
     data = yaml.safe_load(template_text())
+    data["models"] = ["dhsvm"]      # no settings: the standard case alone
     data["case"]["cache_dir"] = str(cache)
     data["soil"], data["vegetation"] = basin.soil, vegetation
     (folder / "case.yaml").write_text(yaml.safe_dump(data, sort_keys=False))

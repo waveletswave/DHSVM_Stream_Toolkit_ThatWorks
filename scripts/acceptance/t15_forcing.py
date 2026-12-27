@@ -316,6 +316,7 @@ def build(basin, name, forcing, text):
     folder.mkdir(parents=True, exist_ok=True)
     offset, start, end, step = clock_and_period(text)
     data = yaml.safe_load(template_text())
+    data["models"] = ["dhsvm"]      # no settings: the standard case alone
     data["period"] = {
         **{key: f"{moment:%Y-%m-%dT%H:%M}{offset:+03.0f}:00"
            for key, moment in (("start", start), ("end", end))},

@@ -291,6 +291,7 @@ def build(basin, name, soil):
     folder = basin.folder / name
     folder.mkdir(parents=True, exist_ok=True)
     data = yaml.safe_load(template_text())
+    data["models"] = ["dhsvm"]      # no settings: the standard case alone
     data["soil"] = soil
     (folder / "case.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
     config = load_config(folder / "case.yaml")
