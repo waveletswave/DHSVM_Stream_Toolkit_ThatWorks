@@ -34,6 +34,10 @@ What DHSVM does with what is written here (source):
   state at the end of the period has the right name: DHSVM looks for that
   date once more after the last step (MainDHSVM.c:403-405). This is the one
   `State Date` that is written.
+- With that last look it writes the last step once more to Aggregated.Values
+  and to the file of each pixel, under the date of the end of the period.
+  These have a line more than there are steps, and a sum over all of them
+  counts that step twice.
 - It passes over a pixel outside the basin with a message (InitDump.c:
   560-563), and keeps a file open for each pixel as for each station.
 """
@@ -219,7 +223,7 @@ def _line(entry):
         key, value, remark = entry
         line = f"{key} = {value}"
         check_lines([line], key, DhsvmFileError)
-    whole = f"{line:<{REMARKS}}{COMMENT} {remark}"
+    whole = f"{line:<{REMARKS - 1}} {COMMENT} {remark}"
     return whole if remark and len(whole.encode()) <= MAX_LINE else line
 
 

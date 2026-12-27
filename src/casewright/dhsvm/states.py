@@ -18,7 +18,8 @@ Channel.State.<date>            text: a line for each reach, with its ID and
 
 The first three hold maps of 4-byte floats, one after the other, rows from
 north to south. DHSVM writes files of the same form at a `State Date`, with
--9999 outside the basin.
+-9999 outside the basin, and inside it for a canopy layer that the class of
+a cell does not have (StoreModelState.c:189-196, 211-218).
 
 What DHSVM does with them (source):
 
@@ -31,14 +32,25 @@ What DHSVM does with them (source):
   set to it (InitModelState.c:103, 129, 321-336). So the state of another
   basin, with -9999 in cells of this one, would start there with a dry soil.
   copy_states() refuses it.
+- It counts the canopy layers of a cell from the top and drops the water on
+  those that its class does not have (InitModelState.c:97-99, 123-125). So
+  after a change of the vegetation, as by a fire, a layer can lose its water
+  or begin without any. copy_states() says in how many cells.
 - The depth of the water table follows from the moisture of the soil below
   the layers, with the porosity and the field capacity of the last layer
   (WaterTableDepth.c:76-77, 128-137). At field capacity it lies at the
   bottom of the soil. More water than the pores hold rises, and what comes
   out at the surface is lost with a warning in the output of DHSVM
   (InitModelState.c:409-426).
-- The flow of water in the soil between cells is not in the files and starts
-  at 0 (InitModelState.c:407).
+- Two things are not in the files, so a run that starts from them is not the
+  one that goes on. The flow of water in the soil between cells starts at 0
+  (InitModelState.c:407): in the first step nothing runs downhill. And for
+  the longwave radiation under it a canopy has, in the first step, a
+  temperature of 0 degC (InitTerrainMaps.c:583, 591; RadiationBalance.c:56,
+  217-241): under one that is warmer less snow melts, and more of the water
+  on it evaporates. After a break in the wettest hour of a month the flow of
+  the next two weeks was 5% lower, after one at the end of a dry time 0.2%
+  (docs/audit/input_set_2026_12_27.md).
 - The temperatures and the stored heat of the soil count only with `Sensible
   Heat Flux = TRUE` (soil.py). A cold start has 0 there.
 - A reach that is missing in Channel.State stops DHSVM with status 55
@@ -113,9 +125,19 @@ def copy_states(case, source, stamp, folder, moment):
             (SOIL, 2 * layers + 4, f"2 x {layers} soil layers + 4 = ")):
         path = _existing(source, kind, stamp)
         contents[kind] = path.read_bytes()
-        maps = _maps(path, contents[kind], case, count, said)
+        values = _basin_values(path, contents[kind], case, count, said)
+        if kind == INTERCEPTION:
+            # a cell can be without a canopy layer, but not without the rest
+            notes += _canopy_notes(case, values[:-1])
+            values = values[-1:]
+        outside = int((values == OUTSIDE).any(axis=0).sum())
+        if outside:
+            raise StateFileError(
+                f"{path}: {outside} cells of the basin have {OUTSIDE}, which "
+                "DHSVM writes outside the basin of a run. The states are "
+                "those of another basin")
         if kind == SOIL:
-            notes += _wet_notes(case, maps[:layers + 1])
+            notes += _wet_notes(case, values[:layers + 1])
     path = _existing(source, CHANNEL, stamp)
     contents[CHANNEL] = path.read_bytes()
     _check_reaches(path, contents[CHANNEL], case.network.reaches.reach_id)
@@ -151,9 +173,9 @@ def _existing(source, kind, stamp):
                          + (", ".join(dates[:LISTED]) + more or "no date"))
 
 
-def _maps(path, content, case, count, said):
-    """The maps of a state file; stops unless they are ``count`` maps with a
-    number in every cell of the basin."""
+def _basin_values(path, content, case, count, said):
+    """What a state file has in the cells of the basin, as map x cell; stops
+    unless it holds ``count`` maps with a number in each of these cells."""
     rows, cols = case.grid.shape
     need = 4 * count * rows * cols
     if len(content) != need:
@@ -161,19 +183,51 @@ def _maps(path, content, case, count, said):
             f"{path} has {len(content)} bytes. For this case DHSVM reads "
             f"{said}{count} maps of {rows} x {cols} numbers of 4 bytes from "
             f"it, which are {need}")
-    maps = np.frombuffer(content, "<f4").reshape(count, rows, cols)
-    inside = maps[:, case.fields["basin_mask"].values == 1]
-    wrong = int((~np.isfinite(inside)).sum())
+    values = np.frombuffer(content, "<f4").reshape(count, rows, cols)[
+        :, _basin(case)]
+    wrong = int((~np.isfinite(values)).sum())
     if wrong:
         raise StateFileError(f"{path}: {wrong} value{'s' * (wrong > 1)} in "
                              "the basin that are no number")
-    empty = int((inside == OUTSIDE).any(axis=0).sum())
-    if empty:
-        raise StateFileError(
-            f"{path}: {empty} cells of the basin have {OUTSIDE}, which "
-            "DHSVM writes outside the basin of a run. The states are those "
-            "of another basin")
-    return maps
+    return values
+
+
+def _basin(case):
+    return case.fields["basin_mask"].values == 1
+
+
+def _of_the_class(case, name, table):
+    """The row of ``table``, one for each class, of every cell of the basin;
+    ``name`` is the map of the classes."""
+    return np.asarray(table)[
+        case.fields[name].values[_basin(case)].astype(int) - 1]
+
+
+def _canopy_notes(case, water):
+    """Notes where the given state has rain and snow (``water``, layer x
+    cell, first all of the rain) on other canopy layers than the classes of
+    this case: then it was made with other vegetation."""
+    layers = _of_the_class(case, "vegetation_class", [
+        len(item.canopy) for item in case.vegetation.classes])
+    there = np.arange(len(water) // 2)[:, None] < layers
+    there = np.vstack([there, there])
+    cells = f"of the {layers.size} cells of the basin the given state has"
+    notes = []
+    dry = int((there & (water == OUTSIDE)).any(axis=0).sum())
+    if dry:
+        notes.append(
+            f"note: in {dry} {cells} no water for a canopy layer that the "
+            "class of the cell has. It was made with other vegetation. DHSVM "
+            "starts with nothing on that layer (InitModelState.c:103, 129)")
+    lost = np.where(there, 0, water.clip(0))
+    if lost.any():
+        notes.append(
+            f"note: in {int(lost.any(axis=0).sum())} {cells} water on a "
+            "canopy layer that the class of the cell does not have, "
+            f"{1000 * lost.sum() / layers.size:.3g} mm over the basin. It "
+            "was made with other vegetation. DHSVM drops that water "
+            "(InitModelState.c:97-99, 123-125)")
+    return notes
 
 
 def _wet_notes(case, moisture):
@@ -182,13 +236,11 @@ def _wet_notes(case, moisture):
     porosity = np.array([item.values["porosity"]
                          for item in case.soil.classes], "float32")
     porosity = np.hstack([porosity, porosity[:, -1:]])
-    inside = case.fields["basin_mask"].values == 1
-    limit = porosity[case.fields["soil_class"].values[inside].astype(int)
-                     - 1].T
-    wet = int((moisture[:, inside] > limit + 1e-5).any(axis=0).sum())
+    limit = _of_the_class(case, "soil_class", porosity).T
+    wet = int((moisture > limit + 1e-5).any(axis=0).sum())
     if not wet:
         return []
-    return [f"note: in {wet} of the {int(inside.sum())} cells of the basin "
+    return [f"note: in {wet} of the {moisture.shape[1]} cells of the basin "
             "the given state has more water in a soil layer than its pores "
             "hold. It was made with another soil. DHSVM lets that water rise "
             "and drops what comes out at the surface "

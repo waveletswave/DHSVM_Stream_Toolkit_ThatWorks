@@ -30,7 +30,8 @@ from casewright.config import (ConfigError, Period, load_config, parse_config,
 from casewright.dhsvm import DhsvmFileError
 from casewright.dhsvm.entries import MAX_LINE, check_lines
 from casewright.dhsvm.input_set import (FORCING_FOLDER, INPUT, MAPS, OUTPUT,
-                                        STATE, input_lines, write_input_set)
+                                        REMARKS, STATE, input_lines,
+                                        write_input_set)
 from casewright.dhsvm.settings import (CONSTANTS, MAP_VARIABLES,
                                        canopy_problems, constant_problems,
                                        time_step_hours)
@@ -159,9 +160,9 @@ ANDES_SETTINGS = {
         "albedo_melting_min": 0.35}}
 
 
-@pytest.fixture(scope="module")
-def andes(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("andes")
+def andes_case(folder, step=HALF):
+    """The files of a complete configuration for the other place, one day
+    in steps of ``step``; return the configuration file."""
     west, north, cell = 350000, 6300000, 30.0
     dem = valley(with_bench=False) + 2400
     with rasterio.open(folder / "dem.tif", "w", driver="GTiff",
@@ -172,10 +173,11 @@ def andes(tmp_path_factory):
     gpd.GeoDataFrame(geometry=[box(
         west, north - cell * dem.shape[0], west + cell * dem.shape[1],
         north)], crs=ANDES).to_file(folder / "basin.gpkg")
-    values = weather(48, JULY, HALF, shortwave=np.round(clear_sky(
-        hours(48, JULY, HALF), HALF, SOUTH, WEST), 4))
+    count = timedelta(days=1) // step
+    values = weather(count, JULY, step, shortwave=np.round(clear_sky(
+        hours(count, JULY, step), step, SOUTH, WEST), 4))
     for name in ("low", "high"):
-        table(folder / f"{name}.txt", values, start=JULY, step=HALF,
+        table(folder / f"{name}.txt", values, start=JULY, step=step,
               clock=0, stamp="start")
     data = complete(
         ANDES_SETTINGS,
@@ -199,10 +201,16 @@ def andes(tmp_path_factory):
                      {"name": "high", "x": 350300, "y": 6299900,
                       "elevation_m": 2395, "path": "high.txt"}]},
         period={"start": "2011-07-10T03:00", "end": "2011-07-11T03:00",
-                "timestep_minutes": 30})
+                "timestep_minutes": step // timedelta(minutes=1)})
     path = folder / "case.yaml"
     path.write_text(yaml.safe_dump(data))
-    assert main(["build", str(path)]) == 0
+    return path
+
+
+@pytest.fixture(scope="module")
+def andes(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("andes")
+    assert main(["build", str(andes_case(folder))]) == 0
     return folder / "out"
 
 
@@ -786,6 +794,15 @@ def test_remarks_do_not_make_a_line_too_long(built, tmp_path):
         "VEGETATION DESCRIPTION 1"] == "é" * 100
 
 
+def test_a_remark_stands_apart_from_the_value(built, andes):
+    """Behind a value that is longer than the column of the remarks too."""
+    for made in (built, andes):
+        lines = [line for line in (made / "dhsvm" / INPUT).read_text()
+                 .splitlines() if "#" in line and not line.startswith("#")]
+        assert max(line.index("#") for line in lines) > REMARKS
+        assert all(" # " in line for line in lines)
+
+
 def test_a_long_path_does_not_reach_the_input_file(tmp_path):
     """DHSVM has room for 80 characters of the output folder and 85 of the
     state folder. Both are written from the folder in which DHSVM runs, so
@@ -1028,6 +1045,64 @@ def test_states_that_do_not_fit_are_refused(name, change, said, built,
         again(built, tmp_path, settled("start", {
             "folder": str(folder), "stamp": "10.01.2015.00.00.00"}))
     assert said in str(exc.value) and str(path) in str(exc.value)
+
+
+def fewer_layers(case):
+    """From column 40 on only the upper canopy, from column 60 on none."""
+    forest = case.vegetation.classes[0]
+    upper = forest.canopy[0]
+    object.__setattr__(case.vegetation, "classes", (
+        forest,
+        type(forest)("tall trees", (upper,), {upper: forest.values[upper]},
+                     {upper: forest.sources[upper]}),
+        type(forest)("rock", (), {}, {})))
+    classes = case.fields["vegetation_class"].values
+    classes[:, 40:], classes[:, 60:] = 2, 3
+
+
+def test_a_canopy_layer_that_a_class_does_not_have_has_no_state(
+        built, tmp_path):
+    """DHSVM writes -9999 for it (StoreModelState.c:189-193, 211-215) and
+    does not look at it when it reads (InitModelState.c:98-99, 124-125). A
+    layer that the class does have starts dry there (103, 129)."""
+    folder = earlier(built, tmp_path)
+    given = settled("start", {"folder": str(folder),
+                              "stamp": "10.01.2015.00.00.00"})
+    mask = read_case(built / "standard_case").fields["basin_mask"].values == 1
+    water = state(folder, "Interception.State", mask.shape)
+    water[[0, 2], :, 60:] = -9999       # rain and snow on the upper canopy
+    water[[1, 3], :, 40:] = -9999       # and on the lower one
+    path, = folder.glob("Interception.State*")
+    water.tofile(path)
+    made, said = again(built, tmp_path, given, change=fewer_layers)
+    copied, = (made / STATE).glob("Interception.State*")
+    assert copied.read_bytes() == path.read_bytes()
+    assert "canopy layer" not in said
+    # the same state for a case with two layers in every cell
+    (tmp_path / "again").rename(tmp_path / "first")
+    _, said = again(built, tmp_path, given)
+    assert (f"in {mask[:, 40:].sum()} of the {mask.sum()} cells of the basin "
+            "the given state has no water for a canopy layer") in said
+    assert "other vegetation" in said and "drops" not in said
+
+
+def test_water_on_a_canopy_layer_that_is_gone_is_told(built, tmp_path):
+    """As when a run after a fire starts from the state before it."""
+    folder = earlier(built, tmp_path)
+    mask = read_case(built / "standard_case").fields["basin_mask"].values == 1
+    water = state(folder, "Interception.State", mask.shape)
+    water[:4] = np.array([1, 2, 4, 8])[:, None, None] * 1e-3
+    path, = folder.glob("Interception.State*")
+    water.tofile(path)
+    _, said = again(built, tmp_path, settled("start", {
+        "folder": str(folder), "stamp": "10.01.2015.00.00.00"}),
+        change=fewer_layers)
+    # the lower canopy has 2 mm of rain and 8 mm of snow, the upper 1 and 4
+    lost = 10 * mask[:, 40:].sum() + 5 * mask[:, 60:].sum()
+    assert (f"in {mask[:, 40:].sum()} of the {mask.sum()} cells of the basin "
+            "the given state has water on a canopy layer") in said
+    assert f"{lost / mask.sum():.3g} mm over the basin" in said
+    assert "drops that water" in said and "no water" not in said
 
 
 def test_a_state_that_was_made_with_another_soil_is_told(built, tmp_path):
