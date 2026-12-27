@@ -557,6 +557,7 @@ land an understory; the other five no canopy.
 | values | from |
 |---|---|
 | cover of a forest, height, trunk space, albedo, least resistance | the rows for NLCD in the table of the Noah land surface model, as WRF distributes it (`run/VEGPARM.TBL` at `e209f84`) |
+| least resistance of grassland, pasture and herbaceous wetland, 170 s/m, and of crops, 85 s/m | the mean of the largest conductance that was measured on leaves, 6 mm/s in natural vegetation and 12 mm/s in crops (Kelliher et al. 1995). Noah's table has 40 s/m for all four |
 | leaf area of each month | the table of Noah-MP in WRF (`run/MPTABLE.TBL` at v4.3), by way of its own classes |
 | roots | Jackson et al. (1996), Table 1, scaled to the depth of the soil layers |
 | understory of a forest | PNNL's Chiwawa example, the same under every forest; the two tables of WRF have one canopy layer |
@@ -631,14 +632,20 @@ input:
   basin.
 - The table for those classes changes the flow. Against the present
   vegetation, with the land cover of 2025, the year is 24% lower on Chiwawa
-  and November to March 17% higher; with that of 2015 the volume of Camp
+  and November to March 18% higher; with that of 2015 the volume of Camp
   Branch is 15% higher.
-- **In that table grass gives off more water than forest.** Its least
-  resistance is 40 s/m, that of the forests 100 to 140. With the land cover
-  of Camp Branch after the fire of 2016, 30% of it grassland, the volume is
-  6% lower than with the one before; with 200 s/m for grassland it is 1%
-  higher. So a comparison of the years before and after a fire or a clearing
-  needs the user's own resistance for grassland, or the burn classes above.
+- **Whether grass gives off more or less water than forest rests on a few
+  numbers of that table.** With the land cover of Camp Branch after the fire
+  of 2016, 30% of it grassland, the volume is 0.3% higher than with the one
+  before. It is 6% lower with the 40 s/m that Noah's table has for grass, and
+  1.4 to 3.8% lower with three sets that have one source for the resistance of
+  forests and grass; with the moisture threshold that the case of Camp Branch
+  has for its trees, 0.15 in place of 0.3, it is 2.6% higher. A catchment at
+  Coweeta, 17 km away, that was turned into grass gave as much water as the
+  forest had, or more. For that reason grass has 170 s/m beside the 125 to 140
+  of Noah's forests, although a leaf of grass is no less open than one of a
+  tree. A comparison of the years before and after a fire or a clearing needs
+  the user's own numbers, or the burn classes above.
 
 ### 2.9 Input file and states of DHSVM
 
@@ -930,7 +937,7 @@ public descriptions, not on a systematic review.
 |---|---|
 | Forcing and DHSVM input file of Camp Branch and Arrowwood, and an Arrowwood DEM: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
-| The table for the classes of Annual NLCD is put together from the tables of two other models, one paper and one example case. It was not compared with measurements, and a class has the same leaf season everywhere | any use of the default values beyond a first run; T23 |
+| The table for the classes of Annual NLCD is put together from the tables of two other models, two papers and one example case. It was not compared with measurements, and a class has the same leaf season everywhere | any use of the default values beyond a first run; T23 |
 | The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run; T23 |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets | T20 |

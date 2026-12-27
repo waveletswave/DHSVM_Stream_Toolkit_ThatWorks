@@ -44,7 +44,7 @@ that its notice stays with full or partial copies; it is in
 |---|---|---|
 | `src/casewright/soil.py` | `run/SOILPARM.TBL` at `e209f84` (v4.8.1), section `STAS`, rows 1 to 12 | four of its columns for the twelve USDA texture classes: BB, MAXSMC, SATPSI and SATDK (`COSBY`). Field capacity and wilting point are computed here and are not WRF's REFSMC and WLTSMC |
 | `tests/fixtures/wrf/SOILPARM_STAS_1_12.TBL` | the same file, lines 2 to 15 | copied unchanged: the head of section `STAS` and its rows 1 to 12. A test compares `COSBY` with them |
-| `src/casewright/nlcd.py` | `run/VEGPARM.TBL` at `e209f84`, section `NLCD40`, eleven of its rows 21 to 40 | six of its columns for classes of Annual NLCD: SHDFAC, RS, ALBEDOMIN, ALBEDOMAX, ZTOPV and ZBOTV (`NOAH`) |
+| `src/casewright/nlcd.py` | `run/VEGPARM.TBL` at `e209f84`, section `NLCD40`, eleven of its rows 21 to 40 | six of its columns for classes of Annual NLCD: SHDFAC, RS, ALBEDOMIN, ALBEDOMAX, ZTOPV and ZBOTV (`NOAH`). RS is not used for grassland, pasture, herbaceous wetland and crops |
 | `src/casewright/nlcd.py` | `run/MPTABLE.TBL` at `v4.3`, the last version of WRF that has the file, `noahmp_modis_parameters` | the leaf and stem area index of each month for seven of its classes (`LEAVES`) |
 | `tests/fixtures/wrf/VEGPARM_NLCD40.TBL`, `tests/fixtures/wrf/MPTABLE_MODIS_LAI.TBL` | the same two files, lines 126 to 168, and lines 169 to 190 and 282 to 307 | copied unchanged. A test compares `NOAH` and `LEAVES` with them |
 
@@ -53,6 +53,7 @@ that its notice stays with full or partial copies; it is in
 | file here | source | what is taken |
 |---|---|---|
 | `src/casewright/nlcd.py` | Jackson et al. (1996), Oecologia 108, 389-411, doi:10.1007/BF00333714, Table 1 | the number that says how fast the roots thin out with depth, for five of its vegetation types (`BETA`) |
+| `src/casewright/nlcd.py` | Kelliher et al. (1995), Agricultural and Forest Meteorology 73, 1-16, doi:10.1016/0168-1923(94)02178-M, abstract | the mean of the largest conductance of a leaf in natural vegetation and in crops, 6 and 12 mm/s, for the least resistance of grassland, pasture, herbaceous wetland and crops (`LEAF`) |
 | `src/casewright/sun.py` | U.S. Naval Observatory, Computing Approximate Solar Coordinates, https://aa.usno.navy.mil/faq/sun_approx | the formulas for the place of the sun |
 | `src/casewright/aorc.py` | WMO-No. 8 (2018), Guide to Instruments and Methods of Observation, annex 4.B | the formula for the pressure of water vapour at saturation, over liquid water, and that for its pressure from specific humidity |
 
