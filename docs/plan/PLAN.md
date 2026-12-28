@@ -301,8 +301,8 @@ either is written one cell further out, and
 `casewright.dhsvm.forcing.notes` says which. On PNNL's grid of Chiwawa two of
 the cells of AORC are.
 
-EF5 reads grids, so point stations are interpolated for it, and the manifest
-says how (T20).
+EF5 reads grids, so stations are interpolated for it, with the same weights
+as DHSVM uses (section 2.11).
 
 **Measured** on Chiwawa and Camp Branch, each with the rest of its present
 input:
@@ -772,6 +772,107 @@ runs from such a cell to the next one until it has filled up.
 - The tests have a server of their own on the computer that runs them, and
   use no network.
 
+### 2.11 Input of EF5/CREST
+
+Issue #74. Record: `docs/audit/ef5_input_set_2026_12_28.md`. So far for rain
+only; snow is the second part of T20.
+
+With the section `models.ef5` in the configuration, `casewright build` writes
+a folder `ef5` beside the standard case, and EF5 is started in it: `ef5
+control.txt`. It holds the terrain (T10), a grid of precipitation and one of
+evapotranspiration for every step, the parameters that differ from cell to
+cell, and the state at the start if one is given. The folder that EF5 writes
+to is there as well, because EF5 does not make it. All paths are relative.
+EF5 reads a path up to its first space (`Config.cpp:252-262`), so in this way
+alone can the folder stand where another one has a space in its name (run).
+
+| `models.ef5` | what it says |
+|---|---|
+| `snow` | `none`, the only choice yet: all precipitation is rain, and the build says what share of it falls at 1 degC or below |
+| `parameters` | the eleven parameters of CREST and of the routing, each a number, a raster or `derived` |
+| `overland_manning_n` | roughness of the ground for a derived `alpha0`: one number, or one for each vegetation class |
+| `start` | `cold`, or the folder with the state files of an earlier run |
+| `output` | the discharge of the outlet or of every reach, and whether the state at the end. May be left out |
+
+**Time.** EF5 has no clock of its own, so all is in UTC. A grid has in its
+name the time at which its step ends (section 3.4). Precipitation is summed to
+the step of the period and given in mm/h, the one unit that EF5 reads: it
+looks only at what stands behind the slash.
+
+**Precipitation on the grid** follows `forcing.interpolation`, as for DHSVM:
+the nearest station or cell, or all of them weighted with the inverse square
+of the distance.
+
+**Evapotranspiration.** EF5 takes it ready-made, and so does wflow_sbm. It is
+a part of the standard case, `reference_evapotranspiration`, at the stations
+or cells of the forcing: what short grass that never lacks water gives off, by
+the standardized equation of ASCE-EWRI (2005) for hours. It takes the six
+variables of the case. The longwave radiation is that of the case and not an
+estimate. The wind is brought to 2 m, so `forcing.wind_height_m` has to be
+there. An hour below 0 counts as 0, and the build says how much that is. Steps
+of more than six hours are refused: with means over 12 hours a year has 19%
+less. `ke` scales it for the vegetation of the basin, and nothing here says
+what it should be.
+
+**Parameters.** None has a default. `derived` takes them from what DHSVM gets
+as well:
+
+| | from the case |
+|---|---|
+| `wm`, `b`, `fc` | soil layers: field capacity less wilting point times thickness; 1 / pore size distribution; vertical conductivity. This is the method of EF5's authors (Flamig et al. 2020, doi:10.5194/gmd-13-4943-2020) |
+| `alpha`, `beta` | Manning's equation with the width, roughness and slope of the reach |
+| `alpha0` | the same with the slope of the cell and `overland_manning_n` |
+| `under`, `leaki` | Darcy's law: lateral conductivity, the mean over the soil depth as DHSVM has it, times slope / (porosity less field capacity) |
+| `th` | the channel cells of the network, as a grid, so that both models have the same channels. Not a key of the configuration |
+
+They are calibrated for no basin, and the build says so. The parameter grids
+of EF5's authors for the United States state no terms, so they are neither
+bundled nor fetched nor used in an example; who has them names them as
+rasters. They belong to cells of 1 km, and the form of `alpha` and `beta` has
+to be looked at first (section 3.4).
+
+`under` and `leaki` come as a pair, and so do `alpha` and `beta`. In every
+step EF5 lets the share `leaki` of the interflow leave a cell and moves it at
+the speed of `under`. But what leaves a cell beside a channel is in the
+channel after that step, however slow it is. So `leaki` is the share that
+Darcy's speed brings to the next cell in a step, and `under` takes what leaves
+just that far. Both belong to the time step. At first `leaki` was 1 and
+`under` alone had the speed. Then the cells beside a channel kept no interflow
+at all, and the highest flows depended on how many of them a routing engine
+makes. That was noticed after the first comparison with DHSVM had been seen;
+no flow went into the new values.
+
+**Before EF5 starts**, `casewright build` and `run_ef5` read every file that
+the control file names. They stop where one is missing, lies elsewhere than
+the DEM, has a cell of the basin without a value or is no GeoTIFF of the one
+kind that EF5 reads (section 3.4). A state is refused if it was made with
+another time step: EF5 keeps the interflow in mm divided by the seconds of a
+step.
+
+**Measured** on Camp Branch, water year 2017, 8,760 steps of an hour with the
+weather of AORC, with both engines:
+
+- What EF5 reads is what the case says, in every cell and step. A second
+  program that uses nothing of this package computes the evapotranspiration,
+  the water balance of CREST and the interflow of every cell from the case;
+  EF5 has the same soil water within 0.006% of `wm`, the same runoff within
+  its last digit, and in every cell the same interflow at the end within 0.3%.
+  No water is lost: 0.0006% of the runoff at most.
+- Beside DHSVM, both from one standard case and each from its own state after
+  the year, EF5 has 10% more flow at the outlet: 534 mm go into the air where
+  DHSVM has 595. From November to March it is 2% more. The highest 1% of the
+  hours are 47% higher with pyflwdir and 30% with GRASS, and the daily flow has
+  a Nash-Sutcliffe efficiency of 0.61 and 0.64 against that of DHSVM. With the
+  station file and the calibrated soil of the present case, 2016 to 2018, the
+  numbers are +17%, 0 to -1%, -42% and -47%, 0.51 and 0.48. Nothing was fitted,
+  and no gauge says which of the two is nearer to the stream.
+- The change of `leaki` brought the models closer to each other in the first
+  of these (0.28 and -0.01 before) and further apart in the second (0.69 and
+  0.68 before). So the flow of DHSVM is no reason for it, and none against it.
+- A cold start with soil half full is seen for 3 months in EF5 with pyflwdir
+  and for 4 with GRASS, where DHSVM needs 5: so long until the flow of every
+  later month is within 5% of the run from the state at the end.
+
 ## 3. Measurements behind the plan
 
 Made on 2026-12-23 and 2026-12-25 with the pipeline at `d806329`. Unless a
@@ -855,13 +956,40 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 - **Three mistakes pass without an error**, and each needs a check: GRASS
   direction codes passed off as EF5's own (flow is 0); a missing forcing file
   (read as 0; `missingQPE` counts precipitation files only, a missing PET file
-  shows in the log alone, source: `Simulator.cpp:898-918`); and the impervious fraction `im`, which is a percentage when
-  given as one number and a fraction when given as a grid (source:
-  `CRESTModel.cpp:304-307`).
+  shows in the log alone, source: `Simulator.cpp:898-918`); and the impervious
+  fraction `im`, which is a percentage when given as one number and a fraction
+  when given as a grid (source: `CRESTModel.cpp:304-307`; run).
 - **A forcing file carries the end of its interval**: EF5 moves the file time
   on by one step before the first reading (source: `Simulator.cpp:117-119,
-  840-853`; run with daily PET). With `FREQ=1m` a run that starts on 1 June
-  reads July's PET (source).
+  840-853`; run with daily PET, and with an hour of rain). With `FREQ=1m` a
+  run that starts on 1 June reads July's PET (source).
+- **More mistakes that EF5 does not stop at** (T20; each was made on purpose
+  and run, `docs/audit/ef5_input_set_2026_12_28.md`):
+
+  | mistake | what EF5 does | source |
+  |---|---|---|
+  | cells of the basin without a value in a forcing grid | no rain and no evapotranspiration there; no message, `missingQPE` 0 | `PrecipReader.cpp:77-105`, `PETReader.cpp:54-77` |
+  | the same in the grid of a parameter | takes the number that stands for no data, times the number in the control file | `CRESTModel.cpp:313-371`, `KinematicRoute.cpp:449-493` |
+  | a grid at another place with as many rows and columns | takes it cell by cell | `Grid.h:28-31` |
+  | a GeoTIFF of another type than Float32, or in tiles | a forcing: a warning, and read as a missing file. A parameter: the run ends without a result, with status 0 | `TifGrid.cpp:95-110`, `Simulator.cpp:2307-2320` |
+  | a GeoTIFF with PlanarConfiguration 2 (rasterio's `interleave="band"`), or in a compression that its libtiff does not know | every cell is without a value; no message, for it turns those of libtiff off | `TifGrid.cpp:37`, `171-177` |
+  | a 0 in the grid of a parameter | reads 0.01 | `CRESTModel.cpp:313-327`, `KinematicRoute.cpp:449-465` |
+  | `UNIT=m/h` | takes the numbers as mm/h | `Simulator.cpp:95-107` |
+  | a state file that is missing | starts without it, with the soil water of `IWU` or with no water; `not found!` in the log | `CRESTModel.cpp:42-79`, `329-331`, `KinematicRoute.cpp:129-172` |
+  | a path with a space | stops with status 1 | `Config.cpp:252-262` |
+
+- **What the routing parameters mean** is not what the manual and Flamig et
+  al. (2020) say. In EF5 a channel carries Q on the area `ALPHA` Q^`BETA`, and
+  a hillside q at the depth `ALPHA0` q^0.6 (source: `KinematicRoute.cpp:
+  277-300`, `348-406`; run: in steady rain 0.9998 of the water in the model by
+  this form, 0.14 by Q = alpha A^beta). `ISU` and the state `kwr_IR` hold mm
+  divided by the seconds of a step (source: `310-314`, `440-442`; run).
+- **Interflow beside a channel**: a cell that drains into a channel gives it
+  the share `LEAKI` of its interflow in every step, however small `UNDER` is
+  (source: `KinematicRoute.cpp:310-341`, `541-592`; run). Its store has no
+  upper limit, so in a hollow it can hold more than the soil could. Where the
+  way leads to no channel cell the interflow is lost at the outlet, without a
+  message (run).
 
 ## 4. Rules for writing DHSVM files
 
@@ -961,7 +1089,8 @@ public descriptions, not on a systematic review.
 | The table for the classes of Annual NLCD is put together from the tables of two other models, two papers and one example case. It was not compared with measurements, and a class has the same leaf season everywhere | any use of the default values beyond a first run; T23 |
 | The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run; T23 |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
-| Terms of the EF5 parameter data sets | T20 |
+| Terms of the EF5 parameter data sets. EF5-US-Parameters v1.0.0 states none (its page, read on 2026-12-28). It is not used here; its authors could be asked | a comparison with published parameters |
+| `ke`, `im` and the overland roughness of EF5 have no data behind them in this package | any use of EF5 beyond a first run |
 | The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.4% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two | a comparison of years before and after 2016; any snow basin after 2015, T23 |
 | Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
 | The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.1% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`) | use of AORC with DHSVM, T23 |
