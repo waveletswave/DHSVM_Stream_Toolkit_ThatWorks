@@ -510,7 +510,6 @@ def main():
             if name == f"nlcd_{year}":
                 tables["shares"] += share_rows(basin.name, PRESENT, year,
                                                case)
-            if name == f"nlcd_{LATEST}":
                 tables["points"].append(point_row(basin, year, case, cache))
             if year in (None, *YEARS[basin.name]):
                 jobs.append((basin, name, t14.with_vegetation(
