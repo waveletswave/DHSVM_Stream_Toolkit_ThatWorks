@@ -1,0 +1,13 @@
+under_the_root_zones,point,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily
+below 0 set to 0,outlet,0.0,0.0,0.0,0.0,1.0
+below 0 set to 0,p250,0.0,0.0,0.0,0.0,1.0
+below 0 set to 0,p110,0.0,0.0,0.0,0.0,1.0
+below 0 set to 0,p30,0.0,0.0,0.0,0.0,1.0
+below 0 set to field capacity,outlet,0.6,3.09,2.1,0.57,0.9999
+below 0 set to field capacity,p250,0.88,4.33,4.99,0.98,0.9999
+below 0 set to field capacity,p110,0.81,6.26,6.37,0.65,0.9999
+below 0 set to field capacity,p30,1.17,2.95,6.85,1.18,0.9997
+below field capacity set to it,outlet,1.57,5.97,4.5,1.53,0.9997
+below field capacity set to it,p250,2.27,7.91,10.94,2.61,0.9991
+below field capacity set to it,p110,2.53,11.18,14.99,2.55,0.999
+below field capacity set to it,p30,3.13,7.14,17.04,3.14,0.9977

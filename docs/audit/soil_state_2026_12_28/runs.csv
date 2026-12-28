@@ -1,0 +1,5 @@
+under_the_root_zones,cells_changed,more_water_mm,more_into_channels_mm,output_files,not_the_same,mass_error_mm
+as it is,0,0.0,0.0,10,0,-0.035
+below 0 set to 0,3130,0.0,0.0,10,0,-0.035
+below 0 set to field capacity,3130,7.5,7.5,10,9,-0.033
+below field capacity set to it,12110,19.6,19.5,10,9,-0.018

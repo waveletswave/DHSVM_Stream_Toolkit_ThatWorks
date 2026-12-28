@@ -927,18 +927,22 @@ def test_a_cold_start_with_other_layers(andes):
     assert (folder / "Channel.State.07.09.2011.23.00.00").is_file()
 
 
+def two_soils(case):
+    """From column 40 on a soil with another field capacity. The last of its
+    numbers is a little less than 0.21 in the 4 bytes that DHSVM has for it."""
+    loam = case.soil.classes[0]
+    values = {**loam.values, "field_capacity": [0.25, 0.3, 0.21]}
+    object.__setattr__(case.soil, "classes", (
+        loam, type(loam)("other", values, loam.sources)))
+    case.fields["soil_class"].values[:, 40:] = 2
+
+
 def test_field_capacity_is_that_of_the_class_of_a_cell(built, tmp_path):
-    def two_classes(case):
-        loam = case.soil.classes[0]
-        values = {**loam.values, "field_capacity": [0.25, 0.3, 0.2]}
-        object.__setattr__(case.soil, "classes", (
-            loam, type(loam)("other", values, loam.sources)))
-        case.fields["soil_class"].values[:, 40:] = 2
-    folder, _ = again(built, tmp_path, change=two_classes)
+    folder, _ = again(built, tmp_path, change=two_soils)
     shape = read_case(built / "standard_case").grid.shape
     soil = state(folder / STATE, "Soil.State", shape)
     assert [float(v) for v in soil[:4, 0, 40]] == pytest.approx(
-        [0.25, 0.3, 0.2, 0.2])
+        [0.25, 0.3, 0.21, 0.21])
     assert soil[0, 0, 39] != soil[0, 0, 40]
 
 
@@ -1111,6 +1115,73 @@ def test_a_state_that_was_made_with_another_soil_is_told(built, tmp_path):
     assert (mask.ravel()[3000:3003] == 1).all()
     assert f"in 3 of the {(mask == 1).sum()} cells of the basin" in said
     assert "pores" in said
+
+
+def soil_below_the_layers(built, folder):
+    """A state with field capacity below the layers of every cell, for the
+    case with ``two_soils``: the path of its file, its maps, the cells of the
+    basin from west to east, and in each of them that field capacity and the
+    thickness of the soil that has it."""
+    case = read_case(built / "standard_case")
+    two_soils(case)
+    basin = case.fields["basin_mask"].values == 1
+    capacity = np.array([item.values["field_capacity"][-1]
+                         for item in case.soil.classes])[
+        case.fields["soil_class"].values.astype(int) - 1]
+    path, = folder.glob("Soil.State*")
+    maps = state(folder, "Soil.State", basin.shape)
+    maps[3] = capacity
+    maps.tofile(path)
+    thick = case.fields["soil_depth"].values - sum(case.soil.layers)
+    cells = np.argwhere(basin.T)[:, ::-1]
+    at = tuple(cells.T)
+    return path, maps, cells, capacity[at], thick[at]
+
+
+def test_a_state_that_is_too_dry_below_the_layers_is_told(built, tmp_path):
+    """DHSVM does not raise it to field capacity (InitModelState.c:328-331),
+    and nothing runs out of such a cell until it has filled up."""
+    folder = earlier(built, tmp_path)
+    given = settled("start", {"folder": str(folder),
+                              "stamp": "10.01.2015.00.00.00"})
+    path, maps, cells, capacity, thick = soil_below_the_layers(built, folder)
+    _, said = again(built, tmp_path, given, change=two_soils)
+    assert "field capacity" not in said and "less than no" not in said
+    (tmp_path / "again").rename(tmp_path / "first")
+    # half of it in the first cells of the basin and in the last ones, which
+    # have the other soil, and none in a corner, which is not in the basin
+    dry = [0, 1, 2, -2, -1]
+    assert len(set(capacity[dry])) == 2 and [0, 0] not in cells.tolist()
+    maps[3][tuple(cells[dry].T)] = capacity[dry] / 2
+    maps[3, 0, 0] = 0
+    maps.tofile(path)
+    made, said = again(built, tmp_path, given, change=two_soils)
+    lack = 1000 * (capacity * thick / 2)[dry].sum() / len(cells)
+    assert (f"in 5 of the {len(cells)} cells of the basin the given state "
+            "has less water than field capacity") in said
+    assert f"{lack:.3g} mm over the basin" in said
+    assert "less than no" not in said
+    # it is told and not mended
+    copied, = (made / STATE).glob("Soil.State*")
+    assert copied.read_bytes() == path.read_bytes()
+
+
+def test_a_state_with_less_than_no_water_is_told(built, tmp_path):
+    """As PNNL's Chiwawa example has it below the layers. DHSVM takes it for
+    none (InitModelState.c:321-326), so no more than that is missing."""
+    folder = earlier(built, tmp_path)
+    path, maps, cells, capacity, thick = soil_below_the_layers(built, folder)
+    maps[0][tuple(cells[0])] = -0.25        # in the upper layer of one cell
+    maps[3][tuple(cells[1:3].T)] = -548.5   # below the layers of two others
+    maps.tofile(path)
+    _, said = again(built, tmp_path, settled("start", {
+        "folder": str(folder), "stamp": "10.01.2015.00.00.00"}),
+        change=two_soils)
+    assert (f"in 3 of the {len(cells)} cells of the basin the given state "
+            "has less than no water in the soil, down to -548.5 m3/m3") in said
+    lack = 1000 * (capacity * thick)[1:3].sum() / len(cells)
+    assert f"in 2 of the {len(cells)} cells" in said
+    assert f"{lack:.3g} mm over the basin" in said
 
 
 def test_the_date_in_the_names_of_state_files():

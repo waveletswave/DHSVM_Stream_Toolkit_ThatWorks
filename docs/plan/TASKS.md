@@ -148,8 +148,8 @@ for what holds for every download).
 - Reported, without a limit: the flow with the default table, for a uniform
   class and for the classes of SOLUS100. From November to March both give 21
   to 30% less on Chiwawa and 11% more on Camp Branch than the present values.
-- Status: PR #57 for the first part, `docs/audit/soil_2026_12_27.md`; PR #65
-  for the download, `docs/audit/solus100_2026_12_27.md`.
+- Status: done (PR #57, `docs/audit/soil_2026_12_27.md`; PR #65 for the
+  download, `docs/audit/solus100_2026_12_27.md`).
 
 **T13 Soil depth.** PLAN.md 2.7; issue #53. The PNNL terrain formula with
 configurable parameters, a local raster, or one depth. Bedrock-depth data
@@ -165,7 +165,7 @@ serve as a comparison only. Adapted from PNNL; see PROVENANCE.md.
 - Reported, without a limit: the flow with another range of depths. On
   Chiwawa 2 to 6 m in place of PNNL's 0.97 to 1.52 m double the flow at the
   outlet from November to March and lower the year's by 0.9%.
-- Status: PR #60, `docs/audit/soil_depth_2026_12_27.md`.
+- Status: done (PR #60), `docs/audit/soil_depth_2026_12_27.md`.
 
 **T14 Vegetation: class map, parameter table, LAI, fire scenarios.** PLAN.md
 2.8; issue #54. Two pull requests: the class table with the maps `uniform`
@@ -192,8 +192,8 @@ table. Burn severity classes follow the existing RdNBR scripts in `qgis_CA/`.
   land cover and the table of Annual NLCD. Without any canopy the flow from
   November to March is 24 to 40% higher on Chiwawa, and the low flow 86%
   higher on Camp Branch.
-- Status: PR #62 for the first part, `docs/audit/vegetation_2026_12_27.md`;
-  PR #66 for the download, `docs/audit/nlcd_2026_12_27.md`.
+- Status: done (PR #62, `docs/audit/vegetation_2026_12_27.md`; PR #66 for the
+  download, `docs/audit/nlcd_2026_12_27.md`).
 
 **T15 Forcing: point stations and grids; local files first, then AORC.**
 PLAN.md 2.5; issue #55. Two pull requests: stations and grids from local
@@ -230,8 +230,8 @@ files, then AORC, fetched for the basin and cached.
   the DEM of Camp Branch.
 - Reported, without a limit: how far the terrain behind AORC is from the DEM,
   and what that and the humidity in frost are worth in DHSVM.
-- Status: PR #63 for the first part, `docs/audit/forcing_2026_12_27.md`;
-  PR #67 for AORC, `docs/audit/aorc_2026_12_27.md`.
+- Status: done (PR #63, `docs/audit/forcing_2026_12_27.md`; PR #67 for AORC,
+  `docs/audit/aorc_2026_12_27.md`).
 
 **T16 State files and model configuration for any period.**
 - Accepted when: start, end and time step agree with the forcing file; nothing
@@ -273,7 +273,7 @@ files, then AORC, fetched for the basin and cached.
   `Ground Roughness` or above (PLAN.md, section 4).
 - Warm-up: a cold start is seen for 7 months on Chiwawa and for 13 on Camp
   Branch (PLAN.md 2.9).
-- Status: PR #64, `docs/audit/input_set_2026_12_27.md`.
+- Status: done (PR #64), `docs/audit/input_set_2026_12_27.md`.
 
 ## M3
 

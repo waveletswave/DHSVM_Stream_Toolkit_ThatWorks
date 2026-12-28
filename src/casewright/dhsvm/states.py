@@ -31,7 +31,9 @@ What DHSVM does with them (source):
   they are below 0, and a soil layer that is drier than the wilting point is
   set to it (InitModelState.c:103, 129, 321-336). So the state of another
   basin, with -9999 in cells of this one, would start there with a dry soil.
-  copy_states() refuses it.
+  copy_states() refuses it. The soil below the layers is not raised to field
+  capacity: the source means to (328-331), but compares with a number that is
+  never set and stays 0 (InitTerrainMaps.c:332-333, 396-397).
 - It counts the canopy layers of a cell from the top and drops the water on
   those that its class does not have (InitModelState.c:97-99, 123-125). So
   after a change of the vegetation, as by a fire, a layer can lose its water
@@ -39,9 +41,12 @@ What DHSVM does with them (source):
 - The depth of the water table follows from the moisture of the soil below
   the layers, with the porosity and the field capacity of the last layer
   (WaterTableDepth.c:76-77, 128-137). At field capacity it lies at the
-  bottom of the soil. More water than the pores hold rises, and what comes
-  out at the surface is lost with a warning in the output of DHSVM
-  (InitModelState.c:409-426).
+  bottom of the soil, and nothing runs from the cell to the next one
+  (RouteSubSurface.c:197-221). A cell with less has to fill up first, and
+  that water comes off the flow (docs/audit/soil_state_2026_12_28.md).
+  copy_states() says in how many cells and how much. More water than the
+  pores hold rises, and what comes out at the surface is lost with a warning
+  in the output of DHSVM (InitModelState.c:409-426).
 - Two things are not in the files, so a run that starts from them is not the
   one that goes on. The flow of water in the soil between cells starts at 0
   (InitModelState.c:407): in the first step nothing runs downhill. And for
@@ -77,6 +82,7 @@ STAMP = re.compile(r"\d\d\.\d\d\.\d{4}\.\d\d\.\d\d\.\d\d")
 OUTSIDE = -9999                 # what DHSVM writes outside the basin
 CHANNEL_WATER = 0.05            # m, depth of it at a cold start; a choice
 LISTED = 5                      # names in a message
+ROUNDING = 1e-6                 # m3/m3, of 4-byte numbers and of six digits
 
 
 class StateFileError(DhsvmFileError):
@@ -138,6 +144,7 @@ def copy_states(case, source, stamp, folder, moment):
                 "those of another basin")
         if kind == SOIL:
             notes += _wet_notes(case, values[:layers + 1])
+            notes += _dry_notes(case, values[:layers + 1])
     path = _existing(source, CHANNEL, stamp)
     contents[CHANNEL] = path.read_bytes()
     _check_reaches(path, contents[CHANNEL], case.network.reaches.reach_id)
@@ -237,7 +244,7 @@ def _wet_notes(case, moisture):
                          for item in case.soil.classes], "float32")
     porosity = np.hstack([porosity, porosity[:, -1:]])
     limit = _of_the_class(case, "soil_class", porosity).T
-    wet = int((moisture > limit + 1e-5).any(axis=0).sum())
+    wet = int((moisture > limit + ROUNDING).any(axis=0).sum())
     if not wet:
         return []
     return [f"note: in {wet} of the {moisture.shape[1]} cells of the basin "
@@ -245,6 +252,36 @@ def _wet_notes(case, moisture):
             "hold. It was made with another soil. DHSVM lets that water rise "
             "and drops what comes out at the surface "
             "(InitModelState.c:409-426)"]
+
+
+def _dry_notes(case, moisture):
+    """Notes where the soil holds less than no water, and where it holds less
+    than its field capacity below the layers."""
+    cells = (f"of the {moisture.shape[1]} cells of the basin the given state "
+             "has")
+    notes = []
+    none = int((moisture < 0).any(axis=0).sum())
+    if none:
+        notes.append(
+            f"note: in {none} {cells} less than no water in the soil, down to "
+            f"{moisture.min():.4g} m3/m3. DHSVM sets it to 0, and in a soil "
+            "layer to the wilting point (InitModelState.c:321-336)")
+    capacity = _of_the_class(case, "soil_class", np.array([
+        item.values["field_capacity"][-1] for item in case.soil.classes]))
+    held = moisture[-1].clip(0).astype("float64")
+    dry = held < capacity - ROUNDING
+    if dry.any():
+        thick = (case.fields["soil_depth"].values[_basin(case)]
+                 - sum(case.soil.layers))
+        lack = 1000 * ((capacity - held) * thick)[dry].sum() / dry.size
+        notes.append(
+            f"note: in {int(dry.sum())} {cells} less water than field "
+            f"capacity in the soil below the layers, {lack:.3g} mm over the "
+            "basin. DHSVM does not make up for it (InitModelState.c:328-"
+            "331). It comes off the flow, because nothing runs from such a "
+            "cell to the next one until it has filled up (WaterTableDepth.c:"
+            "128-133, RouteSubSurface.c:197-221)")
+    return notes
 
 
 def _check_reaches(path, content, reaches):
