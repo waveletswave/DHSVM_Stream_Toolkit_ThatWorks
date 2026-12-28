@@ -390,11 +390,12 @@ models:
     # sun (light_extinction); with false, on its leaf area alone
     # (radiation_attenuation)
     variable_light_transmittance: true
-    # Numbers for the whole basin. None has a default. These are the ones
-    # of PNNL's Chiwawa example, and DHSVM's own where that has none
-    # (max_surface_snow_layer, fresh_snow_albedo). They are not calibrated
-    # for your basin. The first one will do for trees up to 30 m; those of
-    # the package's values for nlcd have at most 20 m.
+    # Numbers for the whole basin. None has a default, and these are not
+    # calibrated for your basin. Thirteen of the sixteen are those of PNNL's
+    # Chiwawa example. Two are DHSVM's own, because that example has none
+    # (max_surface_snow_layer, fresh_snow_albedo). The first one is 75 m
+    # there; 36 m will do for trees up to 30 m, and those of the package's
+    # values for nlcd have at most 20 m.
     constants:
       reference_height: 36    # m above ground: where DHSVM takes the wind
                               # of the forcing to blow. Above the tallest

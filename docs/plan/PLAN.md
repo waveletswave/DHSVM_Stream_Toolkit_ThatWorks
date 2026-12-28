@@ -676,8 +676,9 @@ the room that DHSVM has for a path (section 4).
 
 None of the constants has a default. They depend on the basin or on the
 forcing, and PNNL's examples hold some that were fitted. The example of
-`casewright init` has those of PNNL's Chiwawa case, and DHSVM's own numbers
-for two that this case lacks; they are not calibrated for another basin.
+`casewright init` has 13 of PNNL's Chiwawa case, DHSVM's own numbers for two
+that this case lacks, and a `Reference Height` of 36 m, as the case of Camp
+Branch, where PNNL's has 75 m. They are not calibrated for another basin.
 
 **The options that are the same for every case** are those for which the
 other files are made: eight neighbours and 0 outside the basin (2.3),
@@ -991,7 +992,7 @@ change before the merge, and these points for later:
 
 | point | needed for |
 |---|---|
-| The sixteen constants of DHSVM (section 2.9) stand in `INPUT` alone. The manifest does not name them, and no build says that those of the example are the ones of PNNL's Chiwawa case and not calibrated for another basin. Only the comments of the example configuration do | T19 |
+| The sixteen constants of DHSVM (section 2.9) stand in `INPUT` alone. The manifest does not name them, and no build says that those of the example are not calibrated for another basin, and that 13 of them are the ones of PNNL's Chiwawa case. Only the comments of the example configuration do | T19 |
 | `tierE_compare_CA.py` and `tierE_compare_AR.py` in `scripts/diagnostics/tierE_dhsvm/` give the columns of `Aggregated.Values` the names of its first line, so what they name after `NetShort.Story2` is one or two columns off (section 4). No record has a number from such a column | the next use of these two scripts |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
