@@ -1,16 +1,25 @@
 """Mistakes that EF5 does not stop at, found before and after a run.
 
 EF5 ends with status 0 when the direction codes are of another encoding than
-the control file says (no water arrives) and when a forcing file is missing
-(it reads zeros and says so in its log only). check_inputs looks for both in
-the files of a case; run_ef5 looks for them in the log.
+the control file says, and no water arrives. It takes a forcing file for
+zeros when it is missing or is no GeoTIFF of 4-byte floats in strips, and
+says so in its log only. It says nothing where a grid lies at another place
+or has no value in a cell: a grid of precipitation over half of the basin
+gives half of the rain. A missing state is a cold start.
+
+check_inputs looks for all of these in the files of a case, at every grid of
+the forcing, of a parameter and of a state. run_ef5 does so before it starts
+EF5, and looks at the log and at results.json when EF5 has ended.
 """
 
+import json
 import re
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from casewright.ef5.grids import Cells, fault
+from casewright.ef5.states import COLD, STATE_FILES, state_name, state_stamp
 from casewright.ef5.terrain import (NODATA, EF5Error, count_reaching,
                                     read_ascii)
 from casewright.standard_case import ESRI_STEPS
@@ -21,37 +30,39 @@ EF5_STEPS = {1: (0, 1), 2: (-1, 1), 3: (-1, 0), 4: (-1, -1), 5: (0, -1),
              6: (1, -1), 7: (1, 0), 8: (1, 1)}
 
 _UNITS = {"d": "days", "h": "hours", "u": "minutes", "s": "seconds"}
+_TOKEN = re.compile(r"""
+    \s+ | (?:\#|//)[^\n]* | /\*.*?\*/               # blanks and comments
+    | \[ (?P<kind>[^]\s]*) [ ]? (?P<name>[^]\n]*) \]
+    | (?P<key>[^=\n]+) = (?P<value>[^\n]*?) (?=\s*(?:\n|\Z)|\s+(?:\#|//))
+    """, re.VERBOSE | re.DOTALL)
 
 
+# --------------------------- the control file --------------------------
 def read_control(path):
     """The sections of a control file, {(kind, name): {key: value}}, all in
-    lower case but the values."""
-    sections, current = {}, None
-    for number, line in enumerate(Path(path).read_text().splitlines(), 1):
-        line = line.split("#")[0].strip()
-        if not line:
-            continue
-        if line.startswith("[") and line.endswith("]"):
-            kind, _, name = line[1:-1].strip().partition(" ")
-            current = sections.setdefault((kind.lower(), name.strip().lower()),
-                                          {})
-        elif "=" in line and current is not None:
-            key, _, value = line.partition("=")
-            current[key.strip().lower()] = value.strip()
-        else:
-            raise EF5Error(f"{path}, line {number}: not understood: {line}")
+    lower case but the values. Of a key that is there several times it has
+    the last."""
+    return {name: dict(entries) for name, entries in _entries(path).items()}
+
+
+def _entries(path):
+    """The sections of a control file, {(kind, name): [(key, value)]}."""
+    text = Path(path).read_text()
+    sections, current, at = {}, None, 0
+    while at < len(text):
+        found = _TOKEN.match(text, at)
+        if found and found["kind"] is not None:
+            current = sections.setdefault(
+                (found["kind"].lower(), found["name"].strip().lower()), [])
+        elif found and found["key"] and current is not None:
+            current.append((found["key"].strip().lower(),
+                            found["value"].strip()))
+        elif not found or found["key"]:
+            number = text.count("\n", 0, at) + 1
+            raise EF5Error(f"{path}, line {number}: not understood: "
+                           + text[at:].partition("\n")[0])
+        at = found.end()
     return sections
-
-
-def check_inputs(control):
-    """Return what is wrong with the files of a one-task, one-gauge case with
-    ASCII grids, before EF5 runs."""
-    sections = read_control(control)
-    try:
-        return (_check_directions(sections)
-                + _check_forcing(sections))
-    except KeyError as exc:
-        raise EF5Error(f"{control}: {exc.args[0]!r} is missing") from None
 
 
 def _only(sections, kind):
@@ -61,45 +72,139 @@ def _only(sections, kind):
     return found[0]
 
 
-def _check_directions(sections):
-    basic, gauge = _only(sections, "basic"), _only(sections, "gauge")
-    dem, dem_header = read_ascii(basic["dem"])
-    codes, header = read_ascii(basic["ddm"])
-    if header != dem_header:
-        return ["the DEM and the flow directions have different grids"]
-    mask = dem != NODATA
-    esri = basic["esriddm"].lower() == "true"
-    steps = ESRI_STEPS if esri else EF5_STEPS
-    unknown = sorted({int(v) for v in codes[mask]} - set(steps))
+# --------------------------- before a run ------------------------------
+def check_inputs(control):
+    """Return what is wrong with the files of a case with one task and one
+    outlet, before EF5 runs. EF5 has to start in the folder of the control
+    file: its paths may be relative to that."""
+    control = Path(control)
+    entries = _entries(control)
+    problems = [f"{key.upper()}={value}: EF5 reads a value up to its first "
+                "space" for of_section in entries.values()
+                for key, value in of_section if re.search(r"\s", value)]
+    if problems:
+        return problems
+    sections = {name: dict(found) for name, found in entries.items()}
+    folder = control.parent
+    try:
+        problems, cells = _check_terrain(sections, folder)
+        if cells is None:
+            return problems
+        task = _only(sections, "task")
+        return [*problems, *_check_forcing(sections, task, folder, cells),
+                *_check_parameters(sections, task, folder, cells),
+                *_check_states(task, folder, cells),
+                *_check_output(task, folder)]
+    except KeyError as exc:
+        raise EF5Error(f"{control}: {exc.args[0]!r} is missing") from None
+
+
+def _check_terrain(sections, folder):
+    """What is wrong with the terrain and the gauges, and the Cells; None for
+    these where the grids do not fit each other."""
+    basic = _only(sections, "basic")
+    gauges = {name: v for (k, name), v in sections.items() if k == "gauge"}
+    if not gauges:
+        raise EF5Error("expected at least one section [gauge], found none")
+    dem, header = read_ascii(folder / basic["dem"])
+    codes, codes_header = read_ascii(folder / basic["ddm"])
+    drained, drained_header = read_ascii(folder / basic["fam"])
+    for what, other in (("the flow directions", codes_header),
+                        ("the drainage areas", drained_header)):
+        if other != header:
+            return [f"the DEM and {what} have different grids"], None
+    inside = dem != NODATA
+    size = float(header["cellsize"])
+    cells = Cells(float(header["xllcorner"]), float(header["yllcorner"])
+                  + size * inside.shape[0], size, inside)
+    places = {name: (int(gauge["celly"]), int(gauge["cellx"]))
+              for name, gauge in gauges.items()}
+    problems = [
+        f"the gauge {name}, row {row} column {col}, is outside the basin"
+        for name, (row, col) in places.items()
+        if not (row < inside.shape[0] and col < inside.shape[1]
+                and inside[row, col])]
+    if not problems:
+        problems = _check_directions(
+            codes, inside, max(places.values(), key=lambda p: drained[p]),
+            basic["esriddm"])
+    return problems, cells
+
+
+def _check_directions(codes, inside, outlet, declared):
+    steps = ESRI_STEPS if declared.lower() == "true" else EF5_STEPS
+    unknown = sorted({int(v) for v in codes[inside]} - set(steps))
     if unknown:
         return [f"flow directions: {unknown} are not codes of the encoding "
-                f"that ESRIDDM={basic['esriddm']} declares"]
-    outlet = int(gauge["celly"]), int(gauge["cellx"])
-    if not (outlet[0] < mask.shape[0] and outlet[1] < mask.shape[1]
-            and mask[outlet]):
-        return [f"the gauge, row {outlet[0]} column {outlet[1]}, is outside "
-                "the basin"]
-    reached = count_reaching(codes, mask, outlet, steps)
-    if reached < mask.sum():
-        return [f"flow directions: only {reached} of {int(mask.sum())} basin "
-                "cells lead to the gauge. Is the encoding the one that "
-                f"ESRIDDM={basic['esriddm']} declares?"]
+                f"that ESRIDDM={declared} declares"]
+    reached = count_reaching(codes, inside, outlet, steps)
+    if reached < inside.sum():
+        return [f"flow directions: only {reached} of {int(inside.sum())} "
+                "basin cells lead to the gauge. Is the encoding the one that "
+                f"ESRIDDM={declared} declares?"]
     return []
 
 
-def _check_forcing(sections):
-    task = _only(sections, "task")
+def _check_forcing(sections, task, folder, cells):
     problems = []
     for key in ("precip", "pet"):
         forcing = sections[key + "forcing", task[key].lower()]
-        missing = [name for name in forcing_names(
-            forcing["name"], forcing["freq"], task["time_begin"],
-            task["time_end"])
-            if not (Path(forcing["loc"]) / name).is_file()]
+        names = forcing_names(forcing["name"], forcing["freq"],
+                              task["time_begin"], task["time_end"])
+        found = {}                          # {what is wrong: [(file, text)]}
+        for name in names:
+            path = Path(forcing["loc"]) / name
+            wrong = fault(folder / path, cells, "which EF5 reads as 0",
+                          geotiff=forcing["type"].lower() == "tif")
+            if wrong:
+                found.setdefault(wrong[0], []).append((path, wrong[1]))
+        missing = found.pop("missing", ())
         if missing:
             problems.append(f"{key}: {len(missing)} files are missing, which "
-                            f"EF5 reads as zeros; the first is {missing[0]}")
+                            "EF5 reads as zeros; the first is "
+                            f"{missing[0][0].name}")
+        problems += [f"{files[0][0]}: {files[0][1]}" + (
+            f"; {len(files)} files are like that" if len(files) > 1 else "")
+            for files in found.values()]
     return problems
+
+
+def _check_parameters(sections, task, folder, cells):
+    problems = []
+    for kind, key in (("crestparamset", "param_set"),
+                      ("kwparamset", "routing_param_set")):
+        for name, path in sections[kind, task[key].lower()].items():
+            if name.endswith("_grid"):
+                wrong = fault(folder / path, cells,
+                              "where EF5 takes the number for no data as one",
+                              "which EF5 reads as 0.01")
+                if wrong:
+                    problems.append(f"{path}: {wrong[1]}")
+    return problems
+
+
+def _check_states(task, folder, cells):
+    if "states" not in task:
+        return []
+    if not (folder / task["states"]).is_dir():
+        return [f"STATES: there is no folder {task['states']}"]
+    stamp = state_stamp(_time(task["time_begin"]))
+    paths = [Path(task["states"]) / state_name(kind, stamp)
+             for kind in STATE_FILES]
+    if not any((folder / path).exists() for path in paths):
+        return []                           # a cold start
+    faults = {path: fault(folder / path, cells, COLD) for path in paths}
+    return [f"{path}: {wrong[1]}" for path, wrong in faults.items() if wrong]
+
+
+def _check_output(task, folder):
+    if not (folder / task["output"]).is_dir():
+        return [f"OUTPUT: there is no folder {task['output']}"]
+    table = task.get("co_file")
+    if table and (folder / table).exists():
+        return [f"{table}: is there from an earlier run, and EF5 adds the "
+                "discharge of the next one to it"]
+    return []
 
 
 def forcing_names(pattern, freq, begin, end):
@@ -126,15 +231,22 @@ def forcing_names(pattern, freq, begin, end):
     return list(dict.fromkeys(names))
 
 
+def length(step):
+    """How long a time step is that EF5 calls `1h` or `30u`."""
+    size, unit = re.fullmatch(r"(\d*)([dhus])", step.lower()).groups()
+    return timedelta(**{_UNITS[unit]: int(size or 1)})
+
+
 def _time(text):
     return datetime.strptime(text + "00000101000000"[len(text):],
                              "%Y%m%d%H%M%S")
 
 
+# ---------------------------- after a run ------------------------------
 def check_log(text):
     """Return what went wrong according to EF5's log."""
     problems = [line.strip() for line in text.splitlines()
-                if "ERROR" in line]
+                if "ERROR" in line or "WARNING" in line]
     walked = re.findall(r"Walked (\d+) \(out of (\d+)\)", text)
     if not walked:
         problems.append("the log does not say that the basin was walked")
@@ -148,9 +260,19 @@ def check_log(text):
     return problems
 
 
+def _check_results(path):
+    """What is wrong according to results.json, which EF5 writes last."""
+    if not path.is_file():
+        return [f"EF5 did not come to its end: it wrote no {path.name}"]
+    missing = json.loads(path.read_text())["missingQPE"]
+    return [f"missingQPE is {missing} in {path.name}: so many steps had no "
+            "precipitation"] if missing else []
+
+
 def run_ef5(program, control):
-    """Check the inputs, run EF5, check its log; return the log. The log is
-    also written next to the control file.
+    """Check the inputs, run EF5 in the folder of the control file, check
+    its log and its results.json; return the log. The log is also written
+    next to the control file.
 
     EF5 uses every core. Set OMP_NUM_THREADS=1 to run several at a time:
     otherwise their threads wait for each other, and half a second becomes
@@ -160,7 +282,11 @@ def run_ef5(program, control):
     problems = check_inputs(control)
     if problems:
         raise EF5Error("\n  - ".join(["EF5 was not started:", *problems]))
-    done = subprocess.run([str(Path(program).resolve()), str(control)],
+    results = control.parent / _only(read_control(control), "task")[
+        "output"] / "results.json"
+    results.unlink(missing_ok=True)         # it marks the end of this run
+    # the name of the control file alone: EF5 opens paths from where it is
+    done = subprocess.run([str(Path(program).resolve()), control.name],
                           cwd=control.parent, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT)
     text = done.stdout.decode(errors="replace")
@@ -168,6 +294,8 @@ def run_ef5(program, control):
     problems = check_log(text)
     if done.returncode:
         problems.insert(0, f"EF5 ended with status {done.returncode}")
+    else:
+        problems += _check_results(results)
     if problems:
         raise EF5Error("\n  - ".join(["the EF5 run is not usable:",
                                       *problems]))

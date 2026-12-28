@@ -28,10 +28,17 @@ def case(tmp_path):
     return terrain_case(load_config(configuration(tmp_path)))[0]
 
 
-def program(tmp_path, text, status=0, flow=None):
-    """A stand-in for EF5 that prints ``text`` and may write a hydrograph."""
+def program(tmp_path, text, status=0, flow=None, missing=0):
+    """A stand-in for EF5 that prints ``text``, may write a hydrograph, and
+    writes at its end how many steps had no precipitation; None: it does not
+    get there."""
     path = tmp_path / "program"
-    lines = [f"#!{sys.executable}", "import sys", f"print({text!r})"]
+    lines = [f"#!{sys.executable}", "import os, sys", f"print({text!r})"]
+    if missing is not None:
+        lines += [
+            "place = 'output/' if os.path.isdir('output') else ''",
+            "open(place + 'results.json', 'w').write("
+            f"'{{\\n\"missingQPE\": {missing},\\n\"missingQPF\": 0\\n}}')"]
     if flow is not None:
         table = "Time,Discharge\n" + "".join(f"t,{v}\n" for v in flow)
         lines.append(f"open('ts.outlet.crest.csv', 'w').write({table!r})")
@@ -183,3 +190,17 @@ def test_runs(case, tmp_path):
     with pytest.raises(EF5Error, match="status 3"):
         run_uniform_rain(program(tmp_path, GOOD_LOG, 3), case,
                          tmp_path / "c", days=1)
+    with pytest.raises(EF5Error, match="missingQPE is 2 in results.json"):
+        run_uniform_rain(program(tmp_path, GOOD_LOG, missing=2), case,
+                         tmp_path / "d", days=1)
+    with pytest.raises(EF5Error, match="did not come to its end"):
+        run_uniform_rain(program(tmp_path, GOOD_LOG, missing=None), case,
+                         tmp_path / "e", days=1)
+
+
+def test_the_results_of_an_earlier_run_do_not_count(case, tmp_path):
+    control = write_uniform_rain(case, tmp_path / "ef5", days=1)
+    run_ef5(program(tmp_path, GOOD_LOG), control)
+    assert (tmp_path / "ef5" / "results.json").is_file()
+    with pytest.raises(EF5Error, match="did not come to its end"):
+        run_ef5(program(tmp_path, GOOD_LOG, missing=None), control)

@@ -373,10 +373,11 @@ period:                     # UTC, unless a value carries its own offset
   timestep_minutes: 60
 
 # The models to write for: dhsvm, ef5, or both. The build writes the standard
-# case and, with the settings here, the folder dhsvm in case.output_dir, from
-# which DHSVM runs: its input file, the maps, the station files and the state
-# at the start. Without the settings it writes the standard case alone. ef5
-# has none yet.
+# case and, with the settings here, for each model a folder of its name in
+# case.output_dir, from which the model runs: dhsvm with the input file, the
+# maps, the station files and the state at the start, ef5 with the control
+# file, the grids and the parameters. Without settings for a model it writes
+# nothing for it but the standard case.
 models:
   dhsvm:
     # The clock of DHSVM, as the meridian of its standard time: 15 degrees
@@ -435,3 +436,50 @@ models:
     #                         # wrong name gets the list of the right ones
     #     - {variable: Snow.Swq, times: [2015-04-01T00:00]}
     #     - {variable: Soil.Moist, layer: 1, times: [2015-04-01T00:00]}
+
+  # EF5 runs CREST, a water balance for each cell, with kinematic wave
+  # routing. It takes the soil, the channels and the weather of the same case.
+  # With weather of your own it needs forcing.wind_height_m, to make the
+  # evapotranspiration of short grass from it. Take the "# " away in front of
+  # these lines:
+  # ef5:
+  #   snow: none              # all precipitation is rain. There is no other
+  #                           # choice yet; the build says how much of it
+  #                           # falls at 1 degC or below
+  #   # None of the parameters has a default, and none of these is calibrated
+  #   # for your basin. A parameter is a number for the whole basin; or
+  #   # derived, made from the soil, the channels and the slopes of the case;
+  #   # or a raster on any grid, {path: data/wm.tif, factor: 1}, whose numbers
+  #   # times the factor are in the units given here. A raster takes source,
+  #   # version and licence too.
+  #   parameters:
+  #     wm: derived           # mm, the most water that plants can take from
+  #                           # the soil
+  #     b: derived            # exponent of the infiltration curve
+  #     im: 0                 # %, share that is impervious
+  #     ke: 1                 # times the evapotranspiration of short grass
+  #     fc: derived           # mm/h, the most runoff that becomes interflow.
+  #                           # It is not the field capacity
+  #     iwu: 50               # %, water in the soil at the start, of wm
+  #     under: derived        # m/s, speed of the interflow on a slope of 1
+  #     leaki: 1              # share of the interflow that moves in a step
+  #     alpha: derived        # m2, area of the water in a channel at 1 m3/s,
+  #     beta: derived         # and the exponent of it: area = alpha x Q^beta
+  #     alpha0: derived       # m, depth of the water on the ground at 1 m2/s
+  #   # Manning's n of the ground, for a derived alpha0: a number, or one for
+  #   # each vegetation class, such as {deciduous_forest: 0.1, grassland:
+  #   # 0.17}. The two are those of Flamig et al. (2020), Table 5, for
+  #   # forests and for grassland.
+  #   overland_manning_n: 0.1
+  #   # The state at the start: cold, with iwu, or the files that an earlier
+  #   # run wrote at its end. Leave iwu out then. The earlier run must have
+  #   # the same time step:
+  #   # start:
+  #   #   folder: ../spin_up/ef5/states
+  #   #   stamp: 20141001_0000  # the date in their names, UTC; without it,
+  #   #                       # the start of the period
+  #   start: cold
+  #   # Optional, with the defaults:
+  #   # output:
+  #   #   streamflow: outlets # or all, for the flow of every reach
+  #   #   state_at_end: true  # for a run that goes on from there
