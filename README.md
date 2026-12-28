@@ -36,7 +36,7 @@ What to know before the first run:
 - **The package's values for a class are a start, not a result.** They come from tables of other models and from papers, and are calibrated for no basin. What another land cover map does to the flow rests on a few of them: with the map of 2017 in place of that of 2015, which has grassland on 30% of Camp Branch where forest was, the flow falls by 1.2%, and with other published values it changes by -6% to +1%. Give grassland and the forests a resistance and a moisture threshold of your own (`vegetation.classes`) before you compare years.
 - **A land cover map does not show a fire.** Annual NLCD has no class for burned ground: what it calls grassland after a fire can be bare soil, trees that live on, or sprouts. For a fire use a burn severity map and values of your own (`vegetation.burn`).
 
-The measurements are in `docs/audit/`: `end_to_end_2026_12_28.md`, which compares the runs of whole cases with those of the present ones on both basins, `input_set_2026_12_27.md`, `aorc_2026_12_27.md` for the weather, and `nlcd_2026_12_27.md` for the last two points.
+The measurements are in `docs/audit/`: `end_to_end_2026_12_28.md`, which compares the runs of whole cases with those of the present ones on three basins, `input_set_2026_12_27.md`, `aorc_2026_12_27.md` for the weather, and `nlcd_2026_12_27.md` for the last two points.
 
 The scripts below stay where they are and keep working until the package replaces them. Their state before this work is the tag `toolkit-2026.9.0`.
 

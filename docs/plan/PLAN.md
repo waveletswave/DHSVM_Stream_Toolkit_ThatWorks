@@ -676,8 +676,9 @@ the room that DHSVM has for a path (section 4).
 
 None of the constants has a default. They depend on the basin or on the
 forcing, and PNNL's examples hold some that were fitted. The example of
-`casewright init` has those of PNNL's Chiwawa case, and DHSVM's own numbers
-for two that this case lacks; they are not calibrated for another basin.
+`casewright init` has 13 of PNNL's Chiwawa case, DHSVM's own numbers for two
+that this case lacks, and a `Reference Height` of 36 m, as the case of Camp
+Branch, where PNNL's has 75 m. They are not calibrated for another basin.
 
 **The options that are the same for every case** are those for which the
 other files are made: eight neighbours and 0 outside the basin (2.3),
@@ -712,19 +713,21 @@ runs from such a cell to the next one until it has filled up.
   Without them the year at the outlet has 7% more flow, November to March 5%
   less, and the highest 1% of the steps 27% more; the daily flow has a
   Nash-Sutcliffe efficiency of 0.81 against the case with them.
-- Both basins, from the boundary and the DEM on with one command and with
-  either routing engine, run in DHSVM from the first to the last step. wader
-  finds what was listed beforehand and nothing else (section 2.4).
+- All three reference basins, from the boundary and the DEM on with one command
+  and with either routing engine, run in DHSVM from the first to the last step.
+  wader finds what was listed beforehand and nothing else (section 2.4).
 - Such runs come near to the present cases when they have the same numbers for
   soil, vegetation and constants and start from their own states (T18). The
-  flow volume differs by 4.4% at most on Chiwawa, from PNNL's case without its
-  shadows, and by 2.5% on Camp Branch: at the outlet and at three places
-  inside, for the whole period, each year and November to March, with both
-  engines. At the outlet of Chiwawa the package has less flow, because PNNL's
-  first state holds old snow that melts for years, and with GRASS also because
-  1.8% of the basin gives its water to no channel. On Camp Branch the volume
-  follows the area of the basin, and the deeper cut of the channels moves the
-  flow in time.
+  flow volume differs by at most 4.45% on Chiwawa, from PNNL's case without
+  its shadows, 2.50% on Camp Branch, and 4.15% on Arrowwood, but for its
+  smallest place, of 0.13 km2, where it is 5.79%. That is at the outlet and at
+  three places inside, for the whole period, each year and November to March,
+  with both engines. The 4.45% on Chiwawa is less flow, because PNNL's first
+  state holds old snow that melts for years. Without that snow in it, 0.25% at
+  most is left with pyflwdir. With GRASS the outlet lacks 1.2%, because 1.8% of
+  the basin gives its water to no channel, and one place has 3.7% more, on 4.5%
+  more land. On the two others the volume follows the area of the basin, and
+  the deeper cut of the channels moves the flow in time.
 - A cold start is seen for 7 months on Chiwawa and for 13 on Camp Branch: so
   long until the flow of every later month is within 5% of a run that starts
   from the state at the end of the first one. The second and the third pass of
@@ -879,6 +882,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | `Aggregated.Values` and the file of a pixel hold the last step twice, the second time under the date at which the period ends. A sum over all lines counts it twice. `Mass.Balance`, `Streamflow.Only` and `Stream.Flow` have each step once | source: `MainDHSVM.c:395-405`; run: `docs/audit/input_set_2026_12_27.md` |
 | The flow of the reaches in the first step of a run is in no file. The loop that writes their names into the first line of `Streamflow.Only` uses the list of them up, so the line of the first step has its date and no number, and `Stream.Flow` has only the totals of that step | source: `channel.c:613-624`, `633`; run: `docs/audit/m2_report_2026_12_28.md` |
 | In `Aggregated.Values`, the means of the basin, two names of the first line have no number, `NetShort.Story3` and `LongIn.Story3`: the loops go one layer beyond the two that these have, and with the compiler used here (gcc 13.3) nothing is written there. So the numbers after `NetShort.Story2` stand one or two places before their names; from the end of a line the names fit back to `PixelNetShort`. The same step too far divides `LongIn.Story1` and `PixelNetShort` by the number of basin cells twice, there and in `Mass.Balance`: 0.008 W/m2 at a noon with 201 W/m2 of sunlight. DHSVM only writes these means and does not use them | source: `ExecDump.c:1224-1227`, `1295-1301`, `Aggregate.c:214-224`, `data.h:281-286`; run: 62 names over 60 numbers, `docs/audit/aorc_2026_12_27.md` |
+| A small `Mass Error` at the end of a run of years can be DHSVM's own rounding. DHSVM keeps its numbers in single precision, and turns the moisture of each soil layer into a depth of water and back in every step. In three hourly years that made 0.25 mm of water on Arrowwood and 0.04 mm on Camp Branch; with these lines in double precision it is 0.03 mm or less, and the flow changes by 0.01%. So a few tenths of a millimetre in a run of years say nothing about the input | source: `EvapoTranspiration.c:162-171`, `MassBalance.c:81-87`; run: `docs/audit/end_to_end_2026_12_28.md` |
 | Two things are not in the state files. The flow of water in the soil between cells starts at 0, so in the first step nothing runs downhill. The canopy has 0 degC in the first step for the longwave radiation under it, so under a warmer one less snow melts and more of the water on it evaporates. A run is parted in a dry time | source: `InitModelState.c:407`, `InitTerrainMaps.c:583`, `591`, `RadiationBalance.c:56`, `217-241`; run: `docs/audit/input_set_2026_12_27.md` |
 | A state file has -9999 outside the basin, and in it for a canopy layer that the class of the cell does not have. DHSVM finds a map by its place in the file: with the state of a case with more layers it reads the wrong maps, without a message | source: `StoreModelState.c:189-196`, `211-218`, `InitModelState.c:97-99`, `FileIOBin.c:90-94`; run: PNNL's `Interception.State` for Chiwawa has -9999 in 12,207 of the 55,046 cells of the basin |
 | Every reach has a line in `Channel.State`. A missing one stops DHSVM with status 55, and one that is not in the network is passed over | source: `ChannelState.c:86-87` |
@@ -956,7 +960,7 @@ public descriptions, not on a systematic review.
 
 | question | needed for |
 |---|---|
-| Forcing and DHSVM input file of Camp Branch and Arrowwood, and an Arrowwood DEM: not in the repository; the maintainer has them | T09, T18, T20 |
+| Forcing and DHSVM input file of Camp Branch and Arrowwood: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
 | The table for the classes of Annual NLCD is put together from the tables of two other models, two papers and one example case. It was not compared with measurements, and a class has the same leaf season everywhere | any use of the default values beyond a first run; T23 |
 | The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run; T23 |
@@ -989,7 +993,7 @@ change before the merge, and these points for later:
 
 | point | needed for |
 |---|---|
-| The sixteen constants of DHSVM (section 2.9) stand in `INPUT` alone. The manifest does not name them, and no build says that those of the example are the ones of PNNL's Chiwawa case and not calibrated for another basin. Only the comments of the example configuration do | T19 |
+| The sixteen constants of DHSVM (section 2.9) stand in `INPUT` alone. The manifest does not name them, and no build says that those of the example are not calibrated for another basin, and that 13 of them are the ones of PNNL's Chiwawa case. Only the comments of the example configuration do | T19 |
 | `tierE_compare_CA.py` and `tierE_compare_AR.py` in `scripts/diagnostics/tierE_dhsvm/` give the columns of `Aggregated.Values` the names of its first line, so what they name after `NetShort.Story2` is one or two columns off (section 4). No record has a number from such a column | the next use of these two scripts |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.

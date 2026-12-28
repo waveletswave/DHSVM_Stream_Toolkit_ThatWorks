@@ -4,6 +4,8 @@ chiwawa,present,second,2920,yes,0,0.003
 chiwawa,no_shadows,first,2920,yes,0,-0.099
 chiwawa,no_shadows,second,2920,yes,0,0.006
 chiwawa,no_shadows,third,2920,yes,0,0.005
+chiwawa,no_old_snow,first,2920,yes,0,-0.098
+chiwawa,no_old_snow,second,2920,yes,0,0.004
 chiwawa,no_shadows_end,first,2920,yes,0,0.013
 chiwawa,no_shadows_end,second,2920,yes,0,0.003
 chiwawa,pyflwdir_values,first,2920,yes,0,0.123
@@ -32,3 +34,11 @@ camp_branch,grass_values,first,26280,yes,0,-0.041
 camp_branch,grass_values,second,26280,yes,0,-0.038
 camp_branch,grass_tables,first,26280,yes,0,-0.027
 camp_branch,grass_tables,second,26280,yes,0,-0.057
+arrowwood,present,first,26280,yes,0,0.106
+arrowwood,present,second,26280,yes,0,0.202
+arrowwood,deep_cut,first,26280,yes,0,0.103
+arrowwood,deep_cut,second,26280,yes,0,0.207
+arrowwood,pyflwdir_values,first,26280,yes,0,0.056
+arrowwood,pyflwdir_values,second,26280,yes,0,0.165
+arrowwood,grass_values,first,26280,yes,0,0.049
+arrowwood,grass_values,second,26280,yes,0,0.158

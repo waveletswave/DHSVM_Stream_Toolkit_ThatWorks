@@ -1,11 +1,11 @@
 """What wader says of an input of DHSVM, and what it is expected to say.
 
 Used by the acceptance scripts. wader finds on PNNL's Chiwawa case what is
-known there and kept on purpose. EXPECTED lists it with its reason. It was
-written before the runs of T18 (issue #69), as the maintainer decided on
-2026-12-27: a finding that is not in the list fails a script, and one that
-does not come means that the list is wrong. How many rules there are is asked
-of wader and stands nowhere.
+known there and kept on purpose. EXPECTED lists it with its reason; on Camp
+Branch and Arrowwood no error is expected. The list was written before the
+runs of T18 (issue #69), as the maintainer decided on 2026-12-27: a finding
+that is not in it fails a script, and one that does not come means that the
+list is wrong. How many rules there are is asked of wader and stands nowhere.
 """
 
 import json
@@ -36,12 +36,12 @@ EXPECTED = (
              "cells reaches no channel"),
     Expected("chiwawa", "DHSVM-NET-014", "grass", None, 12, 0,
              "the same, for 997 cells"))
-# The rules that read the station files. The present one of Camp Branch is not
-# in this repository, so of these rules the tables say only whether there is
-# an error.
+# The rules that read the station files. The present ones of Camp Branch and
+# Arrowwood are not in this repository, so of these rules the tables say only
+# whether there is an error.
 OF_THE_STATION_FILES = ("DHSVM-CFG-001", "DHSVM-MET-001", "DHSVM-MET-002",
                         "DHSVM-MET-003", "DHSVM-MET-004")
-NOT_HERE = ("camp_branch",)
+NOT_HERE = "camp_branch", "arrowwood"
 NOT_GIVEN = "not given"
 
 
