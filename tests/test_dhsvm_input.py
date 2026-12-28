@@ -928,9 +928,10 @@ def test_a_cold_start_with_other_layers(andes):
 
 
 def two_soils(case):
-    """From column 40 on a soil with another field capacity."""
+    """From column 40 on a soil with another field capacity. The last of its
+    numbers is a little less than 0.21 in the 4 bytes that DHSVM has for it."""
     loam = case.soil.classes[0]
-    values = {**loam.values, "field_capacity": [0.25, 0.3, 0.2]}
+    values = {**loam.values, "field_capacity": [0.25, 0.3, 0.21]}
     object.__setattr__(case.soil, "classes", (
         loam, type(loam)("other", values, loam.sources)))
     case.fields["soil_class"].values[:, 40:] = 2
@@ -941,7 +942,7 @@ def test_field_capacity_is_that_of_the_class_of_a_cell(built, tmp_path):
     shape = read_case(built / "standard_case").grid.shape
     soil = state(folder / STATE, "Soil.State", shape)
     assert [float(v) for v in soil[:4, 0, 40]] == pytest.approx(
-        [0.25, 0.3, 0.2, 0.2])
+        [0.25, 0.3, 0.21, 0.21])
     assert soil[0, 0, 39] != soil[0, 0, 40]
 
 
