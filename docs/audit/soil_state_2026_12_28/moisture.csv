@@ -1,0 +1,9 @@
+state,layer,least,most,cells,below_0,below_wilting_point,below_field_capacity,above_porosity
+given,1,0.048,0.515,55046,0,8284,28842,407
+given,2,0.044,0.515,55046,0,10782,45694,466
+given,3,0.045,0.515,55046,0,8173,40041,609
+given,under the root zones,-548.445,0.515,55046,3130,9980,12110,942
+after the year,1,0.092,0.47,55046,0,0,2311,0
+after the year,2,0.064,0.47,55046,0,472,27347,0
+after the year,3,0.075,0.47,55046,0,0,32560,0
+after the year,under the root zones,0.056,0.47,55046,0,1,5,0

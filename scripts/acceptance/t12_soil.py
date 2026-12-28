@@ -36,7 +36,7 @@ with the defaults as well. No limit applies: the values differ on purpose.
 Every soil runs three times over the whole time: from the state of the case,
 from its own state, and from its own state once more. DHSVM changes a state
 when it reads it: soil moisture below the wilting point is raised to it in
-the root zones, and moisture below field capacity is raised to it under them
+the root zones, and what is below 0 under them becomes 0
 (InitModelState.c:318-337 at e6f333d). A soil with other values so starts
 with another amount of water, and the first months show that and not the
 soil. So each run writes its state one year after its start, and the next
