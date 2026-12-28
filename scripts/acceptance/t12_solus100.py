@@ -78,6 +78,8 @@ from casewright.soil import texture_classes  # noqa: E402
 from casewright.standard_case import (FRACTIONS, CaseError,  # noqa: E402
                                       read_case)
 
+# numpy before 2.0 has it under its older name
+trapezoid = getattr(np, "trapezoid", None) or np.trapz
 BLOCK = 512                 # cells; how the files are cut
 EVERY = 7                   # every seventh block in both directions
 FROM = 3                    # the first one
@@ -90,6 +92,12 @@ NO_NETWORK = {**dict.fromkeys(("http_proxy", "https_proxy", "HTTP_PROXY",
                                "HTTPS_PROXY", "all_proxy", "ALL_PROXY"),
                               f"http://{NOBODY}"),
               "GDAL_HTTP_PROXY": NOBODY, "no_proxy": "", "NO_PROXY": ""}
+# How this script reads the files on the server: no other files are looked for
+# beside them, and a server that is busy or silent is asked again
+BY_GDAL = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
+           "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif",
+           "GDAL_HTTP_MAX_RETRY": "3", "GDAL_HTTP_RETRY_DELAY": "1",
+           "GDAL_HTTP_LOW_SPEED_TIME": "20", "GDAL_HTTP_LOW_SPEED_LIMIT": "1"}
 
 
 # ----------------------------- the map ---------------------------------
@@ -107,7 +115,7 @@ def by_depth(windows):
     """Sand, silt and clay in some windows of the files on the server: for
     each window an array (3, depths, rows, columns)."""
     def read(name):
-        with rasterio.Env(**solus100.GDAL), rasterio.open(
+        with rasterio.Env(**BY_GDAL), rasterio.open(
                 f"/vsicurl/{solus100.ADDRESS}{name}") as src:
             return [src.read(1, window=window) for window in windows]
     with ThreadPoolExecutor(6) as pool:
@@ -309,7 +317,7 @@ def point_row(name, case):
         where = src.window_transform(window)
     values, = by_depth([window])
     values = np.where(values == solus100.NO_VALUE, np.nan, values)
-    means = np.trapezoid(values, solus100.DEPTHS, axis=1) / 100
+    means = trapezoid(values, solus100.DEPTHS, axis=1) / 100
     total = np.zeros((3, *grid.shape))
     rows, cols = np.mgrid[:grid.rows, :grid.cols]
     for i in range(POINTS):

@@ -419,13 +419,13 @@ def one_day(folder, text):
     """Run DHSVM on the first day of the case, with the name of the output
     folder in the last line of the INPUT file; return its exit status, what
     it printed, the mass error, and how many numbers in Aggregated.Values
-    are NaN."""
+    are NaN. The name is not the full one: DHSVM aborts where it has more
+    than 78 characters (source: RouteSubSurface.c:125, 342)."""
     shutil.rmtree(folder, ignore_errors=True)
     (folder / "output").mkdir(parents=True)
     text = t12.set_entry(text, "TIME", "Model End", "01/02/2016-00")
     text = re.sub(r"(?m)^Output Directory.*\n", "", text).rstrip("\n")
-    (folder / "INPUT").write_text(
-        f"{text}\nOutput Directory = {folder}/output/\n")
+    (folder / "INPUT").write_text(f"{text}\nOutput Directory = output/\n")
     done = subprocess.run([os.environ["CB_DHSVM"], "INPUT"], cwd=folder,
                           capture_output=True, text=True, errors="replace")
     said = [line.strip() for line in done.stdout.splitlines()
