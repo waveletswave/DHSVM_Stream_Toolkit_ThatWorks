@@ -19,7 +19,9 @@ alpha0  the same on a hillside: the depth is (n / S^0.5)^0.6 q^0.6, with the
 under,  so that interflow moves as fast as Darcy's equation says, K S / d. K
 leaki   is the lateral conductivity, the mean over the depth of the soil as it
         falls with depth in DHSVM (`Exponential Decrease`), S the slope of the
-        cell, and d the porosity less the field capacity, what can drain.
+        cell, and d the porosity less the field capacity, what can drain. That
+        is the speed in a soil full of water. EF5 has one for a cell, and
+        DHSVM a lower one where the water stands deeper.
         The two belong together, and to the time step of the run
 
 The slope of a cell is the drop to the cell that it drains to over the

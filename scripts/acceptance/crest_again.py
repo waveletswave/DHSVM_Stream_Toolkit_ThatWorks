@@ -9,7 +9,7 @@ casewright, what the package makes for EF5 and what EF5 makes of it at ac5b513:
 - the water balance of CREST, in 8-byte numbers (CRESTModel.cpp:130-279);
 - the interflow on its way to a channel, by Darcy's equation where the
   parameters are derived from the case, and else by EF5's rule for ``under``
-  and ``leaki`` (KinematicRoute.cpp:302-341, 518-592);
+  and ``leaki`` (KinematicRoute.cpp:310-341, 518-592);
 - the water that is on the ground, in the interflow store and in the channels
   when a run ends, from the four files of its state (KinematicRoute.cpp:
   108-111, 277-416);

@@ -18,7 +18,7 @@ None of them is calibrated, and a published set does not fit without a look:
   EF5 takes the slope from elevations in whole metres and at least 1 m for a
   cell (KinematicRoute.cpp:518-592, BasicGrids.cpp:940-1076). But a cell that
   drains into a channel gives it the share ``leaki`` in every step, however
-  small ``under`` is (lines 541-592). In a small basin many cells do.
+  small ``under`` is (lines 541-592). On Camp Branch 8 to 15% of the cells do.
 
 EF5 changes a value that it cannot use without a word, such as a ``b`` below
 0 to 1 (CRESTModel.cpp:338-371, KinematicRoute.cpp:467-493). The limits here

@@ -1,0 +1,4 @@
+case,basin_cells,walked,missingQPE,steps,rows,rows_at_the_end_of_a_step,gauges,network_cells,channel_cells,channel_cells_are_the_network,cells_beside_a_channel,table_precipitation_off_mm_h,table_pet_off_mm_h,soil_water_off_pct,fast_flow_off,slow_flow_off,interflow_off_pct,interflow_off_elsewhere_pct,fast_flow_most,slow_flow_most,two_halves_as_printed,files,files_that_differ
+pyflwdir,4276,4276 of 4276,0,8760,8760,True,39,284,284,True,348,0.004995,0.005,0.005111,0.0,5.1e-05,0.279,0.0005,0.0,2.0345,True,17536,0
+grass,4297,4297 of 4297,0,8760,8760,True,25,244,244,True,633,0.004973,0.004999,0.005282,0.0,5.1e-05,0.2837,0.0054,0.0,2.0377,True,17536,0
+given,4276,4276 of 4276,0,8760,8760,True,39,284,284,True,348,0.004995,0.005,0.005126,5.1e-05,5e-05,0.0002,0.0002,1.5738,0.218,True,17531,0

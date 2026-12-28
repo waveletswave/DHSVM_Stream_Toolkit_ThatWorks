@@ -229,7 +229,9 @@ def year(ef5, work, name):
         of_the_run("alpha0"))
     with rasterio.open(folder / "states" / f"kwr_IR_{end}.tif") as src:
         kept = src.read(1)[case.inside] * 3600.0        # one step is 1 h
-    _, own = case.next_cells()
+    after, own = case.next_cells()
+    beside = own[after] & ~own
+    off = 100 * (kept - store) / np.maximum(store, 0.1)
     area, cells_of_basin = case.size ** 2, int(case.inside.sum())
     runoff = float(totals.sum()) * area / 1000
     out = float(discharge(folder)["outlet"].astype(float).sum()) * 3600
@@ -247,14 +249,15 @@ def year(ef5, work, name):
         "gauges": discharge(folder).shape[1],
         "network_cells": int(own.sum()), "channel_cells": int(channel.sum()),
         "channel_cells_are_the_network": bool((own == channel).all()),
+        "cells_beside_a_channel": int(beside.sum()),
         "table_precipitation_off_mm_h": _most(found.precipitation
                                               - rain.mean(axis=1)),
         "table_pet_off_mm_h": _most(found.pet - dry.mean(axis=1)),
         "soil_water_off_pct": _most(found.soil_water - made[0]),
         "fast_flow_off": _most(found.fast - made[1] / 3.6),
         "slow_flow_off": _most(found.slow - made[2] / 3.6),
-        "interflow_off_pct": _most(
-            100 * (kept - store) / np.maximum(store, 0.1), 4),
+        "interflow_off_pct": _most(off, 4),
+        "interflow_off_elsewhere_pct": _most(off[~beside], 4),
         "fast_flow_most": round(float(found.fast.max()), 4),
         "slow_flow_most": round(float(found.slow.max()), 4)}, {
         "case": name, "precipitation_mm": _mm(rain.sum(), case),

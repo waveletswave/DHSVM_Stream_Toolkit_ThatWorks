@@ -56,6 +56,9 @@ that its notice stays with full or partial copies; it is in
 | `src/casewright/nlcd.py` | Kelliher et al. (1995), Agricultural and Forest Meteorology 73, 1-16, doi:10.1016/0168-1923(94)02178-M, Table 1 and page 8 | the mean of the largest conductance of a leaf in temperate grassland and in crops, 8 and 12 mm/s, for the least resistance of grassland, pasture, herbaceous wetland and crops (`LEAF`) |
 | `src/casewright/sun.py` | U.S. Naval Observatory, Computing Approximate Solar Coordinates, https://aa.usno.navy.mil/faq/sun_approx | the formulas for the place of the sun |
 | `src/casewright/aorc.py` | WMO-No. 8 (2018), Guide to Instruments and Methods of Observation, annex 4.B | the formula for the pressure of water vapour at saturation, over liquid water, and that for its pressure from specific humidity |
+| `src/casewright/evapotranspiration.py` | ASCE-EWRI (2005), The ASCE Standardized Reference Evapotranspiration Equation, ISBN 0-7844-0805-X, Eqs. 1, 34 to 37, 65 and 67, and Table 1 | the equation for a short crop and hours, with its constants |
+| `tests/test_evapotranspiration.py` | the same, appendix C, as the documentation of shyft gives it, https://shyft.readthedocs.io/en/latest/content/hydrology/tutorials/penman-monteith-verification-single-method/penman-monteith-verification-single-method.html | the weather and the evapotranspiration of 29 hours at Greeley, Colorado (`GREELEY`) |
+| `src/casewright/template.yaml`, `scripts/acceptance/t20_ef5.py` | Flamig, Vergara and Gourley (2020), Geoscientific Model Development 13, doi:10.5194/gmd-13-4943-2020, Table 5 | Manning's n of the ground in a forest and in grassland, 0.1 and 0.17 |
 
 ## Written for this repository
 
@@ -67,6 +70,7 @@ that its notice stays with full or partial copies; it is in
 | `standalone_CA/prep/`, `standalone_CA/run/*.py`, `standalone_CA/tests/` | |
 | `qgis_CA/` and `scripts/legacy/`, files not listed above | burn severity, vegetation maps, area block, plots |
 | `scripts/diagnostics/` | `cross_engine/compare_engines.py` imports and runs a WW-DHSVM checkout (Zhi Li, UConn) |
+| `src/casewright/ef5/`, `scripts/acceptance/crest_again.py` | written from the source of chrimerss/EF5, public domain, which they cite line by line; none of its code is copied |
 | `src/casewright/ef5/uniform_rain.py` | its control file follows `tests/mass_balance/basin_test.py` of chrimerss/EF5, public domain |
 | `src/casewright/`, files not listed above | `segments.py` and `dhsvm/stream_files.py` are moved from `standalone_CA/pipeline/` |
 

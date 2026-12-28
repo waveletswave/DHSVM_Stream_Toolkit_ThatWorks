@@ -1,0 +1,4 @@
+case,precip_grids,precip_most_mm_h,precip_off_mm_h,pet_grids,pet_most_mm_h,pet_off_mm_h
+pyflwdir,8760,18.3,7.6e-07,8760,0.645,0.0e+00
+grass,8760,18.3,7.6e-07,8760,0.645,0.0e+00
+given,8760,18.3,7.6e-07,8760,0.645,0.0e+00
