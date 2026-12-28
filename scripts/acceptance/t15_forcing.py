@@ -156,7 +156,7 @@ class CampBranch(t12.CampBranch):
                 for i in range(1, int(found["Number of Stations"]) + 1)]
 
     def log(self, run):
-        return (self.folder_of(run) / "log").read_text()
+        return t12.log_of(self.folder_of(run))
 
 
 class Chiwawa(t12.Chiwawa):

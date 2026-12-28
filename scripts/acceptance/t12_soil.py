@@ -466,6 +466,15 @@ def same_output(basin, old="reference", new="present_a"):
     return rows
 
 
+def log_of(folder):
+    """What DHSVM printed in a run, without its final balance. That comes
+    through another stream (FinalMassBalance.c:60-83), so in the log it can
+    stand in the middle of a line; the file Mass.Final.Balance has the same
+    text."""
+    balance = (folder / "output" / "Mass.Final.Balance").read_text()
+    return (folder / "log").read_text(errors="replace").replace(balance, "")
+
+
 # ----------------------------- the flows -------------------------------
 def percent(value, reference):
     return round(100 * (value / reference - 1), 2)

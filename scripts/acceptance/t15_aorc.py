@@ -455,8 +455,7 @@ def rain_in_dhsvm(basin, folder, case, moments, rain):
     inside = np.fromfile(folder / "input" / "mask.bin", "u1").reshape(
         shape) == 1
     ground = np.fromfile(folder / "input" / "dem.bin", "<f4").reshape(shape)
-    said = (folder / "log").read_text().partition(
-        "Summary info on met stations")[2]
+    said = t12.log_of(folder).partition("Summary info on met stations")[2]
     stations = np.array(re.findall(
         r"\t(-?\d+)\t(-?\d+)\t *\S+\t *(-?[\d.]+)\t", said), "float64")
     heights = case.forcing.elevation[cells_of(case)[0]]

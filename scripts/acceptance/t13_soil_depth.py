@@ -212,7 +212,7 @@ class CampBranch(t12.CampBranch):
         return cb.WORK / "runs" / name
 
     def log(self, run):
-        return (self.folder_of(run) / "log").read_text(errors="replace")
+        return t12.log_of(self.folder_of(run))
 
     def first_month(self, run):
         return dict.fromkeys(FIRST, "")
