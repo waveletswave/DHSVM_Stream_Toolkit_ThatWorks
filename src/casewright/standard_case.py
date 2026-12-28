@@ -229,7 +229,8 @@ class ForcingVariable:
     lowest: float
     highest: float
     how: str
-    standard_name: str
+    standard_name: str | None = None
+    long_name: str | None = None
 
 
 # Precipitation has 8 bytes: it changes its unit on the way to a model, and
@@ -253,6 +254,13 @@ FORCING_VALUES = {
         "float64", "mm", 0.0, 400.0, "sum",
         "lwe_thickness_of_precipitation_amount"),
 }
+# What a case has besides if one of its models needs it: made from the six at
+# their places (evapotranspiration.py).
+COMPUTED_VALUES = {
+    "reference_evapotranspiration": ForcingVariable(
+        "float32", "mm", 0.0, 5.0, "sum",
+        long_name="evapotranspiration of short grass that never lacks water"),
+}
 FORCING_FORMS = ("stations", "grid")
 # How the series of the places are spread over the basin.
 INTERPOLATIONS = ("nearest", "inverse_distance")
@@ -262,7 +270,7 @@ GROUND = (-500.0, 9000.0)       # m, elevations of a station or a cell
 def forcing_limits(name, step):
     """The lowest and the highest number of a forcing variable for an
     interval of length ``step``."""
-    known = FORCING_VALUES[name]
+    known = {**FORCING_VALUES, **COMPUTED_VALUES}[name]
     hours = max(1.0, step.total_seconds() / 3600) if known.how == "sum" \
         else 1.0
     return known.lowest, known.highest * hours
@@ -541,7 +549,8 @@ class Forcing:
     other without a gap.
 
     ``form`` is "stations" or "grid". ``values`` has every name of
-    FORCING_VALUES, as (time, station) or (time, y, x). A station has a name,
+    FORCING_VALUES, and may have those of COMPUTED_VALUES, as (time, station)
+    or (time, y, x). A station has a name,
     a position in the coordinate system of the case and an elevation. A grid
     has a coordinate system of its own; ``x`` and ``y`` are the centres of
     its columns and rows, and ``needed`` marks the cells that serve the
@@ -960,6 +969,13 @@ def _vegetation_problems(vegetation, soil, classes):
     return found
 
 
+def _variables_of(names):
+    """The variables that a forcing has to have, and those of
+    COMPUTED_VALUES that are among ``names``."""
+    return {**FORCING_VALUES, **{name: known for name, known
+                                 in COMPUTED_VALUES.items() if name in names}}
+
+
 def _forcing_problems(forcing):
     """What is wrong with the forcing."""
     if forcing.form not in FORCING_FORMS:
@@ -1009,14 +1025,15 @@ def _forcing_problems(forcing):
     if not ((ground >= low) & (ground <= high)).all():
         found.append(f"elevation: every place needs one from {low:g} to "
                      f"{high:g} m")
+    variables = _variables_of(forcing.values)
     found += [f"{name}: unknown variable; expected one of "
-              + ", ".join(FORCING_VALUES)
-              for name in forcing.values if name not in FORCING_VALUES]
+              + ", ".join((*FORCING_VALUES, *COMPUTED_VALUES))
+              for name in forcing.values if name not in variables]
     counts = {v.shape[0] for v in forcing.values.values() if v.ndim}
     count = max(counts, default=0)
     if not count:
         found.append("holds no interval")
-    for name, known in FORCING_VALUES.items():
+    for name, known in variables.items():
         values = forcing.values.get(name)
         if values is None:
             found.append(f"{name}: variable is missing")
@@ -1222,7 +1239,8 @@ def _manifest(case, checksums):
         "forcing": None if case.forcing is None else {
             "form": case.forcing.form,
             "clock": "UTC",
-            "units": {k: v.units for k, v in FORCING_VALUES.items()},
+            "units": {k: v.units for k, v
+                      in _variables_of(case.forcing.values).items()},
             "interpolation": case.forcing.interpolation,
             "sources": list(case.forcing.sources),
             "settings": case.forcing.settings,
@@ -1344,11 +1362,13 @@ def _write_forcing(case, path):
             needed.units = "1"
             needed.long_name = "1 where a cell serves the basin"
             needed[:] = forcing.needed
-        for name, known in FORCING_VALUES.items():
+        for name, known in _variables_of(forcing.values).items():
             var = nc.createVariable(name, known.dtype, ("time", *places),
                                     zlib=True, fill_value=np.nan)
             var.units = known.units
-            var.standard_name = known.standard_name
+            for key in ("standard_name", "long_name"):
+                if getattr(known, key) is not None:
+                    var.setncattr(key, getattr(known, key))
             var.cell_methods = f"time: {known.how}"
             var.coordinates = coordinates
             var.grid_mapping = "crs"
@@ -1489,7 +1509,7 @@ def _read_forcing(path, described):
                                 "length, each at the end of the one before")
             stations = described["form"] == FORCING_FORMS[0]
             values = {}
-            for name, known in FORCING_VALUES.items():
+            for name, known in _variables_of(nc.variables).items():
                 if nc[name].units != known.units:
                     raise CaseError(f"{path}: {name} is in {nc[name].units}, "
                                     f"expected {known.units}")

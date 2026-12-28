@@ -51,6 +51,7 @@ SOIL_MAPS = ("uniform", "file", "solus100")
 VEGETATION_MAPS = ("uniform", "file", "nlcd")
 STAMPS = ("start", "end")
 CACHE = "cache"             # beside the configuration, for what is fetched
+SNOW = ("none",)            # what EF5 does with snow
 
 _SOURCE = ("source", "version", "licence")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -243,6 +244,31 @@ class DhsvmOptions:
     state_at_end: bool = True
     pixels: tuple = ()          # Pixel
     maps: tuple = ()            # MapOutput
+
+
+@dataclass(frozen=True)
+class Raster:
+    """A raster of the user with a parameter of EF5."""
+
+    path: Path
+    factor: float = 1.0         # that EF5 multiplies its numbers with
+    described: tuple = ("", "", "")     # its title, version and licence
+
+
+@dataclass(frozen=True)
+class Ef5Options:
+    """What EF5 needs besides the case; see ef5/settings.py."""
+
+    parameters: dict            # {a key of settings.PARAMETERS: number,
+    #                             DERIVED or Raster}; without iwu where the
+    #                             run starts from given states
+    snow: str = SNOW[0]
+    # Manning's n of the ground, for alpha0: a number, or one for each
+    # vegetation class by name; None where alpha0 is given
+    roughness: float | dict | None = None
+    start: GivenStates | None = None    # None: a cold start
+    streamflow: str = "outlets"         # or "all": reaches to write
+    state_at_end: bool = True
 
 
 @dataclass(frozen=True)
