@@ -37,6 +37,8 @@ The present cases, each with its own INPUT file, maps and network:
 - `no_shadows`, Chiwawa: with `Shading = FALSE`, as this package writes it.
 - `no_shadows_end`, Chiwawa: the same with the stamps of its tables moved
   three hours earlier.
+- `no_old_snow`, Chiwawa: `no_shadows` once more, but PNNL's first state has 0
+  for every number of the snow inside the basin. All else in it is as it was.
 - `deep_cut`, Camp Branch and Arrowwood: with a cut depth of 0.95 x soil
   depth, the default of this package, for the 0.10 m that they have.
 
@@ -63,11 +65,12 @@ Criteria:
 
 The other comparisons have no limit. For Chiwawa a table says how much of the
 difference is snow that PNNL's state files hold, and how much is water that
-stays on the ground. Of Camp Branch and Arrowwood, whose station files are not
-in this repository, the tables have differences in percent only, and nothing
-of what wader says of those files but errors.
+stays on the ground; another one follows that snow from month to month. Of
+Camp Branch and Arrowwood, whose station files are not in this repository, the
+tables have differences in percent only, and nothing of what wader says of
+those files but errors.
 
-41 runs of DHSVM of one to three years, four at a time, in about half an hour.
+43 runs of DHSVM of one to three years, four at a time, in about half an hour.
 No other script may use CB_WORK, CHI_WORK or AR_WORK meanwhile: each of them
 writes the maps there again when it starts, and DHSVM would read one that is
 not finished.
@@ -266,6 +269,8 @@ class Chiwawa(t16.Chiwawa):
     made = {"values": 3, "end": 2, "tables": 2}
     compared = (
         ("values", "no_shadows", SECOND), ("values", "no_shadows", THIRD),
+        ("values", "no_old_snow", SECOND),
+        ("no_old_snow", "no_shadows", SECOND),
         ("values", "present", SECOND), ("end", "values", SECOND),
         ("end", "no_shadows_end", SECOND), ("tables", "values", SECOND))
 
@@ -278,9 +283,21 @@ class Chiwawa(t16.Chiwawa):
         states = CHI / "modelstate"
         return {"present": (self.text, states, 2),
                 "no_shadows": (bare, states, 3),
+                "no_old_snow": (bare, self.without_snow(states), 2),
                 "no_shadows_end": (t12.set_entry(
                     bare, "METEOROLOGY", "Met File Path",
                     f"{self.moved_tables()}/"), states, 2)}
+
+    def without_snow(self, states):
+        """PNNL's first state with no snow in the basin."""
+        folder = t16.empty(self.folder / "no_old_snow")
+        for path in states.glob(f"*.State.{self.tag(self.start)}*"):
+            shutil.copy(path, folder)
+        path, = folder.glob("Snow.State.*")
+        maps = np.fromfile(path, "<f4").reshape(-1, *self.mask.shape)
+        maps[:, self.mask > 0] = 0
+        maps.tofile(path)
+        return folder
 
     def moved_tables(self):
         """PNNL's tables with every stamp one step earlier, from the start of
@@ -658,6 +675,35 @@ def part_rows(basin, whole, folders, above):
     return rows
 
 
+def old_snow_rows(folders):
+    """What PNNL's case without shadows has more than the same case without
+    the snow of its first state, in mm over the basin: at the end of each
+    month as snow, in the soil and elsewhere, which is on the ground and on
+    the canopy; and in each month as water that comes to the channels and
+    that goes into the air."""
+    rows = []
+    for number in PASSES[:2]:
+        with_it, without = (1000 * pd.read_csv(
+            folders[run, number] / "output" / "Mass.Balance", sep=r"\s+",
+            index_col=0) for run in ("no_shadows", "no_old_snow"))
+        more = with_it - without
+        months = more.groupby(pd.to_datetime(
+            more.index, format="%m/%d/%Y-%H:%M:%S").strftime("%Y-%m"))
+        end, total = months.last(), months.sum()
+        rows += [{
+            "pass": number, "month": month,
+            "snow_mm": round(end.Swq[month], 2),
+            "soil_mm": round(end.TotSoilMoist[month], 2),
+            "elsewhere_mm": round(sum(end.loc[month, [
+                "IExcess(m)", "CanopyInt", "SatFlow"]]), 2),
+            "to_the_channels_mm": round(total.ChannelInt[month], 2),
+            "to_the_air_mm": round(
+                total.TotalET[month] - total.SnowVaporFlux[month]
+                - total.CanopySnowVaporFlux[month], 2)}
+            for month in end.index]
+    return rows
+
+
 def start_rows(basin, flows):
     """Each pass against the next one: whether the start still matters."""
     return [{"basin": basin.name, "run": run, "pass": number,
@@ -759,6 +805,7 @@ def tables_of(basin, runs):
     tables["starts"] = start_rows(basin, flows)
     if basin.name == "chiwawa":         # its forcing is public
         tables["flow_change_parts"] = part_rows(basin, whole, folders, above)
+        tables["old_snow"] = old_snow_rows(folders)
         tables["water_balance"] = [
             balance_row(basin, *run, folder) for run, folder in
             folders.items()]
