@@ -551,8 +551,8 @@ def water_year(basin, reader, tables, stopped):
 
 def the_example():
     """The case of `casewright init` with nothing changed, for the boundary
-    and the DEM of Camp Branch. Returns the folder of the run and what the
-    build said."""
+    and the DEM of Camp Branch. Returns the folder of the run, what the build
+    said, and what wader says of the input before DHSVM runs."""
     folder = t16.empty(Path(os.environ["CB_WORK"]) / "t15_example")
     data, files = folder / "data", camp_branch_files()
     data.mkdir()
@@ -564,7 +564,9 @@ def the_example():
     status, said = solus.build(path)
     if status:
         raise SystemExit(f"{path}: casewright build failed\n{said}")
-    return t16.finished(folder / "output" / "dhsvm"), said
+    run = folder / "output" / "dhsvm"
+    found = rules("the example", run)
+    return t16.finished(run), said, found
 
 
 def rules(name, run):
@@ -952,8 +954,8 @@ def main():
             tables["over_ice"].append({
                 "basin": basin.name, "months": basin.months,
                 **worth(basin, run, ice)})
-        run, said = example.result()
-        tables["wader"] += rules("the example", run)
+        run, said, found = example.result()
+        tables["wader"] += found
         tables["runs"].append(t16.step_row(
             "camp_branch", "the example as it is", run))
         tables["example"].append({
