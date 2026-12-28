@@ -1,0 +1,12 @@
+basin,engine,max_stranded_share,exit_status,case_written,basin_cells,said_cells,said_share,said_places,limit_in_case,channel_cells,recorded_cells,recorded_share,recorded_places,cells_in_loops,as_counted
+chiwawa,pyflwdir,default,1,no,55056,234,0.43%,8,,,,,,,
+chiwawa,pyflwdir,0.005,0,yes,55056,234,0.43%,8,0.005,4113,234,0.00425,8,18,yes
+chiwawa,pyflwdir,0.0042,1,no,55056,234,0.43%,8,,,,,,,
+chiwawa,pyflwdir,0.0043,0,yes,55056,234,0.43%,8,0.0043,4113,234,0.00425,8,18,yes
+chiwawa,grass,default,1,no,55033,997,1.81%,12,,,,,,,
+chiwawa,grass,0.005,1,no,55033,997,1.81%,12,,,,,,,
+chiwawa,grass,0.02,0,yes,55033,997,1.81%,12,0.02,3660,997,0.018116,12,26,yes
+chiwawa,grass,0.0181,1,no,55033,997,1.81%,12,,,,,,,
+chiwawa,grass,0.0182,0,yes,55033,997,1.81%,12,0.0182,3660,997,0.018116,12,26,yes
+camp_branch,pyflwdir,default,0,yes,4276,0,0%,0,0.0,284,0,0.0,0,0,yes
+camp_branch,grass,default,0,yes,4297,0,0%,0,0.0,244,0,0.0,0,0,yes

@@ -124,46 +124,114 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
   -7.3% for November to March at the outlet with a correct network (reported,
   review of #33).
 - Status: done (PR #47), `docs/audit/chiwawa_flows_2026_12_26.md`.
+- Found with the second pass of this benchmark on 2026-12-27: DHSVM leaves
+  water on the ground where its own flow directions lead to no channel.
+  `casewright build` checks a case for DHSVM for it and stops (issue #58;
+  PLAN.md 2.3, `docs/audit/stranded_water_2026_12_27.md`).
 
 ## M2
 
-**T12 Soil map and hydraulic parameters.** The issue lists candidate sources
-and the maintainer chooses.
+**T12 Soil map and hydraulic parameters.** PLAN.md 2.6; issue #52. The
+maintainer chose SOLUS100 on 2026-12-26. Two pull requests: the class table
+with the maps `uniform` and `file`, then the SOLUS100 download (PLAN.md 2.10
+for what holds for every download).
 - Accepted when: every class has parameters with a source; every cell of the
   grid, outside the basin too, has a valid class.
+- Accepted when, with the values of the present input files given in the
+  configuration: the numbers of `[SOILS]` and the class map are the present
+  ones on Chiwawa and Camp Branch, and DHSVM writes the same output files.
+- Accepted when, with SOLUS100: every cell of both grids has a class, sandy
+  loam in about 100% of both basins as measured on 2026-12-26; wader's
+  `DHSVM-MAP-001` and `DHSVM-MAP-002` pass; the kept files have a name that is
+  made from every parameter of the request, and a second build from them,
+  without a network, gives identical files.
+- Reported, without a limit: the flow with the default table, for a uniform
+  class and for the classes of SOLUS100. From November to March both give 21
+  to 30% less on Chiwawa and 11% more on Camp Branch than the present values.
+- Status: PR #57 for the first part, `docs/audit/soil_2026_12_27.md`; PR #65
+  for the download, `docs/audit/solus100_2026_12_27.md`.
 
-**T13 Soil depth.** The PNNL terrain formula with configurable parameters.
-Bedrock-depth data serve as a comparison only. Adapted from PNNL; see
-PROVENANCE.md.
+**T13 Soil depth.** PLAN.md 2.7; issue #53. The PNNL terrain formula with
+configurable parameters, a local raster, or one depth. Bedrock-depth data
+serve as a comparison only. Adapted from PNNL; see PROVENANCE.md.
 - Accepted when: soil is deeper than the roots in every basin cell; cut depths
   are recomputed from the new map.
+- Accepted when, with the 2 and 6 m of the earlier pipeline: the map is that
+  pipeline's within 0.01 m in every cell inside the basin, on Chiwawa and
+  Camp Branch; no cut depth exceeds the soil depth of its cell; wader's
+  `DHSVM-MAP-003` and its network rules pass.
+- Accepted when, with the map a case has now given as a raster: every basin
+  cell keeps its depth, and DHSVM writes the same output files.
+- Reported, without a limit: the flow with another range of depths. On
+  Chiwawa 2 to 6 m in place of PNNL's 0.97 to 1.52 m double the flow at the
+  outlet from November to March and lower the year's by 0.9%.
+- Status: PR #60, `docs/audit/soil_depth_2026_12_27.md`.
 
-**T14 Vegetation: class map, parameter table, LAI, fire scenarios.** Sources
-as in T12. Burn severity classes follow the existing RdNBR scripts in
-`qgis_CA/`.
+**T14 Vegetation: class map, parameter table, LAI, fire scenarios.** PLAN.md
+2.8; issue #54. Two pull requests: the class table with the maps `uniform`
+and `file` and the burn classes, then the Annual NLCD download with its
+table. Burn severity classes follow the existing RdNBR scripts in `qgis_CA/`.
 - Accepted when: root fractions sum to 1; monthly LAI is in a plausible range,
   with its source; every cell of the grid has a valid class.
+- Accepted when, with the values of the present input files given in the
+  configuration: the numbers of `[VEGETATION]` and the class map are the
+  present ones on Chiwawa and Camp Branch, and DHSVM writes the same output
+  files.
+- Accepted when, with the limits of the earlier scripts: every basin cell of
+  Camp Branch has the burn class of the earlier map, for all three maps.
+- Accepted when, in runs of one day, the package refuses what stops DHSVM and
+  writes what does not.
+- Accepted when, with Annual NLCD: every cell of both grids has the class that
+  the map has at the centre of the cell; the shares of 2025 are those measured
+  on 2026-12-26; in the table for its classes no overstory is without leaf
+  area, no leaf area index is above 8, and every value has its source; wader's
+  `DHSVM-MAP-001` and `DHSVM-MAP-002` pass; a second build without a network
+  gives identical files; and DHSVM runs to the end on both basins, with
+  classes without trees and without any canopy too.
+- Reported, without a limit: the flow with each kind of canopy, and with the
+  land cover and the table of Annual NLCD. Without any canopy the flow from
+  November to March is 24 to 40% higher on Chiwawa, and the low flow 86%
+  higher on Camp Branch.
+- Status: PR #62 for the first part, `docs/audit/vegetation_2026_12_27.md`;
+  PR #66 for the download, `docs/audit/nlcd_2026_12_27.md`.
 
-**T15 Forcing: point stations and grids; local files first, then AORC.** Cache
-keys contain every request parameter. PLAN.md 2.5.
-- Both forms are read from local files: one or more point stations, each with
-  its position and elevation, and a gridded product (time, y, x). The standard
-  case says which form it holds, and each adapter writes what its model reads.
-- A station elevation given by the user is kept as given. It is reported when
-  it differs much from the DEM at the station, never changed.
+**T15 Forcing: point stations and grids; local files first, then AORC.**
+PLAN.md 2.5; issue #55. Two pull requests: stations and grids from local
+files, then AORC, fetched for the basin and cached.
+- Both forms are read: one or more point stations, each with its position and
+  elevation, and a gridded product (time, y, x). The standard case says which
+  form it holds, and each adapter writes what its model reads. A station
+  elevation given by the user is kept as given; it is reported when it
+  differs much from the DEM, never changed.
+- Accepted when, with the tables of the present cases in the configuration:
+  DHSVM writes the same output files on Chiwawa and Camp Branch.
 - Accepted for both forms: a uniform field given as a grid and the same series
-  given as one station give the same DHSVM streamflow when lapse rates are 0.
+  given as one station give the same DHSVM output when lapse rates are 0.
 - A grid coarser than the basin works: a basin with no cell centre inside it
-  still gets the cells around it.
-- Only the cells the basin needs are written, and they are counted first:
-  DHSVM stops above about 1,000 station files. `Interpolation` is set on
-  purpose. PLAN.md 2.5.
-- Accepted when: precipitation totals agree with the source to 0.1%; timing is
-  right, shown by the daily temperature maximum falling in the local afternoon
-  or by agreement with a station series. A shift in time leaves totals
-  unchanged, so the total alone is not enough.
-- One hour of rain at a known time arrives in the right DHSVM step. AORC
-  stamps an hour of rain with its end, DHSVM with its start.
+  still gets the cells around it. Only the cells the basin needs are written,
+  and they are counted first: above 1,000 the build stops.
+- Accepted when precipitation totals agree with the source to 0.1%, for every
+  station and cell and for the basin mean, and one hour of rain at a known
+  time arrives in the DHSVM step that holds it, for stamps at the start and
+  at the end of the hour and for a model clock that is not UTC.
+- Accepted when the build stops for a clock that the sun contradicts, and the
+  daily temperature maximum falls in the local afternoon. A shift in time
+  leaves totals unchanged, so the total alone is not enough.
+- Accepted when, in runs of one day, the package refuses what stops DHSVM or
+  gives it numbers that are none, and writes what DHSVM takes.
+- AORC, second pull request: cache keys contain every request parameter; a
+  second build from the cache gives identical files. AORC stamps an hour of
+  rain with its end.
+- Accepted when, with AORC: every number of the case is the one that other
+  code makes from the bucket, the rain of the year agrees with it to 0.1% in
+  every cell and in the mean of the basin in DHSVM, the mean day is warmest in
+  the local afternoon in every cell of both basins, and the example of
+  `casewright init` with nothing changed builds and runs for the boundary and
+  the DEM of Camp Branch.
+- Reported, without a limit: how far the terrain behind AORC is from the DEM,
+  and what that and the humidity in frost are worth in DHSVM.
+- Status: PR #63 for the first part, `docs/audit/forcing_2026_12_27.md`;
+  PR #67 for AORC, `docs/audit/aorc_2026_12_27.md`.
 
 **T16 State files and model configuration for any period.**
 - Accepted when: start, end and time step agree with the forcing file; nothing
@@ -174,6 +242,38 @@ keys contain every request parameter. PLAN.md 2.5.
   start, 10.11 with only the pipeline's soil depth, 0.20 with both, 0.09 with
   the whole input set of the earlier pipeline (reported, review of #33; the
   first and last also in `docs/audit/chiwawa_ef5_2026_12_25.md`).
+  The 10.19 and the 10.11 were run again for T13. Of the 10.19, the first
+  five days carry 55.91 m3/s and the other 26 days 1.39: most of it is water
+  that the state files of the case release at the start. Judge a start by
+  the days after the fifth (`docs/audit/soil_depth_2026_12_27.md`).
+- The input file sets `Routing Neighbors = 8` and `Outside Basin Value = 0`,
+  and the DEM and the mask are those of the standard case: `casewright build`
+  checks with them, for eight neighbours, that DHSVM's own flow directions
+  lead every cell to a channel (PLAN.md 2.3, issue #58).
+- The input file sets `Canopy radiation attenuation mode = FIXED`, for which
+  the vegetation entries are made, and no line of it has more than 253
+  characters (`casewright.dhsvm.entries`). What
+  `casewright.dhsvm.vegetation.notes` says of the classes is printed.
+- `[METEOROLOGY]` and the station files come from `casewright.dhsvm.forcing`.
+  They need `Gridded Met data = FALSE`, `Outside = TRUE` and `Interpolation`
+  as the case says, INVDIST or NEAREST. A record has six numbers, which needs
+  `Precipitation Source = STATION`, `Wind Source = STATION`, `Sensible Heat
+  Flux = FALSE`, `Precipitation Separation = FALSE` and neither lapse rate
+  VARIABLE. The clock of the files is that of `Time Zone Meridian`. What
+  `casewright.dhsvm.forcing.notes` says of the stations is printed.
+- DHSVM takes the wind of a station as that at `Reference Height`. Where the
+  forcing says how high it was measured (`forcing.wind_height_m`), the build
+  uses it or says that the two differ.
+- Two values of the configuration are judged with the canopies of the case.
+  `Reference Height` is above the top of the tallest canopy, or the build
+  stops; DHSVM itself goes on and gives NaN from 0.76 of that height down.
+  The build says so when the height lies in the layer just above the trees,
+  below 1.185 of their height, for which DHSVM's profile of the wind is no
+  logarithm. The trunk space of an overstory without an understory ends at
+  `Ground Roughness` or above (PLAN.md, section 4).
+- Warm-up: a cold start is seen for 7 months on Chiwawa and for 13 on Camp
+  Branch (PLAN.md 2.9).
+- Status: PR #64, `docs/audit/input_set_2026_12_27.md`.
 
 ## M3
 
@@ -182,12 +282,63 @@ keys contain every request parameter. PLAN.md 2.5.
 
 **T18 DHSVM end to end: Chiwawa, Camp Branch, Arrowwood.**
 - Accepted when: one command writes the whole input set; wader reports no
-  error; DHSVM ends normally with a mass-balance error of the same size as in
-  existing runs. **Both engines**, compared as in T11.
+  error but those that were listed beforehand, each with its reason; DHSVM
+  ends normally with a mass-balance error of the same size as in existing
+  runs. **Both engines**, compared as in T11.
+- **The expected errors are listed before the runs** (decided by the
+  maintainer on 2026-12-27). An error that is not on the list fails the task.
+  One on the list that does not come means that the list is wrong, and it is
+  corrected. The scripts of M2 pin wader `ecd5ca3`, whose 14 rules find
+  nothing. Of the rules that came later (reported: wader pull requests 9 and
+  10) two are expected to find on Chiwawa what is known and kept on purpose:
+
+  | rule | with | finding | reason |
+  |---|---|---|---|
+  | `DHSVM-CFG-001`, the clock of the forcing against the sun | either engine | 1 error | the tables keep PNNL's reading (`stamp: start`, below), which is three hours late. With `stamp: end` the error should be gone, but the year then has 5.2% more flow and cannot be held against PNNL's |
+  | `DHSVM-NET-014`, water that reaches no channel | pyflwdir | 8 warnings | the 8 places on the flats of PNNL's DEM that the build names (below) |
+  | the same | GRASS | 12 errors | the 12 places that it names with that network |
+
+- How many rules there are is asked of wader (`wader rules`) and stands in no
+  script. `t12_solus100.py`, `t14_nlcd.py`, `t15_aorc.py` and
+  `t16_input_set.py` have the number 14 in them, which goes when the pin
+  moves.
+- The limits of T11 hold for runs with the soil and vegetation values of the
+  present input files, given in the configuration; Camp Branch's carries its
+  `Exponential Decrease` of 3.5 and the `Moisture Threshold` of 0.15 of its
+  trees, for which the table for Annual NLCD has 0.3. A run with the default
+  tables is reported next to it, without a limit: the default soil table alone
+  moves the November to March flow on Chiwawa by 21 to 30%
+  (`docs/audit/soil_2026_12_27.md`), and that threshold alone the flow of Camp
+  Branch by 6% (`docs/audit/nlcd_2026_12_27.md`).
+- On PNNL's Chiwawa DEM the build stops for water that reaches no channel in
+  DHSVM: 234 cells with pyflwdir and 997 with GRASS; PNNL's own case has 147.
+  A benchmark that keeps this DEM sets `routing.max_stranded_share` and gives
+  the count next to the flows. 0.005 is enough for pyflwdir (0.43% of the
+  basin) and not for GRASS (1.81%), which needs 0.0182 or more
+  (`docs/audit/stranded_water_2026_12_27.md`). Camp Branch has none.
+- Runs that differ in soil or vegetation values start each from its own
+  state (AGENTS.md, "Comparing flows").
+- Chiwawa's tables mark the end of three hours, and PNNL's case reads them as
+  the start. A comparison with PNNL's run keeps that reading (`stamp: start`
+  with `on_clock_problem: report`); the right one (`stamp: end`) is reported
+  next to it (`docs/audit/forcing_2026_12_27.md`).
+- Chiwawa keeps PNNL's soil depth map as a raster (`soil.depth.map: file`):
+  that map is not the formula's. Camp Branch keeps its 2 and 6 m. Another
+  range is reported without a limit (`docs/audit/soil_depth_2026_12_27.md`).
+- PNNL's Chiwawa case has the shadows of its terrain (`Shading = TRUE`), and
+  this package writes `FALSE`. The limits of T11 hold against PNNL's case with
+  `Shading = FALSE`; the case as PNNL has it is reported next to it, without a
+  limit. Without its shadows the year has 7% more flow and the highest 1% of
+  the steps 27% more (`docs/audit/input_set_2026_12_27.md`).
+- A run is looked at after its warm-up (PLAN.md 2.9), or starts from the state
+  at the end of one. PNNL's first state of Chiwawa is none of these: it holds
+  57.9 mm of water on the ground (PLAN.md, section 7).
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
 comparison, sources and parameters.
 - Accepted when: someone who has not seen the work can read it on its own.
+- Sums over `Aggregated.Values` or the file of a pixel leave out the last
+  line: it is the last step once more (PLAN.md, section 4).
 
 ## M4
 
@@ -217,6 +368,11 @@ only.
 **T23 Chiwawa against USGS 12456500.** Choose complete years within
 1991-2013, where the gauge record and the forcing of the case overlap.
 - Reported, not a pass condition: nothing is calibrated.
+- AORC has these years too, on the terrain of the DEM. From 2016 on it does
+  not stand there (`docs/audit/aorc_2026_12_27.md`), so later years are not
+  mixed with them. With its 865 stations a year of Chiwawa takes DHSVM about 30
+  minutes and the build 0.8 GB of memory, so many years are built and run in
+  parts.
 
 **T24 Documentation: quick start, adding a model.**
 - Accepted when: a new environment gets through the quick start by following

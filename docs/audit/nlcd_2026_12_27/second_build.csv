@@ -1,0 +1,49 @@
+basin,file,compared,same
+chiwawa,dhsvm/INPUT,byte for byte,yes
+chiwawa,dhsvm/forcing/data_47_90625_-120_65625.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_47_90625_-120_71875.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_47_90625_-120_78125.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_47_96875_-120_71875.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_47_96875_-120_78125.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_47_96875_-120_84375.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_48_03125_-120_78125.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_48_03125_-120_84375.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_48_09375_-120_78125.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_48_09375_-120_84375.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_48_09375_-120_90625.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_48_15625_-120_84375.txt,byte for byte,yes
+chiwawa,dhsvm/forcing/data_48_15625_-120_90625.txt,byte for byte,yes
+chiwawa,dhsvm/input/dem.bin,byte for byte,yes
+chiwawa,dhsvm/input/mask.bin,byte for byte,yes
+chiwawa,dhsvm/input/soil_class.bin,byte for byte,yes
+chiwawa,dhsvm/input/soil_depth.bin,byte for byte,yes
+chiwawa,dhsvm/input/stream.class.dat,byte for byte,yes
+chiwawa,dhsvm/input/stream.map.dat,byte for byte,yes
+chiwawa,dhsvm/input/stream.network.dat,byte for byte,yes
+chiwawa,dhsvm/input/vegetation_class.bin,byte for byte,yes
+chiwawa,dhsvm/state/Channel.State.10.01.1970.00.00.00,byte for byte,yes
+chiwawa,dhsvm/state/Interception.State.10.01.1970.00.00.00.bin,byte for byte,yes
+chiwawa,dhsvm/state/Snow.State.10.01.1970.00.00.00.bin,byte for byte,yes
+chiwawa,dhsvm/state/Soil.State.10.01.1970.00.00.00.bin,byte for byte,yes
+chiwawa,standard_case/forcing.nc,byte for byte,yes
+chiwawa,standard_case/manifest.json,without the time of writing,yes
+chiwawa,standard_case/network.gpkg,without the time of writing,yes
+chiwawa,standard_case/terrain.nc,byte for byte,yes
+camp_branch,dhsvm/INPUT,byte for byte,yes
+camp_branch,dhsvm/forcing/CA.txt,byte for byte,yes
+camp_branch,dhsvm/input/dem.bin,byte for byte,yes
+camp_branch,dhsvm/input/mask.bin,byte for byte,yes
+camp_branch,dhsvm/input/soil_class.bin,byte for byte,yes
+camp_branch,dhsvm/input/soil_depth.bin,byte for byte,yes
+camp_branch,dhsvm/input/stream.class.dat,byte for byte,yes
+camp_branch,dhsvm/input/stream.map.dat,byte for byte,yes
+camp_branch,dhsvm/input/stream.network.dat,byte for byte,yes
+camp_branch,dhsvm/input/vegetation_class.bin,byte for byte,yes
+camp_branch,dhsvm/state/Channel.State.01.01.2016.00.00.00,byte for byte,yes
+camp_branch,dhsvm/state/Interception.State.01.01.2016.00.00.00.bin,byte for byte,yes
+camp_branch,dhsvm/state/Snow.State.01.01.2016.00.00.00.bin,byte for byte,yes
+camp_branch,dhsvm/state/Soil.State.01.01.2016.00.00.00.bin,byte for byte,yes
+camp_branch,standard_case/forcing.nc,byte for byte,yes
+camp_branch,standard_case/manifest.json,without the time of writing,yes
+camp_branch,standard_case/network.gpkg,without the time of writing,yes
+camp_branch,standard_case/terrain.nc,byte for byte,yes

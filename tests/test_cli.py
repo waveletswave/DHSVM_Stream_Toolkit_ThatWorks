@@ -33,7 +33,7 @@ def test_init_then_validate(tmp_path, capsys):
     (tmp_path / "data" / "basin.gpkg").touch()
     (tmp_path / "data" / "dem.tif").touch()
     assert main(["validate", str(path)]) == 0
-    assert "8784 steps" in capsys.readouterr().out
+    assert "8760 steps" in capsys.readouterr().out
 
 
 def test_init_never_overwrites(tmp_path, capsys):

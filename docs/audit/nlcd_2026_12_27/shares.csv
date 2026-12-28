@@ -1,0 +1,61 @@
+basin,grid,year,class,canopy,cells,of_the_cells_of_the_grid,basin_cells,of_the_basin_pct
+chiwawa,the present one,1985,open_water,none,638,127500,59,0.11
+chiwawa,the present one,1985,ice_snow,none,1770,127500,433,0.79
+chiwawa,the present one,1985,developed_open,understory,689,127500,364,0.66
+chiwawa,the present one,1985,developed_low,understory,198,127500,125,0.23
+chiwawa,the present one,1985,developed_medium,none,5,127500,0,0.0
+chiwawa,the present one,1985,barren,none,11510,127500,2839,5.16
+chiwawa,the present one,1985,deciduous_forest,overstory and understory,41,127500,1,0.0
+chiwawa,the present one,1985,evergreen_forest,overstory and understory,85909,127500,41166,74.78
+chiwawa,the present one,1985,mixed_forest,overstory and understory,38,127500,0,0.0
+chiwawa,the present one,1985,shrub,understory,20286,127500,7449,13.53
+chiwawa,the present one,1985,grassland,understory,3122,127500,997,1.81
+chiwawa,the present one,1985,pasture,understory,5,127500,0,0.0
+chiwawa,the present one,1985,woody_wetland,overstory and understory,2910,127500,1549,2.81
+chiwawa,the present one,1985,herbaceous_wetland,understory,379,127500,64,0.12
+chiwawa,the present one,2025,open_water,none,596,127500,57,0.1
+chiwawa,the present one,2025,ice_snow,none,1770,127500,433,0.79
+chiwawa,the present one,2025,developed_open,understory,719,127500,379,0.69
+chiwawa,the present one,2025,developed_low,understory,215,127500,116,0.21
+chiwawa,the present one,2025,developed_medium,none,11,127500,0,0.0
+chiwawa,the present one,2025,barren,none,13730,127500,2884,5.24
+chiwawa,the present one,2025,deciduous_forest,overstory and understory,93,127500,4,0.01
+chiwawa,the present one,2025,evergreen_forest,overstory and understory,72128,127500,39411,71.6
+chiwawa,the present one,2025,mixed_forest,overstory and understory,57,127500,1,0.0
+chiwawa,the present one,2025,shrub,understory,25796,127500,7483,13.59
+chiwawa,the present one,2025,grassland,understory,9090,127500,2656,4.83
+chiwawa,the present one,2025,pasture,understory,9,127500,1,0.0
+chiwawa,the present one,2025,woody_wetland,overstory and understory,2947,127500,1573,2.86
+chiwawa,the present one,2025,herbaceous_wetland,understory,339,127500,48,0.09
+chiwawa,from the start,2025,open_water,none,596,127500,57,0.1
+chiwawa,from the start,2025,ice_snow,none,1770,127500,433,0.79
+chiwawa,from the start,2025,developed_open,understory,719,127500,379,0.69
+chiwawa,from the start,2025,developed_low,understory,215,127500,116,0.21
+chiwawa,from the start,2025,developed_medium,none,11,127500,0,0.0
+chiwawa,from the start,2025,barren,none,13730,127500,2884,5.24
+chiwawa,from the start,2025,deciduous_forest,overstory and understory,93,127500,4,0.01
+chiwawa,from the start,2025,evergreen_forest,overstory and understory,72128,127500,39421,71.6
+chiwawa,from the start,2025,mixed_forest,overstory and understory,57,127500,1,0.0
+chiwawa,from the start,2025,shrub,understory,25796,127500,7483,13.59
+chiwawa,from the start,2025,grassland,understory,9090,127500,2656,4.82
+chiwawa,from the start,2025,pasture,understory,9,127500,1,0.0
+chiwawa,from the start,2025,woody_wetland,overstory and understory,2947,127500,1573,2.86
+chiwawa,from the start,2025,herbaceous_wetland,understory,339,127500,48,0.09
+camp_branch,the present one,2015,deciduous_forest,overstory and understory,4379,6068,2967,68.46
+camp_branch,the present one,2015,mixed_forest,overstory and understory,1687,6068,1365,31.5
+camp_branch,the present one,2015,pasture,understory,2,6068,2,0.05
+camp_branch,the present one,2017,deciduous_forest,overstory and understory,3795,6068,2458,56.71
+camp_branch,the present one,2017,mixed_forest,overstory and understory,821,6068,561,12.94
+camp_branch,the present one,2017,shrub,understory,9,6068,6,0.14
+camp_branch,the present one,2017,grassland,understory,1441,6068,1307,30.16
+camp_branch,the present one,2017,pasture,understory,2,6068,2,0.05
+camp_branch,the present one,2025,deciduous_forest,overstory and understory,4912,6068,3400,78.45
+camp_branch,the present one,2025,mixed_forest,overstory and understory,587,6068,388,8.95
+camp_branch,the present one,2025,shrub,understory,566,6068,543,12.53
+camp_branch,the present one,2025,grassland,understory,1,6068,1,0.02
+camp_branch,the present one,2025,pasture,understory,2,6068,2,0.05
+camp_branch,from the start,2025,deciduous_forest,overstory and understory,5195,6384,3347,78.27
+camp_branch,from the start,2025,mixed_forest,overstory and understory,617,6384,385,9.0
+camp_branch,from the start,2025,shrub,understory,569,6384,542,12.68
+camp_branch,from the start,2025,grassland,understory,1,6384,1,0.02
+camp_branch,from the start,2025,pasture,understory,2,6384,1,0.02

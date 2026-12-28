@@ -21,11 +21,41 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `scripts/diagnostics/soildepth_sensitivity.py`, `standalone_CA/diagnostics/iso_check2_soildepth.py` | `soildepthscript.py`, through the files above | repeat or vary the same formula |
 | `standalone_CA/pipeline/channelclass_standalone.py`, `qgis_CA/channelclass.py`, `scripts/legacy/*/channelclass.py` | `channelclass.py` | slope and area classes, and the table of widths and depths |
 | `src/casewright/dhsvm/channel_classes.py` | `channelclass.py`, through `standalone_CA/pipeline/channelclass_standalone.py` | the same |
+| `src/casewright/dhsvm/directions.py`, `tests/test_dhsvm_directions.py` | `DHSVM/sourcecode/SlopeAspect.c` | the rule by which a cell's water goes to one of its eight neighbours; rewritten with numpy to follow the directions without running the model, and in the tests once more cell by cell, to compare the two |
 | `qgis_CA/_archive/rowcolmap.py`, `scripts/legacy/qgis/rowcolmap_legacy_bottom_left.py`, `scripts/legacy/standalone/rowcolmap.py` | `rowcolmap.py` | cell numbering of the stream lines |
 | `qgis_CA/_archive/roadaspect.py`, `scripts/legacy/qgis/rowcolmap_robust.py` | `roadaspect.py`, `rowcolmap.py` | the same, with aspect and length |
 | `qgis_CA/prep_dhsvm_inputs.py`, `scripts/legacy/*/prep_dhsvm_inputs.py`, `scripts/legacy/createstreamnetwork_legacy_*.py`, `scripts/legacy/standalone_CA_pre_tierE/stream_network.py`, `scripts/legacy/standalone_CA_pre_tierE/vector_attrs.py` | `createstreamnetwork.py`, `streammapfile.py` | the sequence of steps, the attribute names and the stream file layout |
 | `qgis_CA/generate_dhsvm_states.py`, `scripts/legacy/*/generate_dhsvm_states.py`, `standalone_CA/pipeline/states.py` | `DHSVM/program/MakeModelStateBin.c`, `DHSVM/program/MakeChannelState.scr` | what the state files hold; rewritten in Python |
 | `standalone_CA/run/CA.dhs.template` | `TestCase/*/INPUT*` | the DHSVM input file with its comments; values edited for Camp Branch |
+| `src/casewright/soil.py`, `src/casewright/template.yaml` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | eight values of its soil class, the defaults for what no texture table gives (`EVERY_CLASS`) |
+| `src/casewright/vegetation.py`, `src/casewright/template.yaml` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | sixteen values of its vegetation class, twelve for the overstory and four for the understory: the defaults for what says how a canopy passes light, wind and snow and how its stomata close (`EVERY_CLASS`). The forest of the template has the values of `standalone_CA/run/CA.dhs.template`, of which trunk space, albedo and the roots of the overstory are PNNL's |
+| `src/casewright/nlcd.py` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d`, lines 286 to 296 | height, leaf area, albedo and least resistance of its understory, for the understory of the four classes of Annual NLCD with trees (`UNDER_A_FOREST`) |
+| `src/casewright/template.yaml`, `src/casewright/dhsvm/settings.py` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | thirteen of its constants, as the example of the section `models.dhsvm`, and `Snow LAI Multiplier`, which DHSVM asks for and does not use. The reference height of the example is that of `standalone_CA/run/CA.dhs.template`; the depth of the surface snow and the albedo of fresh snow are DHSVM's own values (`InitConstants.c:127`, `600`) |
+| `tests/fixtures/dhsvm/keys.csv` | `DHSVM/sourcecode/*.c` at `e6f333d` | the names of the keys that DHSVM looks for in its input file, each with its place in the source; made from it by `scripts/acceptance/t16_input_set.py` |
+| `src/casewright/soil_depth.py`, `src/casewright/template.yaml` | `soildepthscript.py` at `e6f333d`, lines 41 to 52 and 67 to 78 | the depth formula and its nine numbers: the weights, maxima and powers of the three terms. The slope, the unit of the area term and the checks are written here; the head of the file says what differs |
+
+## Values from WRF
+
+[WRF](https://github.com/wrf-model/WRF) is in the public domain. UCAR asks
+that its notice stays with full or partial copies; it is in
+[LICENSES/WRF.txt](LICENSES/WRF.txt), which is in `license-files` too.
+
+| file here | upstream | what is taken |
+|---|---|---|
+| `src/casewright/soil.py` | `run/SOILPARM.TBL` at `e209f84` (v4.8.1), section `STAS`, rows 1 to 12 | four of its columns for the twelve USDA texture classes: BB, MAXSMC, SATPSI and SATDK (`COSBY`). Field capacity and wilting point are computed here and are not WRF's REFSMC and WLTSMC |
+| `tests/fixtures/wrf/SOILPARM_STAS_1_12.TBL` | the same file, lines 2 to 15 | copied unchanged: the head of section `STAS` and its rows 1 to 12. A test compares `COSBY` with them |
+| `src/casewright/nlcd.py` | `run/VEGPARM.TBL` at `e209f84`, section `NLCD40`, eleven of its rows 21 to 40 | six of its columns for classes of Annual NLCD: SHDFAC, RS, ALBEDOMIN, ALBEDOMAX, ZTOPV and ZBOTV (`NOAH`). RS is not used for grassland, pasture, herbaceous wetland and crops |
+| `src/casewright/nlcd.py` | `run/MPTABLE.TBL` at `v4.3`, the last version of WRF that has the file, `noahmp_modis_parameters` | the leaf and stem area index of each month for seven of its classes (`LEAVES`) |
+| `tests/fixtures/wrf/VEGPARM_NLCD40.TBL`, `tests/fixtures/wrf/MPTABLE_MODIS_LAI.TBL` | the same two files, lines 126 to 168, and lines 169 to 190 and 282 to 307 | copied unchanged. A test compares `NOAH` and `LEAVES` with them |
+
+## Values from a publication
+
+| file here | source | what is taken |
+|---|---|---|
+| `src/casewright/nlcd.py` | Jackson et al. (1996), Oecologia 108, 389-411, doi:10.1007/BF00333714, Table 1 | the number that says how fast the roots thin out with depth, for five of its vegetation types (`BETA`) |
+| `src/casewright/nlcd.py` | Kelliher et al. (1995), Agricultural and Forest Meteorology 73, 1-16, doi:10.1016/0168-1923(94)02178-M, Table 1 and page 8 | the mean of the largest conductance of a leaf in temperate grassland and in crops, 8 and 12 mm/s, for the least resistance of grassland, pasture, herbaceous wetland and crops (`LEAF`) |
+| `src/casewright/sun.py` | U.S. Naval Observatory, Computing Approximate Solar Coordinates, https://aa.usno.navy.mil/faq/sun_approx | the formulas for the place of the sun |
+| `src/casewright/aorc.py` | WMO-No. 8 (2018), Guide to Instruments and Methods of Observation, annex 4.B | the formula for the pressure of water vapour at saturation, over liquid water, and that for its pressure from specific humidity |
 
 ## Written for this repository
 
@@ -42,8 +72,8 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 
 ## When adapted code moves into the package
 
-The channel classes (T07) were the first; the soil depth formula (T13) is
-next. In the same pull request: name the upstream file in the header of the
+The channel classes (T07) were the first, the soil depth formula (T13) the
+second. In the same pull request: name the upstream file in the header of the
 new file and add the file to the table above. `LICENSES/DHSVM-PNNL.txt` is in
 `license-files` in `pyproject.toml`, so the notice travels with the wheel.
 
@@ -52,6 +82,8 @@ new file and add the file to the table above. `LICENSES/DHSVM-PNNL.txt` is in
 `standalone_CA/tests/fixtures/CA_28m/`: Camp Branch rasters derived from the
 USGS 3DEP elevation model, and this pipeline's own output. PNNL's Chiwawa case
 is not distributed here; scripts fetch it from upstream.
+`tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
+any part of the map.
 
 ## Ideas
 

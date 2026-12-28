@@ -10,7 +10,9 @@ import pandas as pd
 import pytest
 import rasterio
 import yaml
+from pyproj import Transformer
 from rasterio.crs import CRS
+from rasterio.transform import from_origin
 from shapely.geometry import box
 
 from casewright.basin import (BasinError, OutletError, derive_basin,
@@ -299,6 +301,29 @@ def test_dem_in_another_projection_is_resampled(tmp_path):
     x, y = new.centres(r, c)
     expected = 500 + ((grid.north - y) / 10 - 0.5) * 2 + (x - 5e5) / 10 - 0.5
     assert values[r, c] == pytest.approx(expected, abs=0.01)
+
+
+def test_a_resampled_dem_has_the_height_of_the_place(tmp_path):
+    """GDAL's own way may take the height of a place an eighth of a cell
+    aside, and rasterio before 1.5, which Python 3.11 gets, drops without a
+    word what asks it for the exact one. On a plane that shows."""
+    west, north, cell = -1830000.0, 2985000.0, 30.0
+    rows, cols = np.mgrid[0:400, 0:1400]
+    with rasterio.open(tmp_path / "dem.tif", "w", driver="GTiff", height=400,
+                       width=1400, count=1, dtype="float32", crs=5070,
+                       nodata=-1.0, transform=from_origin(
+                           west, north, cell, cell)) as dst:
+        dst.write((100 + 2.0 * rows + cols).astype("float32"), 1)
+    values, grid, _ = read_dem(tmp_path / "dem.tif", CRS.from_epsg(32610),
+                               20.0)
+    there = np.nonzero(np.isfinite(values))
+    x, y = Transformer.from_crs(32610, 5070, always_xy=True).transform(
+        *grid.centres(*there))
+    row, col = (north - y) / cell - 0.5, (x - west) / cell - 0.5
+    inside = (row > 0) & (row < 399) & (col > 0) & (col < 1399)
+    assert inside.sum() > 1_000_000
+    assert values[there][inside] == pytest.approx(
+        (100 + 2 * row + col)[inside], abs=0.01)
 
 
 def test_distance_to_the_lowest_place():

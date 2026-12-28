@@ -1,0 +1,3 @@
+basin,cells_of_the_grid,basin_cells,grid_cells_without_a_value,basin_cells_without_a_value,cells_of_the_map_in_the_basin,of_these_without_a_value_at_0_cm,of_these_without_a_value_at_5_cm,of_these_without_a_value_at_15_cm,of_these_without_a_value_at_30_cm,of_these_without_a_value_at_60_cm,of_these_without_a_value_at_100_cm,sand_pct,silt_pct,clay_pct
+chiwawa,127500,55056,686,163,44602,0,3471,4387,5782,8847,14404,62.3 (48.0 to 70.2),30.5 (24.7 to 39.2),7.3 (3.1 to 13.6)
+camp_branch,6384,4276,0,0,339,0,0,0,0,0,17,57.2 (54.8 to 63.7),27.4 (23.8 to 29.5),15.4 (12.4 to 17.9)

@@ -1,0 +1,13 @@
+basin,run,classes,basin_cells,compared_with,files,files_the_same,expected
+chiwawa,present_a,Dry1,55046,reference,10,10,all the same
+chiwawa,same,quarter_1 quarter_2 quarter_3 quarter_4,20181 4309 7607 22949,reference,10,10,all the same
+chiwawa,kinds,Dry1 overstory_only understory_only no_canopy,20181 4309 7607 22949,reference,10,0,not all
+chiwawa,turned,no_canopy understory_only overstory_only Dry1,22949 7607 4309 20181,kinds,10,10,all the same
+chiwawa,halves,Dry1 Dry1_high,27788 27258,reference,10,0,not all
+chiwawa,burn,Dry1 Dry1_high,27788 27258,halves,10,10,all the same
+camp_branch,present_a,Dry1,4334,reference,6,6,all the same
+camp_branch,same,quarter_1 quarter_2 quarter_3 quarter_4,1064 1383 666 1221,reference,6,6,all the same
+camp_branch,kinds,Dry1 overstory_only understory_only no_canopy,1064 1383 666 1221,reference,6,0,not all
+camp_branch,turned,no_canopy understory_only overstory_only Dry1,1221 666 1383 1064,kinds,6,6,all the same
+camp_branch,halves,Dry1 Dry1_high,1730 2604,reference,6,0,not all
+camp_branch,burn,Dry1 Dry1_high,1730 2604,halves,6,6,all the same

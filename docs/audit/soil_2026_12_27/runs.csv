@@ -1,0 +1,30 @@
+basin,soil,started_from,mass_error_mm,mean_outlet_m3_s
+chiwawa,reference,the state of the case,-0.035,17.7849
+chiwawa,present,the state of the case,-0.035,17.7849
+chiwawa,present,its own state after a year,0.003,18.9587
+chiwawa,present,its own state after two years,0.005,18.9612
+chiwawa,loamy_sand,the state of the case,-0.021,18.4693
+chiwawa,loamy_sand,its own state after a year,0.003,19.0477
+chiwawa,loamy_sand,its own state after two years,0.004,19.0497
+chiwawa,sandy_loam,the state of the case,0.15,17.8062
+chiwawa,sandy_loam,its own state after a year,0.002,19.0823
+chiwawa,sandy_loam,its own state after two years,0.004,19.0837
+chiwawa,two_same,the state of the case,-0.035,17.7849
+chiwawa,two_ab,the state of the case,0.098,17.8127
+chiwawa,two_ba,the state of the case,0.098,17.8127
+camp_branch,reference,the state of the case,-0.051,0.0986
+camp_branch,present,the state of the case,-0.051,0.0986
+camp_branch,present,its own state after a year,-0.051,0.1018
+camp_branch,present,its own state after two years,-0.051,0.1018
+camp_branch,loamy_sand,the state of the case,-0.048,0.1024
+camp_branch,loamy_sand,its own state after a year,-0.069,0.1035
+camp_branch,loamy_sand,its own state after two years,-0.061,0.1035
+camp_branch,sandy_loam,the state of the case,-0.057,0.1001
+camp_branch,sandy_loam,its own state after a year,-0.013,0.1046
+camp_branch,sandy_loam,its own state after two years,-0.011,0.1047
+camp_branch,sandy_loam_defaults,the state of the case,-0.103,0.103
+camp_branch,sandy_loam_defaults,its own state after a year,-0.066,0.1057
+camp_branch,sandy_loam_defaults,its own state after two years,-0.067,0.1057
+camp_branch,two_same,the state of the case,-0.051,0.0986
+camp_branch,two_ab,the state of the case,-0.089,0.1013
+camp_branch,two_ba,the state of the case,-0.089,0.1013

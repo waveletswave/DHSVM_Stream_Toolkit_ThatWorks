@@ -1,0 +1,11 @@
+basin,gap_h,gaps,rms_of_the_package_w_m2,mean_of_the_package_w_m2,rms_of_a_straight_line_w_m2,mean_of_a_straight_line_w_m2
+chiwawa,1,1190,8.5,-0.1,17.9,-0.5
+chiwawa,3,1150,16.8,-1.2,48.6,-0.5
+chiwawa,6,1110,29.8,-2.3,105.1,-1.6
+chiwawa,12,1030,45.0,-7.4,221.0,-1.6
+chiwawa,25,890,64.3,-13.6,331.5,4.6
+camp_branch,1,1190,9.6,-0.5,20.7,-1.2
+camp_branch,3,1150,16.2,-0.8,55.1,0.9
+camp_branch,6,1110,25.1,-2.7,120.3,-4.0
+camp_branch,12,1030,51.7,-6.3,231.3,0.2
+camp_branch,25,890,69.3,-11.9,339.4,2.3

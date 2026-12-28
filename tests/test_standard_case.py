@@ -13,9 +13,9 @@ from rasterio.crs import CRS
 from rasterio.transform import Affine
 
 from casewright.grid import RegularGrid, UnsupportedOption
-from casewright.standard_case import (CaseError, Field, Network, Parameter,
-                                      Source, StandardCase, read_case,
-                                      write_case)
+from casewright.standard_case import (CaseError, Check, Field, Network,
+                                      Parameter, Source, StandardCase,
+                                      read_case, write_case)
 
 UTM = CRS.from_epsg(32617)
 
@@ -67,12 +67,16 @@ def case():
         network=network(),
         parameters={"threshold": Parameter(47571.5, "m2", "drop analysis"),
                     "engine": Parameter("pyflwdir", "", "default")},
-        software={"GRASS": "8.3.2"})
+        software={"GRASS": "8.3.2"},
+        checks={"model.cells": Check(
+            "cells that the model leaves out", {"share": "1", "x": "m"},
+            {"cells": 1, "share": 1 / 9, "places": [{"x": 266591.5}]})})
 
 
 def same(a, b):
-    assert (a.name, a.grid, a.sources, a.parameters, a.software) == (
-        b.name, b.grid, b.sources, b.parameters, b.software)
+    assert (a.name, a.grid, a.sources, a.parameters, a.software,
+            a.checks) == (b.name, b.grid, b.sources, b.parameters,
+                          b.software, b.checks)
     assert list(a.fields) == list(b.fields)
     for name, x in a.fields.items():
         y = b.fields[name]
@@ -249,6 +253,26 @@ def test_parameters_come_back_as_they_are(tmp_path):
 def test_parameters_that_json_would_change_are_refused(value):
     with pytest.raises(CaseError, match="parameter value"):
         Parameter(value, "", "")
+
+
+def test_what_a_check_counted_comes_back_as_it_is(tmp_path):
+    first = case()
+    first.checks = {"model.cells": Check(
+        "cells", {"cells": "1"}, {"cells": np.int64(0), "places": ()})}
+    assert first.checks["model.cells"].found == {"cells": 0, "places": []}
+    folder = write_case(first, tmp_path / "a")
+    same(first, read_case(folder))
+    kept = json.loads((folder / "manifest.json").read_text())["checks"]
+    assert kept == {"model.cells": {"what": "cells", "units": {"cells": "1"},
+                                    "found": {"cells": 0, "places": []}}}
+
+
+def test_a_case_from_before_there_were_checks_is_read(tmp_path):
+    folder = write_case(case(), tmp_path / "a")
+    manifest = json.loads((folder / "manifest.json").read_text())
+    del manifest["checks"]
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    assert read_case(folder).checks == {}
 
 
 def test_an_existing_case_is_never_overwritten(tmp_path):

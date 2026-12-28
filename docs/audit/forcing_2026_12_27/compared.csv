@@ -1,0 +1,10 @@
+basin,run,compared_with,files,files_the_same,expected
+chiwawa,present,reference,10,10,all the same
+chiwawa,stations,reference,10,0,no limit
+chiwawa,grid,stations,10,10,all the same
+chiwawa,nearest,reference,10,0,not all
+chiwawa,stamp_end,reference,10,0,not all
+chiwawa,flat_grid,flat_station,10,10,all the same
+chiwawa,month_fine,month_station,6,6,all the same
+camp_branch,present,reference,6,6,all the same
+camp_branch,flat_grid,flat_station,6,6,all the same

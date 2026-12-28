@@ -7,6 +7,8 @@ schema_version: 1
 case:
   name: my_basin            # letters, digits, "-" and "_"; used in file names
   output_dir: output        # every generated file goes here
+  # cache_dir: cache        # what is downloaded is kept here and used again.
+  #                         # Cases can share one folder
 
 basin:                      # the polygon picks the outlet; the basin is
                             # then every cell upstream of it
@@ -31,6 +33,10 @@ routing:
   # other_outlets_limit: 0.01  # all outlets but the largest, share of basin
   # max_outlet_distance: 3     # cells, from the lowest place of the polygon
   # on_outlet_problem: stop    # or report, to go on with a broken network
+  # max_stranded_share: 0      # share of the basin from which the flow
+  #                            # directions that DHSVM takes from the DEM may
+  #                            # lead to no channel; that water stays on the
+  #                            # ground
 
 # Optional, with defaults. Width and bank height of the channels follow
 # drainage area (Bieger et al., 2015); the regions are atlantic_plain,
@@ -42,10 +48,390 @@ channels:
   # manning_n: 0.045
   # min_slope: 0.0001        # for reaches that do not descend in the DEM
   # shortest_reach_m: 0      # join shorter reaches to the one above; 0: none
+  # How deep a channel cell cuts into the soil, where soil.depth is given:
+  # cut_depth: soil_depth    # a part of the soil depth of the cell; or
+  #                          # bank_height, for the bank height of the reach
+  #                          # where that is less
+  # cut_depth_fraction: 0.95 # that part
+
+# The soil class of every cell, and the values of each class. DHSVM needs
+# this section.
+soil:
+  # The texture class of SOLUS100, the 100 m soil map of USDA-NRCS for the
+  # conterminous United States: of its sand, silt and clay from 0 to 100 cm,
+  # as their mean over the area of the cell. The first build downloads the
+  # part of the map under the grid.
+  map: solus100             # or uniform or file, below
+  # missing_in_basin: stop    # or nearest: basin cells where the map has no
+  #                           # soil (open water, bare rock) take the class
+  #                           # of the nearest cell that has one. Cells
+  #                           # outside the basin always do
+
+  # One class for the whole grid, instead of that map.
+  # map: uniform
+  # class: sandy_loam       # sand, loamy_sand, sandy_loam, silt_loam, silt,
+  #                         # loam, sandy_clay_loam, silty_clay_loam,
+  #                         # clay_loam, sandy_clay, silty_clay or clay, or
+  #                         # a class of your own under classes
+
+  # A raster of class numbers on any grid, instead of that map. A cell takes
+  # the class at its centre.
+  # map: file
+  # path: data/soil_classes.tif
+  # numbers: {1: sandy_loam, 2: loam}  # what the numbers of the raster mean
+  # missing_in_basin: stop    # or nearest, as above
+
+  layers_m: [0.10, 0.30, 0.60]  # thickness of the soil layers from the
+                            # surface down. DHSVM takes them as the root
+                            # zones of every vegetation class, and the soil
+                            # must be deeper than their sum everywhere
+
+  # The values of the twelve texture classes are table values: Cosby et al.
+  # (1984), as in the soil table of the Noah model. Eight values are not
+  # known by texture; their defaults are those of PNNL's Chiwawa example,
+  # the same for every class:
+  # every_class:
+  #   lateral_conductivity: 0.0001848   # m/s, at the surface
+  #   exponential_decrease: 2.0         # 1/m, of it with depth
+  #   depth_threshold: 0.5              # m
+  #   maximum_infiltration: 0.00006     # m/s
+  #   capillary_drive: 0.07             # m
+  #   surface_albedo: 0.1
+  #   thermal_conductivity: [7.114, 6.923, 7.0]  # W/(m K), for each layer
+  #   thermal_capacity: 1.4e6           # J/(m3 K)
+  # None of these values is calibrated for your basin, and the flow between
+  # storms depends on them. Give your own for every class, as above, or for
+  # single classes. A value is one number, or a number for each layer where
+  # the layers differ:
+  # classes:
+  #   sandy_loam:
+  #     source: calibrated on the gauge, 2026   # kept with the values
+  #     porosity: 0.434                 # m3/m3
+  #     field_capacity: 0.222           # m3/m3
+  #     wilting_point: 0.099            # m3/m3
+  #     pore_size_distribution: 0.211
+  #     bubbling_pressure: 0.141        # m
+  #     bulk_density: 1500              # kg/m3
+  #     vertical_conductivity: 5.23e-6  # m/s
+
+  # The depth of the soil in every cell. DHSVM needs it, and with it every
+  # channel cell gets its cut depth.
+  depth:
+    map: formula            # from slope and elevation; or file or uniform,
+                            # below
+    least_m: 2.0            # on steep and high ground
+    greatest_m: 6.0         # on flat and low ground. The two have no
+                            # default, as in PNNL's script; 2 and 6 m are
+                            # the values of the Camp Branch case of this
+                            # repository
+    # The formula is PNNL's rule of thumb (soildepthscript.py):
+    #   depth = least + (greatest - least)
+    #           x [ w_slope x (1 - (slope / max)^power)
+    #             + w_area x (drainage area / max)^power
+    #             + w_elev x (1 - (elevation / max)^power) ]
+    # Slope, drainage area and elevation count up to their maxima, and the
+    # weights add up to 1. The defaults are PNNL's numbers:
+    # slope: {weight: 0.7, max_degrees: 30, power: 0.25}
+    # drainage_area: {weight: 0, power: 1}    # with a weight: max_km2 too
+    # elevation: {weight: 0.3, max_m: 1500, power: 0.75}
+    # A term makes no difference among the cells at or above its maximum.
+    # The build prints their share of the basin.
+    #
+    # A raster of depths in m on any grid, instead of the formula. A cell
+    # takes the value at its centre.
+    # map: file
+    # path: data/soil_depth.tif
+    # missing_in_basin: stop    # or nearest, as for the soil classes
+    #
+    # Or one depth for the whole grid.
+    # map: uniform
+    # depth_m: 1.5
+
+# The vegetation class of every cell, and the values of each class. DHSVM
+# needs this section. It needs the soil above: the roots of a class are
+# given for each layer of soil.layers_m. A case has one map for its whole
+# period.
+vegetation:
+  # Annual NLCD, the 30 m land cover maps of the U.S. Geological Survey for
+  # the conterminous United States, one for each year from 1985 on. A cell
+  # takes the class at its centre. The first build downloads the part of the
+  # map under the grid.
+  map: nlcd                 # or uniform or file, below
+  year: 2014                # it has no default: a forest that burned or was
+                            # cut is another class in the maps after that.
+                            # With a burn, below, take a year before the fire
+  # missing_in_basin: stop    # or nearest, as for the soil classes
+
+  # The package has the values of these classes, from tables of other models
+  # and PNNL's Chiwawa example. The standard case names the source of each.
+  # They are the same everywhere, so the leaves come and go in the same
+  # months in Georgia and in Maine, and they are not calibrated for your
+  # basin. Your own values come first:
+  # classes:
+  #   deciduous_forest:
+  #     source: the Camp Branch case    # kept with the values
+  #     overstory:
+  #       lai: [1.40, 1.40, 1.75, 2.80, 3.85, 3.85, 3.85, 3.85, 3.50, 2.45,
+  #             1.75, 1.40]
+  # evergreen_forest, mixed_forest and woody_wetland have an overstory too,
+  # and all four an understory; shrub, grassland, pasture, crops,
+  # herbaceous_wetland, developed_open and developed_low an understory only;
+  # open_water, ice_snow, barren, developed_medium and developed_high none.
+
+  # The maps have no class for burned ground. A year after a fire they may
+  # have grassland where there was forest, whatever the fire left there: bare
+  # soil, trees that live on, sprouts. For these use burn, below, with values
+  # of your own.
+
+  # Before you compare the maps of two years, or forest with grass, give
+  # grassland and the forests a minimum_resistance of your own, and the
+  # forests a moisture_threshold. Whether grass gives off more or less water
+  # than forest rests on these numbers. Those here come from several sources:
+  # 125 s/m for grassland, 125 to 140 for forests.
+
+  # One class for the whole grid, instead of that map.
+  # map: uniform
+  # class: forest             # a class under classes, below
+  # date: 2014-01-01          # the day from which the map holds; without it,
+  #                           # the day the period starts
+
+  # A raster of class numbers on any grid, instead of that map. A cell takes
+  # the class at its centre.
+  # map: file
+  # path: data/land_cover.tif
+  # numbers: {41: forest, 43: forest}   # what the numbers of the raster mean
+  # missing_in_basin: stop    # or nearest, as for the soil classes
+  # date: 2014-01-01          # as above
+
+  # For these two maps the package has no values. A class has an overstory,
+  # an understory, both, or neither (canopy: []). The values here say which
+  # vegetation it is and have no default. They are the ones of the Camp
+  # Branch case of this repository, a deciduous forest; give your own. A
+  # monthly value is one number for the whole year, or twelve from January
+  # on.
+  # classes:
+  #   forest:
+  #     source: the Camp Branch case   # kept with the values
+  #     canopy: [overstory, understory]
+  #     overstory:
+  #       cover: 0.95             # share of the cell under the canopy
+  #       height: 20.0            # m
+  #       trunk_space: 0.33       # share of the height below the crown
+  #       lai: [1.40, 1.40, 1.75, 2.80, 3.85, 3.85, 3.85, 3.85, 3.50, 2.45,
+  #             1.75, 1.40]       # leaf area index, monthly. DHSVM stops at
+  #                               # an overstory with 0 in any month
+  #       albedo: 0.2             # monthly
+  #       minimum_resistance: 200     # s/m, of the stomata
+  #       root_fraction: [0.2, 0.4, 0.4]  # share of the roots in each soil
+  #                               # layer, from the surface down; adds up
+  #                               # to 1
+  #     understory:               # it covers the whole cell
+  #       height: 1.5
+  #       lai: [0.70, 0.70, 1.05, 1.75, 2.10, 2.10, 2.10, 2.10, 1.75, 1.40,
+  #             1.05, 0.70]
+  #       albedo: 0.2
+  #       minimum_resistance: 150
+  #       root_fraction: [0.5, 0.5, 0.0]
+
+  # The other values, with any of the three maps, say how a canopy passes
+  # light, wind and snow and how its stomata close. Their defaults are those
+  # of PNNL's Chiwawa example, the same for every class and not calibrated
+  # for your basin. Give your own here for all classes, or beside the values
+  # above for one class:
+  # every_class:
+  #   overstory:
+  #     wind_attenuation: 2.0             # exponent of the wind profile
+  #     radiation_attenuation: 1.5        # of the direct beam, per leaf area
+  #     diffuse_transmittance: 0.2        # share of diffuse light that passes
+  #     light_extinction: 0.065           # 1/m, of the direct beam; monthly
+  #     canopy_view_adjustment: 1.0       # sky that is hidden, over the cover
+  #     snow_interception_capacity: 0.02  # m of water
+  #     mass_release_drip_ratio: 0.4
+  #     snow_interception_efficiency: 0.6
+  #     maximum_resistance: 5000          # s/m
+  #     moisture_threshold: 0.3           # m3/m3: drier soil closes stomata
+  #     vapour_pressure_deficit: 4000     # Pa, at which they are closed
+  #     rpc: 10                           # W/m2 of visible light at which
+  #                                       # the resistance is twice the least
+  #   understory:
+  #     maximum_resistance: 3000
+  #     moisture_threshold: 0.1
+  #     vapour_pressure_deficit: 4000
+  #     rpc: 10
+
+  # A case after a fire: a raster of a burn severity index on any grid, such
+  # as RdNBR, or of another number that grows with the burn, such as the
+  # share of bare soil. A cell of the basin takes the mean of the raster over
+  # its area and with it a burn class, or none below the lowest `from`. A
+  # vegetation class that a burn class falls on gives a new class, such as
+  # evergreen_forest_high, with the changes of the burn class laid over its
+  # values. A class without the canopy layer that is changed keeps what it
+  # has, and the build says so. The limits and the changes have no default:
+  # they depend on the index, the sensor and the stand. 62 and 541 are the
+  # limits that the scripts of this repository used for Camp Branch; the
+  # values under change are placeholders. A case before the fire is a build
+  # of its own, without this part.
+  # burn:
+  #   path: data/rdnbr.tif
+  #   classes:
+  #     moderate:
+  #       from: 62
+  #       change:
+  #         overstory: {lai: 2.0}
+  #     high:
+  #       from: 541
+  #       change:
+  #         source: field plots, 2017
+  #         without: [understory]     # canopy layers that the burn took;
+  #                                   # without both the ground is bare
+  #         overstory: {lai: 0.5, cover: 0.3}
+
+# The weather of every interval of the period. DHSVM needs this section.
+forcing:
+  # AORC, the hourly weather with which NOAA calibrates the National Water
+  # Model: the conterminous United States, from February 1979 on, in cells of
+  # 30 arc seconds, about 800 m. The first build downloads it for the basin,
+  # about 1 GB for each year of the period, and up to four times that for a
+  # basin that lies on an edge of the pieces in which NOAA keeps it. For
+  # DHSVM a basin may need 1,000 of its cells at most, which is 500 to 650
+  # km2. AORC does not say for what elevation it is; here a cell has the mean
+  # of dem.path over it. From 2016 on the terrain of AORC is smoother than
+  # the land, and the build says how far the two differ; so do not compare
+  # the years before 2016 with those after. AORC has no data on June 18,
+  # 2024: a period over that day needs fill_gaps_up_to: 25, below.
+  form: aorc                # or stations or grid, below
+  # missing_in_basin: stop  # or nearest: cells of the basin that lie where
+  #                         # AORC has no data, such as at sea, take the
+  #                         # weather of the nearest cell that has
+  # interpolation: nearest  # or inverse_distance, between its cells
+
+  # Weather of your own, instead of AORC: a text table for each station.
+  # form: stations
+  # # The clock of the time stamps. Neither of the two has a default. The
+  # # build tests them: a record cannot hold more shortwave than reaches the
+  # # top of the atmosphere in its interval.
+  # utc_offset_hours: -5      # how far it is ahead of UTC; -5 is Eastern
+  #                           # Standard Time. It must be one all year,
+  #                           # without summer time
+  # stamp: end                # or start: where in its interval a stamp lies
+  # stations:
+  #   - name: valley
+  #     x: 266633             # in the coordinate system of grid.crs
+  #     y: 3896366
+  #     elevation_m: 731.5    # what the series is made for; a model starts
+  #                           # its lapse rates there. The case keeps it,
+  #                           # whatever the DEM says
+  #     path: data/valley.txt
+  # columns:                  # of the tables, from the left. A column that
+  #                           # nothing needs is called skip
+  #   - time: "%m/%d/%Y-%H:%M"      # as in Python's strptime
+  #   - air_temperature: degC       # or K, degF
+  #   - wind_speed: m s-1           # or km h-1, mph
+  #   - relative_humidity: "%"      # or "1" for a share
+  #   - shortwave: W m-2            # or J m-2, kJ m-2, MJ m-2
+  #   - longwave: W m-2
+  #   - precipitation: m            # rain and snow as water; or mm, cm, in,
+  #                                 # kg m-2, or a rate such as mm h-1
+  # # Optional, with their defaults:
+  # # header_lines: 0         # above the first record
+  # # interpolation: inverse_distance   # between stations; or nearest
+  # # Optional: how high above ground the wind was measured
+  # # wind_height_m: 10
+
+  # Or a NetCDF file on a regular grid of its own: the variables as (time, y,
+  # x), and the elevation of the cells as (y, x). The case takes the cells
+  # that are the nearest one to a cell of the basin.
+  # form: grid
+  # path: data/forcing.nc
+  # utc_offset_hours: 0       # these two as above
+  # stamp: end
+  # variables:                # their names in the file, or, for a variable
+  #                           # without a unit, {name: T2D, units: K}
+  #   air_temperature: T2D
+  #   wind_speed: WIND
+  #   relative_humidity: RH
+  #   shortwave: SWDOWN
+  #   longwave: LWDOWN
+  #   precipitation: RAIN
+  # elevation: HGT
+  # # Optional: where the file does not name its coordinate system
+  # # crs: EPSG:4326
+  # # Optional, with their defaults; wind_height_m as above
+  # # missing_in_basin: stop  # or nearest, as for AORC
+  # # interpolation: nearest  # or inverse_distance
+
+  # Optional for all three, with their defaults:
+  # fill_gaps_up_to: 0        # records, by a straight line; the shortwave
+  #                           # follows the sun. A longer gap stops the build,
+  #                           # and so does a value that cannot be, such as
+  #                           # -999
+  # on_clock_problem: stop    # or report
 
 period:                     # UTC, unless a value carries its own offset
-  start: 2015-10-01T00:00
-  end: 2016-10-01T00:00     # the end of the last time step
+  start: 2014-10-01T00:00
+  end: 2015-10-01T00:00     # the end of the last time step
   timestep_minutes: 60
 
-models: [dhsvm]             # any of: dhsvm, ef5
+# The models to write for: dhsvm, ef5, or both. The build writes the standard
+# case and, with the settings here, the folder dhsvm in case.output_dir, from
+# which DHSVM runs: its input file, the maps, the station files and the state
+# at the start. Without the settings it writes the standard case alone. ef5
+# has none yet.
+models:
+  dhsvm:
+    # The clock of DHSVM, as the meridian of its standard time: 15 degrees
+    # for each hour that it is ahead of UTC, so -75 for Eastern Standard
+    # Time. period.start has to be a whole number of time steps after
+    # midnight on it.
+    time_zone_meridian: -75
+    gradient: topography      # the water in the soil flows as the ground
+                              # falls; or watertable, as its table does
+    # The light that passes an overstory depends on its height and on the
+    # sun (light_extinction); with false, on its leaf area alone
+    # (radiation_attenuation)
+    variable_light_transmittance: true
+    # Numbers for the whole basin. None has a default. These are the ones
+    # of PNNL's Chiwawa example, and DHSVM's own where that has none
+    # (max_surface_snow_layer, fresh_snow_albedo). They are not calibrated
+    # for your basin. The first one will do for trees up to 30 m; those of
+    # the package's values for nlcd have at most 20 m.
+    constants:
+      reference_height: 36    # m above ground: where DHSVM takes the wind
+                              # of the forcing to blow. Above the tallest
+                              # canopy, better by a fifth of its height
+      ground_roughness: 0.01  # m
+      snow_roughness: 0.03    # m
+      rain_threshold: -0.450848   # degC: at or below it all is snow
+      snow_threshold: 0.455319    # degC: at or above it all is rain
+      temperature_lapse_rate: -0.0065   # degC/m, from station to cell
+      precipitation_lapse_rate: 3.0e-6  # 1/m
+      rain_lai_multiplier: 0.0001 # m of rain on a unit of leaf area
+      min_intercepted_snow: 0.005 # m of water; less only melts
+      snow_water_capacity: 0.06   # share of the ice, as water in the snow
+      max_surface_snow_layer: 0.125   # m of water
+      fresh_snow_albedo: 0.85
+      albedo_accumulation_lambda: 0.95
+      albedo_melting_lambda: 0.7
+      albedo_accumulation_min: 0.4
+      albedo_melting_min: 0.3
+    # The state at the start. cold is a guess: the soil at field capacity,
+    # no snow. The flow of the two test basins shows it for 7 and for 13
+    # months, so let the period start a year or more before the time that
+    # you want to look at. Or start from the files that an earlier run wrote
+    # at its end. Let that end be in a dry time: the files do not hold the
+    # water that is on its way in the soil:
+    # start:
+    #   folder: ../spin_up/dhsvm/output
+    #   stamp: 10.01.2014.00.00.00  # the date in their names; without it,
+    #                         # the start of the period on DHSVM's clock
+    start: cold
+    # Optional, with the defaults for the first two:
+    # output:
+    #   streamflow: outlets   # or all, for the flow of every reach
+    #   state_at_end: true    # for a run that goes on from there
+    #   pixels:               # a file with every time step for a place
+    #     - {name: ridge, x: 266633, y: 3896366}
+    #   maps:                 # at these times, each the end of a step. A
+    #                         # wrong name gets the list of the right ones
+    #     - {variable: Snow.Swq, times: [2015-04-01T00:00]}
+    #     - {variable: Soil.Moist, layer: 1, times: [2015-04-01T00:00]}

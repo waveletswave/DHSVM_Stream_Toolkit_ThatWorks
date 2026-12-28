@@ -1,0 +1,16 @@
+basin,run,model_start,model_end,time_step_h,steps,station_files,files_with_these_steps,steps_of_dhsvm,from_the_first_to_the_last,files_with_nan,mass_error_mm,dhsvm_exit_status,dhsvm_says
+chiwawa,present,10/01/1970-00:00,10/01/1971-00:00,3,2921.0,13.0,13.0,2921.0,yes,0.0,-0.052,,
+chiwawa,pyflwdir_cold,10/01/1970-00:00,09/30/1971-21:00,3,2920.0,13.0,13.0,2920.0,yes,0.0,0.123,,
+chiwawa,pyflwdir_second,10/01/1970-00:00,09/30/1971-21:00,3,2920.0,13.0,13.0,2920.0,yes,0.0,0.004,,
+chiwawa,pyflwdir_third,10/01/1970-00:00,09/30/1971-21:00,3,2920.0,13.0,13.0,2920.0,yes,0.0,0.004,,
+chiwawa,grass_cold,10/01/1970-00:00,09/30/1971-21:00,3,2920.0,13.0,13.0,2920.0,yes,0.0,0.123,,
+chiwawa,grass_second,10/01/1970-00:00,09/30/1971-21:00,3,2920.0,13.0,13.0,2920.0,yes,0.0,-0.0,,
+chiwawa,grass_third,10/01/1970-00:00,09/30/1971-21:00,3,2920.0,13.0,13.0,2920.0,yes,0.0,-0.003,,
+camp_branch,present,01/01/2016-00:00,12/31/2018-00:00,1,26281.0,1.0,1.0,26281.0,yes,0.0,-0.041,,
+camp_branch,pyflwdir_cold,01/01/2016-00:00,12/30/2018-23:00,1,26280.0,1.0,1.0,26280.0,yes,0.0,-0.026,,
+camp_branch,pyflwdir_second,01/01/2016-00:00,12/30/2018-23:00,1,26280.0,1.0,1.0,26280.0,yes,0.0,-0.033,,
+camp_branch,grass_cold,01/01/2016-00:00,12/30/2018-23:00,1,26280.0,1.0,1.0,26280.0,yes,0.0,-0.041,,
+camp_branch,grass_second,01/01/2016-00:00,12/30/2018-23:00,1,26280.0,1.0,1.0,26280.0,yes,0.0,-0.038,,
+andes,andes,07/09/2011-23:00,07/10/2011-22:30,0.5,48.0,2.0,2.0,48.0,yes,0.0,0.0,,
+andes,andes_20,07/09/2011-23:00,07/10/2011-22:40,0.33333334,72.0,2.0,2.0,72.0,yes,0.0,0.0,,
+andes,"andes_20, step by hand",,,0.333333,,,,,,,,7.0,Hourly timestep does not divide 24 in function: InitTime

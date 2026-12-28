@@ -1,0 +1,49 @@
+basin,days,variable,cells,records,largest_difference,mean_difference,limit,within
+chiwawa,water year 2017,air_temperature,865,8760,6.12e-06,4.14e-06,0.001,yes
+chiwawa,water year 2017,wind_speed,865,8760,6.68e-07,9.89e-08,0.001,yes
+chiwawa,water year 2017,relative_humidity,865,8760,0.313,0.0798,0.5,yes
+chiwawa,water year 2017,shortwave,865,8760,0.0641,0.00106,1.0,yes
+chiwawa,water year 2017,longwave,865,8760,1.86e-05,6.92e-06,0.01,yes
+chiwawa,water year 2017,precipitation,865,8760,1.53e-07,2.15e-09,0.0001,yes
+camp_branch,water year 2017,air_temperature,10,8760,5.22e-06,4.23e-06,0.001,yes
+camp_branch,water year 2017,wind_speed,10,8760,1.19e-06,1.22e-07,0.001,yes
+camp_branch,water year 2017,relative_humidity,10,8760,0.283,0.145,0.5,yes
+camp_branch,water year 2017,shortwave,10,8760,0.0689,0.00111,1.0,yes
+camp_branch,water year 2017,longwave,10,8760,1.83e-05,7.36e-06,0.01,yes
+camp_branch,water year 2017,precipitation,10,8760,2.73e-07,2.03e-09,0.0001,yes
+chiwawa,the first of AORC,air_temperature,865,96,4.59e-06,3.87e-06,0.001,yes
+chiwawa,the first of AORC,wind_speed,865,96,5.83e-07,7.85e-08,0.001,yes
+chiwawa,the first of AORC,relative_humidity,865,96,0.37,0.216,0.5,yes
+chiwawa,the first of AORC,shortwave,865,96,0.03,0.00123,1.0,yes
+chiwawa,the first of AORC,longwave,865,96,1.62e-05,4.36e-06,0.01,yes
+chiwawa,the first of AORC,precipitation,865,96,1.19e-08,1.18e-09,0.0001,yes
+chiwawa,the turn to 2010,air_temperature,865,96,4.33e-06,4.01e-06,0.001,yes
+chiwawa,the turn to 2010,wind_speed,865,96,6.32e-07,1.41e-07,0.001,yes
+chiwawa,the turn to 2010,relative_humidity,865,96,0.261,0.0793,0.5,yes
+chiwawa,the turn to 2010,shortwave,865,96,0.00624,0.000433,1.0,yes
+chiwawa,the turn to 2010,longwave,865,96,1.68e-05,7.04e-06,0.01,yes
+chiwawa,the turn to 2010,precipitation,865,96,7.9e-08,6.71e-09,0.0001,yes
+chiwawa,the last of 2025,air_temperature,865,95,4.33e-06,4e-06,0.001,yes
+chiwawa,the last of 2025,wind_speed,865,95,6.08e-07,4.12e-08,0.001,yes
+chiwawa,the last of 2025,relative_humidity,865,95,0.21,0.0716,0.5,yes
+chiwawa,the last of 2025,shortwave,865,95,0.00628,0.000575,1.0,yes
+chiwawa,the last of 2025,longwave,865,95,1.67e-05,5.88e-06,0.01,yes
+chiwawa,the last of 2025,precipitation,865,95,0.0,0.0,0.0001,yes
+camp_branch,the first of AORC,air_temperature,10,96,4.33e-06,4e-06,0.001,yes
+camp_branch,the first of AORC,wind_speed,10,96,6.55e-07,1.52e-07,0.001,yes
+camp_branch,the first of AORC,relative_humidity,10,96,0.186,0.0677,0.5,yes
+camp_branch,the first of AORC,shortwave,10,96,0.0329,0.00127,1.0,yes
+camp_branch,the first of AORC,longwave,10,96,1.67e-05,5.14e-06,0.01,yes
+camp_branch,the first of AORC,precipitation,10,96,2.09e-08,6.21e-10,0.0001,yes
+camp_branch,the turn to 2010,air_temperature,10,96,4.35e-06,4.07e-06,0.001,yes
+camp_branch,the turn to 2010,wind_speed,10,96,6.3e-07,1.82e-07,0.001,yes
+camp_branch,the turn to 2010,relative_humidity,10,96,0.155,0.0484,0.5,yes
+camp_branch,the turn to 2010,shortwave,10,96,0.00576,0.000611,1.0,yes
+camp_branch,the turn to 2010,longwave,10,96,1.72e-05,6.12e-06,0.01,yes
+camp_branch,the turn to 2010,precipitation,10,96,2.98e-08,1.02e-09,0.0001,yes
+camp_branch,the last of 2025,air_temperature,10,95,4.64e-06,4.08e-06,0.001,yes
+camp_branch,the last of 2025,wind_speed,10,95,6.38e-07,1.22e-07,0.001,yes
+camp_branch,the last of 2025,relative_humidity,10,95,0.194,0.0993,0.5,yes
+camp_branch,the last of 2025,shortwave,10,95,0.00623,0.000845,1.0,yes
+camp_branch,the last of 2025,longwave,10,95,1.74e-05,5.7e-06,0.01,yes
+camp_branch,the last of 2025,precipitation,10,95,7.45e-09,1.63e-10,0.0001,yes

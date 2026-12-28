@@ -58,7 +58,7 @@ def test_good_configuration(tmp_path):
 def test_template_is_a_valid_configuration(tmp_path):
     path = tmp_path / "casewright.yaml"
     path.write_text(template_text(), encoding="utf-8")
-    assert load_config(path).period.steps == 366 * 24
+    assert load_config(path).period.steps == 365 * 24
 
 
 def test_an_optional_section_with_nothing_in_it():
@@ -72,7 +72,7 @@ def test_an_optional_section_with_nothing_in_it():
     ("case.name", "a/b", "case.name: may hold only"),
     ("case.name", 12, "case.name: must be text"),
     ("case.outputdir", "x", "case.outputdir: unknown key"),
-    ("soil", {}, "soil: unknown key"),
+    ("soils", {}, "soils: unknown key"),
     ("basin", REMOVE, "basin: section is missing"),
     ("basin", "basin.gpkg", "basin: must be a mapping"),
     ("basin.huc", "170200110101", "basin.huc: HUC codes are not supported"),
@@ -89,6 +89,11 @@ def test_an_optional_section_with_nothing_in_it():
     ("routing.engine", "taudem", "routing.engine: must be one of pyflwdir"),
     ("routing.min_overlap", 5, "must be a number from 0 to below 1"),
     ("routing.on_outlet_problem", "ignore", "must be one of stop, report"),
+    ("routing.max_stranded_share", -0.1, "must be a number from 0 to below"),
+    ("routing.max_stranded_share", 1, "must be a number from 0 to below 1"),
+    ("routing.max_stranded_share", "report", "must be a number from 0 to"),
+    # the switch that this limit took the place of
+    ("routing.on_stranded_water", "report", "unknown key"),
     ("channels", {"hydraulic_geometry": "alps"},
      "channels.hydraulic_geometry: must be one of conterminous_us"),
     ("channels", {"hydraulic_geometry": {"width": [2, 0.4]}},

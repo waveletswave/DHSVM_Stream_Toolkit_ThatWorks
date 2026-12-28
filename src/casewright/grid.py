@@ -14,13 +14,18 @@ from dataclasses import dataclass
 
 import numpy as np
 from rasterio.crs import CRS
+from rasterio.io import MemoryFile
 from rasterio.transform import Affine
+from rasterio.vrt import WarpedVRT
+from rasterio.warp import transform
+from rasterio.windows import Window
 
 REGULAR = "regular_grid"
 RESERVED = {
     "unstructured_mesh": "unstructured meshes",
 }
 SAME_RESOLUTION = "same_as_land_surface"
+PLACE = 1e-9            # cells of a raster, by which a place may be off
 
 
 class UnsupportedOption(ValueError):
@@ -112,3 +117,60 @@ class RegularGrid:
         """x and y of cell centres."""
         return (self.west + (np.asarray(cols) + 0.5) * self.dx,
                 self.north - (np.asarray(rows) + 0.5) * self.dy)
+
+
+def window_under(grid, crs, where, shape):
+    """The part of a raster that lies under ``grid``, and two cells around it;
+    None if the grid lies beside the raster.
+
+    The raster has the coordinate system ``crs``, the transform ``where`` and
+    ``shape`` rows and columns. A grid that has no place in ``crs`` gets the
+    whole raster.
+    """
+    # the corners of the cells along the edge of the grid, as rows and
+    # columns of the raster
+    x = grid.west + grid.dx * np.arange(grid.cols + 1)
+    y = grid.north - grid.dy * np.arange(grid.rows + 1)
+    x, y = map(np.array, transform(
+        grid.crs, crs, np.r_[x, x, 0 * y + x[0], 0 * y + x[-1]],
+        np.r_[0 * x + y[0], 0 * x + y[-1], y, y]))
+    to = ~where
+    edge = np.array([to.d * x + to.e * y + to.f, to.a * x + to.b * y + to.c])
+    first, last = np.zeros(2, dtype=int), np.array(shape)
+    if np.isfinite(edge).all():
+        first, last = (np.clip(limit, 0, shape).astype(int) for limit in (
+            np.floor(edge.min(axis=1)) - 2, np.ceil(edge.max(axis=1)) + 2))
+    if (first >= last).any():
+        return None
+    return Window.from_slices(*zip(first.tolist(), last.tolist()))
+
+
+def resampled(values, where, crs, grid, resampling):
+    """``values`` of a raster on the cells of ``grid``; NaN is no value, on
+    both sides."""
+    return warped(np.asarray(values, "float64"), where, crs, grid.shape,
+                  grid.transform, grid.crs, resampling, np.nan)
+
+
+def warped(values, where, crs, shape, to, to_crs, resampling, beside):
+    """``values`` of a raster with the transform ``where`` in ``crs`` on
+    ``shape`` cells with the transform ``to`` in ``to_crs``. A cell without
+    a value of the raster gets ``beside``; so does the raster's own.
+
+    The place of every cell is computed. By default GDAL interpolates it
+    between the ends of a row and may be an eighth of a cell of the raster
+    off, and some cells take the value of the next one. rasterio's reproject
+    has a tolerance for that from version 1.5 on, which needs Python 3.12;
+    before, it drops the argument without a word. A WarpedVRT has it in every
+    version.
+    """
+    with MemoryFile() as file:
+        with file.open(driver="GTiff", count=1, height=values.shape[0],
+                       width=values.shape[1], dtype=values.dtype,
+                       transform=where, nodata=beside) as out:
+            out.write(values, 1)
+        with file.open() as source, WarpedVRT(
+                source, src_crs=crs, crs=to_crs, transform=to,
+                height=shape[0], width=shape[1], resampling=resampling,
+                tolerance=PLACE) as seen:
+            return seen.read(1)

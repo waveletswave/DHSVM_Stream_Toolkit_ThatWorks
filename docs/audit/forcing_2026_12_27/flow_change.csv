@@ -1,0 +1,13 @@
+basin,run,against,point,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily
+chiwawa,stations,reference,outlet,0.0,0.0,0.01,-0.02,1.0
+chiwawa,stations,reference,p250,-0.0,-0.01,-0.02,-0.01,1.0
+chiwawa,stations,reference,p110,-0.0,-0.01,-0.02,-0.03,1.0
+chiwawa,stations,reference,p30,0.0,0.0,0.0,0.06,1.0
+chiwawa,nearest,reference,outlet,-1.33,2.99,6.83,-3.66,0.9833
+chiwawa,nearest,reference,p250,-0.47,4.05,17.66,-4.12,0.9661
+chiwawa,nearest,reference,p110,1.41,9.8,23.79,-4.44,0.9597
+chiwawa,nearest,reference,p30,1.34,1.06,6.06,6.36,0.9388
+chiwawa,stamp_end,reference,outlet,5.17,-3.52,-11.39,7.01,0.8654
+chiwawa,stamp_end,reference,p250,8.08,-4.53,-16.58,21.87,0.6629
+chiwawa,stamp_end,reference,p110,14.37,-7.62,-22.08,25.52,0.6102
+chiwawa,stamp_end,reference,p30,4.32,1.68,-6.39,29.48,0.1629

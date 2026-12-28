@@ -13,14 +13,30 @@ The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` an
 
 ## The new preprocessor (`casewright`, in development)
 
-`casewright` is the next version of this toolkit: an installable package that will turn one configuration file into input for more than one distributed model, DHSVM and EF5/CREST first. So far it builds the terrain and the channel network of a model-neutral case; it does not write model input yet, so use the standalone pipeline for that. Python 3.11 or later:
+`casewright` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. Soil classes come from SOLUS100, the 100 m soil map of USDA-NRCS, and vegetation classes from Annual NLCD, the 30 m land cover of the U.S. Geological Survey, for the year you name. The weather comes from AORC, NOAA's hourly weather for the conterminous United States since 1979, in cells of about 800 m. `build` downloads all three for the basin; local files will do as well, for the weather those of stations or of a grid. EF5 follows. Python 3.11 or later:
 
 ```bash
 pip install .
 casewright init my_basin.yaml       # write a commented example configuration
 casewright validate my_basin.yaml   # check it, and the files it names
-casewright build my_basin.yaml      # route the DEM; write basin and network
+casewright build my_basin.yaml      # write output/standard_case and output/dhsvm
+cd output/dhsvm                     # DHSVM is started in the folder of its input file
+/path/to/DHSVM INPUT
 ```
+
+In the conterminous United States the example needs two files of your own: the boundary of the basin and a DEM. Set the coordinate system (`grid.crs`), the clock (`time_zone_meridian`) and the period to those of your basin. The first build downloads the rest, about 1 GB of weather for each year of the period. Without the settings of DHSVM (`models.dhsvm`) `build` writes the standard case alone, and says so.
+
+What to know before the first run:
+
+- **Warm-up.** A cold start (soil at field capacity, no snow) is a guess, and the flow shows it for a long time: 7 months on Chiwawa and 13 on Camp Branch, until every later month was within 5% of a run that did not start cold. Let the period begin a year or more before the time that you want to look at, or start from the state at the end of an earlier run (`models.dhsvm.start`).
+- **Water that reaches no channel.** DHSVM takes its flow directions from the DEM by itself. A case is built only where they lead every cell to a channel; otherwise the build stops, says from how much of the basin they do not, and names the places. `routing.max_stranded_share` lets a share of the basin pass; the case keeps the count and each place in its `manifest.json`.
+- **Downloads are kept.** The first build needs the network. What it fetches stays in the folder `cache` beside the configuration (`case.cache_dir`), and a later build reads it there: it gives the same case, and needs no network. Where the computer that runs DHSVM has none, build the case on one that has.
+- **The weather of AORC changed in 2016.** Until 2015 its temperature is fitted to the land at 800 m. From 2016 on it comes from a grid of 2.5 km: in steep land it is then too low in valleys and too high on ridges, and the build says how far the two terrains differ in your basin. Do not take a difference between the years before and after for one of the climate. In a snow basin it moves the melt: on Chiwawa the choice between the two terrains is worth 26% of the highest flows of a year.
+- **Shadows of the terrain are left out.** On Chiwawa, a basin with deep valleys, that adds 7% to the flow of a year and 27% to its highest flows.
+- **The package's values for a class are a start, not a result.** They come from tables of other models and from papers, and are calibrated for no basin. What another land cover map does to the flow rests on a few of them: with the map of 2017 in place of that of 2015, which has grassland on 30% of Camp Branch where forest was, the flow falls by 1.2%, and with other published values it changes by -6% to +1%. Give grassland and the forests a resistance and a moisture threshold of your own (`vegetation.classes`) before you compare years.
+- **A land cover map does not show a fire.** Annual NLCD has no class for burned ground: what it calls grassland after a fire can be bare soil, trees that live on, or sprouts. For a fire use a burn severity map and values of your own (`vegetation.burn`).
+
+The measurements are in `docs/audit/`: `input_set_2026_12_27.md`, `aorc_2026_12_27.md` for the weather, and `nlcd_2026_12_27.md` for the last two points.
 
 The scripts below stay where they are and keep working until the package replaces them. Their state before this work is the tag `toolkit-2026.9.0`.
 
@@ -142,7 +158,7 @@ The original scripts, run from the QGIS Python Console with the Processing plugi
 
 ## Licence and sources
 
-MIT, see [`LICENSE`](./LICENSE). The soil depth formula, the channel classes and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the licence in [`LICENSES/DHSVM-PNNL.txt`](./LICENSES/DHSVM-PNNL.txt). [`PROVENANCE.md`](./PROVENANCE.md) lists them file by file.
+MIT, see [`LICENSE`](./LICENSE). The soil depth formula, the channel classes and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the licence in [`LICENSES/DHSVM-PNNL.txt`](./LICENSES/DHSVM-PNNL.txt). The tables of soil and land cover classes in `casewright` hold values from [WRF](https://github.com/wrf-model/WRF), which is in the public domain; its notice is in [`LICENSES/WRF.txt`](./LICENSES/WRF.txt). [`PROVENANCE.md`](./PROVENANCE.md) lists them file by file.
 
 ---
 

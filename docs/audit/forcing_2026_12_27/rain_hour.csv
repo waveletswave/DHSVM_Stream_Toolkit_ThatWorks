@@ -1,0 +1,5 @@
+stamp,clock_of_the_table,clock_of_the_model,step_that_holds_the_hour,steps_with_rain_in_dhsvm,rain_mm
+end,0,-5,2016-01-01 08:00,2016-01-01 08:00,10.0
+start,-5,-5,2016-01-01 08:00,2016-01-01 08:00,10.0
+end,0,0,2016-01-01 13:00,2016-01-01 13:00,10.0
+start,-5,0,2016-01-01 13:00,2016-01-01 13:00,10.0

@@ -20,7 +20,7 @@ description = "Input cases for distributed hydrological models (DHSVM, EF5/CREST
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT AND BSD-2-Clause"
-license-files = ["LICENSE", "LICENSES/DHSVM-PNNL.txt"]
+license-files = ["LICENSE", "LICENSES/DHSVM-PNNL.txt", "LICENSES/WRF.txt"]
 authors = [{name = "Yiyun Song"}]
 dependencies = [
     "numpy>=1.24",
@@ -32,6 +32,8 @@ dependencies = [
     "netCDF4>=1.6",
     "pyproj>=3.5",
     "pyflwdir>=0.5.12",
+    "certifi>=2023.7.22",
+    "zstandard>=0.22",
 ]
 
 [project.optional-dependencies]

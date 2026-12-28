@@ -1,0 +1,8 @@
+basin,run,model_start,model_end,time_step_h,steps,station_files,files_with_these_steps,steps_of_dhsvm,from_the_first_to_the_last,files_with_nan,mass_error_mm
+chiwawa,the case,10/01/2016-00:00,09/30/2017-21:00,3,2920,865,865,2920,yes,0,0.35
+chiwawa,on the terrain of AORC,10/01/2016-00:00,09/30/2017-21:00,3,2920,865,865,2920,yes,0,0.352
+chiwawa,with the humidity over ice,10/01/2016-00:00,09/30/2017-21:00,3,2920,865,865,2920,yes,0,0.355
+camp_branch,the case,10/01/2016-00:00,09/30/2017-23:00,1,8760,10,10,8760,yes,0,-0.047
+camp_branch,on the terrain of AORC,10/01/2016-00:00,09/30/2017-23:00,1,8760,10,10,8760,yes,0,-0.035
+camp_branch,with the humidity over ice,10/01/2016-00:00,09/30/2017-23:00,1,8760,10,10,8760,yes,0,-0.047
+camp_branch,the example as it is,09/30/2014-19:00,09/30/2015-18:00,1,8760,10,10,8760,yes,0,-0.004

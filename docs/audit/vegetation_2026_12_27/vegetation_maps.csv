@@ -1,0 +1,5 @@
+basin,map,cells,cells_of_the_grid,classes,filled_outside_the_basin,filled_in_the_basin,same_as_the_present_map
+chiwawa,present,127500,127500,1,0,0,yes
+chiwawa,file,127500,127500,1,72454,0,yes
+camp_branch,present,6068,6068,1,0,0,yes
+camp_branch,file,6068,6068,1,1734,0,yes

@@ -1,0 +1,113 @@
+basin,input,vegetation,rule,outcome,errors,warnings,summary
+chiwawa,from the start,nlcd_2025,DHSVM-MAP-001,pass,0,0,5 map files have the size DHSVM reads
+chiwawa,from the start,nlcd_2025,DHSVM-MAP-002,pass,0,0,all 127500 cells of the grid have a vegetation class of the table (classes 1 to 14) and a soil class of the table (classes 1 to 2)
+chiwawa,from the start,nlcd_2025,DHSVM-MAP-003,pass,0,0,55056 basin cells: the soil is deeper than the root zones everywhere (by at least 0.57 m)
+chiwawa,from the start,nlcd_2025,DHSVM-NET-001,pass,0,0,all 506 segment records are accepted
+chiwawa,from the start,nlcd_2025,DHSVM-NET-003,pass,0,0,"1 outlet(s); 0 outlet ID(s) that name no segment; 0 cycle(s), 0 of 506 segments never reach an outlet"
+chiwawa,from the start,nlcd_2025,DHSVM-NET-004,pass,0,0,0 of 505 links rise more than 1 m (largest rise +0.0 m)
+chiwawa,from the start,nlcd_2025,DHSVM-NET-005,pass,0,0,0 of 505 links have a gap over 1.5 cells (largest 1.41 cells = 0.13 km)
+chiwawa,from the start,nlcd_2025,DHSVM-NET-006,pass,0,0,"1 outlet (segment 506): 0.0 cells from the lowest place of the basin's edge, 2 direct inflow(s)"
+chiwawa,from the start,nlcd_2025,DHSVM-NET-007,pass,0,0,all 4113 map records are accepted and lie in the basin; every segment has one
+chiwawa,from the start,nlcd_2025,DHSVM-NET-010,pass,0,0,"85 classes, 85 used by 506 segments: bank height 0.18-1.38 m, Manning's n 0.045-0.045"
+chiwawa,from the start,nlcd_2025,DHSVM-NET-012,pass,0,0,"4113 channel cells: the channel covers at most 49.5% of its cell (row 411, column 258)"
+chiwawa,from the start,nlcd_2025,DHSVM-NET-013,pass,0,0,outlet fields read as written
+chiwawa,from the start,nlcd_2025,DHSVM-RUN-002,pass,0,0,the output directory output exists
+chiwawa,from the start,nlcd_2025,DHSVM-STA-001,pass,0,0,3 gridded state files have the size DHSVM restores
+camp_branch,from the start,nlcd_2025,DHSVM-MAP-001,pass,0,0,5 map files have the size DHSVM reads
+camp_branch,from the start,nlcd_2025,DHSVM-MAP-002,pass,0,0,all 6384 cells of the grid have a vegetation class of the table (classes 1 to 5) and a soil class of the table (class 1 only)
+camp_branch,from the start,nlcd_2025,DHSVM-MAP-003,pass,0,0,4276 basin cells: the soil is deeper than the root zones everywhere (by at least 0.1 m)
+camp_branch,from the start,nlcd_2025,DHSVM-NET-001,pass,0,0,all 39 segment records are accepted
+camp_branch,from the start,nlcd_2025,DHSVM-NET-003,pass,0,0,"1 outlet(s); 0 outlet ID(s) that name no segment; 0 cycle(s), 0 of 39 segments never reach an outlet"
+camp_branch,from the start,nlcd_2025,DHSVM-NET-004,pass,0,0,0 of 38 links rise more than 1 m (largest rise -6.2 m)
+camp_branch,from the start,nlcd_2025,DHSVM-NET-005,pass,0,0,0 of 38 links have a gap over 1.5 cells (largest 1.41 cells = 0.04 km)
+camp_branch,from the start,nlcd_2025,DHSVM-NET-006,pass,0,0,"1 outlet (segment 39): 0.0 cells from the lowest place of the basin's edge, 2 direct inflow(s)"
+camp_branch,from the start,nlcd_2025,DHSVM-NET-007,pass,0,0,all 284 map records are accepted and lie in the basin; every segment has one
+camp_branch,from the start,nlcd_2025,DHSVM-NET-010,pass,0,0,"19 classes, 19 used by 39 segments: bank height 0.11-0.37 m, Manning's n 0.045-0.045"
+camp_branch,from the start,nlcd_2025,DHSVM-NET-012,pass,0,0,"284 channel cells: the channel covers at most 26.0% of its cell (row 67, column 68)"
+camp_branch,from the start,nlcd_2025,DHSVM-NET-013,pass,0,0,outlet fields read as written
+camp_branch,from the start,nlcd_2025,DHSVM-RUN-002,pass,0,0,the output directory output exists
+camp_branch,from the start,nlcd_2025,DHSVM-STA-001,pass,0,0,3 gridded state files have the size DHSVM restores
+chiwawa,the present one,every_class,DHSVM-MAP-001,pass,0,0,18 map files have the size DHSVM reads
+chiwawa,the present one,every_class,DHSVM-MAP-002,pass,0,0,all 127500 cells of the grid have a vegetation class of the table (classes 1 to 16) and a soil class of the table (class 1 only)
+chiwawa,the present one,every_class,DHSVM-MAP-003,pass,0,0,55046 basin cells: the soil is deeper than the root zones everywhere (by at least 0.57 m)
+chiwawa,the present one,every_class,DHSVM-NET-001,pass,0,0,all 494 segment records are accepted
+chiwawa,the present one,every_class,DHSVM-NET-003,pass,0,0,"1 outlet(s); 0 outlet ID(s) that name no segment; 0 cycle(s), 0 of 494 segments never reach an outlet"
+chiwawa,the present one,every_class,DHSVM-NET-004,pass,0,0,0 of 493 links rise more than 1 m (largest rise +0.0 m)
+chiwawa,the present one,every_class,DHSVM-NET-005,pass,0,0,0 of 493 links have a gap over 1.5 cells (largest 0.00 cells = 0.00 km)
+chiwawa,the present one,every_class,DHSVM-NET-006,pass,0,0,"1 outlet (segment 494): 0.0 cells from the lowest place of the basin's edge, 2 direct inflow(s)"
+chiwawa,the present one,every_class,DHSVM-NET-007,pass,0,0,all 4566 map records are accepted and lie in the basin; every segment has one
+chiwawa,the present one,every_class,DHSVM-NET-010,pass,0,0,"18 classes, 14 used by 494 segments: bank height 0.4-2.508 m, Manning's n 0.03-0.0506"
+chiwawa,the present one,every_class,DHSVM-NET-012,pass,0,0,"4073 channel cells: the channel covers at most 1.6% of its cell (row 134, column 94)"
+chiwawa,the present one,every_class,DHSVM-NET-013,fail,0,1,1 outlet field(s) that DHSVM reads differently
+chiwawa,the present one,every_class,DHSVM-RUN-002,pass,0,0,the output directory cw_t14_nlcd_every_class/output exists
+chiwawa,the present one,every_class,DHSVM-STA-001,pass,0,0,3 gridded state files have the size DHSVM restores
+chiwawa,the present one,nlcd_1985,DHSVM-MAP-001,pass,0,0,18 map files have the size DHSVM reads
+chiwawa,the present one,nlcd_1985,DHSVM-MAP-002,pass,0,0,all 127500 cells of the grid have a vegetation class of the table (classes 1 to 14) and a soil class of the table (class 1 only)
+chiwawa,the present one,nlcd_1985,DHSVM-MAP-003,pass,0,0,55046 basin cells: the soil is deeper than the root zones everywhere (by at least 0.57 m)
+chiwawa,the present one,nlcd_1985,DHSVM-NET-001,pass,0,0,all 494 segment records are accepted
+chiwawa,the present one,nlcd_1985,DHSVM-NET-003,pass,0,0,"1 outlet(s); 0 outlet ID(s) that name no segment; 0 cycle(s), 0 of 494 segments never reach an outlet"
+chiwawa,the present one,nlcd_1985,DHSVM-NET-004,pass,0,0,0 of 493 links rise more than 1 m (largest rise +0.0 m)
+chiwawa,the present one,nlcd_1985,DHSVM-NET-005,pass,0,0,0 of 493 links have a gap over 1.5 cells (largest 0.00 cells = 0.00 km)
+chiwawa,the present one,nlcd_1985,DHSVM-NET-006,pass,0,0,"1 outlet (segment 494): 0.0 cells from the lowest place of the basin's edge, 2 direct inflow(s)"
+chiwawa,the present one,nlcd_1985,DHSVM-NET-007,pass,0,0,all 4566 map records are accepted and lie in the basin; every segment has one
+chiwawa,the present one,nlcd_1985,DHSVM-NET-010,pass,0,0,"18 classes, 14 used by 494 segments: bank height 0.4-2.508 m, Manning's n 0.03-0.0506"
+chiwawa,the present one,nlcd_1985,DHSVM-NET-012,pass,0,0,"4073 channel cells: the channel covers at most 1.6% of its cell (row 134, column 94)"
+chiwawa,the present one,nlcd_1985,DHSVM-NET-013,fail,0,1,1 outlet field(s) that DHSVM reads differently
+chiwawa,the present one,nlcd_1985,DHSVM-RUN-002,pass,0,0,the output directory cw_t14_nlcd_nlcd_1985_a/output exists
+chiwawa,the present one,nlcd_1985,DHSVM-STA-001,pass,0,0,3 gridded state files have the size DHSVM restores
+chiwawa,the present one,nlcd_2025,DHSVM-MAP-001,pass,0,0,18 map files have the size DHSVM reads
+chiwawa,the present one,nlcd_2025,DHSVM-MAP-002,pass,0,0,all 127500 cells of the grid have a vegetation class of the table (classes 1 to 14) and a soil class of the table (class 1 only)
+chiwawa,the present one,nlcd_2025,DHSVM-MAP-003,pass,0,0,55046 basin cells: the soil is deeper than the root zones everywhere (by at least 0.57 m)
+chiwawa,the present one,nlcd_2025,DHSVM-NET-001,pass,0,0,all 494 segment records are accepted
+chiwawa,the present one,nlcd_2025,DHSVM-NET-003,pass,0,0,"1 outlet(s); 0 outlet ID(s) that name no segment; 0 cycle(s), 0 of 494 segments never reach an outlet"
+chiwawa,the present one,nlcd_2025,DHSVM-NET-004,pass,0,0,0 of 493 links rise more than 1 m (largest rise +0.0 m)
+chiwawa,the present one,nlcd_2025,DHSVM-NET-005,pass,0,0,0 of 493 links have a gap over 1.5 cells (largest 0.00 cells = 0.00 km)
+chiwawa,the present one,nlcd_2025,DHSVM-NET-006,pass,0,0,"1 outlet (segment 494): 0.0 cells from the lowest place of the basin's edge, 2 direct inflow(s)"
+chiwawa,the present one,nlcd_2025,DHSVM-NET-007,pass,0,0,all 4566 map records are accepted and lie in the basin; every segment has one
+chiwawa,the present one,nlcd_2025,DHSVM-NET-010,pass,0,0,"18 classes, 14 used by 494 segments: bank height 0.4-2.508 m, Manning's n 0.03-0.0506"
+chiwawa,the present one,nlcd_2025,DHSVM-NET-012,pass,0,0,"4073 channel cells: the channel covers at most 1.6% of its cell (row 134, column 94)"
+chiwawa,the present one,nlcd_2025,DHSVM-NET-013,fail,0,1,1 outlet field(s) that DHSVM reads differently
+chiwawa,the present one,nlcd_2025,DHSVM-RUN-002,pass,0,0,the output directory cw_t14_nlcd_nlcd_2025_a/output exists
+chiwawa,the present one,nlcd_2025,DHSVM-STA-001,pass,0,0,3 gridded state files have the size DHSVM restores
+camp_branch,the present one,every_class,DHSVM-MAP-001,pass,0,0,5 map files have the size DHSVM reads
+camp_branch,the present one,every_class,DHSVM-MAP-002,pass,0,0,all 6068 cells of the grid have a vegetation class of the table (classes 1 to 16) and a soil class of the table (class 1 only)
+camp_branch,the present one,every_class,DHSVM-MAP-003,pass,0,0,4334 basin cells: the soil is deeper than the root zones everywhere (by at least 0.1 m)
+camp_branch,the present one,every_class,DHSVM-NET-001,pass,0,0,all 39 segment records are accepted
+camp_branch,the present one,every_class,DHSVM-NET-003,pass,0,0,"1 outlet(s); 0 outlet ID(s) that name no segment; 0 cycle(s), 0 of 39 segments never reach an outlet"
+camp_branch,the present one,every_class,DHSVM-NET-004,pass,0,0,0 of 38 links rise more than 1 m (largest rise -6.2 m)
+camp_branch,the present one,every_class,DHSVM-NET-005,pass,0,0,0 of 38 links have a gap over 1.5 cells (largest 1.41 cells = 0.04 km)
+camp_branch,the present one,every_class,DHSVM-NET-006,pass,0,0,"1 outlet (segment 39): 0.0 cells from the lowest place of the basin's edge, 2 direct inflow(s)"
+camp_branch,the present one,every_class,DHSVM-NET-007,pass,0,0,all 284 map records are accepted and lie in the basin; every segment has one
+camp_branch,the present one,every_class,DHSVM-NET-010,pass,0,0,"19 classes, 19 used by 39 segments: bank height 0.11-0.37 m, Manning's n 0.045-0.045"
+camp_branch,the present one,every_class,DHSVM-NET-012,pass,0,0,"284 channel cells: the channel covers at most 26.0% of its cell (row 66, column 67)"
+camp_branch,the present one,every_class,DHSVM-NET-013,pass,0,0,outlet fields read as written
+camp_branch,the present one,every_class,DHSVM-RUN-002,pass,0,0,the output directory t14_nlcd_every_class/output exists
+camp_branch,the present one,every_class,DHSVM-STA-001,pass,0,0,3 gridded state files have the size DHSVM restores
+camp_branch,the present one,nlcd_2015,DHSVM-MAP-001,pass,0,0,5 map files have the size DHSVM reads
+camp_branch,the present one,nlcd_2015,DHSVM-MAP-002,pass,0,0,all 6068 cells of the grid have a vegetation class of the table (classes 1 to 3) and a soil class of the table (class 1 only)
+camp_branch,the present one,nlcd_2015,DHSVM-MAP-003,pass,0,0,4334 basin cells: the soil is deeper than the root zones everywhere (by at least 0.1 m)
+camp_branch,the present one,nlcd_2015,DHSVM-NET-001,pass,0,0,all 39 segment records are accepted
+camp_branch,the present one,nlcd_2015,DHSVM-NET-003,pass,0,0,"1 outlet(s); 0 outlet ID(s) that name no segment; 0 cycle(s), 0 of 39 segments never reach an outlet"
+camp_branch,the present one,nlcd_2015,DHSVM-NET-004,pass,0,0,0 of 38 links rise more than 1 m (largest rise -6.2 m)
+camp_branch,the present one,nlcd_2015,DHSVM-NET-005,pass,0,0,0 of 38 links have a gap over 1.5 cells (largest 1.41 cells = 0.04 km)
+camp_branch,the present one,nlcd_2015,DHSVM-NET-006,pass,0,0,"1 outlet (segment 39): 0.0 cells from the lowest place of the basin's edge, 2 direct inflow(s)"
+camp_branch,the present one,nlcd_2015,DHSVM-NET-007,pass,0,0,all 284 map records are accepted and lie in the basin; every segment has one
+camp_branch,the present one,nlcd_2015,DHSVM-NET-010,pass,0,0,"19 classes, 19 used by 39 segments: bank height 0.11-0.37 m, Manning's n 0.045-0.045"
+camp_branch,the present one,nlcd_2015,DHSVM-NET-012,pass,0,0,"284 channel cells: the channel covers at most 26.0% of its cell (row 66, column 67)"
+camp_branch,the present one,nlcd_2015,DHSVM-NET-013,pass,0,0,outlet fields read as written
+camp_branch,the present one,nlcd_2015,DHSVM-RUN-002,pass,0,0,the output directory t14_nlcd_nlcd_2015_a/output exists
+camp_branch,the present one,nlcd_2015,DHSVM-STA-001,pass,0,0,3 gridded state files have the size DHSVM restores
+camp_branch,the present one,nlcd_2017,DHSVM-MAP-001,pass,0,0,5 map files have the size DHSVM reads
+camp_branch,the present one,nlcd_2017,DHSVM-MAP-002,pass,0,0,all 6068 cells of the grid have a vegetation class of the table (classes 1 to 5) and a soil class of the table (class 1 only)
+camp_branch,the present one,nlcd_2017,DHSVM-MAP-003,pass,0,0,4334 basin cells: the soil is deeper than the root zones everywhere (by at least 0.1 m)
+camp_branch,the present one,nlcd_2017,DHSVM-NET-001,pass,0,0,all 39 segment records are accepted
+camp_branch,the present one,nlcd_2017,DHSVM-NET-003,pass,0,0,"1 outlet(s); 0 outlet ID(s) that name no segment; 0 cycle(s), 0 of 39 segments never reach an outlet"
+camp_branch,the present one,nlcd_2017,DHSVM-NET-004,pass,0,0,0 of 38 links rise more than 1 m (largest rise -6.2 m)
+camp_branch,the present one,nlcd_2017,DHSVM-NET-005,pass,0,0,0 of 38 links have a gap over 1.5 cells (largest 1.41 cells = 0.04 km)
+camp_branch,the present one,nlcd_2017,DHSVM-NET-006,pass,0,0,"1 outlet (segment 39): 0.0 cells from the lowest place of the basin's edge, 2 direct inflow(s)"
+camp_branch,the present one,nlcd_2017,DHSVM-NET-007,pass,0,0,all 284 map records are accepted and lie in the basin; every segment has one
+camp_branch,the present one,nlcd_2017,DHSVM-NET-010,pass,0,0,"19 classes, 19 used by 39 segments: bank height 0.11-0.37 m, Manning's n 0.045-0.045"
+camp_branch,the present one,nlcd_2017,DHSVM-NET-012,pass,0,0,"284 channel cells: the channel covers at most 26.0% of its cell (row 66, column 67)"
+camp_branch,the present one,nlcd_2017,DHSVM-NET-013,pass,0,0,outlet fields read as written
+camp_branch,the present one,nlcd_2017,DHSVM-RUN-002,pass,0,0,the output directory t14_nlcd_nlcd_2017_a/output exists
+camp_branch,the present one,nlcd_2017,DHSVM-STA-001,pass,0,0,3 gridded state files have the size DHSVM restores
