@@ -697,7 +697,9 @@ guess, and the flow shows it for months. State files of an earlier run are
 copied under the date of the start. Those that DHSVM would misread are
 refused: another number of layers, another basin, another network. Those that
 were made with other vegetation or another soil are told, because DHSVM
-changes them without a word.
+changes them without a word. A soil that holds less than no water is told as
+well, and one that holds less than field capacity below the layers: no water
+runs from such a cell to the next one until it has filled up.
 
 **Measured** on Chiwawa and Camp Branch:
 
