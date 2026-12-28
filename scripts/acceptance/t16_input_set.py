@@ -569,14 +569,14 @@ def from_the_start(basin, engine, run="cold"):
     """The configuration of a whole case, and the folder for it. The run ends
     where the last step of the present case begins, after whole days."""
     folder = empty(basin.folder / f"{engine}_{run}")
-    if basin.name == "camp_branch":
-        stations, depth = basin.stations, {"map": "formula", "least_m": 2.0,
-                                           "greatest_m": 6.0}
-    else:
+    if basin.name == "chiwawa":
         # PNNL's own map is not the formula's (T13). It ends at the mask,
         # and the basin of the build has a few cells beyond it
         stations = basin.by_rows
         depth = {**basin.depth_map, "missing_in_basin": "nearest"}
+    else:
+        stations, depth = basin.stations, {"map": "formula", "least_m": 2.0,
+                                           "greatest_m": 6.0}
     ends = {"times": [basin.moment(basin.maps[0][3]),
                       basin.moment(basin.last)]}
     data = basin.configuration(folder, basin.last, t15.station_section(

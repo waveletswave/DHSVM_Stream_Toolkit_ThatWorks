@@ -1,0 +1,10 @@
+basin,run,printed_mm,added_up_mm,copy_printed_mm,copy_added_up_mm,to_the_channels_pct
+chiwawa,no_shadows,0.006,0.001,0.006,0.001,0.0
+chiwawa,pyflwdir_values,0.004,0.0,0.003,0.001,0.0
+chiwawa,grass_values,-0.0,0.0,0.001,0.001,0.0
+camp_branch,present,-0.042,0.045,-0.048,0.026,-0.001
+camp_branch,pyflwdir_values,-0.033,0.036,-0.071,0.007,-0.001
+camp_branch,grass_values,-0.038,0.028,-0.072,0.008,-0.001
+arrowwood,present,0.202,0.252,-0.074,-0.023,-0.011
+arrowwood,pyflwdir_values,0.165,0.219,-0.046,0.003,-0.008
+arrowwood,grass_values,0.158,0.215,-0.049,0.009,-0.008

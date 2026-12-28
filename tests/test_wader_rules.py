@@ -94,24 +94,25 @@ def test_a_part_of_the_judgement():
                         warnings=False)) == 1
 
 
-def test_a_station_file_that_is_not_here_is_not_described():
-    """The station file of Camp Branch is not in the repository: a table says
-    whether a rule that reads it finds an error, and nothing else."""
+@pytest.mark.parametrize("basin", ["camp_branch", "arrowwood"])
+def test_a_station_file_that_is_not_here_is_not_described(basin):
+    """The station files of these basins are not in the repository: a table
+    says whether a rule that reads one finds an error, and nothing else."""
     results = said(DHSVM_CFG_001=(0, 1), DHSVM_MAP_001=(0, 1))
-    clock, _, maps, _ = wader_rules.rows("camp_branch", results)
-    assert clock == {"basin": "camp_branch", "rule": CLOCK,
+    clock, _, maps, _ = wader_rules.rows(basin, results)
+    assert clock == {"basin": basin, "rule": CLOCK,
                      "outcome": "no error", "errors": 0,
                      "warnings": wader_rules.NOT_GIVEN,
                      "summary": wader_rules.NOT_GIVEN}
     assert (maps["warnings"], maps["summary"]) == (1, f"what {MAPS} says")
     # with other weather the rule says all that it finds
-    clock, *_ = wader_rules.rows("camp_branch", results, False)
+    clock, *_ = wader_rules.rows(basin, results, False)
     assert (clock["warnings"], clock["summary"]) == (1, f"what {CLOCK} says")
     # an error is told, and is a problem
     results = said(DHSVM_CFG_001=(1, 0))
-    clock, *_ = wader_rules.rows("camp_branch", results)
+    clock, *_ = wader_rules.rows(basin, results)
     assert (clock["outcome"], clock["errors"]) == ("an error", 1)
-    assert len(problems("camp_branch", "grass", results)) == 1
+    assert len(problems(basin, "grass", results)) == 1
 
 
 def test_every_expected_finding_has_a_reason():

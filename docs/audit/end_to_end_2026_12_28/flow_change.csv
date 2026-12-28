@@ -15,6 +15,18 @@ chiwawa,grass_values,no_shadows,third,outlet,,-1.8,-2.03,-1.36,-1.24,0.9995,-0.8
 chiwawa,grass_values,no_shadows,third,259 km2,,-1.84,-1.61,-0.72,-2.52,0.9994,,,,
 chiwawa,grass_values,no_shadows,third,113 km2,,-1.73,-2.59,0.93,-1.46,0.9993,,,,
 chiwawa,grass_values,no_shadows,third,30 km2,,3.64,4.77,6.6,4.18,0.9977,,,,
+chiwawa,pyflwdir_values,no_old_snow,second,outlet,,0.05,-0.04,-0.18,0.6,0.9998,-1.21,,,
+chiwawa,pyflwdir_values,no_old_snow,second,259 km2,,-0.12,0.02,-1.03,-1.12,0.9999,,,,
+chiwawa,pyflwdir_values,no_old_snow,second,113 km2,,0.15,-0.04,-0.3,-0.26,1.0,,,,
+chiwawa,pyflwdir_values,no_old_snow,second,30 km2,,-0.08,-0.25,-0.24,-0.23,1.0,,,,
+chiwawa,grass_values,no_old_snow,second,outlet,,-1.23,-1.2,-1.21,-1.25,0.9995,-0.76,,,
+chiwawa,grass_values,no_old_snow,second,259 km2,,-0.96,-0.26,-0.45,-2.54,0.9995,,,,
+chiwawa,grass_values,no_old_snow,second,113 km2,,-0.02,0.06,1.48,-1.49,0.9997,,,,
+chiwawa,grass_values,no_old_snow,second,30 km2,,3.67,4.96,6.68,4.18,0.9977,,,,
+chiwawa,no_old_snow,no_shadows,second,outlet,,-1.39,-1.68,-0.36,0.01,0.9997,-0.07,,,
+chiwawa,no_old_snow,no_shadows,second,259 km2,,-2.1,-2.64,-0.56,0.03,0.9993,,,,
+chiwawa,no_old_snow,no_shadows,second,113 km2,,-3.92,-4.42,-0.74,0.07,0.997,,,,
+chiwawa,no_old_snow,no_shadows,second,30 km2,,-0.32,-2.01,-1.15,0.0,1.0,,,,
 chiwawa,pyflwdir_values,present,second,outlet,,2.4,-14.36,-19.84,29.44,0.7779,15.13,,,
 chiwawa,pyflwdir_values,present,second,259 km2,,4.27,-17.1,-22.95,38.92,0.5299,,,,
 chiwawa,pyflwdir_values,present,second,113 km2,,9.9,-14.65,-24.52,43.66,0.4641,,,,
@@ -75,3 +87,23 @@ camp_branch,grass_tables,grass_values,second,outlet,,10.94,21.92,6.8,-28.44,0.66
 camp_branch,grass_tables,grass_values,second,2.90 km2,,10.65,21.0,5.41,-29.04,0.6698,,-1.14,28.18,8.34
 camp_branch,grass_tables,grass_values,second,1.22 km2,,9.32,18.84,-5.11,-30.16,0.6793,,-2.11,25.82,7.19
 camp_branch,grass_tables,grass_values,second,0.28 km2,,11.36,24.67,20.48,-22.01,0.5317,,-2.24,29.49,9.61
+arrowwood,pyflwdir_values,present,second,outlet,5,1.37,-0.4,37.55,-16.75,0.9553,-0.42,4.07,-0.02,0.46
+arrowwood,pyflwdir_values,present,second,1.65 km2,5,-0.66,-2.25,31.74,-17.37,0.9559,,1.73,-1.88,-1.46
+arrowwood,pyflwdir_values,present,second,0.71 km2,5,0.04,-1.41,28.98,-15.84,0.9583,,2.38,-1.08,-0.76
+arrowwood,pyflwdir_values,present,second,0.13 km2,10,1.46,-0.8,46.99,-26.41,0.9411,,4.48,-1.19,0.9
+arrowwood,grass_values,present,second,outlet,5,1.51,-0.24,36.05,-16.74,0.9585,-0.42,4.15,0.16,0.62
+arrowwood,grass_values,present,second,1.65 km2,5,-0.61,-2.12,29.81,-16.94,0.9602,,1.67,-1.79,-1.37
+arrowwood,grass_values,present,second,0.71 km2,5,-0.09,-1.4,26.49,-15.37,0.9621,,2.03,-1.12,-0.8
+arrowwood,grass_values,present,second,0.13 km2,10,-2.55,-5.11,48.59,-30.8,0.9139,,1.04,-5.79,-3.18
+arrowwood,pyflwdir_values,deep_cut,second,outlet,,1.29,0.87,4.66,0.77,0.999,-0.31,1.87,1.43,0.92
+arrowwood,pyflwdir_values,deep_cut,second,1.65 km2,,-0.73,-1.12,2.7,-1.59,0.9984,,-0.22,-0.62,-1.04
+arrowwood,pyflwdir_values,deep_cut,second,0.71 km2,,-0.02,-0.39,4.13,-0.13,0.9986,,0.65,-0.0,-0.37
+arrowwood,pyflwdir_values,deep_cut,second,0.13 km2,,1.37,1.34,-3.43,3.49,0.997,,0.85,1.42,1.64
+arrowwood,grass_values,deep_cut,second,outlet,,1.43,1.04,3.52,0.79,0.9993,-0.31,1.96,1.61,1.08
+arrowwood,grass_values,deep_cut,second,1.65 km2,,-0.68,-0.98,1.2,-1.08,0.9991,,-0.28,-0.53,-0.95
+arrowwood,grass_values,deep_cut,second,0.71 km2,,-0.14,-0.38,2.12,0.42,0.9992,,0.31,-0.05,-0.42
+arrowwood,grass_values,deep_cut,second,0.13 km2,,-2.63,-3.06,-2.38,-2.69,0.9975,,-2.47,-3.3,-2.47
+arrowwood,present,deep_cut,second,outlet,,-0.08,1.28,-23.91,21.05,0.9524,0.11,-2.11,1.45,0.46
+arrowwood,present,deep_cut,second,1.65 km2,,-0.07,1.16,-22.05,19.1,0.9581,,-1.92,1.28,0.43
+arrowwood,present,deep_cut,second,0.71 km2,,-0.06,1.04,-19.27,18.66,0.961,,-1.69,1.09,0.39
+arrowwood,present,deep_cut,second,0.13 km2,,-0.08,2.16,-34.3,40.62,0.9017,,-3.48,2.64,0.73

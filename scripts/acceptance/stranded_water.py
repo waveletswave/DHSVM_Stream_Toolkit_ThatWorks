@@ -90,6 +90,17 @@ FIRST = {("chiwawa", "pyflwdir"): 0.005, ("chiwawa", "grass"): 0.02,
 PERIOD = {"start": "2016-01-01", "end": "2018-12-31", "timestep_minutes": 60}
 
 
+def outline(mask, grid, path):
+    """Write the outline of a mask as one polygon; return the path."""
+    found = unary_union([shape(part) for part, _ in shapes(
+        mask.astype("uint8"), mask=mask, transform=grid.transform)])
+    if not (polygon_cells([found], grid) == mask).all():
+        raise SystemExit("the outline does not give the mask back")
+    gpd.GeoDataFrame(geometry=[found], crs=grid.crs).to_file(
+        path, driver="GPKG")
+    return str(path)
+
+
 def chiwawa_files(source, folder):
     """PNNL's DEM as a GeoTIFF and the outline of its mask as a polygon."""
     dem, grid, mask, threshold = chiwawa(source)
@@ -98,14 +109,8 @@ def chiwawa_files(source, folder):
                        transform=grid.transform, height=grid.rows,
                        width=grid.cols) as dst:
         dst.write(dem, 1)
-    outline = unary_union([shape(part) for part, _ in shapes(
-        mask.astype("uint8"), mask=mask, transform=grid.transform)])
-    if not (polygon_cells([outline], grid) == mask).all():
-        raise SystemExit("the outline does not give PNNL's mask back")
-    gpd.GeoDataFrame(geometry=[outline], crs=grid.crs).to_file(
-        folder / "basin.gpkg", driver="GPKG")
     return {
-        "basin": {"polygon": str(folder / "basin.gpkg")},
+        "basin": {"polygon": outline(mask, grid, folder / "basin.gpkg")},
         "grid": {"crs": grid.crs.to_string(), "resolution": grid.dx},
         "dem": {"path": str(folder / "dem.tif"),
                 "source": "pnnl/DHSVM-PNNL, TestCase/Chiwawa/input/dem.bin",

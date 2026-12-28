@@ -490,19 +490,25 @@ def test_the_folder_with_the_states_must_be_there(tmp_path):
 
 
 def test_the_template_has_the_settings_of_dhsvm(tmp_path):
-    """With PNNL's constants and DHSVM's own defaults."""
+    """With 13 constants of PNNL's, DHSVM's own defaults for two that PNNL's
+    example has not, and a height for the wind above the trees of the
+    user."""
     path = tmp_path / "case.yaml"
     path.write_text(template_text())
     given = load_config(path).dhsvm
     assert given.start is None
     written = {CONSTANTS[name].key.upper(): value
                for name, value in given.constants.items()}
+    same = [key for key, value in CHIWAWA.items()
+            if written.get(key) == float(value)]
     for key, value in {**CHIWAWA, **DEFAULTS}.items():
         if key in ("SNOW LAI MULTIPLIER", "OUTSIDE BASIN VALUE"):
             assert key not in written       # fixed: see OPTIONS
         elif key != "REFERENCE HEIGHT":     # above the trees of the user
             assert written[key] == float(value), key
     assert set(written) <= {*CHIWAWA, *DEFAULTS}
+    # as the comment in the template and PLAN.md 2.9 say
+    assert (len(same), len(DEFAULTS), len(written)) == (13, 2, 16)
 
 
 def test_constants_that_do_not_go_together():
