@@ -13,20 +13,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"
 import wader_rules  # noqa: E402
 
 CLOCK, STRANDED, MAPS = "DHSVM-CFG-001", "DHSVM-NET-014", "DHSVM-MAP-001"
-RECORDS = "DHSVM-MET-004"
+STATES, RECORDS = "DHSVM-STA-003", "DHSVM-MET-004"
+RULES = CLOCK, STRANDED, MAPS, STATES, RECORDS
 
 
 @pytest.fixture(autouse=True)
 def rules(monkeypatch):
-    monkeypatch.setattr(wader_rules, "rules",
-                        lambda: {CLOCK, STRANDED, MAPS, RECORDS})
+    monkeypatch.setattr(wader_rules, "rules", lambda: set(RULES))
 
 
 def said(**findings):
     """Results of wader. Each rule passes but for the errors and warnings that
     are named, as in ``DHSVM_NET_014=(12, 0)``."""
     results = []
-    for rule in (CLOCK, STRANDED, MAPS, RECORDS):
+    for rule in RULES:
         errors, warnings = findings.get(rule.replace("-", "_"), (0, 0))
         results.append({
             "rule": {"id": rule}, "summary": f"what {rule} says",
@@ -48,6 +48,9 @@ def problems(basin, engine, results, stamp="start", **more):
      {"DHSVM_CFG_001": (1, 0), "DHSVM_NET_014": (12, 0)}),
     ("chiwawa", "pyflwdir", "end", {"DHSVM_NET_014": (0, 8)}),
     ("chiwawa", "grass", "end", {"DHSVM_NET_014": (12, 0)}),
+    # PNNL's own case, with its first state
+    ("chiwawa", "pnnl", "start",
+     {"DHSVM_CFG_001": (1, 0), "DHSVM_STA_003": (1, 3)}),
     ("camp_branch", "pyflwdir", "start", {}),
     ("camp_branch", "grass", "start", {})])
 def test_what_is_expected_is_no_problem(basin, engine, stamp, findings):
@@ -62,6 +65,9 @@ def test_what_is_expected_is_no_problem(basin, engine, stamp, findings):
     # one of the other reading of the stamps
     ("chiwawa", "grass", "end",
      {"DHSVM_CFG_001": (1, 0), "DHSVM_NET_014": (12, 0)}, CLOCK),
+    # what PNNL's first state has, in a case of this package
+    ("chiwawa", "grass", "end",
+     {"DHSVM_NET_014": (12, 0), "DHSVM_STA_003": (1, 3)}, STATES),
     # one place more, and the places of the other engine
     ("chiwawa", "grass", "end", {"DHSVM_NET_014": (13, 0)}, STRANDED),
     ("chiwawa", "pyflwdir", "end", {"DHSVM_NET_014": (12, 0)}, STRANDED),
@@ -99,7 +105,7 @@ def test_a_station_file_that_is_not_here_is_not_described(basin):
     """The station files of these basins are not in the repository: a table
     says whether a rule that reads one finds an error, and nothing else."""
     results = said(DHSVM_CFG_001=(0, 1), DHSVM_MAP_001=(0, 1))
-    clock, _, maps, _ = wader_rules.rows(basin, results)
+    clock, _, maps, *_ = wader_rules.rows(basin, results)
     assert clock == {"basin": basin, "rule": CLOCK,
                      "outcome": "no error", "errors": 0,
                      "warnings": wader_rules.NOT_GIVEN,

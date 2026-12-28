@@ -5,7 +5,8 @@ known there and kept on purpose. EXPECTED lists it with its reason; on Camp
 Branch and Arrowwood no error is expected. The list was written before the
 runs of T18 (issue #69), as the maintainer decided on 2026-12-27: a finding
 that is not in it fails a script, and one that does not come means that the
-list is wrong. How many rules there are is asked of wader and stands nowhere.
+list is wrong. The rule for the water in a state, DHSVM-STA-003, came with a
+later wader. How many rules there are is asked of wader and stands nowhere.
 """
 
 import json
@@ -16,7 +17,8 @@ from typing import NamedTuple
 
 class Expected(NamedTuple):
     """The findings of one rule on the inputs that it names. None stands for
-    every engine, and for every reading of the time stamps."""
+    every engine, and for every reading of the time stamps. The engine of
+    PNNL's own case, with its network and its first state, is "pnnl"."""
 
     basin: str
     rule: str
@@ -35,7 +37,12 @@ EXPECTED = (
              "flats in PNNL's DEM, which is not changed: the water of 234 "
              "cells reaches no channel"),
     Expected("chiwawa", "DHSVM-NET-014", "grass", None, 12, 0,
-             "the same, for 997 cells"))
+             "the same, for 997 cells"),
+    Expected("chiwawa", "DHSVM-STA-003", "pnnl", None, 1, 3,
+             "PNNL's first state: in 3,130 cells it has less than no water "
+             "below the roots, which is the error. In 941 it has more than "
+             "the pores hold, in 12,110 less than the field capacity below "
+             "the roots, and 57.9 mm stand on the ground"))
 # The rules that read the station files. The present ones of Camp Branch and
 # Arrowwood are not in this repository, so of these rules the tables say only
 # whether there is an error.
