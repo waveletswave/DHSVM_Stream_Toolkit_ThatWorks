@@ -31,7 +31,7 @@ from casewright.dhsvm.settings import (CONSTANTS, GRADIENTS, MAP_VARIABLES,
                                        layer_count)
 from casewright.dhsvm.states import STAMP
 from casewright.ef5 import states as ef5_states
-from casewright.ef5.settings import DERIVED, PARAMETERS
+from casewright.ef5.settings import DERIVED, PAIRS, PARAMETERS
 from casewright.downloads import DownloadError
 from casewright.forcing import AORC, clock_name
 from casewright.grid import (check_discretization, check_routing_resolution,
@@ -1439,10 +1439,12 @@ class _Checker:
                                  "the soil is that of the given state")
                 continue
             made[name] = self.ef5_parameter(given, f"{key}.{name}", item)
-        if (made["alpha"] == DERIVED) != (made["beta"] == DERIVED) \
-                and None not in (made["alpha"], made["beta"]):
-            self.problem(key, "alpha and beta are one equation: derive both "
-                              "of them, or give both")
+        for pair in PAIRS:
+            one, other = (made[name] for name in pair)
+            if None not in (one, other) \
+                    and (one == DERIVED) != (other == DERIVED):
+                self.problem(key, f"{' and '.join(pair)} are one equation: "
+                                  "derive both of them, or give both")
         return made
 
     def ef5_parameter(self, section, key, item):
@@ -1506,7 +1508,7 @@ class _Checker:
         soil = data.get("soil")
         derived = [name for name, value in made["parameters"].items()
                    if value == DERIVED]
-        of_soil = [name for name in ("wm", "b", "fc", "under")
+        of_soil = [name for name in ("wm", "b", "fc", "under", "leaki")
                    if name in derived]
         if data.get("forcing") is None:
             self.problem(key, "the input files of EF5 need the section "
@@ -1516,8 +1518,8 @@ class _Checker:
                               "without the section soil")
         elif isinstance(soil, dict) and soil.get("depth") is None \
                 and "under" in derived:
-            self.problem(key, "under cannot be derived without the section "
-                              "soil.depth")
+            self.problem(key, "under and leaki cannot be derived without the "
+                              "section soil.depth")
         if isinstance(made["roughness"], dict) \
                 and data.get("vegetation") is None:
             self.problem(f"{key}.overland_manning_n", "has a number for each "

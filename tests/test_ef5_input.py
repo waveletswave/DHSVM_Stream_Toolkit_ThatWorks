@@ -19,6 +19,7 @@ from casewright import __version__
 from casewright.cli import main
 from casewright.config import Raster, parse_config, template_text
 from casewright.ef5.check import check_inputs, read_control, run_ef5
+from casewright.ef5.forcing import write_forcing
 from casewright.ef5.input_set import (CONTROL, DISCHARGE, OUTPUT, STATES,
                                       write_input_set)
 from casewright.ef5.settings import DERIVED, PARAMETERS
@@ -27,12 +28,12 @@ from casewright.standard_case import read_case
 
 UTC = timezone.utc
 GIVEN = {"wm": DERIVED, "b": DERIVED, "im": 0, "ke": 1, "fc": DERIVED,
-         "iwu": 100, "under": DERIVED, "leaki": 1, "alpha": DERIVED,
+         "iwu": 100, "under": DERIVED, "leaki": DERIVED, "alpha": DERIVED,
          "beta": DERIVED, "alpha0": DERIVED}
 EF5 = {"snow": "none", "overland_manning_n": 0.1, "parameters": GIVEN,
        "start": "cold"}
 WEATHER = {**FORCING, "wind_height_m": 10}
-GRIDS = ("alpha", "alpha0", "b", "fc", "th", "under", "wm")
+GRIDS = ("alpha", "alpha0", "b", "fc", "leaki", "th", "under", "wm")
 
 
 # ----------------------------- the helpers -----------------------------
@@ -197,7 +198,8 @@ def test_the_parameters_in_the_control_file(built):
         "fc": ["1"], "fc_grid": ["parameters/fc.tif"], "iwu": ["100"]}
     assert routing == {
         "under": ["1"], "under_grid": ["parameters/under.tif"],
-        "leaki": ["1"], "th": ["1"], "th_grid": ["parameters/th.tif"],
+        "leaki": ["1"], "leaki_grid": ["parameters/leaki.tif"],
+        "th": ["1"], "th_grid": ["parameters/th.tif"],
         "isu": ["0"], "alpha": ["1"], "alpha_grid": ["parameters/alpha.tif"],
         "beta": ["0.6"], "alpha0": ["1"],
         "alpha0_grid": ["parameters/alpha0.tif"]}
@@ -205,7 +207,7 @@ def test_the_parameters_in_the_control_file(built):
     text = (folder / CONTROL).read_text()
     for item in PARAMETERS.values():
         assert item.meaning in text
-    assert text.count("derived: ") == 6 and "not calibrated" in text
+    assert text.count("derived: ") == 8 and "not calibrated" in text
 
 
 def test_the_channels_of_ef5(built):
@@ -229,7 +231,8 @@ def test_numbers_and_rasters_in_the_control_file(built, tmp_path):
     settings = settled("parameters.fc", {
         "path": str(path), "factor": 0.5, "source": "a\nstudy # of mine"})
     settings["parameters"]["b"] = 1.25e-05
-    folder, _ = again(built, tmp_path, settings)
+    settings["parameters"]["im"] = {"path": str(path), "factor": 2}
+    folder, said = again(built, tmp_path, settings)
     water = section(folder / CONTROL, "crestparamset")
     assert water["fc"] == ["0.5"] and water["fc_grid"] == [
         "parameters/fc.tif"]
@@ -237,6 +240,10 @@ def test_numbers_and_rasters_in_the_control_file(built, tmp_path):
         case.fields["basin_mask"].values == 1] == 7).all()
     assert float(water["b"][0]) == 1.25e-05
     assert "my fc.tif, a study # of mine" in (folder / CONTROL).read_text()
+    # EF5 takes a grid of im as shares; the note has it in the units of the
+    # configuration
+    assert water["im"] == ["0.02"] and "  im: 14 %, my fc.tif" in said
+    assert "  fc: 3.5 mm h-1, my fc.tif" in said
 
 
 def test_a_folder_that_was_moved(built, tmp_path):
@@ -290,10 +297,38 @@ def test_what_the_build_says(built, tmp_path):
         case.forcing.values["air_temperature"][4:] = 9.0
     _, said = again(built, tmp_path, change=cold)
     assert "not calibrated" in said
-    for name in ("wm", "b", "fc", "under", "alpha", "beta", "alpha0"):
+    for name in PARAMETERS:
         assert f"  {name}: " in said
     assert "note: EF5 gets no snow model" in said
     assert "40% of the precipitation" in said
+
+
+def test_the_interflow_beside_a_channel(built, tmp_path):
+    """EF5 lets it into the channel at the rate of leaki, whatever under
+    says. A derived leaki reckons with that; one of the user may not."""
+    settings = settled("parameters.under", 0.004)
+    settings["parameters"]["leaki"] = 0.6
+    folder, said = again(built, tmp_path, settings)
+    line, = (line for line in said.splitlines() if "beside a channel" in line)
+    assert line.startswith("note: ") and "in every step" in line
+    assert section(folder / CONTROL, "kwparamset")["leaki"] == ["0.6"]
+    _, said = again(built, tmp_path, name="derived")
+    assert "beside a channel" not in said
+
+
+def test_the_interflow_of_another_time_step(built, tmp_path):
+    """Three times as much of it leaves a cell in three hours as in one."""
+    case = read_case(built / "standard_case")
+    data = whole()
+    data["period"]["timestep_minutes"] = 180
+    config = parse_config(data, tmp_path)
+    (tmp_path / "slow").mkdir()
+    write_input_set(case, config.ef5, config.period, tmp_path / "slow")
+    inside = case.fields["basin_mask"].values == 1
+    one, three = (read(folder / "parameters" / "leaki.tif")[inside]
+                  for folder in (built / "ef5", tmp_path / "slow"))
+    assert 0 < one.max() < 1 / 3
+    assert three == pytest.approx(3 * one, rel=1e-6)
 
 
 def test_a_dry_period_has_no_share_of_snow(built, tmp_path):
@@ -378,6 +413,47 @@ def test_no_state_at_the_end(built, tmp_path):
     folder, _ = again(built, tmp_path, settled("output.state_at_end", False))
     task = section(folder / CONTROL, "task")
     assert "time_state" not in task and "states" not in task
+    assert not (folder / STATES).exists()
+    # one at the start is read all the same
+    states(tmp_path / "earlier", read_case(built / "standard_case"),
+           "20160601_0000")
+    settings = warm(tmp_path / "earlier")
+    settings["output"] = {"state_at_end": False}
+    folder, _ = again(built, tmp_path, settings, name="warm")
+    task = section(folder / CONTROL, "task")
+    assert "time_state" not in task and task["states"] == [STATES]
+    assert len(list((folder / STATES).iterdir())) == 4
+
+
+def test_a_state_with_more_water_than_the_soil_takes(built, tmp_path):
+    case = read_case(built / "standard_case")
+    inside = case.fields["basin_mask"].values == 1
+    full = read(built / "ef5" / "parameters" / "wm.tif")
+    ten = tuple(np.argwhere(inside)[:10].T)
+
+    def start(more):
+        def water(values):
+            values = np.where(inside, full, values)
+            values[ten] += more
+            return values
+        folder = states(tmp_path / f"{more} more", case, "20160601_0000",
+                        crest_SM=water)
+        return again(built, tmp_path, warm(folder), name=f"with {more}")[1]
+    # a soil that is full, but for the rounding of a 4-byte float
+    assert "than wm" not in start(1e-5)
+    said = start(3)
+    assert f"note: in 10 of the {inside.sum()} cells" in said
+    assert f"{30 / inside.sum():.3g} mm over the basin" in said
+
+
+def test_a_build_looks_at_what_it_wrote(built, tmp_path, monkeypatch):
+    def all_but_one(case, period, folder):
+        write_forcing(case, period, folder)
+        (folder / RAIN).unlink()
+    monkeypatch.setattr("casewright.ef5.input_set.write_forcing",
+                        all_but_one)
+    with pytest.raises(EF5Error, match="could not run.*\n.*" + RAIN[7:]):
+        again(built, tmp_path)
 
 
 # ------------------------- the looks before a run ----------------------
@@ -447,6 +523,22 @@ def test_a_grid_at_another_place(name, folder):
     rewrite(folder / name, transform=from_origin(
         there.c + 3 * there.a, there.f, there.a, there.a))
     broken(folder, name, "3 cells", "of the DEM")
+
+
+def test_a_place_that_stands_in_another_file(folder):
+    """GDAL believes a file beside a raster rather than the raster. EF5 does
+    not know it."""
+    with rasterio.open(folder / RAIN) as src:
+        there = src.transform
+    rewrite(folder / RAIN, transform=from_origin(
+        there.c + 3 * there.a, there.f, there.a, there.a))
+    (folder / f"{RAIN}.aux.xml").write_text(
+        "<PAMDataset><GeoTransform>" + ", ".join(
+            f"{v:.17g}" for v in there.to_gdal())
+        + "</GeoTransform></PAMDataset>")
+    with rasterio.open(folder / RAIN) as src:
+        assert src.transform.almost_equals(there, 1e-6)
+    broken(folder, RAIN, "3 cells", "of the DEM")
 
 
 def test_a_grid_with_other_cells(folder):
@@ -523,6 +615,16 @@ def test_a_part_of_the_state_is_missing(built, tmp_path):
     broken(folder, "kwr_IR_20160601_0000.tif", "missing")
 
 
+@pytest.mark.parametrize("name, what", [
+    ("ddm.asc", "flow directions"), ("fam.asc", "drainage areas")])
+def test_terrain_that_lies_elsewhere(name, what, folder):
+    path = folder / "terrain" / name
+    head, _, rest = path.read_text().partition("xllcorner")
+    at, _, rest = rest.partition("\n")
+    path.write_text(f"{head}xllcorner {float(at) + 30}\n{rest}")
+    broken(folder, what, "different grids")
+
+
 def test_a_gauge_outside_the_basin(folder):
     path = folder / CONTROL
     path.write_text(path.read_text().replace("CELLX=", "CELLX=1"))
@@ -552,8 +654,9 @@ def test_a_run_from_the_folder(folder):
     assert (folder / "ef5.log").read_text() == GOOD_LOG + "\n"
 
 
-def test_the_log_may_warn_of_nothing(folder):
-    stand_in = program(folder.parent, GOOD_LOG + "\x1b[33mWARNING:x.cpp(3): "
+@pytest.mark.parametrize("word", ["WARNING", "ERROR"])
+def test_the_log_may_warn_of_nothing(word, folder):
+    stand_in = program(folder.parent, GOOD_LOG + f"\x1b[33m{word}:x.cpp(3): "
                        "\x1b[0mtoo large\n")
     with pytest.raises(EF5Error, match="too large"):
         run_ef5(stand_in, folder / CONTROL)
@@ -607,13 +710,16 @@ def test_a_raster_a_start_and_the_output(tmp_path):
     ("parameters", REMOVE, "parameters", "is missing"),
     ("parameters", 3, "parameters", "must be a mapping"),
     ("parameters.wm", REMOVE, "parameters.wm", "is missing"),
+    ("parameters.leaki", REMOVE, "parameters.leaki", "is missing"),
     ("parameters.wmm", 1, "parameters.wmm", "unknown key"),
     ("parameters.isu", 0, "parameters.isu", "unknown key"),
     ("parameters.wm", 0.12, "parameters.wm", "from 1 to 5000 mm"),
     ("parameters.wm", True, "parameters.wm", "must be a number"),
+    ("parameters.wm", float("nan"), "parameters.wm", "must be a number"),
+    ("parameters.wm", float("inf"), "parameters.wm", "must be a number"),
     ("parameters.wm", "from the case", "parameters.wm", "derived"),
-    ("parameters.leaki", "derived", "parameters.leaki", "cannot be derived"),
-    ("parameters.leaki", 2, "parameters.leaki", "from 0 to 1"),
+    ("parameters.ke", "derived", "parameters.ke", "cannot be derived"),
+    ("parameters.im", 101, "parameters.im", "from 0 to 100 %"),
     ("parameters.iwu", {"path": "iwu.tif"}, "parameters.iwu",
      "must be a number"),
     ("parameters.wm", {"path": "wm.tif", "units": "m"},
@@ -654,19 +760,19 @@ def test_the_sections_that_ef5_needs(tmp_path):
         in found
     # the vegetation needs a soil too
     found, = problems(whole(soil=REMOVE, vegetation=REMOVE), tmp_path)
-    assert found.startswith("models.ef5: wm, b, fc, under cannot be derived "
-                            "without the section soil")
+    assert found.startswith("models.ef5: wm, b, fc, under, leaki cannot be "
+                            "derived without the section soil")
     flat = copy.deepcopy(whole()["soil"])
     del flat["depth"]
     found, = problems(whole(soil=flat), tmp_path)
-    assert found.startswith("models.ef5: under cannot be derived without the "
-                            "section soil.depth")
+    assert found.startswith("models.ef5: under and leaki cannot be derived "
+                            "without the section soil.depth")
 
 
 def test_sections_that_nothing_is_derived_from(tmp_path):
     """Numbers alone need the forcing and the network."""
     settings = settled()
-    settings["parameters"].update(wm=100, b=1, fc=5, under=0.1)
+    settings["parameters"].update(wm=100, b=1, fc=5, under=0.1, leaki=0.5)
     assert parse_config(whole(settings, soil=REMOVE, vegetation=REMOVE),
                         tmp_path).ef5 is not None
     # one roughness for all, or one for each class of the vegetation
@@ -683,14 +789,14 @@ def test_the_wind_needs_a_height(tmp_path):
     assert "forcing.wind_height_m" in found
 
 
-def test_a_derived_beta_goes_with_a_derived_alpha(tmp_path):
-    """The two are one curve."""
-    for name in ("alpha", "beta"):
+@pytest.mark.parametrize("pair", [("alpha", "beta"), ("under", "leaki")])
+def test_two_parameters_that_are_one_equation(pair, tmp_path):
+    for name in pair:
         found, = problems(whole(settled(f"parameters.{name}", 0.7)),
                           tmp_path)
-        assert "alpha and beta" in found
-    settings = settled("parameters.alpha", 0.7)
-    settings["parameters"]["beta"] = 0.6
+        assert " and ".join(pair) + " are one equation" in found
+    settings = settled(f"parameters.{pair[0]}", 0.7)
+    settings["parameters"][pair[1]] = 0.6
     assert parse_config(whole(settings), tmp_path).ef5 is not None
 
 
@@ -707,7 +813,7 @@ def test_build_and_validate_say_what_they_do(tmp_path, capsys):
     assert main(["validate", str(path)]) == 0
     said = capsys.readouterr().out
     assert "  ef5        cold start, no snow; " in said
-    assert "derived: wm, b, fc, under, alpha, beta, alpha0" in said
+    assert "derived: wm, b, fc, under, leaki, alpha, beta, alpha0" in said
     assert main(["build", str(path)]) == 0
     said = capsys.readouterr().out
     folder = tmp_path / "out" / "ef5"

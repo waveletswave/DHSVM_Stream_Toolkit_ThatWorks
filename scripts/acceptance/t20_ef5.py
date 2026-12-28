@@ -30,6 +30,9 @@ Criteria, for the three cases:
 8. A run in two halves, the second from the state of the first, has the
    discharge of the whole run as printed, at the outlet and every reach.
 9. A second build writes the same files, but for the time of writing.
+10. The interflow that is in every cell at the end is that of the second
+   program within 0.5%, of 0.1 mm at least. That program moves it by Darcy's
+   equation, and in `given` by EF5's rule for `under` and `leaki`.
 
 And with some days:
 
@@ -39,8 +42,13 @@ And with some days:
    start EF5. Beside it stands what EF5 itself does with each. And a folder
    that was moved to a path with a space gives the same tables.
 
-cases.csv, forcing.csv, balance.csv, hour_of_rain.csv, mistakes.csv. Exit
-status 1 if a criterion fails. About 4 minutes on 4 cores.
+Besides, without a limit: what the means of the weather over some hours do to
+the evapotranspiration of the year; and how much interflow EF5 has in cells
+whose soil could not hold it.
+
+cases.csv, forcing.csv, balance.csv, hour_of_rain.csv, mistakes.csv and
+evapotranspiration.csv. Exit status 1 if a criterion fails. About 4 minutes
+on 4 cores.
 """
 
 import argparse
@@ -81,12 +89,12 @@ START, MIDDLE, END = (datetime(2016, 10, 1, 5), datetime(2017, 3, 17, 5),
                       datetime(2017, 10, 1, 5))
 WET = datetime(2017, 4, 1, 5), datetime(2017, 4, 11, 5)     # ten days
 LIMITS = {"grid mm/h": 1e-5, "table mm/h": 0.006, "soil water %": 0.02,
-          "flow 0.001 mm/s": 0.0005, "balance %": 0.1}
+          "flow 0.001 mm/s": 0.0005, "balance %": 0.1, "interflow %": 0.5}
 COLUMNS = ("flow", "observed", "precipitation", "pet", "soil_water",
            "groundwater", "fast", "slow", "base")
-DERIVED = dict.fromkeys(("wm", "b", "fc", "under", "alpha", "beta",
+DERIVED = dict.fromkeys(("wm", "b", "fc", "under", "leaki", "alpha", "beta",
                          "alpha0"), "derived") | {
-    "im": 0, "ke": 1, "iwu": 50, "leaki": 1}
+    "im": 0, "ke": 1, "iwu": 50}
 OVERLAND = {"deciduous_forest": 0.1, "mixed_forest": 0.1, "grassland": 0.17,
             "pasture": 0.17}        # Flamig et al. (2020), Table 5
 CASES = ("pyflwdir", "grass", "given")
@@ -203,7 +211,8 @@ def year(ef5, work, name):
             crest[key] = case.soil()[key]
         elif isinstance(value, dict):
             crest[key] = case.raster(value["path"], value["factor"])
-    made, totals = water_balance(rain, dry, 1, **crest)
+    made, totals, store = water_balance(rain, dry, 1, case.interflow(
+        1, settings["under"], settings["leaki"]), **crest)
     found = table(folder)
     end = f"{END:%Y%m%d_%H%M}"
 
@@ -218,12 +227,14 @@ def year(ef5, work, name):
         case, folder / "states", end, 1, of_the_run("alpha"),
         0.6 if settings["beta"] == "derived" else settings["beta"],
         of_the_run("alpha0"))
-    own = np.zeros(case.inside.shape, bool)
-    own[case.channels.row, case.channels.col] = True
+    with rasterio.open(folder / "states" / f"kwr_IR_{end}.tif") as src:
+        kept = src.read(1)[case.inside] * 3600.0        # one step is 1 h
+    _, own = case.next_cells()
     area, cells_of_basin = case.size ** 2, int(case.inside.sum())
     runoff = float(totals.sum()) * area / 1000
     out = float(discharge(folder)["outlet"].astype(float).sum()) * 3600
     grass, his, turn = case.grass()
+    room = 1000 * case.hillside()[1]
     walked, cells = re.search(r"Walked (\d+) \(out of (\d+)\)", log).groups()
     wanted = pd.DatetimeIndex(case.ends())
     results = json.loads((folder / "output" / "results.json").read_text())
@@ -235,14 +246,15 @@ def year(ef5, work, name):
         "rows_at_the_end_of_a_step": bool(found.index.equals(wanted)),
         "gauges": discharge(folder).shape[1],
         "network_cells": int(own.sum()), "channel_cells": int(channel.sum()),
-        "channel_cells_are_the_network": bool(
-            (own[case.inside] == channel).all()),
+        "channel_cells_are_the_network": bool((own == channel).all()),
         "table_precipitation_off_mm_h": _most(found.precipitation
                                               - rain.mean(axis=1)),
         "table_pet_off_mm_h": _most(found.pet - dry.mean(axis=1)),
         "soil_water_off_pct": _most(found.soil_water - made[0]),
         "fast_flow_off": _most(found.fast - made[1] / 3.6),
         "slow_flow_off": _most(found.slow - made[2] / 3.6),
+        "interflow_off_pct": _most(
+            100 * (kept - store) / np.maximum(store, 0.1), 4),
         "fast_flow_most": round(float(found.fast.max()), 4),
         "slow_flow_most": round(float(found.slow.max()), 4)}, {
         "case": name, "precipitation_mm": _mm(rain.sum(), case),
@@ -252,11 +264,28 @@ def year(ef5, work, name):
         "outflow_mm": round(out / area / cells_of_basin * 1000, 2),
         **{f"{key}_mm": round(value / area / cells_of_basin * 1000, 3)
            for key, value in left.items()},
+        "interflow_again_mm": round(float(store.mean()), 3),
+        # EF5 has no limit to it; a soil has
+        "interflow_most_mm": round(float(store.max()), 1),
+        "cells_with_more_than_the_soil_holds": int((store > room).sum()),
+        "interflow_above_that_mm": round(
+            float(np.maximum(store - room, 0).mean()), 3),
         "balance_off_pct": round(100 * abs(
             (out + sum(left.values())) / runoff - 1), 5),
         # besides the criteria: the method itself, at the places of AORC
         "evapotranspiration_again_off_mm": _most((grass - his)[~turn], 5),
         "hours_at_the_turn_of_day": round(float(turn.mean() * len(turn)), 1)}
+
+
+def long_steps(work):
+    """The evapotranspiration of the year from means over some hours: the
+    equation is one for hours."""
+    case = Case(work / CASES[0] / "out" / "standard_case")
+    year = {hours: float(case.grass(hours)[0].sum(axis=0).mean())
+            for hours in (1, 2, 3, 4, 6, 12, 24)}
+    return [{"step_h": hours, "evapotranspiration_of_grass_mm": round(mm, 1),
+             "against_hours_pct": round(100 * (mm / year[1] - 1), 1)}
+            for hours, mm in year.items()]
 
 
 def _most(values, digits=6):
@@ -540,6 +569,8 @@ def problems_of(rows, reads, balances, rains, wrong):
             <= LIMITS["flow 0.001 mm/s"])
         need(f"6, {name}: the channel cells",
              row["channel_cells_are_the_network"])
+        need(f"10, {name}: the interflow",
+             row["interflow_off_pct"] <= LIMITS["interflow %"])
         need(f"8, {name}: two halves are not the whole",
              row["two_halves_as_printed"])
         need(f"9, {name}: a second build differs: {row['files_that_differ']}",
@@ -615,7 +646,8 @@ def main():
         same = elsewhere.result()
     for name, found in (("cases", rows), ("forcing", reads),
                         ("balance", balances), ("hour_of_rain", rains),
-                        ("mistakes", wrong)):
+                        ("mistakes", wrong),
+                        ("evapotranspiration", long_steps(work))):
         write(args.write, name, found)
     failed = problems_of(rows, reads, balances, rains, wrong)
     if not same:

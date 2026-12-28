@@ -16,7 +16,9 @@ None of them is calibrated, and a published set does not fit without a look:
   (CRESTModel.cpp:218-232).
 - Interflow moves ``leaki`` x ``under`` x the root of the slope, in m/s, where
   EF5 takes the slope from elevations in whole metres and at least 1 m for a
-  cell (KinematicRoute.cpp:518-592, BasicGrids.cpp:940-1076).
+  cell (KinematicRoute.cpp:518-592, BasicGrids.cpp:940-1076). But a cell that
+  drains into a channel gives it the share ``leaki`` in every step, however
+  small ``under`` is (lines 541-592). In a small basin many cells do.
 
 EF5 changes a value that it cannot use without a word, such as a ``b`` below
 0 to 1 (CRESTModel.cpp:338-371, KinematicRoute.cpp:467-493). The limits here
@@ -57,6 +59,9 @@ class Parameter:
         return f"{self.lowest:g} to {self.highest:g}{units}"
 
 
+# Two that make one equation: derived together or given together.
+PAIRS = (("under", "leaki"), ("alpha", "beta"))
+
 PARAMETERS = {
     "wm": Parameter(CREST, "mm", "the most water that plants can take from "
                     "the soil", 1, 5000, derivable=True),
@@ -72,7 +77,7 @@ PARAMETERS = {
     "under": Parameter(ROUTING, "m s-1", "speed of the interflow on a slope "
                        "of 1", 1e-12, 1000, derivable=True),
     "leaki": Parameter(ROUTING, "1", "share of the interflow that moves in a "
-                       "step", 0, 1),
+                       "step", 0, 1, derivable=True),
     "alpha": Parameter(ROUTING, "m2 (m3 s-1)-beta", "area of the water in a "
                        "channel at 1 m3/s", 0.001, 1000, derivable=True),
     "beta": Parameter(ROUTING, "1", "exponent of that area", 0.1, 2,

@@ -16,16 +16,27 @@ alpha   Manning's equation in a channel that is wide for its depth: the area
 beta    0.6, from the same equation
 alpha0  the same on a hillside: the depth is (n / S^0.5)^0.6 q^0.6, with the
         slope of the cell and an overland roughness from the configuration
-under   so much that interflow moves as Darcy's equation says, K S / d. K is
-        the lateral conductivity, the mean over the depth of the soil as it
+under,  so that interflow moves as fast as Darcy's equation says, K S / d. K
+leaki   is the lateral conductivity, the mean over the depth of the soil as it
         falls with depth in DHSVM (`Exponential Decrease`), S the slope of the
-        cell, and d the porosity less the field capacity, what can drain
+        cell, and d the porosity less the field capacity, what can drain.
+        The two belong together, and to the time step of the run
 
 The slope of a cell is the drop to the cell that it drains to over the
 distance, from the original DEM, and at least 1 m for a cell. That is the
 least drop of EF5, which cuts the elevations to whole metres before that
 (BasicGrids.cpp:940-1076 at ac5b513). ``under`` takes this into account, for
 EF5 multiplies it with the root of its own slope (KinematicRoute.cpp:518-526).
+
+In every step EF5 lets the share ``leaki`` of the interflow leave a cell and
+follows it at the speed of ``under`` until the step is over. What has not come
+to the next cell by then stays behind, but not beside a channel: there all
+that has left is in the channel after one step, however slow it is
+(KinematicRoute.cpp:541-592). With 1 for ``leaki`` the cells along a channel
+would have no interflow store at all. So ``leaki`` is the share that Darcy's
+speed brings to the next cell in a step, and ``under`` is what takes a step
+from cell to cell. Only water that is faster than that has its own speed in
+``under``, and all of it leaves.
 
 The first three follow the method of EF5's authors with the soil of the case.
 The others do not: their grids belong to cells of 1 km and steps of 5 minutes.
@@ -46,6 +57,11 @@ from casewright.standard_case import ESRI_STEPS
 
 NOUGHT = 1e-9
 LEAST_DROP = 1.0                # m, between two cells
+# So many steps the interflow takes to the next cell. With less than one, EF5
+# goes on from there for the rest of the step and, where the cell after that
+# is a channel, puts all of it there. The difference is above that of its
+# 4-byte floats.
+CROSSING = 1.001
 UNUSED = 1.0                    # alpha of a cell without a channel
 NO_CHANNEL = 1e9                # TH of such a cell: more cells than there are
 CHANNEL = 0.5                   # and of the others: fewer than any cell has
@@ -60,16 +76,17 @@ class Made:
     how: str                    # where it comes from
 
 
-def make_parameters(case, options):
-    """The parameters of ``options`` (config.Ef5Options) for ``case``, and
-    the two that are not the user's, {EF5's key: Made} in EF5's order."""
+def make_parameters(case, options, step):
+    """The parameters of ``options`` (config.Ef5Options) for ``case`` and a
+    run with the time step ``step``, and the two that are not the user's,
+    {EF5's key: Made} in EF5's order."""
     made = {}
     for name in PARAMETERS:
         value = options.parameters.get(name)
         if value is None:       # iwu, where the run starts from states
             made[name.upper()] = Made(0, None, "not used by this run")
         elif value == DERIVED:
-            made[name.upper()] = _derived(case, name, options)
+            made[name.upper()] = _derived(case, name, options, step)
         elif isinstance(value, (int, float)):
             made[name.upper()] = Made(value, None, "configuration")
         else:
@@ -84,16 +101,23 @@ def make_parameters(case, options):
 
 def cell_slopes(case):
     """The slope of every cell of the basin."""
-    return _slopes(case, case.fields["elevation"].values.astype("float64"))
+    drop, length = _ways(case, _elevation(case))
+    return drop / length
 
 
 def ef5_slopes(case):
     """The slope that EF5 will take for every cell of the basin."""
-    read = np.round(case.fields["elevation"].values.astype("float64"), 3)
-    return _slopes(case, np.trunc(read))
+    drop, length = _ways(case, np.trunc(np.round(_elevation(case), 3)))
+    return drop / length
 
 
-def _slopes(case, elevation):
+def _elevation(case):
+    return case.fields["elevation"].values.astype("float64")
+
+
+def _ways(case, elevation):
+    """From every cell of the basin to the one that it drains to: the drop
+    and the distance, m."""
     grid, mask = case.grid, _mask(case)
     codes = case.fields["flow_direction"].values
     drop = np.full(mask.shape, LEAST_DROP)
@@ -108,20 +132,22 @@ def _slopes(case, elevation):
         there &= ~np.isnan(down)
         drop[there] = np.maximum((elevation - down)[there], LEAST_DROP)
         length[there] = np.hypot(dr * grid.dy, dc * grid.dx)
-    return (drop / length)[mask]
+    return drop[mask], length[mask]
 
 
 def _mask(case):
     return case.fields["basin_mask"].values == 1
 
 
-def _derived(case, name, options):
+def _derived(case, name, options, step):
     makers = {"wm": _water_capacity, "b": _exponent, "fc": _conductivity,
-              "under": _interflow, "alpha": _channel_area}
+              "alpha": _channel_area}
     if name == "beta":
-        return Made(0.6, None, "Manning's equation")
+        return Made(0.6, None, "derived: Manning's equation")
     if name == "alpha0":
         grid, how = _overland(case, options.roughness)
+    elif name in ("under", "leaki"):
+        grid, how = _interflow(case, step)[name]
     else:
         grid, how = makers[name](case)
     problem = _outside(PARAMETERS[name], grid)
@@ -169,13 +195,33 @@ def _conductivity(case):
         "vertical conductivity of the soil layers, one below the other"
 
 
-def _interflow(case):
+def _interflow(case, step):
+    """What makes the interflow move as Darcy's equation says, {parameter:
+    (value of every cell, how)}."""
+    speed = _darcy(case)
+    _, length = _ways(case, _elevation(case))
+    quick = length / (CROSSING * step.total_seconds())      # a cell in a step
+    slowest, fastest = (f"{86400 * v:.3g}" for v in (speed.min(),
+                                                     speed.max()))
+    return {
+        "under": (np.maximum(speed, quick) / np.sqrt(ef5_slopes(case)), (
+            "with leaki, Darcy's speed: the lateral conductivity, the mean "
+            "over the soil depth, x slope / (porosity - field capacity), "
+            f"{slowest} to {fastest} m a day")),
+        "leaki": (np.minimum(speed / quick, 1), (
+            "the share that this speed brings to the next cell in a step of "
+            f"{step}"))}
+
+
+def _darcy(case):
+    """The speed of the interflow in every cell, m/s."""
     def of_class(name):
         return _by_soil(case, lambda soil, layers: soil[name])
     surface, falls = (of_class(name) for name in (
         "lateral_conductivity", "exponential_decrease"))
     if "soil_depth" not in case.fields:
-        raise EF5Error("the case has no soil depth to derive under from")
+        raise EF5Error("the case has no soil depth to derive under and leaki "
+                       "from")
     depth = case.fields["soil_depth"].values[_mask(case)].astype("float64")
     # the mean of exp(-f z) from the surface to the lower end; 1 for f = 0
     way = falls * depth
@@ -190,15 +236,13 @@ def _interflow(case):
             np.array(item.values["porosity"])
             <= np.array(item.values["field_capacity"])).any()]
         raise EF5Error(
-            "under: cannot be derived where the porosity is not above the "
-            f"field capacity: {', '.join(names)}. No water drains there")
+            "under and leaki: cannot be derived where the porosity is not "
+            f"above the field capacity: {', '.join(names)}. No water drains "
+            "there")
     # what lies below the last layer is like that one
     share = (each * layers).sum(axis=1) \
         + each[:, -1] * (depth - layers.sum())
-    speed = surface * mean * cell_slopes(case) / (share / depth)
-    return speed / np.sqrt(ef5_slopes(case)), (
-        "lateral conductivity, the mean over the soil depth, x slope / "
-        "(porosity - field capacity)")
+    return surface * mean * cell_slopes(case) / (share / depth)
 
 
 # ----------------------- the channels and the ground -------------------

@@ -1,6 +1,7 @@
 """EF5's parameters: from the case, from a raster, or as a number."""
 
 from dataclasses import replace
+from datetime import timedelta
 
 import numpy as np
 import pandas as pd
@@ -38,12 +39,14 @@ SAND = {"porosity": [0.40, 0.35], "field_capacity": [0.10, 0.10],
         "wilting_point": [0.04, 0.02], "pore_size_distribution": [0.5, 0.5],
         "vertical_conductivity": [5e-5, 5e-5], "lateral_conductivity": 2e-4,
         "exponential_decrease": 0.0}
+DERIVABLE = ("wm", "b", "fc", "under", "leaki", "alpha", "beta", "alpha0")
 GIVEN = {"wm": 120.0, "b": 4.0, "im": 5.0, "ke": 0.9, "fc": 20.0,
          "iwu": 100.0, "under": 1e-4, "leaki": 1.0, "alpha": 0.5,
          "beta": 0.6, "alpha0": 2.0}
 AT = {(row, col): i for i, (row, col) in enumerate(
     (row, col) for row in range(3) for col in range(3)
     if (row, col) != (2, 2))}
+HOUR = timedelta(hours=1)
 
 
 def hollow(**fields):
@@ -72,10 +75,10 @@ def hollow(**fields):
             VegetationClass("meadow", (), {}, {}))))
 
 
-def made(case=None, roughness=None, **parameters):
+def made(case=None, roughness=None, step=HOUR, **parameters):
     """The parameters as EF5 gets them, with those of GIVEN for the rest."""
     return make_parameters(case or hollow(), Ef5Options(
-        parameters={**GIVEN, **parameters}, roughness=roughness))
+        parameters={**GIVEN, **parameters}, roughness=roughness), step)
 
 
 def refused(*said, **more):
@@ -97,12 +100,15 @@ def test_numbers_go_through():
     assert found["ISU"].number == 0
 
 
-def test_the_channels_of_ef5_are_those_of_the_network():
-    """EF5 makes a cell a channel where more cells than TH drain."""
+@pytest.mark.parametrize("of_a_channel, of_others", [(6, 1), (1, 2e7)])
+def test_the_channels_of_ef5_are_those_of_the_network(of_a_channel,
+                                                      of_others):
+    """EF5 makes a cell a channel where more cells than TH drain. With the
+    network of GRASS a channel cell may have fewer of them than others."""
     found = made()["TH"]
     channel = np.zeros(8, dtype=bool)
     channel[[AT[1, 1], AT[2, 1]]] = True
-    cells = np.array([1, 1, 1, 1, 6, 1, 1, 8])
+    cells = np.where(channel, of_a_channel, of_others)
     assert ((cells > found.number * found.grid.astype("float32"))
             == channel).all()
 
@@ -124,6 +130,16 @@ def test_what_the_soil_gives():
         assert found[name].grid[AT[2, 0]] == found[name].grid[sand]
 
 
+def test_what_a_thicker_soil_gives():
+    """Twice as much water, and the same rate and curve."""
+    case = hollow()
+    case.soil = replace(case.soil, layers=tuple(2 * v for v in LAYERS))
+    thin, thick = (made(of, wm=DERIVED, b=DERIVED, fc=DERIVED)
+                   for of in (hollow(), case))
+    for name, times in (("WM", 2), ("B", 1), ("FC", 1)):
+        assert thick[name].grid == pytest.approx(times * thin[name].grid)
+
+
 def test_what_the_channels_give():
     """A wide channel after Manning: at 0.5 m3/s this one of 2 m, with the
     roughness 0.05 and the slope 0.04, is 0.19 m deep."""
@@ -134,7 +150,9 @@ def test_what_the_channels_give():
     assert 1 / 0.05 * area * (area / 2) ** (2 / 3) * 0.04 ** 0.5 == \
         pytest.approx(0.5)
     assert area / 2 == pytest.approx(0.19, abs=0.005)
-    assert (found["ALPHA"].grid > 0).all()      # every cell has a value
+    # the others have no channel; EF5 uses none of these, but reads all
+    hillside = np.delete(found["ALPHA"].grid, [AT[1, 1], AT[2, 1]])
+    assert (hillside == 1).all()
 
 
 def test_the_slope_of_a_cell():
@@ -174,29 +192,83 @@ def test_what_the_hillside_gives():
     assert found.grid == pytest.approx((n / slope ** 0.5) ** 0.6)
 
 
+# m, from the middle of a cell to that of the next one
+LENGTH = np.array([10 * 2 ** 0.5, 10, 10 * 2 ** 0.5, 10, 10, 10, 10, 10])
+
+
+def darcy(case):
+    """How fast the interflow of three cells is, m/s."""
+    slope = cell_slopes(case)
+    return {
+        # loam, 2 m deep: the mean of its conductivity over the depth, as
+        # DHSVM lets it fall, is 1e-4 (1 - exp(-4)) / 4; 0.2 of it can drain
+        AT[0, 1]: 1e-4 * (1 - np.exp(-4)) / 4 * 1.07 / 0.2,
+        # 1.5 m deep
+        AT[1, 1]: 1e-4 * (1 - np.exp(-3)) / 3 * 0.1 / 0.2,
+        # sand does not become tighter with depth; 0.3 of the first layer can
+        # drain and 0.25 of what is below, 1.7 m of 2 m
+        AT[0, 2]: 2e-4 * slope[AT[0, 2]] / (0.3 * 0.15 + 0.25 * 0.85)}
+
+
+def moves(found, case):
+    """How far what leaves a cell goes in a second, and the share that
+    leaves it in a step: EF5 multiplies UNDER with the root of its own
+    slope (KinematicRoute.cpp:302-303, 518-526)."""
+    under, leaki = (found[name].number * found[name].grid.astype("float32")
+                    for name in ("UNDER", "LEAKI"))
+    return under * ef5_slopes(case) ** 0.5, leaki
+
+
 def test_interflow_moves_as_fast_as_darcy_says():
-    """EF5 multiplies UNDER with the root of its own slope. The conductivity
-    is the mean over the depth of the soil, as DHSVM lets it fall."""
     case = hollow()
-    found = made(under=DERIVED)["UNDER"]
-    speed = found.number * found.grid * ef5_slopes(case) ** 0.5
-    # loam, 2 m deep: 1e-4 (1 - exp(-4)) / 4, and 0.2 of it can drain
-    assert speed[AT[0, 1]] == pytest.approx(
-        1e-4 * (1 - np.exp(-4)) / 4 * 1.07 / 0.2)
-    # 1.5 m deep
-    assert speed[AT[1, 1]] == pytest.approx(
-        1e-4 * (1 - np.exp(-3)) / 3 * 0.1 / 0.2)
-    # sand does not become tighter with depth; 0.3 of the first layer can
-    # drain and 0.25 of what is below, 1.7 m of 2 m
-    assert speed[AT[0, 2]] == pytest.approx(
-        2e-4 * cell_slopes(case)[AT[0, 2]] / (0.3 * 0.15 + 0.25 * 0.85))
+    speed, share = moves(made(under=DERIVED, leaki=DERIVED), case)
+    for cell, wanted in darcy(case).items():
+        assert speed[cell] * share[cell] == pytest.approx(wanted, rel=1e-6)
+
+
+@pytest.mark.parametrize("step", [timedelta(minutes=5), HOUR, 3 * HOUR])
+def test_interflow_is_as_fast_beside_a_channel(step):
+    """All that leaves a cell is in the next one after a step, if that is a
+    channel, however slow it is (KinematicRoute.cpp:541-592). So of the water
+    in a cell only as much may leave as Darcy's speed brings to the next."""
+    case, seconds = hollow(), step.total_seconds()
+    speed, share = moves(made(under=DERIVED, leaki=DERIVED, step=step), case)
+    for cell, wanted in darcy(case).items():
+        assert share[cell] == pytest.approx(
+            wanted * seconds / LENGTH[cell], rel=0.002)
+    # What leaves a cell is not yet across at the end of the step. If it
+    # were, EF5 would take some of it one cell further, and all of it if
+    # that is a channel.
+    late = LENGTH / speed / seconds
+    assert (late > 1.0001).all() and (late < 1.002).all()
+
+
+def test_interflow_that_crosses_a_cell_in_less_than_a_step():
+    """All of it leaves, and goes as far as its speed takes it."""
+    case, step = hollow(), timedelta(days=5)
+    speed, share = moves(made(under=DERIVED, leaki=DERIVED, step=step), case)
+    quick = [cell for cell, wanted in darcy(case).items()
+             if wanted * step.total_seconds() > LENGTH[cell]]
+    assert quick == [AT[0, 1], AT[0, 2]]
+    for cell in quick:
+        assert share[cell] == 1
+        assert speed[cell] == pytest.approx(darcy(case)[cell], rel=1e-6)
+    # the third is slower than that
+    assert share[AT[1, 1]] < 1
 
 
 def test_what_a_parameter_comes_from_is_said():
-    found = made(wm=DERIVED, alpha0=DERIVED, roughness=0.1)
+    found = made(**dict.fromkeys(DERIVABLE, DERIVED), roughness=0.1)
+    for name in DERIVABLE:
+        assert found[name.upper()].how.startswith("derived: ")
     assert "field capacity" in found["WM"].how
     assert "Manning" in found["ALPHA0"].how and "0.1" in found["ALPHA0"].how
-    assert found["B"].how == "configuration"
+    # m a day, the slowest and the fastest
+    speed, share = moves(found, hollow())
+    day = 86400 * speed * share
+    assert f"{day.min():.3g} to {day.max():.3g} m a day" in found["UNDER"].how
+    assert "a step of 1:00:00" in found["LEAKI"].how
+    assert found["IM"].how == "configuration"
 
 
 # ------------------------------ mistakes -------------------------------
@@ -205,7 +277,8 @@ def test_a_soil_that_gives_no_usable_value():
     full = {**LOAM, "field_capacity": [0.45, 0.40]}
     case.soil = replace(case.soil, classes=(
         SoilClass("loam", full, {}), case.soil.classes[1]))
-    refused("under", "loam", "porosity", case=case, under=DERIVED)
+    refused("under", "loam", "porosity", case=case, under=DERIVED,
+            leaki=DERIVED)
     dry = {**LOAM, "wilting_point": LOAM["field_capacity"]}
     case.soil = replace(case.soil, classes=(
         SoilClass("loam", dry, {}), case.soil.classes[1]))
@@ -226,6 +299,7 @@ def test_roughness_of_the_classes_of_the_basin():
 
 @pytest.mark.parametrize("lacks, parameter, said", [
     ("soil", "wm", "soil"), ("soil_depth", "under", "soil depth"),
+    ("soil_depth", "leaki", "soil depth"),
     ("network", "alpha", "network"), ("width", "alpha", "width")])
 def test_a_case_that_lacks_what_a_parameter_comes_from(lacks, parameter,
                                                        said):
@@ -300,6 +374,8 @@ def test_a_raster_that_cannot_be_used(tmp_path):
 
 def test_the_table_of_the_parameters():
     assert set(PARAMETERS) == set(GIVEN)
+    assert [name for name, item in PARAMETERS.items()
+            if item.derivable] == list(DERIVABLE)
     for name, item in PARAMETERS.items():
         assert item.problem(GIVEN[name]) is None
         assert item.problem(item.highest * 1.1) and item.problem(-1)

@@ -33,7 +33,7 @@ from casewright.ef5.forcing import (KINDS, cold_share, frequency,
                                     write_forcing)
 from casewright.ef5.grids import Writer
 from casewright.ef5.parameters import make_parameters
-from casewright.ef5.settings import CREST, PARAMETERS, ROUTING
+from casewright.ef5.settings import CREST, DERIVED, PARAMETERS, ROUTING
 from casewright.ef5.states import copy_states, state_stamp
 from casewright.ef5.terrain import EF5Error, write_terrain
 
@@ -54,7 +54,8 @@ def write_input_set(case, options, period, folder):
     ``folder``, which is there and empty; return notes for the user.
     ``options`` is a config.Ef5Options."""
     folder = Path(folder)
-    made = make_parameters(case, options)       # they stop at most mistakes
+    # these stop at most mistakes
+    made = make_parameters(case, options, period.timestep)
     outlet = write_terrain(case, folder / TERRAIN)
     states = options.start is not None or options.state_at_end
     for part in (GRIDS, OUTPUT, *[STATES] * states):
@@ -64,8 +65,13 @@ def write_input_set(case, options, period, folder):
         if item.grid is not None:
             writer.write(folder / _grid_of(key), item.grid)
     write_forcing(case, period, folder)
-    notes = ["EF5's parameters, not calibrated:",
-             *_ranges(made), *_snow_notes(case)]
+    notes = ["EF5's parameters, not calibrated:", *_ranges(made)]
+    if options.parameters["leaki"] != DERIVED:
+        notes.append(
+            "note: a cell beside a channel gives it the share leaki of its "
+            "interflow in every step, however small under is "
+            "(KinematicRoute.cpp:541-592). A derived leaki reckons with that")
+    notes += _snow_notes(case)
     if options.start is None:
         notes.append(
             f"cold start: the soil holds {options.parameters['iwu']:g}% of "

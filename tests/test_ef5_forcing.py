@@ -198,6 +198,17 @@ def test_many_places_and_cells_go_through_in_blocks(tmp_path, monkeypatch):
     assert whole.shape == (24, 9)
 
 
+def test_steps_of_several_hours_go_through_in_blocks(tmp_path, monkeypatch):
+    rain = np.arange(24.0)
+    case, _ = forced(tmp_path, weather(24, precipitation=rain),
+                     wind_height_m=10)
+    # the nine cells of the basin in two steps, 18 numbers
+    monkeypatch.setattr("casewright.ef5.forcing.BLOCK", 20)
+    write_forcing(ready(case), period(8, step=3 * HOUR), tmp_path / "ef5")
+    assert list(written(tmp_path / "ef5", "precip").values()) == \
+        pytest.approx(rain.reshape(8, 3).mean(axis=1), rel=1e-6)
+
+
 # ----------------------------- the files -------------------------------
 def test_the_files_are_what_ef5_reads(tmp_path):
     """Float32, one band, in strips, at the place of the DEM; EF5 takes any

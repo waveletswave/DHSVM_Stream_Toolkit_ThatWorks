@@ -28,7 +28,8 @@ In intervals below 0 the grass takes up dew. They count as 0, as the report
 allows for hours (p. 45), and the build says how much that is. An interval may
 be as long as MAX_STEP: the equation does not know what a mean over day and
 night is. On Camp Branch means over 3 hours give 1.5% less than hours do in a
-year, over 6 hours 2.4%, and over 12 hours 19%.
+year, over 6 hours 2.4%, and over 12 hours 19%
+(docs/audit/ef5_input_set_2026_12_28.md).
 """
 
 from dataclasses import replace

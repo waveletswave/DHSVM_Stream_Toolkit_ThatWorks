@@ -461,8 +461,10 @@ models:
   #     fc: derived           # mm/h, the most runoff that becomes interflow.
   #                           # It is not the field capacity
   #     iwu: 50               # %, water in the soil at the start, of wm
-  #     under: derived        # m/s, speed of the interflow on a slope of 1
-  #     leaki: 1              # share of the interflow that moves in a step
+  #     under: derived        # m/s, speed of the interflow on a slope of 1,
+  #     leaki: derived        # and the share of it that moves in a step. A
+  #                           # cell beside a channel gives the channel that
+  #                           # share in every step, however small under is
   #     alpha: derived        # m2, area of the water in a channel at 1 m3/s,
   #     beta: derived         # and the exponent of it: area = alpha x Q^beta
   #     alpha0: derived       # m, depth of the water on the ground at 1 m2/s
