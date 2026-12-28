@@ -27,12 +27,21 @@ from that state and from three others that differ in this layer alone:
 
 Flows are compared without the first five days, for the year and for November
 to March, at the outlet and at three interior reaches. The water that a run
-starts with is the `Initial Storage` that DHSVM prints at its end. Two more
+starts with and the water that reaches its channels in the year are the
+`Initial Storage` and the `ChannelInt` that DHSVM prints at its end. Two more
 tables say what the state holds, the moisture of each layer and the water on
 the ground, and the moisture that the run from it has after the year.
 
+At last the package writes the input of the example from this state, as
+`casewright build` does, and has to tell how many cells hold less than no
+water, less than field capacity under the root zones and more than their pores
+hold, and how much is missing under the root zones. The cells are counted here
+in the file; the water is what DHSVM starts with in the third run beyond the
+example.
+
 Four runs of DHSVM, side by side, about 4 minutes. Exit status 1 if the first
-of the three does not give the same files or the second does.
+of the three does not give the same files, if the second does, or if the
+package says something else of the state.
 """
 
 import argparse
@@ -49,12 +58,19 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import t12_soil as t12  # noqa: E402
+import t16_input_set as t16  # noqa: E402
 
 AS_IT_IS = "as it is"
 SAME = "below 0 set to 0"
 RAISED = "below 0 set to field capacity"
 FULL = "below field capacity set to it"
 RUNS = {SAME: "zero", RAISED: "raised", FULL: "full"}
+
+
+class Present(t16.Chiwawa):
+    """The example as the package writes it, from the example's own state."""
+
+    task = "state"
 
 
 class State:
@@ -134,14 +150,16 @@ def run(basin, state, how):
         basin.text, "OUTPUT", "Initial State Directory", f"{folder}/"))
 
 
-def start_mm(folder):
-    """The water that DHSVM starts with, mean of the basin."""
+def printed_mm(folder, name):
+    """A number of the balance that DHSVM prints, mean of the basin."""
     said = (folder / "dhsvm.stderr.log").read_text()
-    return float(re.search(r"Initial Storage \.+\s+(\S+)", said)[1])
+    return float(re.search(rf"{name} \.+\s+(\S+)", said)[1])
 
 
 def run_rows(basin, state, errors):
-    before = start_mm(basin.folder_of("reference"))
+    def more(run, name):
+        return round(printed_mm(basin.folder_of(run), name)
+                     - printed_mm(basin.folder_of("reference"), name), 1)
     rows = []
     for how, error in errors.items():
         name = RUNS.get(how, "reference")
@@ -150,8 +168,8 @@ def run_rows(basin, state, errors):
             "under_the_root_zones": how,
             "cells_changed": (int(state.changed(how)[0].sum())
                               if how in RUNS else 0),
-            "more_water_mm": round(start_mm(basin.folder_of(name)) - before,
-                                   1),
+            "more_water_mm": more(name, "Initial Storage"),
+            "more_into_channels_mm": more(name, "ChannelInt"),
             "output_files": len(files),
             "not_the_same": sum(row["same"] == "no" for row in files),
             "mass_error_mm": error})
@@ -164,6 +182,27 @@ def flow_rows(basin):
              **t12.change(flow[point], present[point])}
             for how, name in RUNS.items()
             for flow in [basin.flow(name)] for point in flow]
+
+
+def said_rows(state, made):
+    """What the package has to say of the state, with the numbers of this
+    script, and whether it does."""
+    notes = "\n".join(t16.present_case(Present())[-1])
+    held = state.maps[:state.layers + 1, state.mask]
+    missing = {row["under_the_root_zones"]: row["more_water_mm"]
+               for row in made}[FULL]
+    rows = []
+    for cells, has in (
+            (held < 0, "less than no water in the soil, down to "
+                       f"{held.min():.4g} m3/m3"),
+            (held[-1:] < state.capacity, "less water than field capacity in "
+             f"the soil below the layers, {missing:.3g} mm over the basin"),
+            (held > state.porosity,
+             "more water in a soil layer than its pores hold")):
+        text = (f"in {cells.any(axis=0).sum()} of the {held.shape[1]} cells "
+                f"of the basin the given state has {has}")
+        rows.append({"note": text, "said": "yes" if text in notes else "no"})
+    return rows
 
 
 def main():
@@ -182,12 +221,14 @@ def main():
     made = run_rows(basin, state, errors)
     end = state.read(basin.folder_of("reference") / "output"
                      / f"Soil.State.{basin.state_tag}.bin")
+    said = said_rows(state, made)
     for name, rows in {"moisture": [
                            *state.moisture_rows("given", state.maps),
                            *state.moisture_rows("after the year", end)],
                        "water_on_the_ground": [state.ground_row()],
                        "runs": made,
-                       "flow_change": flow_rows(basin)}.items():
+                       "flow_change": flow_rows(basin),
+                       "said_by_the_build": said}.items():
         print(f"\n{name}\n" + pd.DataFrame(rows).to_string(index=False))
         if args.write:
             args.write.mkdir(parents=True, exist_ok=True)
@@ -197,7 +238,10 @@ def main():
     good = not other[SAME] and other[RAISED]
     print("\n" + ("DHSVM sets what is below 0 to 0 and does not raise it to "
                   "field capacity" if good else "not as the source says"))
-    return 0 if good else 1
+    told = all(row["said"] == "yes" for row in said)
+    print("the package " + ("tells" if told else "does not tell")
+          + " what is wrong in the state")
+    return 0 if good and told else 1
 
 
 if __name__ == "__main__":

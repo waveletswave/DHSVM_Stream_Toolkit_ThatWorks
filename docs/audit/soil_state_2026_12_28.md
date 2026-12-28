@@ -53,15 +53,16 @@ million m3. Of this, 99.9% is in 34 cells, up to 433 m deep
 They start from that state, and from the same with other numbers in the layer
 under the root zones (`runs.csv`):
 
-| in that layer | cells changed | more water at the start, mm | files that differ, of 10 | mass error, mm |
-|---|---|---|---|---|
-| as it is |  |  |  | -0.035 |
-| below 0 set to 0 | 3,130 | 0.0 | 0 | -0.035 |
-| below 0 set to field capacity | 3,130 | 7.5 | 9 | -0.033 |
-| below field capacity set to it | 12,110 | 19.6 | 9 | -0.018 |
+| in that layer | cells changed | more water at the start, mm | more into the channels in the year, mm | files that differ, of 10 | mass error, mm |
+|---|---|---|---|---|---|
+| as it is |  |  |  |  | -0.035 |
+| below 0 set to 0 | 3,130 | 0.0 | 0.0 | 0 | -0.035 |
+| below 0 set to field capacity | 3,130 | 7.5 | 7.5 | 9 | -0.033 |
+| below field capacity set to it | 12,110 | 19.6 | 19.5 | 9 | -0.018 |
 
 DHSVM writes the same bytes with 0 in place of the numbers below 0, and others
-with field capacity there. So 0 is what it takes. The change of the flow
+with field capacity there. So 0 is what it takes. The water that is missing
+comes off the flow of the same year, nearly all of it. The change of the flow
 without the first five days, in %, at the outlet and at the three interior
 reaches of the other records (`flow_change.csv`):
 
@@ -83,6 +84,13 @@ reaches of the other records (`flow_change.csv`):
   their own states after a full year, so this does not touch it.
 - The cold start of this package has field capacity in this layer
   (`casewright.dhsvm.states`), and the runs that start cold are not touched.
-- `casewright build` takes over a given state and tells where a layer holds
-  more water than its pores, but nothing of a layer that holds less than none.
-  That is left for a change of its own.
+- `casewright build` takes over a given state as it is. Until this day it told
+  where a layer holds more water than its pores, and nothing of a layer that
+  holds too little. Now it tells that too. Of this state it says the numbers
+  above (`said_by_the_build.csv`):
+  - in 942 of the 55046 cells of the basin the given state has more water in a
+    soil layer than its pores hold;
+  - in 3130 of the 55046 cells of the basin the given state has less than no
+    water in the soil, down to -548.4 m3/m3;
+  - in 12110 of the 55046 cells of the basin the given state has less water
+    than field capacity in the soil below the layers, 19.6 mm over the basin.
