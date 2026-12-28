@@ -3,9 +3,10 @@
 EF5 ends with status 0 when the direction codes are of another encoding than
 the control file says, and no water arrives. It takes a forcing file for
 zeros when it is missing or is no GeoTIFF of 4-byte floats in strips, and
-says so in its log only. It says nothing where a grid lies at another place
-or has no value in a cell: a grid of precipitation over half of the basin
-gives half of the rain. A missing state is a cold start.
+says so in its log only. It says nothing where it cannot read the rows of a
+file, where a grid lies at another place or has no value in a cell: a grid of
+precipitation over half of the basin gives half of the rain. A missing state
+is a cold start.
 
 check_inputs looks for all of these in the files of a case, at every grid of
 the forcing, of a parameter and of a state. run_ef5 does so before it starts
@@ -18,7 +19,7 @@ import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from casewright.ef5.grids import Cells, fault
+from casewright.ef5.grids import Cells, Fault, basin_values
 from casewright.ef5.states import COLD, STATE_FILES, state_name, state_stamp
 from casewright.ef5.terrain import (NODATA, EF5Error, count_reaching,
                                     read_ascii)
@@ -154,10 +155,10 @@ def _check_forcing(sections, task, folder, cells):
         found = {}                          # {what is wrong: [(file, text)]}
         for name in names:
             path = Path(forcing["loc"]) / name
-            wrong = fault(folder / path, cells, "which EF5 reads as 0",
-                          geotiff=forcing["type"].lower() == "tif")
-            if wrong:
-                found.setdefault(wrong[0], []).append((path, wrong[1]))
+            fault = _fault(folder / path, cells, "which EF5 reads as 0",
+                           geotiff=forcing["type"].lower() == "tif")
+            if fault:
+                found.setdefault(fault.word, []).append((path, fault))
         missing = found.pop("missing", ())
         if missing:
             problems.append(f"{key}: {len(missing)} files are missing, which "
@@ -175,11 +176,11 @@ def _check_parameters(sections, task, folder, cells):
                       ("kwparamset", "routing_param_set")):
         for name, path in sections[kind, task[key].lower()].items():
             if name.endswith("_grid"):
-                wrong = fault(folder / path, cells,
-                              "where EF5 takes the number for no data as one",
-                              "which EF5 reads as 0.01")
-                if wrong:
-                    problems.append(f"{path}: {wrong[1]}")
+                fault = _fault(folder / path, cells,
+                               "where EF5 takes the number for no data as one",
+                               "which EF5 reads as 0.01")
+                if fault:
+                    problems.append(f"{path}: {fault}")
     return problems
 
 
@@ -193,8 +194,17 @@ def _check_states(task, folder, cells):
              for kind in STATE_FILES]
     if not any((folder / path).exists() for path in paths):
         return []                           # a cold start
-    faults = {path: fault(folder / path, cells, COLD) for path in paths}
-    return [f"{path}: {wrong[1]}" for path, wrong in faults.items() if wrong]
+    faults = {path: _fault(folder / path, cells, COLD) for path in paths}
+    return [f"{path}: {fault}" for path, fault in faults.items() if fault]
+
+
+def _fault(path, cells, lost, nought=None, geotiff=True):
+    """What is wrong with the file of a grid, or None."""
+    try:
+        basin_values(path, cells, lost, nought, geotiff)
+    except Fault as fault:
+        return fault
+    return None
 
 
 def _check_output(task, folder):

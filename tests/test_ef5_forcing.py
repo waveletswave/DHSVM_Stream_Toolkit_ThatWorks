@@ -12,7 +12,8 @@ from test_standard_case import case as small_case
 
 from casewright.ef5.forcing import (cold_share, frequency, on_the_basin,
                                     write_forcing)
-from casewright.ef5.grids import NODATA, in_tiles
+from casewright.ef5.grids import (COMPRESSION, NODATA, PLANAR_CONFIGURATION,
+                                  TILE_WIDTH, tiff_tags)
 from casewright.ef5.terrain import EF5Error
 from casewright.evapotranspiration import NAME, add_evapotranspiration
 from casewright.forcing import add_forcing
@@ -212,23 +213,33 @@ def test_the_files_are_what_ef5_reads(tmp_path):
             assert src.shape == case.grid.shape
             assert src.crs == case.grid.crs
             assert src.transform.almost_equals(case.grid.transform, 1e-9)
-        assert not in_tiles(paths[0])
+        tags = tiff_tags(paths[0])
+        assert TILE_WIDTH not in tags
+        assert (tags[PLANAR_CONFIGURATION], tags[COMPRESSION]) == (1, 8)
 
 
 @pytest.mark.parametrize("shape", [(16, 16), (20, 30), (300, 300)])
-@pytest.mark.parametrize("form", [{}, {"BIGTIFF": "YES"},
+@pytest.mark.parametrize("kind", [{}, {"BIGTIFF": "YES"},
                                   {"ENDIANNESS": "BIG"}])
-def test_tiles_and_strips(shape, form, tmp_path):
-    for tiled in (False, True):
-        tiles = dict(tiled=True, blockxsize=16, blockysize=16) if tiled \
-            else {}
-        with rasterio.open(
-                tmp_path / "a.tif", "w", driver="GTiff", dtype="float32",
-                count=1, height=shape[0], width=shape[1],
-                transform=rasterio.transform.from_origin(0, 9, 1, 1),
-                **tiles, **form) as dst:
-            dst.write(np.ones(shape, "float32"), 1)
-        assert in_tiles(tmp_path / "a.tif") == tiled
+@pytest.mark.parametrize("form, tags", [
+    ({}, {COMPRESSION: 1, PLANAR_CONFIGURATION: 1}),
+    (dict(tiled=True, blockxsize=16, blockysize=16),
+     {TILE_WIDTH: 16, PLANAR_CONFIGURATION: 1}),
+    (dict(interleave="band"), {PLANAR_CONFIGURATION: 2}),
+    (dict(compress="lzw"), {COMPRESSION: 5})])
+def test_the_tags_of_a_tiff_file(shape, kind, form, tags, tmp_path):
+    """In the classic form and as BigTIFF, in both orders of the bytes. For a
+    raster of 16 by 16 cells GDAL tells the same of a tile and a strip, and
+    for one band the same of both PlanarConfigurations."""
+    with rasterio.open(
+            tmp_path / "a.tif", "w", driver="GTiff", dtype="float32",
+            count=1, height=shape[0], width=shape[1],
+            transform=rasterio.transform.from_origin(0, 9, 1, 1),
+            **form, **kind) as dst:
+        dst.write(np.ones(shape, "float32"), 1)
+    found = tiff_tags(tmp_path / "a.tif")
+    assert (TILE_WIDTH in found) == ("tiled" in form)
+    assert {tag: found[tag] for tag in tags} == tags
 
 
 def test_the_share_that_falls_in_the_cold(tmp_path):

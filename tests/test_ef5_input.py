@@ -398,8 +398,8 @@ def rewrite(path, change=lambda v: v, **profile):
     """Write a grid again with other values or in another form."""
     with rasterio.open(path) as src:
         values, form = src.read(1), dict(src.profile)
-    form.pop("blockxsize", None)
-    form.pop("blockysize", None)
+    for key in ("blockxsize", "blockysize", "interleave"):
+        form.pop(key, None)
     form.update(profile)
     values = change(values)
     form.update(height=values.shape[0], width=values.shape[1])
@@ -468,7 +468,9 @@ def test_a_missing_file(name, folder):
 @pytest.mark.parametrize("form, said", [
     (dict(dtype="float64"), "float64"), (dict(dtype="int16"), "int16"),
     (dict(tiled=True, blockxsize=16, blockysize=16), "tiles"),
-    (dict(tiled=True, blockxsize=256, blockysize=256), "tiles")])
+    (dict(tiled=True, blockxsize=256, blockysize=256), "tiles"),
+    (dict(interleave="band"), "PlanarConfiguration 2"),
+    (dict(compress="zstd"), "compression")])
 def test_a_file_in_a_form_that_ef5_does_not_read(name, form, said, folder):
     rewrite(folder / name, lambda v: np.where(v > 1e5, 1e4, v), **form)
     broken(folder, name, said)

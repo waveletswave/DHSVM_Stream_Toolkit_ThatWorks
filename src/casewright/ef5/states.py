@@ -25,9 +25,8 @@ import shutil
 from pathlib import Path
 
 import numpy as np
-import rasterio
 
-from casewright.ef5.grids import cells_of, fault
+from casewright.ef5.grids import Fault, basin_values, cells_of
 from casewright.ef5.terrain import EF5Error
 
 STATE_FILES = ("crest_SM", "kwr_pCQ", "kwr_pOQ", "kwr_IR")
@@ -48,17 +47,16 @@ def copy_states(case, source, stamp, folder, moment, most):
     """Copy the state with the date ``stamp`` from the folder ``source`` into
     ``folder``, under the date ``moment``; return notes for the user. ``most``
     is the most water that the soil of each cell of the basin takes, mm."""
-    cells = cells_of(case)
+    cells, state = cells_of(case), {}
     for kind in STATE_FILES:
         path = Path(source) / state_name(kind, stamp)
-        found = fault(path, cells, COLD)
-        if found:
-            raise EF5Error(f"{path}: {found[1]}")
+        try:
+            state[kind] = basin_values(path, cells, COLD).astype("float64")
+        except Fault as fault:
+            raise EF5Error(f"{path}: {fault}") from None
         shutil.copyfile(path,
                         Path(folder) / state_name(kind, state_stamp(moment)))
-    with rasterio.open(Path(source) / state_name(STATE_FILES[0],
-                                                 stamp)) as src:
-        water = src.read(1)[cells.inside].astype("float64")
+    water = state["crest_SM"]
     over = np.maximum(water - most, 0)
     # a soil that is full holds wm, as 4-byte floats
     wet = over > 1e-5 * water
