@@ -1,0 +1,5 @@
+basin,engine,basin_cells,basin_cells_now,reaches,reaches_now,channel_cells,outlets,outlet_row,outlet_col,cells_without_a_channel,in_pct_of_the_basin,places
+chiwawa,pyflwdir,55056,55046,506,494,4113,1,418,262,234,0.43,8
+chiwawa,grass,55033,55046,353,494,3660,1,418,262,997,1.81,12
+camp_branch,pyflwdir,4276,4334,39,22,284,1,68,68,0,0.0,0
+camp_branch,grass,4297,4334,25,22,244,1,68,68,0,0.0,0

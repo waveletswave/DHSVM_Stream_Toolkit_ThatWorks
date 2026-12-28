@@ -1,0 +1,25 @@
+basin,run,pass,rule,errors,warnings,summary
+chiwawa,pyflwdir_values,first,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,pyflwdir_values,first,DHSVM-NET-014,0,8,the water of 234 of 55056 basin cells (0.43%) reaches no channel; it ends in 8 places (8 routing neighbours)
+chiwawa,pyflwdir_values,second,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,pyflwdir_values,second,DHSVM-NET-014,0,8,the water of 234 of 55056 basin cells (0.43%) reaches no channel; it ends in 8 places (8 routing neighbours)
+chiwawa,pyflwdir_values,third,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,pyflwdir_values,third,DHSVM-NET-014,0,8,the water of 234 of 55056 basin cells (0.43%) reaches no channel; it ends in 8 places (8 routing neighbours)
+chiwawa,pyflwdir_end,first,DHSVM-NET-014,0,8,the water of 234 of 55056 basin cells (0.43%) reaches no channel; it ends in 8 places (8 routing neighbours)
+chiwawa,pyflwdir_end,second,DHSVM-NET-014,0,8,the water of 234 of 55056 basin cells (0.43%) reaches no channel; it ends in 8 places (8 routing neighbours)
+chiwawa,pyflwdir_tables,first,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,pyflwdir_tables,first,DHSVM-NET-014,0,8,the water of 234 of 55056 basin cells (0.43%) reaches no channel; it ends in 8 places (8 routing neighbours)
+chiwawa,pyflwdir_tables,second,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,pyflwdir_tables,second,DHSVM-NET-014,0,8,the water of 234 of 55056 basin cells (0.43%) reaches no channel; it ends in 8 places (8 routing neighbours)
+chiwawa,grass_values,first,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,grass_values,first,DHSVM-NET-014,12,0,the water of 997 of 55033 basin cells (1.81%) reaches no channel; it ends in 12 places (8 routing neighbours)
+chiwawa,grass_values,second,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,grass_values,second,DHSVM-NET-014,12,0,the water of 997 of 55033 basin cells (1.81%) reaches no channel; it ends in 12 places (8 routing neighbours)
+chiwawa,grass_values,third,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,grass_values,third,DHSVM-NET-014,12,0,the water of 997 of 55033 basin cells (1.81%) reaches no channel; it ends in 12 places (8 routing neighbours)
+chiwawa,grass_end,first,DHSVM-NET-014,12,0,the water of 997 of 55033 basin cells (1.81%) reaches no channel; it ends in 12 places (8 routing neighbours)
+chiwawa,grass_end,second,DHSVM-NET-014,12,0,the water of 997 of 55033 basin cells (1.81%) reaches no channel; it ends in 12 places (8 routing neighbours)
+chiwawa,grass_tables,first,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,grass_tables,first,DHSVM-NET-014,12,0,the water of 997 of 55033 basin cells (1.81%) reaches no channel; it ends in 12 places (8 routing neighbours)
+chiwawa,grass_tables,second,DHSVM-CFG-001,1,0,the light of the forcing lies around 15.3 h solar time; DHSVM's sun is down for 5.3% of it
+chiwawa,grass_tables,second,DHSVM-NET-014,12,0,the water of 997 of 55033 basin cells (1.81%) reaches no channel; it ends in 12 places (8 routing neighbours)

@@ -1,0 +1,73 @@
+basin,run,pass,against,point,all_pct,nov_mar_pct
+chiwawa,present,first,second,outlet,-6.21,-40.56
+chiwawa,present,first,second,259 km2,-6.48,-39.21
+chiwawa,present,first,second,113 km2,-6.17,-39.06
+chiwawa,present,first,second,30 km2,-8.01,-43.06
+chiwawa,no_shadows,first,second,outlet,-3.35,-35.44
+chiwawa,no_shadows,first,second,259 km2,-2.63,-33.07
+chiwawa,no_shadows,first,second,113 km2,-0.95,-37.92
+chiwawa,no_shadows,first,second,30 km2,-5.32,-36.04
+chiwawa,no_shadows,second,third,outlet,0.81,0.81
+chiwawa,no_shadows,second,third,259 km2,1.24,1.23
+chiwawa,no_shadows,second,third,113 km2,2.29,1.66
+chiwawa,no_shadows,second,third,30 km2,0.3,1.87
+chiwawa,no_shadows_end,first,second,outlet,-2.7,-33.97
+chiwawa,no_shadows_end,first,second,259 km2,-1.73,-31.56
+chiwawa,no_shadows_end,first,second,113 km2,0.43,-37.94
+chiwawa,no_shadows_end,first,second,30 km2,-4.76,-31.22
+chiwawa,pyflwdir_values,first,second,outlet,-7.94,-89.83
+chiwawa,pyflwdir_values,first,second,259 km2,-6.98,-88.4
+chiwawa,pyflwdir_values,first,second,113 km2,-5.87,-82.21
+chiwawa,pyflwdir_values,first,second,30 km2,-7.84,-97.42
+chiwawa,pyflwdir_values,second,third,outlet,-0.01,-0.06
+chiwawa,pyflwdir_values,second,third,259 km2,-0.01,-0.09
+chiwawa,pyflwdir_values,second,third,113 km2,-0.02,-0.18
+chiwawa,pyflwdir_values,second,third,30 km2,-0.0,-0.01
+chiwawa,pyflwdir_end,first,second,outlet,-7.82,-88.62
+chiwawa,pyflwdir_end,first,second,259 km2,-6.76,-86.61
+chiwawa,pyflwdir_end,first,second,113 km2,-5.64,-80.67
+chiwawa,pyflwdir_end,first,second,30 km2,-7.51,-96.05
+chiwawa,pyflwdir_tables,first,second,outlet,-5.14,-45.01
+chiwawa,pyflwdir_tables,first,second,259 km2,-4.59,-43.3
+chiwawa,pyflwdir_tables,first,second,113 km2,-3.97,-34.44
+chiwawa,pyflwdir_tables,first,second,30 km2,-5.51,-77.95
+chiwawa,grass_values,first,second,outlet,-7.91,-89.82
+chiwawa,grass_values,first,second,259 km2,-7.03,-88.57
+chiwawa,grass_values,first,second,113 km2,-5.89,-82.3
+chiwawa,grass_values,first,second,30 km2,-8.01,-97.51
+chiwawa,grass_values,second,third,outlet,-0.01,-0.06
+chiwawa,grass_values,second,third,259 km2,-0.01,-0.09
+chiwawa,grass_values,second,third,113 km2,-0.02,-0.18
+chiwawa,grass_values,second,third,30 km2,-0.0,-0.01
+chiwawa,grass_end,first,second,outlet,-7.79,-88.6
+chiwawa,grass_end,first,second,259 km2,-6.81,-86.8
+chiwawa,grass_end,first,second,113 km2,-5.66,-80.73
+chiwawa,grass_end,first,second,30 km2,-7.69,-96.25
+chiwawa,grass_tables,first,second,outlet,-5.14,-45.13
+chiwawa,grass_tables,first,second,259 km2,-4.64,-43.56
+chiwawa,grass_tables,first,second,113 km2,-4.0,-34.64
+chiwawa,grass_tables,first,second,30 km2,-5.68,-78.36
+camp_branch,present,first,second,outlet,-12.64,-23.65
+camp_branch,present,first,second,2.90 km2,-12.64,-23.54
+camp_branch,present,first,second,1.22 km2,-12.09,-22.66
+camp_branch,present,first,second,0.28 km2,-11.91,-23.01
+camp_branch,deep_cut,first,second,outlet,-12.54,-23.61
+camp_branch,deep_cut,first,second,2.90 km2,-12.55,-23.5
+camp_branch,deep_cut,first,second,1.22 km2,-11.99,-22.61
+camp_branch,deep_cut,first,second,0.28 km2,-11.81,-22.96
+camp_branch,pyflwdir_values,first,second,outlet,-18.72,-30.17
+camp_branch,pyflwdir_values,first,second,2.90 km2,-18.67,-30.07
+camp_branch,pyflwdir_values,first,second,1.22 km2,-17.99,-29.42
+camp_branch,pyflwdir_values,first,second,0.28 km2,-17.89,-30.04
+camp_branch,pyflwdir_tables,first,second,outlet,-9.19,-17.39
+camp_branch,pyflwdir_tables,first,second,2.90 km2,-9.19,-17.38
+camp_branch,pyflwdir_tables,first,second,1.22 km2,-8.93,-16.84
+camp_branch,pyflwdir_tables,first,second,0.28 km2,-8.63,-16.05
+camp_branch,grass_values,first,second,outlet,-18.73,-30.17
+camp_branch,grass_values,first,second,2.90 km2,-18.68,-30.07
+camp_branch,grass_values,first,second,1.22 km2,-17.95,-29.42
+camp_branch,grass_values,first,second,0.28 km2,-17.89,-30.04
+camp_branch,grass_tables,first,second,outlet,-9.21,-17.42
+camp_branch,grass_tables,first,second,2.90 km2,-9.21,-17.41
+camp_branch,grass_tables,first,second,1.22 km2,-8.94,-16.85
+camp_branch,grass_tables,first,second,0.28 km2,-8.63,-16.05
