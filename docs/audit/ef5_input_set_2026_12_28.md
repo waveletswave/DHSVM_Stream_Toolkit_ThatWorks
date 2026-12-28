@@ -35,7 +35,7 @@ The numbers are those of the criteria in the issue (`cases.csv`,
 | 1. cells that EF5 walks, of those in the basin | all | 4,276 of 4,276 | 4,297 of 4,297 | 4,276 of 4,276 |
 | 1. errors, warnings and missing files in the log, and `missingQPE` | 0 | 0 | 0 | 0 |
 | 1. rows in the table of the outlet | 8,760 | 8,760 | 8,760 | 8,760 |
-| 2. precipitation that EF5 writes out, the cell and hour that is furthest off, mm/h | 0.00001 | 0.0000008 | 0.0000008 | 0.0000008 |
+| 2. precipitation that EF5 writes out, the cell and hour that is furthest off, mm/h | 0.00001 | 0.000001 | 0.000001 | 0.000001 |
 | 2. evapotranspiration, likewise | 0.00001 | 0 | 0 | 0 |
 | 2. their means in the table, which has two decimals, mm/h | 0.006 | 0.0050 | 0.0050 | 0.0050 |
 | 4. soil water, the hour that is furthest off, % of `wm` | 0.02 | 0.0051 | 0.0053 | 0.0051 |
@@ -248,7 +248,7 @@ mean of the cells of AORC):
 
 ## What this does not show
 
-- Nothing about snow. In this year 1.5% of the precipitation falls at 1 degC
+- Nothing about snow. In this year 2.0% of the precipitation falls at 1 degC
   or below, and EF5 takes it as rain.
 - Nothing about the true flow: two models are compared, and no gauge.
 - One basin of 3.4 km2 with cells of 28 m, and steps of an hour.
