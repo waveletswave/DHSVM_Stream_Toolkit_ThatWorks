@@ -11,6 +11,10 @@ chiwawa,no_shadows,second,third,outlet,0.81,0.81
 chiwawa,no_shadows,second,third,259 km2,1.24,1.23
 chiwawa,no_shadows,second,third,113 km2,2.29,1.66
 chiwawa,no_shadows,second,third,30 km2,0.3,1.87
+chiwawa,no_old_snow,first,second,outlet,-5.07,-34.37
+chiwawa,no_old_snow,first,second,259 km2,-5.18,-31.31
+chiwawa,no_old_snow,first,second,113 km2,-5.17,-35.14
+chiwawa,no_old_snow,first,second,30 km2,-6.81,-34.76
 chiwawa,no_shadows_end,first,second,outlet,-2.7,-33.97
 chiwawa,no_shadows_end,first,second,259 km2,-1.73,-31.56
 chiwawa,no_shadows_end,first,second,113 km2,0.43,-37.94

@@ -346,14 +346,15 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
 - A run is looked at after its warm-up (PLAN.md 2.9), or starts from the state
   at the end of one. PNNL's first state of Chiwawa is none of these: it holds
   57.9 mm of water on the ground (PLAN.md, section 7) and 76.6 mm of snow, and
-  without shadows a quarter of that snow is still there after two years.
+  without shadows a sixth of that snow is still there after two years.
 - Result, with both engines: every value is within its limit. The largest
   difference is -4.45% on Chiwawa, -2.50% on Camp Branch, and on Arrowwood
-  +4.15% where 5% is allowed and -5.79% where 10% is. At the outlet of Chiwawa
-  nearly all of it is that old snow and, with GRASS, water that reaches no
-  channel.
+  +4.15% where 5% is allowed and -5.79% where 10% is. The -4.45% is that old
+  snow: against PNNL's case without it in the first state the package differs
+  by 0.25% at most with pyflwdir. With GRASS, water that reaches no channel
+  and, at one point, more land come to it.
 - Status: done, `docs/audit/end_to_end_2026_12_28.md`: PR #72 for Chiwawa and
-  Camp Branch, PR #@PR@ for Arrowwood.
+  Camp Branch, PR #73 for Arrowwood.
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
 comparison, sources and parameters.

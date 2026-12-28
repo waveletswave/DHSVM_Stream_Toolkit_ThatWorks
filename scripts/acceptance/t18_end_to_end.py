@@ -678,9 +678,9 @@ def part_rows(basin, whole, folders, above):
 def old_snow_rows(folders):
     """What PNNL's case without shadows has more than the same case without
     the snow of its first state, in mm over the basin: at the end of each
-    month as snow, in the soil and elsewhere, which is on the ground and on
-    the canopy; and in each month as water that comes to the channels and
-    that goes into the air."""
+    month as snow, in the soil, and elsewhere (on the ground, on the canopy
+    and on its way between the cells); and in each month as water that comes
+    to the channels and that goes into the air."""
     rows = []
     for number in PASSES[:2]:
         with_it, without = (1000 * pd.read_csv(

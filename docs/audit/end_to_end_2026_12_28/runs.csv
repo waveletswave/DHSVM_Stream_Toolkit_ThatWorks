@@ -4,6 +4,8 @@ chiwawa,present,second,2920,yes,0,0.003
 chiwawa,no_shadows,first,2920,yes,0,-0.099
 chiwawa,no_shadows,second,2920,yes,0,0.006
 chiwawa,no_shadows,third,2920,yes,0,0.005
+chiwawa,no_old_snow,first,2920,yes,0,-0.098
+chiwawa,no_old_snow,second,2920,yes,0,0.004
 chiwawa,no_shadows_end,first,2920,yes,0,0.013
 chiwawa,no_shadows_end,second,2920,yes,0,0.003
 chiwawa,pyflwdir_values,first,2920,yes,0,0.123

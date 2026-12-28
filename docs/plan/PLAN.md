@@ -718,15 +718,16 @@ runs from such a cell to the next one until it has filled up.
   wader finds what was listed beforehand and nothing else (section 2.4).
 - Such runs come near to the present cases when they have the same numbers for
   soil, vegetation and constants and start from their own states (T18). The
-  flow volume differs by 4.4% at most on Chiwawa, from PNNL's case without its
-  shadows, by 2.5% on Camp Branch, and on Arrowwood by 4.2%, but for its
-  smallest place, of 0.13 km2, where it is 5.8%. That is at the outlet and at
+  flow volume differs by at most 4.45% on Chiwawa, from PNNL's case without
+  its shadows, 2.50% on Camp Branch, and 4.15% on Arrowwood, but for its
+  smallest place, of 0.13 km2, where it is 5.79%. That is at the outlet and at
   three places inside, for the whole period, each year and November to March,
-  with both engines. At the outlet of Chiwawa the package has less flow,
-  because PNNL's first state holds old snow that melts for years, and with
-  GRASS also because 1.8% of the basin gives its water to no channel. On the
-  two others the volume follows the area of the basin, and the deeper cut of
-  the channels moves the flow in time.
+  with both engines. The 4.45% on Chiwawa is less flow, because PNNL's first
+  state holds old snow that melts for years. Without that snow in it, 0.25% at
+  most is left with pyflwdir. With GRASS the outlet lacks 1.2%, because 1.8% of
+  the basin gives its water to no channel, and one place has 3.7% more, on 4.5%
+  more land. On the two others the volume follows the area of the basin, and
+  the deeper cut of the channels moves the flow in time.
 - A cold start is seen for 7 months on Chiwawa and for 13 on Camp Branch: so
   long until the flow of every later month is within 5% of a run that starts
   from the state at the end of the first one. The second and the third pass of
