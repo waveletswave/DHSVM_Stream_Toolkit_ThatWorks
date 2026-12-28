@@ -287,8 +287,10 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
 - Accepted when: one command writes the whole input set; wader reports no
   error but those that were listed beforehand, each with its reason; DHSVM
   ends normally with a mass-balance error of the same size as in existing
-  runs, at most 0.2 mm where the flow has a limit. **Both engines**, compared
-  as in T11.
+  runs, at most 0.2 mm in the runs of this package whose flow has a limit. The
+  error of the cases that they are compared with is only given (decided by the
+  maintainer on 2026-12-28, after a run in which that of Arrowwood was
+  0.202 mm). **Both engines**, compared as in T11.
 - Limits of the flow volume (confirmed by the maintainer on 2026-12-28), for
   the whole period, each year and November to March: Chiwawa those of T11;
   Camp Branch 5% at the outlet, at 2.90 and at 1.22 km2, and 10% at 0.28 km2;
@@ -345,12 +347,13 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   at the end of one. PNNL's first state of Chiwawa is none of these: it holds
   57.9 mm of water on the ground (PLAN.md, section 7) and 76.6 mm of snow, and
   without shadows a quarter of that snow is still there after two years.
-- Result for Chiwawa and Camp Branch, with both engines: every value is within
-  its limit. The largest difference is -4.45% on Chiwawa and -2.50% on Camp
-  Branch. At the outlet of Chiwawa nearly all of it is that old snow and, with
-  GRASS, water that reaches no channel.
-- Status: PR #72 for Chiwawa and Camp Branch,
-  `docs/audit/end_to_end_2026_12_28.md`. Arrowwood is open.
+- Result, with both engines: every value is within its limit. The largest
+  difference is -4.45% on Chiwawa, -2.50% on Camp Branch, and on Arrowwood
+  +4.15% where 5% is allowed and -5.79% where 10% is. At the outlet of Chiwawa
+  nearly all of it is that old snow and, with GRASS, water that reaches no
+  channel.
+- Status: done, `docs/audit/end_to_end_2026_12_28.md`: PR #72 for Chiwawa and
+  Camp Branch, PR #@PR@ for Arrowwood.
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
 comparison, sources and parameters.

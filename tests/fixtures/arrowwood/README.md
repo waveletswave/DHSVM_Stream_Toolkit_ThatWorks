@@ -21,3 +21,6 @@ gdalwarp -t_srs EPSG:32617 -r bilinear -dstnodata -9999 \
 gdal_translate -srcwin 1535 3230 112 95 -co COMPRESS=DEFLATE \
   tile_utm.tif dem.tif
 ```
+
+On the 2,870 basin cells of the present case it differs from the DEM of that
+case by 0.15 m on average and 0.85 m at most.

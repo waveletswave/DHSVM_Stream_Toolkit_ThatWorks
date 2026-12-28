@@ -53,8 +53,9 @@ Criteria:
   errors are those that are expected and no others. The places that it names
   for water that reaches no channel are those of the manifest.
 - DHSVM ends with status 0 and has a record for every step and no number that
-  is none. The mass error is at most 0.2 mm in the runs of the comparisons
-  that have a limit.
+  is none. The mass error is at most 0.2 mm in the runs of this package that
+  have a limit. For the case that they are compared with it is only given:
+  mass_error.py shows that it is DHSVM's own rounding.
 - The flow volume of `values` is within the limits of that of `no_shadows` on
   Chiwawa and of `present` on the two others: for the whole period, each year
   and November to March, at the outlet and inside, with both engines. The
@@ -158,9 +159,9 @@ class Arrowwood(t16.Basin):
     the form of Camp Branch's, and the same pipeline made its maps."""
 
     name, task = "arrowwood", "t18"
-    # Taken from the maps, before any run. Both new networks run along them in
-    # all their cells but one at most, and by DHSVM's own directions the area
-    # above them is within 3.4%. They drain 72, 31 and 6% of the basin.
+    # Taken from the maps, before any run: the reaches of ten cells or more
+    # along which both new networks run in all cells but one at most, and above
+    # which the area, by DHSVM's own directions, is within 3%.
     reaches = {"1.65 km2": 17, "0.71 km2": 15, "0.13 km2": 1}
     limits = {"outlet": 5, "1.65 km2": 5, "0.71 km2": 5, "0.13 km2": 10}
     years = CampBranch.years
@@ -682,8 +683,7 @@ def failures(tables, wrong, basins):
                if row["from_the_first_to_the_last"] != "yes"
                or row["files_with_nan"]]
     limited = [row for row in tables["flow_change"] if row["limit_pct"]]
-    held = {(row["basin"], row[key]) for row in limited
-            for key in ("run", "against")}
+    held = {(row["basin"], row["run"]) for row in limited}
     failed += [f"{row['basin']}, {row['run']}, {row['pass']} pass: the mass "
                f"error is {row['mass_error_mm']} mm" for row in tables["runs"]
                if (row["basin"], row["run"]) in held
