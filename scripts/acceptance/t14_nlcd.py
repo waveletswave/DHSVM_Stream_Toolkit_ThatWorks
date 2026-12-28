@@ -31,7 +31,7 @@ t12_solus100.py: the soil classes from SOLUS100 and the vegetation from Annual
 NLCD of 2025, both with the values of the package where the case has none of
 its own.
 
-- None of wader's rules has a finding.
+- wader finds what wader_rules.py expects and nothing else.
 - A second build that finds no network writes the same case and the same
   input for DHSVM from what the first one kept. Without the land cover that
   was kept it stops.
@@ -100,6 +100,7 @@ import t12_soil as t12  # noqa: E402
 import t12_solus100 as solus  # noqa: E402
 import t14_vegetation as t14  # noqa: E402
 import t16_input_set as t16  # noqa: E402
+import wader_rules  # noqa: E402
 
 from casewright import nlcd  # noqa: E402
 from casewright.config import template_text  # noqa: E402
@@ -464,18 +465,13 @@ def failures(tables, stopped):
                f"{row['case_written']}" for row in stopped
                if row["exit_status"] != 1 or row["case_written"] != "no"
                or row["files_kept"] or nlcd.ADDRESS not in row["said"]]
-    # PNNL's own network file has a warning of wader (T12)
-    failed += [f"{row['basin']}, {row['input']}: {row['rule']} "
-               f"{row['outcome']}, {row['errors']} errors, "
-               f"{row['warnings']} warnings" for row in tables["wader"]
-               if (row["input"] == FROM_THE_START
-                   or row["rule"] in solus.MAP_RULES)
-               and (row["outcome"], row["errors"], row["warnings"])
-               != ("pass", 0, 0)]
-    rules = pd.DataFrame(tables["wader"]).groupby(
-        ["basin", "input", "vegetation"]).size()
-    failed += [f"{key}: {count} rules of wader, not 14"
-               for key, count in rules.items() if count != 14]
+    # of the present input, which has files of PNNL, the rules for the maps
+    failed += [f"{basin}, {given}, {vegetation}: {text}"
+               for (basin, given, vegetation), rows in wader_rules.parted(
+                   tables["wader"], "basin", "input", "vegetation").items()
+               for text in wader_rules.problems(
+                   rows, basin, "pyflwdir", only=None
+                   if given == FROM_THE_START else solus.MAP_RULES)]
     failed += [f"{row['basin']}, {row['input']}, {row['vegetation']}: DHSVM "
                "gave values that are no numbers" for row in tables["runs"]
                if row["files_with_nan"]

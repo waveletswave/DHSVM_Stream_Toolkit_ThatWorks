@@ -106,6 +106,7 @@ sys.path.insert(0, str(HERE.parent / "diagnostics" / "chiwawa_ef5"))
 sys.path.insert(0, str(HERE))
 
 import t12_soil as t12  # noqa: E402
+import wader_rules  # noqa: E402
 from common import CHI  # noqa: E402
 from t14_vegetation import one_day  # noqa: E402
 
@@ -948,9 +949,10 @@ def failures(tables):
     if not 12 < right["warmest_solar_hour_least"] <= right[
             "warmest_solar_hour_most"] < 18:
         failed.append("PNNL's tables are not warmest in the afternoon")
-    failed += [f"{row['basin']}: {row['rule']} {row['outcome']}, "
-               f"{row['errors']} errors" for row in tables["wader"]
-               if row["errors"]]
+    # with PNNL's own network, of which wader warns
+    failed += [f"{basin}: {text}" for (basin,), rows in wader_rules.parted(
+        tables["wader"], "basin").items() for text in wader_rules.problems(
+            rows, basin, "pnnl", warnings=False)]
     return failed
 
 

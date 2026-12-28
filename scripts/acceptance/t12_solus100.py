@@ -22,7 +22,7 @@ values of the package's table. The eight values that no texture table gives
 stay those of the case.
 
 - Every cell of the grid has a class, sandy loam in at least 95% of the
-  basin, and none of wader's rules has a finding.
+  basin, and wader finds what wader_rules.py expects and nothing else.
 - Sand, silt and clay are what the map says: within 1% of the mean of 100
   points in each cell, each with numpy's trapezoidal rule over the depth, from
   the files on the server, wherever the whole cell has values.
@@ -70,6 +70,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import t12_soil as t12  # noqa: E402
 import t16_input_set as t16  # noqa: E402
+import wader_rules  # noqa: E402
 from test_standard_case import same  # noqa: E402
 
 from casewright import solus100  # noqa: E402
@@ -389,17 +390,13 @@ def failures(tables, stopped):
                f"written: {row['case_written']}" for row in stopped
                if row["exit_status"] != 1 or row["case_written"] != "no"
                or row["files_kept"] or solus100.ADDRESS not in row["said"]]
-    # PNNL's own network file has a warning of wader (T12)
-    failed += [f"{row['basin']}, {row['input']}: {row['rule']} "
-               f"{row['outcome']}, {row['errors']} errors, "
-               f"{row['warnings']} warnings" for row in tables["wader"]
-               if (row["input"] == "from the start"
-                   or row["rule"] in MAP_RULES)
-               and (row["outcome"], row["errors"], row["warnings"])
-               != ("pass", 0, 0)]
-    rules = pd.DataFrame(tables["wader"]).groupby(["basin", "input"]).size()
-    failed += [f"{key}: {count} rules of wader, not 14"
-               for key, count in rules.items() if count != 14]
+    # of the present input, which has files of PNNL, the rules for the maps
+    failed += [f"{basin}, {given}: {text}" for (basin, given), rows
+               in wader_rules.parted(tables["wader"], "basin", "input"
+                                     ).items()
+               for text in wader_rules.problems(
+                   rows, basin, "pyflwdir", only=None
+                   if given == "from the start" else MAP_RULES)]
     return failed
 
 
