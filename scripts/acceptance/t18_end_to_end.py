@@ -1,13 +1,19 @@
-"""DHSVM from end to end on Chiwawa and Camp Branch (T18).
+"""DHSVM from end to end on Chiwawa, Camp Branch and Arrowwood (T18).
 
     export CB_MET=/path/to/met_file.txt       # as for t09_camp_branch_flows.py
     export CB_DHSVM=/path/to/DHSVM
     export CB_GDAL_PYTHON=/usr/bin/python3
     export CB_WORK=~/camp_branch
     export CHI_WORK=~/chiwawa_ef5             # as for t11_chiwawa_flows.py
-    python scripts/acceptance/t18_end_to_end.py [--write FOLDER]
+    export AR_INPUT=/path/to/new_S4h.dhs      # these three are not in this
+    export AR_CASE=/path/to/DEM_AR_tierE      # repository either
+    export AR_MET=/path/to/met_file.txt
+    export AR_WORK=~/arrowwood
+    python scripts/acceptance/t18_end_to_end.py [BASIN ...] [--write FOLDER]
 
-It needs the network for the maps of SOLUS100 and Annual NLCD.
+It takes all three basins, or those that are named: chiwawa, camp_branch,
+arrowwood. Arrowwood alone needs CB_DHSVM and what begins with AR. The first
+two need the network for the maps of SOLUS100 and Annual NLCD.
 
 `casewright build` writes the whole input of DHSVM, from a boundary and a DEM
 on, with each routing engine. wader checks it, DHSVM runs in the folder, in
@@ -21,8 +27,9 @@ What this package makes, with each engine:
 - `end`, on Chiwawa: the same with the stamps of PNNL's tables read as the end
   of the interval, which they are. `values` reads them as PNNL's case does,
   three hours late.
-- `tables`: with the soil of SOLUS100 and the vegetation of Annual NLCD, both
-  with the values of this package, and the rest as in `values`.
+- `tables`, not on Arrowwood: with the soil of SOLUS100 and the vegetation of
+  Annual NLCD, both with the values of this package, and the rest as in
+  `values`.
 
 The present cases, each with its own INPUT file, maps and network:
 
@@ -30,8 +37,8 @@ The present cases, each with its own INPUT file, maps and network:
 - `no_shadows`, Chiwawa: with `Shading = FALSE`, as this package writes it.
 - `no_shadows_end`, Chiwawa: the same with the stamps of its tables moved
   three hours earlier.
-- `deep_cut`, Camp Branch: with a cut depth of 0.95 x soil depth, the default
-  of this package, for the 0.10 m that it has.
+- `deep_cut`, Camp Branch and Arrowwood: with a cut depth of 0.95 x soil
+  depth, the default of this package, for the 0.10 m that they have.
 
 They run for the steps that the runs of this package have, one less than
 their INPUT files say, and write their state at the end. Every run is made a
@@ -49,19 +56,20 @@ Criteria:
   is none. The mass error is at most 0.2 mm in the runs of the comparisons
   that have a limit.
 - The flow volume of `values` is within the limits of that of `no_shadows` on
-  Chiwawa and of `present` on Camp Branch: for the whole period, each year and
-  November to March, at the outlet and inside, with both engines. The first
-  five days are left out.
+  Chiwawa and of `present` on the two others: for the whole period, each year
+  and November to March, at the outlet and inside, with both engines. The
+  first five days are left out.
 
 The other comparisons have no limit. For Chiwawa a table says how much of the
 difference is snow that PNNL's state files hold, and how much is water that
-stays on the ground. Of Camp Branch, whose station file is not in this
-repository, the tables have differences in percent only, and nothing of what
-wader says of that file but errors.
+stays on the ground. Of Camp Branch and Arrowwood, whose station files are not
+in this repository, the tables have differences in percent only, and nothing
+of what wader says of those files but errors.
 
-33 runs of DHSVM of one to three years, four at a time, in about 25 minutes. No
-other script may use CB_WORK or CHI_WORK meanwhile: each of them writes the
-maps there again when it starts, and DHSVM would read one that is not finished.
+41 runs of DHSVM of one to three years, four at a time, in about half an hour.
+No other script may use CB_WORK, CHI_WORK or AR_WORK meanwhile: each of them
+writes the maps there again when it starts, and DHSVM would read one that is
+not finished.
 
 Exit status 1 if a criterion fails; the script stops if a build or a run does
 not end well.
@@ -69,6 +77,7 @@ not end well.
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
@@ -78,6 +87,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import rasterio
 import yaml
 
 HERE = Path(__file__).resolve().parent
@@ -88,11 +98,14 @@ import t09_camp_branch_flows as cb  # noqa: E402
 import t11_chiwawa_flows as chi  # noqa: E402
 import t12_soil as t12  # noqa: E402
 import t12_solus100 as solus  # noqa: E402
+import t15_forcing as t15  # noqa: E402
 import t16_input_set as t16  # noqa: E402
 import wader_rules  # noqa: E402
 from common import CHI, INTERIOR, map_cells, records  # noqa: E402
+from stranded_water import outline  # noqa: E402
 
 from casewright.dhsvm.directions import dhsvm_targets  # noqa: E402
+from casewright.grid import RegularGrid  # noqa: E402
 from casewright.routing import ENGINES  # noqa: E402
 from casewright.standard_case import read_case  # noqa: E402
 
@@ -102,9 +115,10 @@ PASSES = ("first", "second", "third")
 SECOND, THIRD = PASSES[1:]
 STRANDED = "DHSVM-NET-014"
 OUTSIDE = -9999             # in a map of a state, a cell outside the basin
+ARROWWOOD = cb.ROOT / "tests" / "fixtures" / "arrowwood" / "dem.tif"
 
 
-# ----------------------------- the two cases ---------------------------
+# ----------------------------- the cases -------------------------------
 class CampBranch(t16.CampBranch):
     task = "t18"
     streams = cb.STREAMS            # its present network
@@ -137,6 +151,108 @@ class CampBranch(t16.CampBranch):
             self.streams / "stream.network.dat") if f[5] == "0"]
         return {"outlet": ends, **{point: [f"r{reach}"] for point, reach
                                    in self.reaches.items()}}
+
+
+class Arrowwood(t16.Basin):
+    """The case `new_S4h` of tier_e_network_orientation_2026_09_22.md. It has
+    the form of Camp Branch's, and the same pipeline made its maps."""
+
+    name, task = "arrowwood", "t18"
+    # Taken from the maps, before any run. Both new networks run along them in
+    # all their cells but one at most, and by DHSVM's own directions the area
+    # above them is within 3.4%. They drain 72, 31 and 6% of the basin.
+    reaches = {"1.65 km2": 17, "0.71 km2": 15, "0.13 km2": 1}
+    limits = {"outlet": 5, "1.65 km2": 5, "0.71 km2": 5, "0.13 km2": 10}
+    years = CampBranch.years
+    maps = CampBranch.maps
+    made = {"values": 2}
+    compared = (
+        ("values", "present", SECOND), ("values", "deep_cut", SECOND),
+        ("present", "deep_cut", SECOND))
+    files = {("TERRAIN", "DEM File"): "dem.bin",
+             ("TERRAIN", "Basin Mask File"): "mask.bin",
+             ("SOILS", "Soil Map File"): "soil.bin",
+             ("SOILS", "Soil Depth File"): "soildepth.bin",
+             ("VEGETATION", "Vegetation Map File"): "veg.bin"}
+    names, folder_of = CampBranch.names, CampBranch.folder_of
+    tables = t15.CampBranch.tables
+
+    def __init__(self):
+        case, work = (Path(os.environ[name]).expanduser().resolve()
+                      for name in ("AR_CASE", "AR_WORK"))
+        self.runs, self.folder = work / "runs", work / self.task
+        self.streams = case / "DHSVM_input_streams"
+        self.states = case / "modelstate"
+        maps = t16.empty(work / "maps")
+        text = Path(os.environ["AR_INPUT"]).read_text()
+        for (section, key), name in self.files.items():
+            shutil.copy(case / "DHSVM_input_binaries" / name, maps)
+            text = t12.set_entry(text, section, key, maps / name)
+        self.text = t12.set_entry(text, "METEOROLOGY", "Station File 1",
+                                  Path(os.environ["AR_MET"]).resolve())
+        self.grid = self.present_grid()
+        self.mask = np.fromfile(maps / "mask.bin", "u1").reshape(
+            self.grid.shape) > 0
+        self.dem = np.fromfile(maps / "dem.bin", "<f4").reshape(
+            self.grid.shape)
+        self.soil_map = maps / "soil.bin"
+        self.depth_file = maps / "soildepth.bin"
+        for name in ("soil.bin", "veg.bin"):    # as in cb.prepare()
+            classes = np.fromfile(maps / name, "u1")
+            classes[classes == 0] = 1
+            classes.tofile(maps / name)
+        self.prepare()
+
+    def present_grid(self):
+        """The grid of the case. The DEM of the fixture has it, with
+        cb.MARGIN more cells on every side; INPUT gives fewer digits."""
+        area = t12.entries(self.text, "AREA")
+        rows, cols = (int(area[f"Number of {name}"])
+                      for name in ("Rows", "Columns"))
+        with rasterio.open(ARROWWOOD) as src:
+            inside = [(cb.MARGIN, cb.MARGIN + size) for size in (rows, cols)]
+            grid = RegularGrid.from_transform(
+                src.crs, src.window_transform(inside), (rows, cols))
+            around = src.shape == (rows + 2 * cb.MARGIN,
+                                   cols + 2 * cb.MARGIN)
+        told = [float(area[key]) for key in (
+            "Extreme West", "Extreme North", "Grid spacing")]
+        if not around or not np.allclose(
+                [grid.west, grid.north, grid.dx], told, rtol=0, atol=0.01):
+            raise SystemExit(f"{ARROWWOOD} does not lie on the grid of the "
+                             "case")
+        return grid
+
+    def terrain(self, folder, engine="pyflwdir"):
+        """As in cb.configuration(), with the outline of the mask."""
+        found = {key: value for key, value in cb.configuration(
+            folder, engine).items() if key in (
+                "grid", "dem", "routing", "channels")}
+        found["dem"]["path"] = str(ARROWWOOD)
+        found["grid"]["resolution"] = self.grid.dx
+        return {**found, "basin": {"polygon": outline(
+            self.mask, self.grid, folder / "basin.gpkg")}}
+
+    def present_cases(self):
+        """As in CampBranch."""
+        found = {}
+        for name in ("present", "deep_cut"):
+            folder, text = t16.empty(self.folder / name), self.text
+            for kind in ("Map", "Network", "Class"):
+                path = folder / f"stream.{kind.lower()}.dat"
+                rows = cb.data_lines(self.streams / path.name)
+                for row in rows:
+                    if kind == "Network":       # every reach is written
+                        row[6:] = "SAVE", f'"r{row[0]}"'
+                    if kind == "Map" and name == "deep_cut":
+                        soil = self.depth[int(row[1]), int(row[0])]
+                        row[4] = f"{0.95 * soil:.4f}"
+                path.write_text("".join(" ".join(row) + "\n"
+                                        for row in rows))
+                text = t12.set_entry(text, "ROUTING", f"Stream {kind} File",
+                                     path)
+            found[name] = text, self.states, 2
+        return found
 
 
 class Chiwawa(t16.Chiwawa):
@@ -553,7 +669,7 @@ def start_rows(basin, flows):
             if (run, following) in flows for point in basin.limits]
 
 
-def failures(tables, wrong):
+def failures(tables, wrong, basins):
     """The criteria that are not met."""
     failed = list(wrong)
     failed += [f"{row['basin']}, {row['run']}: {row['not_the_same']} of "
@@ -578,7 +694,7 @@ def failures(tables, wrong):
                if re.fullmatch(r"(all|nov_mar|\d{4})_pct", key)
                and not abs(value) <= row["limit_pct"]]
     if len(limited) != sum(len(ENGINES) * len(basin.limits)
-                           for basin in (Chiwawa, CampBranch)):
+                           for basin in basins):
         failed.append(f"{len(limited)} places have a limit")
     return failed
 
@@ -653,10 +769,18 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
+    known = {kind.name: kind                # the long runs first
+             for kind in (Chiwawa, CampBranch, Arrowwood)}
+    parser.add_argument("basins", nargs="*", metavar="BASIN",
+                        help=f"one or more of {', '.join(known)}; all "
+                        "without it")
     parser.add_argument("--write", type=Path, metavar="FOLDER")
     args = parser.parse_args()
+    if set(args.basins) - set(known):
+        parser.error(f"the basins are {', '.join(known)}")
 
-    basins = Chiwawa(), CampBranch()        # the long runs first
+    basins = [kind() for name, kind in known.items()
+              if name in (args.basins or known)]
     with ThreadPoolExecutor(4) as pool:
         jobs = [started(pool, basin) for basin in basins]
         done = [{run: job.result() for run, job in own.items()}
@@ -675,7 +799,7 @@ def main():
             args.write.mkdir(parents=True, exist_ok=True)
             pd.DataFrame(rows).to_csv(args.write / f"{name}.csv",
                                       index=False, lineterminator="\n")
-    failed = failures(tables, wrong)
+    failed = failures(tables, wrong, basins)
     print("\n" + ("\n".join(failed) or "all criteria are met"))
     return 1 if failed else 0
 

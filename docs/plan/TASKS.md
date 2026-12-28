@@ -292,7 +292,8 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
 - Limits of the flow volume (confirmed by the maintainer on 2026-12-28), for
   the whole period, each year and November to March: Chiwawa those of T11;
   Camp Branch 5% at the outlet, at 2.90 and at 1.22 km2, and 10% at 0.28 km2;
-  Arrowwood 5% at the outlet, and inside at places that are taken from its
+  Arrowwood 5% at the outlet, at 1.65 and at 0.71 km2, and 10% at 0.13 km2,
+  the reaches 17, 15 and 1 of its present network, which were taken from its
   maps before its runs. Every case runs twice, the second time from the state
   at its own end, and the second pass is compared.
 - **The expected errors are listed before the runs** (decided by the
@@ -301,7 +302,8 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   corrected. The list is in `scripts/acceptance/wader_rules.py`, which every
   acceptance script uses. Of the 37 rules of wader `38c2e60` two find on
   Chiwawa what is known and kept on purpose, and none has an error for Camp
-  Branch. In the runs of 2026-12-28 every finding came as it is listed:
+  Branch or Arrowwood. In the runs of 2026-12-28 every finding came as it is
+  listed:
 
   | rule | with | finding | reason |
   |---|---|---|---|
