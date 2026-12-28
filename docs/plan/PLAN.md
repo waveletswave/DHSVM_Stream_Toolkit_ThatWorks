@@ -656,7 +656,8 @@ input:
 
 ### 2.9 Input file and states of DHSVM
 
-Issue #56. Record: `docs/audit/input_set_2026_12_27.md`.
+Issue #56. Record: `docs/audit/input_set_2026_12_27.md`. The whole chain
+against the present cases: issue #69, `docs/audit/end_to_end_2026_12_28.md`.
 
 With the section `models.dhsvm` in the configuration, `casewright build`
 writes a second folder next to the standard case. It holds the input file of
@@ -712,8 +713,18 @@ runs from such a cell to the next one until it has filled up.
   less, and the highest 1% of the steps 27% more; the daily flow has a
   Nash-Sutcliffe efficiency of 0.81 against the case with them.
 - Both basins, from the boundary and the DEM on with one command and with
-  either routing engine, pass the 14 rules of wader without a warning, and
-  DHSVM runs from the first to the last step.
+  either routing engine, run in DHSVM from the first to the last step. wader
+  finds what was listed beforehand and nothing else (section 2.4).
+- Such runs come near to the present cases when they have the same numbers for
+  soil, vegetation and constants and start from their own states (T18). The
+  flow volume differs by 4.4% at most on Chiwawa, from PNNL's case without its
+  shadows, and by 2.5% on Camp Branch: at the outlet and at three places
+  inside, for the whole period, each year and November to March, with both
+  engines. At the outlet of Chiwawa the package has less flow, because PNNL's
+  first state holds old snow that melts for years, and with GRASS also because
+  1.8% of the basin gives its water to no channel. On Camp Branch the volume
+  follows the area of the basin, and the deeper cut of the channels moves the
+  flow in time.
 - A cold start is seen for 7 months on Chiwawa and for 13 on Camp Branch: so
   long until the flow of every later month is within 5% of a run that starts
   from the state at the end of the first one. The second and the third pass of
@@ -972,7 +983,6 @@ measured in it and not repeated here.
 | A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point | T24; any use of the default values |
 | A gap in the rain is filled by a straight line, as one in the temperature is, and that adds rain. After an hour of 5 mm and before a dry one, a gap of 25 hours gets 62.5 mm. The build says how many hours it filled, and should say how many mm | the first use of `fill_gaps_up_to` with rain |
 | The notes of a build are on the screen alone. A text file beside the case would keep them | T19 |
-| The acceptance scripts run the rules of wader at `ecd5ca3`. Its newer ones for soil, vegetation and water without a way out come with the next pin. The last of them will find on Chiwawa what the build tells: 8 places with pyflwdir's network, 12 with GRASS's. A later one, for the clock of the forcing, will find that PNNL's example reads its tables three hours late. Both are expected and listed in TASKS.md | T18 |
 
 **From the second review**, of the same evening. It found nothing left to
 change before the merge, and these points for later:

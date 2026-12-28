@@ -36,10 +36,10 @@ the basin without a soil.
 - A second build that finds no network writes the same case and the same
   input for DHSVM from what the first one kept. Without what was kept of AORC
   it stops and names the address.
-- None of wader's rules has a finding, and DHSVM runs from the first step to
-  the last. Of Chiwawa, where 865 stations cost half a second for each step,
-  it runs two months, built from what the build of the year kept, or as many
-  as --months says.
+- wader finds what wader_rules.py expects and nothing else, and DHSVM runs from
+  the first step to the last. Of Chiwawa, where 865 stations cost half a
+  second for each step, it runs two months, built from what the build of the
+  year kept, or as many as --months says.
 - The mean rain of the basin in DHSVM is that of AORC within 0.1%: the nearest
   station of each cell, with the lapse rate of the configuration. In every
   step it is that of the hours that end in the step within 0.001 mm, if these
@@ -115,6 +115,7 @@ sys.path.insert(0, str(HERE))
 import t12_soil as t12  # noqa: E402
 import t12_solus100 as solus  # noqa: E402
 import t16_input_set as t16  # noqa: E402
+import wader_rules  # noqa: E402
 from common import CHI, WORK  # noqa: E402
 from stranded_water import (camp_branch_files,  # noqa: E402
                             chiwawa_files)
@@ -454,8 +455,7 @@ def rain_in_dhsvm(basin, folder, case, moments, rain):
     inside = np.fromfile(folder / "input" / "mask.bin", "u1").reshape(
         shape) == 1
     ground = np.fromfile(folder / "input" / "dem.bin", "<f4").reshape(shape)
-    said = (folder / "log").read_text().partition(
-        "Summary info on met stations")[2]
+    said = t12.log_of(folder).partition("Summary info on met stations")[2]
     stations = np.array(re.findall(
         r"\t(-?\d+)\t(-?\d+)\t *\S+\t *(-?[\d.]+)\t", said), "float64")
     heights = case.forcing.elevation[cells_of(case)[0]]
@@ -551,8 +551,8 @@ def water_year(basin, reader, tables, stopped):
 
 def the_example():
     """The case of `casewright init` with nothing changed, for the boundary
-    and the DEM of Camp Branch. Returns the folder of the run and what the
-    build said."""
+    and the DEM of Camp Branch. Returns the folder of the run, what the build
+    said, and what wader says of the input before DHSVM runs."""
     folder = t16.empty(Path(os.environ["CB_WORK"]) / "t15_example")
     data, files = folder / "data", camp_branch_files()
     data.mkdir()
@@ -564,14 +564,15 @@ def the_example():
     status, said = solus.build(path)
     if status:
         raise SystemExit(f"{path}: casewright build failed\n{said}")
-    return t16.finished(folder / "output" / "dhsvm"), said
+    run = folder / "output" / "dhsvm"
+    found = rules("the example", run)
+    return t16.finished(run), said, found
 
 
 def rules(name, run):
     """What each of wader's rules says of a run."""
-    return [{key: row[key] for key in (
-        "basin", "rule", "outcome", "errors", "warnings", "summary")}
-        for row in t16.wader(name, "pyflwdir", run)]
+    return wader_rules.rows(name, wader_rules.results(run),
+                            present_forcing=False)
 
 
 # ----------------------------- other days ------------------------------
@@ -877,14 +878,9 @@ def failures(tables, stopped):
                f"written: {row['case_written']}" for row in stopped
                if row["exit_status"] != 1 or row["case_written"] != "no"
                or row["files_kept"] or aorc.ADDRESS not in row["said"]]
-    failed += [f"{row['basin']}: {row['rule']} {row['outcome']}, "
-               f"{row['errors']} errors, {row['warnings']} warnings"
-               for row in tables["wader"]
-               if (row["outcome"], row["errors"], row["warnings"])
-               != ("pass", 0, 0)]
-    counts = pd.DataFrame(tables["wader"]).groupby("basin").size()
-    failed += [f"{key}: {count} rules of wader, not 14"
-               for key, count in counts.items() if count != 14]
+    failed += [f"{basin}: {text}" for (basin,), rows in wader_rules.parted(
+        tables["wader"], "basin").items() for text in wader_rules.problems(
+            rows, basin, "pyflwdir", stamp=None)]
     failed += [f"{row['basin']}, {row['run']}: DHSVM left out steps, or its "
                "output has numbers that are none" for row in tables["runs"]
                if row["from_the_first_to_the_last"] != "yes"
@@ -958,8 +954,8 @@ def main():
             tables["over_ice"].append({
                 "basin": basin.name, "months": basin.months,
                 **worth(basin, run, ice)})
-        run, said = example.result()
-        tables["wader"] += rules("the example", run)
+        run, said, found = example.result()
+        tables["wader"] += found
         tables["runs"].append(t16.step_row(
             "camp_branch", "the example as it is", run))
         tables["example"].append({

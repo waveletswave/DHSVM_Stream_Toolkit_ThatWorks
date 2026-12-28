@@ -22,7 +22,7 @@ values of the package's table. The eight values that no texture table gives
 stay those of the case.
 
 - Every cell of the grid has a class, sandy loam in at least 95% of the
-  basin, and none of wader's rules has a finding.
+  basin, and wader finds what wader_rules.py expects and nothing else.
 - Sand, silt and clay are what the map says: within 1% of the mean of 100
   points in each cell, each with numpy's trapezoidal rule over the depth, from
   the files on the server, wherever the whole cell has values.
@@ -70,6 +70,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import t12_soil as t12  # noqa: E402
 import t16_input_set as t16  # noqa: E402
+import wader_rules  # noqa: E402
 from test_standard_case import same  # noqa: E402
 
 from casewright import solus100  # noqa: E402
@@ -78,6 +79,8 @@ from casewright.soil import texture_classes  # noqa: E402
 from casewright.standard_case import (FRACTIONS, CaseError,  # noqa: E402
                                       read_case)
 
+# numpy before 2.0 has it under its older name
+trapezoid = getattr(np, "trapezoid", None) or np.trapz
 BLOCK = 512                 # cells; how the files are cut
 EVERY = 7                   # every seventh block in both directions
 FROM = 3                    # the first one
@@ -90,6 +93,12 @@ NO_NETWORK = {**dict.fromkeys(("http_proxy", "https_proxy", "HTTP_PROXY",
                                "HTTPS_PROXY", "all_proxy", "ALL_PROXY"),
                               f"http://{NOBODY}"),
               "GDAL_HTTP_PROXY": NOBODY, "no_proxy": "", "NO_PROXY": ""}
+# How this script reads the files on the server: no other files are looked for
+# beside them, and a server that is busy or silent is asked again
+BY_GDAL = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
+           "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif",
+           "GDAL_HTTP_MAX_RETRY": "3", "GDAL_HTTP_RETRY_DELAY": "1",
+           "GDAL_HTTP_LOW_SPEED_TIME": "20", "GDAL_HTTP_LOW_SPEED_LIMIT": "1"}
 
 
 # ----------------------------- the map ---------------------------------
@@ -107,7 +116,7 @@ def by_depth(windows):
     """Sand, silt and clay in some windows of the files on the server: for
     each window an array (3, depths, rows, columns)."""
     def read(name):
-        with rasterio.Env(**solus100.GDAL), rasterio.open(
+        with rasterio.Env(**BY_GDAL), rasterio.open(
                 f"/vsicurl/{solus100.ADDRESS}{name}") as src:
             return [src.read(1, window=window) for window in windows]
     with ThreadPoolExecutor(6) as pool:
@@ -309,7 +318,7 @@ def point_row(name, case):
         where = src.window_transform(window)
     values, = by_depth([window])
     values = np.where(values == solus100.NO_VALUE, np.nan, values)
-    means = np.trapezoid(values, solus100.DEPTHS, axis=1) / 100
+    means = trapezoid(values, solus100.DEPTHS, axis=1) / 100
     total = np.zeros((3, *grid.shape))
     rows, cols = np.mgrid[:grid.rows, :grid.cols]
     for i in range(POINTS):
@@ -381,17 +390,13 @@ def failures(tables, stopped):
                f"written: {row['case_written']}" for row in stopped
                if row["exit_status"] != 1 or row["case_written"] != "no"
                or row["files_kept"] or solus100.ADDRESS not in row["said"]]
-    # PNNL's own network file has a warning of wader (T12)
-    failed += [f"{row['basin']}, {row['input']}: {row['rule']} "
-               f"{row['outcome']}, {row['errors']} errors, "
-               f"{row['warnings']} warnings" for row in tables["wader"]
-               if (row["input"] == "from the start"
-                   or row["rule"] in MAP_RULES)
-               and (row["outcome"], row["errors"], row["warnings"])
-               != ("pass", 0, 0)]
-    rules = pd.DataFrame(tables["wader"]).groupby(["basin", "input"]).size()
-    failed += [f"{key}: {count} rules of wader, not 14"
-               for key, count in rules.items() if count != 14]
+    # of the present input, which has files of PNNL, the rules for the maps
+    failed += [f"{basin}, {given}: {text}" for (basin, given), rows
+               in wader_rules.parted(tables["wader"], "basin", "input"
+                                     ).items()
+               for text in wader_rules.problems(
+                   rows, basin, "pyflwdir", only=None
+                   if given == "from the start" else MAP_RULES)]
     return failed
 
 

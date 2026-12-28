@@ -56,12 +56,12 @@ stream files change:
                            build` writes; all three with each engine
 
 wader checks the input of the runs. With a map of this package
-DHSVM-MAP-003 must pass. The rules for the network must pass without a
-warning for this package's networks, and with PNNL's network they must say
-what they say of PNNL's case. No cut depth may exceed the soil depth of its
-cell, in the files and as DHSVM reads them: it prints a line for each one
-it replaces (channel_grid.c:297-301 at e6f333d). A run `file` must leave the
-output files of the case, byte for byte.
+DHSVM-MAP-003 must pass. The rules for the network must find what
+wader_rules.py expects and nothing else for this package's networks, and with
+PNNL's network they must say what they say of PNNL's case. No cut depth may
+exceed the soil depth of its cell, in the files and as DHSVM reads them: it
+prints a line for each one it replaces (channel_grid.c:297-301 at e6f333d). A
+run `file` must leave the output files of the case, byte for byte.
 
 `pnnl`, `map_cut` and the runs of Camp Branch run three times over the whole
 time: from the state of the case, from their own state after a year, and
@@ -103,6 +103,7 @@ sys.path.insert(0, str(HERE))
 import t09_camp_branch_flows as cb  # noqa: E402
 import t11_chiwawa_flows as chi  # noqa: E402
 import t12_soil as t12  # noqa: E402
+import wader_rules  # noqa: E402
 from common import (CASE, CHI, KM2, WORK, map_columns,  # noqa: E402
                     set_cut_depth, streamflow)
 from t08_outlets import chiwawa  # noqa: E402
@@ -211,7 +212,7 @@ class CampBranch(t12.CampBranch):
         return cb.WORK / "runs" / name
 
     def log(self, run):
-        return (self.folder_of(run) / "log").read_text(errors="replace")
+        return t12.log_of(self.folder_of(run))
 
     def first_month(self, run):
         return dict.fromkeys(FIRST, "")
@@ -811,7 +812,8 @@ def main():
         if rule == "DHSVM-MAP-003" and ours:
             expected = ("pass", 0, 0)
         elif "-NET-" in rule and network != "PNNL's":
-            expected = ("pass", 0, 0)
+            findings = wader_rules.expected(basin, network).get(rule, (0, 0))
+            expected = ("fail" if any(findings) else "pass", *findings)
         elif "-NET-" in rule and ours:
             expected = said[basin, network, "pnnl", rule]
         else:

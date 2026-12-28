@@ -28,7 +28,7 @@ WORK="${CHI_WORK:-$HOME/chiwawa_ef5}"
 export WADER_CACHE="${WADER_CACHE:-$WORK/cache}"
 WADER_DIR="${WADER_DIR:-$WORK/wader}"
 PYTHON="${PYTHON:-/usr/bin/python3.12}"        # the Python that apt's osgeo is built for
-WADER_COMMIT=ecd5ca3419db153d70474f2f29d5571fbfb6fa44
+WADER_COMMIT=38c2e600b418688adb6412fc72eb8a4d2e29250a
 FORK_COMMIT=ac5b5132d1997829ff1f097731219da8991e83af
 OFFICIAL_COMMIT=d71621b
 mkdir -p "$WORK/results"

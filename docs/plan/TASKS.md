@@ -279,29 +279,38 @@ files, then AORC, fetched for the basin and cached.
 
 **T17 wader: rules for soil, vegetation, forcing and configuration.**
 - Accepted when: every rule has a case that passes and one that fails.
+- Status: done (wader pull requests 7, 8, 10 and 11). With the rule for water
+  that reaches no channel (pull request 9) wader has 37 rules at `38c2e60`.
 
-**T18 DHSVM end to end: Chiwawa, Camp Branch, Arrowwood.**
+**T18 DHSVM end to end: Chiwawa, Camp Branch, Arrowwood.** Issue #69. Two
+pull requests: Chiwawa and Camp Branch, then Arrowwood.
 - Accepted when: one command writes the whole input set; wader reports no
   error but those that were listed beforehand, each with its reason; DHSVM
   ends normally with a mass-balance error of the same size as in existing
-  runs. **Both engines**, compared as in T11.
+  runs, at most 0.2 mm where the flow has a limit. **Both engines**, compared
+  as in T11.
+- Limits of the flow volume (confirmed by the maintainer on 2026-12-28), for
+  the whole period, each year and November to March: Chiwawa those of T11;
+  Camp Branch 5% at the outlet, at 2.90 and at 1.22 km2, and 10% at 0.28 km2;
+  Arrowwood 5% at the outlet, and inside at places that are taken from its
+  maps before its runs. Every case runs twice, the second time from the state
+  at its own end, and the second pass is compared.
 - **The expected errors are listed before the runs** (decided by the
   maintainer on 2026-12-27). An error that is not on the list fails the task.
   One on the list that does not come means that the list is wrong, and it is
-  corrected. The scripts of M2 pin wader `ecd5ca3`, whose 14 rules find
-  nothing. Of the rules that came later (reported: wader pull requests 9 and
-  10) two are expected to find on Chiwawa what is known and kept on purpose:
+  corrected. The list is in `scripts/acceptance/wader_rules.py`, which every
+  acceptance script uses. Of the 37 rules of wader `38c2e60` two find on
+  Chiwawa what is known and kept on purpose, and none has an error for Camp
+  Branch. In the runs of 2026-12-28 every finding came as it is listed:
 
   | rule | with | finding | reason |
   |---|---|---|---|
-  | `DHSVM-CFG-001`, the clock of the forcing against the sun | either engine | 1 error | the tables keep PNNL's reading (`stamp: start`, below), which is three hours late. With `stamp: end` the error should be gone, but the year then has 5.2% more flow and cannot be held against PNNL's |
+  | `DHSVM-CFG-001`, the clock of the forcing against the sun | either engine | 1 error | the tables keep PNNL's reading (`stamp: start`, below), which is three hours late. With `stamp: end` the error does not come |
   | `DHSVM-NET-014`, water that reaches no channel | pyflwdir | 8 warnings | the 8 places on the flats of PNNL's DEM that the build names (below) |
   | the same | GRASS | 12 errors | the 12 places that it names with that network |
 
 - How many rules there are is asked of wader (`wader rules`) and stands in no
-  script. `t12_solus100.py`, `t14_nlcd.py`, `t15_aorc.py` and
-  `t16_input_set.py` have the number 14 in them, which goes when the pin
-  moves.
+  script.
 - The limits of T11 hold for runs with the soil and vegetation values of the
   present input files, given in the configuration; Camp Branch's carries its
   `Exponential Decrease` of 3.5 and the `Moisture Threshold` of 0.15 of its
@@ -332,7 +341,14 @@ files, then AORC, fetched for the basin and cached.
   the steps 27% more (`docs/audit/input_set_2026_12_27.md`).
 - A run is looked at after its warm-up (PLAN.md 2.9), or starts from the state
   at the end of one. PNNL's first state of Chiwawa is none of these: it holds
-  57.9 mm of water on the ground (PLAN.md, section 7).
+  57.9 mm of water on the ground (PLAN.md, section 7) and 76.6 mm of snow, and
+  without shadows a quarter of that snow is still there after two years.
+- Result for Chiwawa and Camp Branch, with both engines: every value is within
+  its limit. The largest difference is -4.45% on Chiwawa and -2.50% on Camp
+  Branch. At the outlet of Chiwawa nearly all of it is that old snow and, with
+  GRASS, water that reaches no channel.
+- Status: PR #72 for Chiwawa and Camp Branch,
+  `docs/audit/end_to_end_2026_12_28.md`. Arrowwood is open.
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
 comparison, sources and parameters.

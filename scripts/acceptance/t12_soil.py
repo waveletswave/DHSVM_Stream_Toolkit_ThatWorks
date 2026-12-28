@@ -57,7 +57,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -77,6 +76,7 @@ sys.path.insert(0, str(HERE))
 
 import t09_camp_branch_flows as cb  # noqa: E402
 import t11_chiwawa_flows as chi  # noqa: E402
+import wader_rules  # noqa: E402
 from common import CASE, CHI, streamflow  # noqa: E402
 from t08_outlets import chiwawa  # noqa: E402
 
@@ -411,21 +411,9 @@ def wader(basin, run):
     """What wader says of the input of a run, rule by rule. Paths are
     given from the folder that holds the runs."""
     folder = basin.folder_of(run)
-    done = subprocess.run([sys.executable, "-m", "wader", "check", "dhsvm",
-                           "INPUT", "--workdir", str(folder), "--json"],
-                          cwd=folder, capture_output=True, text=True)
-    if not done.stdout:
-        raise SystemExit(f"wader, {folder}: {done.stderr.strip()}")
-    rows = []
-    for result in json.loads(done.stdout)["results"]:
-        kinds = [item["severity"] for item in result["findings"]]
-        rows.append({"basin": basin.name, "rule": result["rule"]["id"],
-                     "outcome": result["outcome"],
-                     "errors": kinds.count("error"),
-                     "warnings": kinds.count("warning"),
-                     "summary": result["summary"].replace(
-                         f"{folder.parent}/", "")})
-    return rows
+    return [{**row, "summary": row["summary"].replace(f"{folder.parent}/", "")}
+            for row in wader_rules.rows(basin.name, wader_rules.results(
+                folder, folder))]
 
 
 # ----------------------------- the runs --------------------------------
@@ -476,6 +464,15 @@ def same_output(basin, old="reference", new="present_a"):
                      "same": "yes" if other.is_file() and other.read_bytes()
                      == path.read_bytes() else "no"})
     return rows
+
+
+def log_of(folder):
+    """What DHSVM printed in a run, without its final balance. That comes
+    through another stream (FinalMassBalance.c:60-83), so in the log it can
+    stand in the middle of a line; the file Mass.Final.Balance has the same
+    text."""
+    balance = (folder / "output" / "Mass.Final.Balance").read_text()
+    return (folder / "log").read_text(errors="replace").replace(balance, "")
 
 
 # ----------------------------- the flows -------------------------------

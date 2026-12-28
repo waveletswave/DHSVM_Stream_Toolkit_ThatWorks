@@ -40,8 +40,8 @@ Part 3, both basins from the start with `casewright build`, with each routing
 engine: the package's own basin and network, the present numbers for soil,
 vegetation and constants, a cold start.
 
-- The build ends with status 0; wader finds no error and gives no warning in
-  any of its rules.
+- The build ends with status 0; wader finds what wader_rules.py expects and
+  nothing else.
 - The first record, the last record and the spacing of every station file are
   Model Start, Model End and Time Step.
 - DHSVM ends with status 0, has a record for every step from Model Start to
@@ -77,7 +77,6 @@ Exit status 1 if a criterion of parts 1 to 4 fails.
 """
 
 import argparse
-import json
 import os
 import re
 import shutil
@@ -107,6 +106,7 @@ import t12_soil as t12  # noqa: E402
 import t14_vegetation as t14  # noqa: E402
 import t15_forcing as t15  # noqa: E402
 import test_dhsvm_input as small  # noqa: E402
+import wader_rules  # noqa: E402
 from common import CASE, CHI, DHSVM  # noqa: E402
 from stranded_water import chiwawa_files  # noqa: E402
 
@@ -565,10 +565,10 @@ def held(value):
 
 
 # ----------------------------- the cases from the start ----------------
-def from_the_start(basin, engine):
-    """The configuration of a whole case, and its last day. The run ends
+def from_the_start(basin, engine, run="cold"):
+    """The configuration of a whole case, and the folder for it. The run ends
     where the last step of the present case begins, after whole days."""
-    folder = empty(basin.folder / f"{engine}_cold")
+    folder = empty(basin.folder / f"{engine}_{run}")
     if basin.name == "camp_branch":
         stations, depth = basin.stations, {"map": "formula", "least_m": 2.0,
                                            "greatest_m": 6.0}
@@ -618,21 +618,8 @@ def built(basin, engine):
 
 def wader(name, engine, folder):
     """What wader says of an input set, rule by rule."""
-    done = subprocess.run([sys.executable, "-m", "wader", "check", "dhsvm",
-                           "INPUT", "--workdir", ".", "--json"], cwd=folder,
-                          capture_output=True, text=True)
-    if not done.stdout:
-        raise SystemExit(f"wader, {folder}: {done.stderr.strip()}")
-    rows = []
-    for result in json.loads(done.stdout)["results"]:
-        kinds = [item["severity"] for item in result["findings"]]
-        rows.append({"basin": name, "engine": engine,
-                     "rule": result["rule"]["id"],
-                     "outcome": result["outcome"],
-                     "errors": kinds.count("error"),
-                     "warnings": kinds.count("warning"),
-                     "summary": result["summary"]})
-    return rows
+    return [{"basin": name, "engine": engine, **row} for row
+            in wader_rules.rows(name, wader_rules.results(folder))]
 
 
 def step_row(name, run, folder):
@@ -957,16 +944,10 @@ def failures(tables, inputs):
                f"{row['more_files']} more" for row in tables["compared"]
                if not row["files"] or row["not_the_same"]
                or row["more_files"]]
-    failed += [f"{row['basin']}, {row['engine']}: {row['rule']} "
-               f"{row['outcome']}, {row['errors']} errors, {row['warnings']} "
-               "warnings" for row in tables["wader"]
-               if row["outcome"] != "pass" or row["errors"]
-               or row["warnings"]]
-    rules = {(row["basin"], row["engine"]): 0 for row in tables["wader"]}
-    for row in tables["wader"]:
-        rules[row["basin"], row["engine"]] += 1
-    failed += [f"{key}: {count} rules, not 14"
-               for key, count in rules.items() if count != 14]
+    failed += [f"{basin}, {engine}: {text}" for (basin, engine), rows
+               in wader_rules.parted(tables["wader"], "basin", "engine"
+                                     ).items()
+               for text in wader_rules.problems(rows, basin, engine)]
     failed += [f"{row['basin']}, {row['run']}: {row['station_files']} "
                f"station files, {row['files_with_these_steps']} with the "
                f"{row['steps']} steps; DHSVM has {row['steps_of_dhsvm']}; "
