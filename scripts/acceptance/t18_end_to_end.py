@@ -55,10 +55,11 @@ Criteria:
   errors are those that are expected and no others. The places that it names
   for water that reaches no channel are those of the manifest.
 - DHSVM ends with status 0 and has a record for every step and no number that
-  is none. The mass error is at most 0.2 mm in the runs of this package that
-  have a limit. It is DHSVM's own rounding, as mass_error.py shows, so no other
-  run is held to that, not even the case that they are compared with. In every
-  other run it is at most 1 mm: with more, something is broken.
+  is none. The mass error is at most 0.2 mm in the runs of this package whose
+  flow has a limit, which are those of `values`. It is DHSVM's own rounding, as
+  mass_error.py shows, so no other run is held to that: neither `end` and
+  `tables` nor a present case. In these it is at most 1 mm: with more,
+  something is broken.
 - The flow volume of `values` is within the limits of that of `no_shadows` on
   Chiwawa and of `present` on the two others: for the whole period, each year
   and November to March, at the outlet and inside, with both engines. The
@@ -184,10 +185,11 @@ class Arrowwood(t16.Basin):
     the form of Camp Branch's, and the same pipeline made its maps."""
 
     name, task = "arrowwood", "t18"
-    # Taken from the maps, before any run, with their limits (b9bb503). They
-    # are the reaches of ten cells or more along which both new networks run in
-    # all cells but one at most, and above which the area, by DHSVM's own
-    # directions, is within 3%. In these words that was written after the runs.
+    # Taken from the maps, before any run, with their limits (b9bb503), as
+    # reaches along which both new networks run in all cells but one at most
+    # and above which the area, by DHSVM's own directions, is within 3.4%. That
+    # they are the only ones of ten cells or more with the area within 3% was
+    # seen after the runs. Shorter ones fit as well: 7, 11, 16, 18 and 19.
     reaches = {"1.65 km2": 17, "0.71 km2": 15, "0.13 km2": 1}
     limits = {"outlet": 5, "1.65 km2": 5, "0.71 km2": 5, "0.13 km2": 10}
     years = CampBranch.years

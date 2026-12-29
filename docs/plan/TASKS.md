@@ -297,10 +297,13 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
 - Limits of the flow volume (confirmed by the maintainer on 2026-12-28), for
   the whole period, each year and November to March: Chiwawa those of T11;
   Camp Branch 5% at the outlet, at 2.90 and at 1.22 km2, and 10% at 0.28 km2;
-  Arrowwood 5% at the outlet, at 1.65 and at 0.71 km2, and 10% at 0.13 km2,
-  the reaches 17, 15 and 1 of its present network, which were taken from its
-  maps with these limits before its runs (b9bb503). Every case runs twice, the
-  second time from the state at its own end, and the second pass is compared.
+  Arrowwood 5% at the outlet. Every case runs twice, the second time from the
+  state at its own end, and the second pass is compared.
+- Limits inside Arrowwood: 5% at 1.65 and at 0.71 km2 and 10% at 0.13 km2, the
+  reaches 17, 15 and 1 of its present network. Issue #69 left these places
+  open, to be taken from the maps of the basin before its runs, and gives no
+  limit for them. The limits follow those of the other basins, 10% at the
+  smallest place, and were committed with the places before the runs (b9bb503).
 - **The expected errors are listed before the runs** (decided by the
   maintainer on 2026-12-27). An error that is not on the list fails the task.
   One on the list that does not come means that the list is wrong, and it is
