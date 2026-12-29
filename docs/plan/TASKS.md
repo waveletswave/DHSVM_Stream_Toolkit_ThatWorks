@@ -365,7 +365,9 @@ comparison, sources and parameters.
 ## M4
 
 **T20 EF5 adapter: precipitation, PET, parameters, control file.** Camp Branch
-first, because it is rain-dominated; Chiwawa needs EF5's Snow-17.
+first, because it is rain-dominated; Chiwawa needs EF5's Snow-17. Issue #74,
+confirmed by the maintainer on 2026-12-28; the design is in PLAN.md 2.11. Two
+pull requests: rain, then snow.
 - Accepted when a period with real forcing runs on Camp Branch, and:
   `missingQPE` in `results.json` is 0; the log walks every basin cell; the
   precipitation and the PET total EF5 read equal the input (columns of
@@ -375,8 +377,23 @@ first, because it is rain-dominated; Chiwawa needs EF5's Snow-17.
   file by the end of its interval.
 - Before the run: every basin cell has a value in every precipitation and PET
   grid. A grid that covers half of Camp Branch ends with status 0 and half of
-  the rain (reported: review of #41 to #48, `PrecipReader.cpp:80-104`). A
-  folder with a space in its path is refused: EF5 cannot read it.
+  the rain (`PrecipReader.cpp:77-105`; run). A path with a space in the
+  control file is refused, for EF5 cannot read it. The folder of the case may
+  have one: all paths in the control file are relative (issue #74).
+- Ten limits for the first part, with both engines and with parameters of a
+  user, are in issue #74: what EF5 reads is what the case says, a second
+  program gets the same water balance and interflow, no water is lost.
+- **Changed after the first comparison with DHSVM had been seen**: `leaki` and
+  `under` are derived together, and the tenth limit was added to test that.
+  The reason is a rule of EF5 for cells beside a channel, and the values are
+  Darcy's law; no flow went into them (issue #74 and the record).
+- Flow beside that of DHSVM has no limit: neither model is the truth, and no
+  parameter of EF5 is calibrated.
+- Result for Camp Branch: all ten are met. From the same case EF5 has 10% more
+  flow than DHSVM in the water year 2017, and 17% more in 2016 to 2018 with the
+  station file and the soil of the present case.
+- Status: rain done, `docs/audit/ef5_input_set_2026_12_28.md`. Snow and Chiwawa
+  are open.
 
 **T21 wader: first EF5 rules.**
 - Accepted when: the three silent mistakes of section 3.4 are found.

@@ -318,10 +318,9 @@ def test_models_as_a_list_or_as_a_mapping(tmp_path):
         changed("models", {"wflow_sbm": None}), tmp_path)
     assert "models: unknown model 'DHSVM'; expected one of dhsvm, ef5" in \
         problems(changed("models", {"DHSVM": None}), tmp_path)
-    found, = problems(changed("models", {"ef5": {"kc": 1}}), tmp_path)
-    assert found.startswith("models.ef5: has no settings yet")
-    found, = problems(changed("models", {"dhsvm": "yes"}), tmp_path)
-    assert found.startswith("models.dhsvm: must be a mapping")
+    for model in ("dhsvm", "ef5"):
+        found, = problems(changed("models", {model: "yes"}), tmp_path)
+        assert found.startswith(f"models.{model}: must be a mapping")
 
 
 @pytest.mark.parametrize("place, value, key, said", [

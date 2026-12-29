@@ -1,0 +1,10 @@
+rule,source,run
+"a channel carries Q on the area ALPHA Q^BETA, and a hillside q at the depth ALPHA0 q^0.6; not Q = ALPHA A^BETA","KinematicRoute.cpp:277-300, 348-406","after 400 h of 50 mm/h 0.9998 of the water in the model by the first form, 0.1445 by the second"
+"a cell that drains into a channel gives it the share LEAKI of its interflow in every step, however small UNDER is","KinematicRoute.cpp:310-341, 541-592","with UNDER 1e-9 m/s the share of an hour of rain that left in ten days is 0.2727 with LEAKI 1, 0.2727 with LEAKI 0.5, 0.0909 with LEAKI 0; 0.0909 of the cells are channels, 0.1818 drain into one"
+interflow whose way leads to no channel cell is lost at the outlet,"KinematicRoute.cpp:310-341, 541-592","with TH above every cell 0.0000 of the rain left, and 0.0000 of it is in the interflow store"
+"ISU, and the state kwr_IR, are mm divided by the seconds of a step","KinematicRoute.cpp:310-314, 440-442",ISU=0.01 gives 36.0 mm with steps of 60 min and 9.0 mm with steps of 15 min
+a parameter is its number times its grid,"CRESTModel.cpp:313-327, KinematicRoute.cpp:449-465",WM=1 with a grid of 100 gives the table of WM=100
+a 0 in the grid of a parameter is read as 0.01,"CRESTModel.cpp:313-327, KinematicRoute.cpp:449-465",IM=1 with a grid of 0 gives the table of IM=1 (%)
+IM is % as a number and a share as a grid,CRESTModel.cpp:305-307,IM=1 with a grid of 0.05 gives the table of IM=5
+a cell without a value takes the number that stands for no data,CRESTModel.cpp:313-371,"WM with no data in half of the basin: no message, and 91.4% of the outflow"
+of UNIT only the part after the slash counts,Simulator.cpp:95-107,UNIT=m/h gives the table of UNIT=mm/h

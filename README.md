@@ -13,7 +13,7 @@ The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` an
 
 ## The new preprocessor (`casewright`, in development)
 
-`casewright` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. Soil classes come from SOLUS100, the 100 m soil map of USDA-NRCS, and vegetation classes from Annual NLCD, the 30 m land cover of the U.S. Geological Survey, for the year you name. The weather comes from AORC, NOAA's hourly weather for the conterminous United States since 1979, in cells of about 800 m. `build` downloads all three for the basin; local files will do as well, for the weather those of stations or of a grid. EF5 follows. Python 3.11 or later:
+`casewright` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. From the same case it writes the whole input of EF5/CREST, so far without snow: the control file, the terrain, a grid of precipitation and of evapotranspiration for every step, and the parameters. Soil classes come from SOLUS100, the 100 m soil map of USDA-NRCS, and vegetation classes from Annual NLCD, the 30 m land cover of the U.S. Geological Survey, for the year you name. The weather comes from AORC, NOAA's hourly weather for the conterminous United States since 1979, in cells of about 800 m. `build` downloads all three for the basin; local files will do as well, for the weather those of stations or of a grid. Python 3.11 or later:
 
 ```bash
 pip install .
@@ -24,7 +24,16 @@ cd output/dhsvm                     # DHSVM is started in the folder of its inpu
 /path/to/DHSVM INPUT
 ```
 
-In the conterminous United States the example needs two files of your own: the boundary of the basin and a DEM. Set the coordinate system (`grid.crs`), the clock (`time_zone_meridian`) and the period to those of your basin. The first build downloads the rest, about 1 GB of weather for each year of the period. Without the settings of DHSVM (`models.dhsvm`) `build` writes the standard case alone, and says so.
+In the conterminous United States the example needs two files of your own: the boundary of the basin and a DEM. Set the coordinate system (`grid.crs`), the clock (`time_zone_meridian`) and the period to those of your basin. The first build downloads the rest, about 1 GB of weather for each year of the period. Without the settings of a model `build` writes no input for it, and says so.
+
+The settings of EF5 stand in the example as comments under `models.ef5`. With them `build` writes `output/ef5` as well:
+
+```bash
+cd output/ef5
+/path/to/ef5 control.txt            # EF5 built from github.com/chrimerss/EF5 at ac5b513
+```
+
+Take that version: the one of HyDROSLab loses or makes water on its way through the channels.
 
 What to know before the first run:
 
@@ -34,9 +43,10 @@ What to know before the first run:
 - **The weather of AORC changed in 2016.** Until 2015 its temperature is fitted to the land at 800 m. From 2016 on it comes from a grid of 2.5 km: in steep land it is then too low in valleys and too high on ridges, and the build says how far the two terrains differ in your basin. Do not take a difference between the years before and after for one of the climate. In a snow basin it moves the melt: on Chiwawa the choice between the two terrains is worth 26% of the highest flows of a year.
 - **Shadows of the terrain are left out.** On Chiwawa, a basin with deep valleys, that adds 7% to the flow of a year and 27% to its highest flows.
 - **The package's values for a class are a start, not a result.** They come from tables of other models and from papers, and are calibrated for no basin. What another land cover map does to the flow rests on a few of them: with the map of 2017 in place of that of 2015, which has grassland on 30% of Camp Branch where forest was, the flow falls by 1.2%, and with other published values it changes by -6% to +1%. Give grassland and the forests a resistance and a moisture threshold of your own (`vegetation.classes`) before you compare years.
+- **EF5 has no snow yet, and its parameters are calibrated for no basin.** All precipitation is rain for it, and the build says what share falls at 1 degC or below. `derived` parameters come from the soil, the slopes and the channels that DHSVM gets. On Camp Branch EF5 has 10% more flow than DHSVM from the same case in the water year 2017, and with the station file and the soil of the present case 17% more in 2016 to 2018.
 - **A land cover map does not show a fire.** Annual NLCD has no class for burned ground: what it calls grassland after a fire can be bare soil, trees that live on, or sprouts. For a fire use a burn severity map and values of your own (`vegetation.burn`).
 
-The measurements are in `docs/audit/`: `end_to_end_2026_12_28.md`, which compares the runs of whole cases with those of the present ones on three basins, `input_set_2026_12_27.md`, `aorc_2026_12_27.md` for the weather, and `nlcd_2026_12_27.md` for the last two points.
+The measurements are in `docs/audit/`: `end_to_end_2026_12_28.md`, which compares the runs of whole cases with those of the present ones on three basins, `input_set_2026_12_27.md`, `aorc_2026_12_27.md` for the weather, `ef5_input_set_2026_12_28.md` for EF5, and `nlcd_2026_12_27.md` for the values of a class and for fires.
 
 The scripts below stay where they are and keep working until the package replaces them. Their state before this work is the tag `toolkit-2026.9.0`.
 

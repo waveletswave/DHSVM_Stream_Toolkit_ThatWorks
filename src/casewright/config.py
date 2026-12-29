@@ -30,6 +30,8 @@ from casewright.dhsvm.settings import (CONSTANTS, GRADIENTS, MAP_VARIABLES,
                                        canopy_problems, constant_problems,
                                        layer_count)
 from casewright.dhsvm.states import STAMP
+from casewright.ef5 import states as ef5_states
+from casewright.ef5.settings import DERIVED, PAIRS, PARAMETERS
 from casewright.downloads import DownloadError
 from casewright.forcing import AORC, clock_name
 from casewright.grid import (check_discretization, check_routing_resolution,
@@ -51,6 +53,8 @@ SOIL_MAPS = ("uniform", "file", "solus100")
 VEGETATION_MAPS = ("uniform", "file", "nlcd")
 STAMPS = ("start", "end")
 CACHE = "cache"             # beside the configuration, for what is fetched
+SNOW = ("none",)            # what EF5 does with snow
+ROUGHEST = 5.0              # s m-1/3, Manning's n of the ground
 
 _SOURCE = ("source", "version", "licence")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -204,11 +208,12 @@ class ForcingOptions:
 
 @dataclass(frozen=True)
 class GivenStates:
-    """The state files of an earlier run of DHSVM, to start from."""
+    """The state files of an earlier run of a model, to start from."""
 
     folder: Path
-    stamp: str | None           # the date in their names, as 10.01.2015.00.
-    #                             00.00; None: that of the start of the period
+    stamp: str | None           # the date in their names, as the model
+    #                             writes it; None: that of the start of the
+    #                             period
 
 
 @dataclass(frozen=True)
@@ -246,6 +251,31 @@ class DhsvmOptions:
 
 
 @dataclass(frozen=True)
+class Raster:
+    """A raster of the user with a parameter of EF5."""
+
+    path: Path
+    factor: float = 1.0         # that EF5 multiplies its numbers with
+    described: tuple = ("", "", "")     # its title, version and licence
+
+
+@dataclass(frozen=True)
+class Ef5Options:
+    """What EF5 needs besides the case; see ef5/settings.py."""
+
+    parameters: dict            # {a key of settings.PARAMETERS: number,
+    #                             DERIVED or Raster}; without iwu where the
+    #                             run starts from given states
+    snow: str = SNOW[0]
+    # Manning's n of the ground, for alpha0: a number, or one for each
+    # vegetation class by name; None where alpha0 is given
+    roughness: float | dict | None = None
+    start: GivenStates | None = None    # None: a cold start
+    streamflow: str = "outlets"         # or "all": reaches to write
+    state_at_end: bool = True
+
+
+@dataclass(frozen=True)
 class Config:
     """A checked configuration. Paths are absolute."""
 
@@ -265,9 +295,10 @@ class Config:
     soil: SoilOptions | None = None     # None: the case gets no soil
     vegetation: VegetationOptions | None = None     # None: no vegetation
     forcing: ForcingOptions | None = None       # None: no forcing
-    # None: for DHSVM, if it is among the models, the build stops at the
+    # None: for this model, if it is among the models, the build stops at the
     # standard case
     dhsvm: DhsvmOptions | None = None
+    ef5: Ef5Options | None = None
 
 
 def template_text():
@@ -370,6 +401,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
                 check.problem(f"channels.{key}", "needs soil.depth: a cut "
                               "depth is a part of the soil depth of its cell")
     values["dhsvm"] = check.dhsvm(data, values)
+    values["ef5"] = check.ef5(data, values)
     if check_files:
         check.files(values)
     if check.problems:
@@ -519,10 +551,16 @@ class _Checker:
             for key, path in files.items():
                 if not path.is_file():
                     self.problem(key, f"no such file: {path}")
-        start = values["dhsvm"] and values["dhsvm"].start
-        if start and not start.folder.is_dir():
-            self.problem("models.dhsvm.start.folder",
-                         f"no such folder: {start.folder}")
+        for model in MODELS:
+            start = values[model] and values[model].start
+            if start and not start.folder.is_dir():
+                self.problem(f"models.{model}.start.folder",
+                             f"no such folder: {start.folder}")
+        for name, value in (values["ef5"].parameters.items()
+                            if values["ef5"] else ()):
+            if isinstance(value, Raster) and not value.path.is_file():
+                self.problem(f"models.ef5.parameters.{name}.path",
+                             f"no such file: {value.path}")
         output = values["output_dir"]
         if output and output.exists() and not output.is_dir():
             self.problem("case.output_dir", f"is a file: {output}")
@@ -1196,8 +1234,6 @@ class _Checker:
         usable."""
         models, period = data.get("models"), values["period"]
         settings = models if isinstance(models, dict) else {}
-        if settings.get("ef5") is not None:
-            self.problem("models.ef5", "has no settings yet; leave it empty")
         section, key = settings.get("dhsvm"), "models.dhsvm"
         if section is None:
             if period and "dhsvm" in (values["models"] or ()):
@@ -1233,7 +1269,8 @@ class _Checker:
                 section, f"{key}.variable_light_transmittance"),
             constants=self.constants(section, f"{key}.constants",
                                      vegetation),
-            start=self.given_states(section, f"{key}.start"),
+            start=self.given_states(section, f"{key}.start", STAMP,
+                                    "10.01.2015.00.00.00"),
             **self.dhsvm_output(section, f"{key}.output", values))
         return None if len(self.problems) > before else DhsvmOptions(**made)
 
@@ -1310,43 +1347,189 @@ class _Checker:
                 self.problem(f"{key}.{name}", text)
         return made
 
-    def given_states(self, section, key):
+    def given_states(self, section, key, pattern, example):
         """The state files to start from; None for a cold start, or if they
-        are not usable."""
+        are not usable. The date in their names follows ``pattern``."""
         given = self._get(section, key)
         if given is None or given == "cold":
             return None
         if not isinstance(given, dict):
             self.problem(key, "must be cold, or the state files of an "
-                         "earlier run as {folder: ..., stamp: "
-                         f"10.01.2015.00.00.00}}; got {given!r}")
+                         f"earlier run as {{folder: ..., stamp: {example}}}; "
+                         f"got {given!r}")
             return None
         self.known_keys(f"{key}.", given, ("folder", "stamp"))
         folder, stamp = self.path(given, f"{key}.folder"), given.get("stamp")
         if stamp is not None and not (isinstance(stamp, str)
-                                      and STAMP.fullmatch(stamp)):
+                                      and pattern.fullmatch(stamp)):
             self.problem(f"{key}.stamp", "must be the date in the names of "
-                         "the state files, such as 10.01.2015.00.00.00; got "
+                         f"the state files, such as {example}; got "
                          f"{stamp!r}")
         return GivenStates(folder, stamp)
 
-    def dhsvm_output(self, section, key, values):
-        """What DHSVM shall write, as values of DhsvmOptions."""
+    def output(self, section, key, more=()):
+        """What a model shall write: the section ``output``, and of it what
+        every model has. ``more`` are its other keys."""
         given = section.get("output")
         if given is None:       # optional, also with every line commented
+            return {}, {}
+        if not isinstance(given, dict):
+            self.problem(key, f"must be a mapping, got {given!r}")
+            return {}, {}
+        self.known_keys(f"{key}.", given, ("streamflow", "state_at_end",
+                                           *more))
+        return given, dict(
+            streamflow=self.choice(given, f"{key}.streamflow",
+                                   ("outlets", "all")),
+            state_at_end=self.flag({"state_at_end": True, **given},
+                                   f"{key}.state_at_end"))
+
+    def dhsvm_output(self, section, key, values):
+        """What DHSVM shall write, as values of DhsvmOptions."""
+        given, made = self.output(section, key, ("pixels", "maps"))
+        return dict(made, pixels=self.pixels(given, f"{key}.pixels"),
+                    maps=self.maps(given, f"{key}.maps", values))
+
+    def ef5(self, data, values):
+        """The settings of EF5; None if there are none or they are not
+        usable. ``values`` are the checked sections, None where one is not
+        usable."""
+        models, key = data.get("models"), "models.ef5"
+        section = models.get("ef5") if isinstance(models, dict) else None
+        if section is None:
+            return None
+        if not isinstance(section, dict):
+            self.problem(key, "must be a mapping with snow, parameters and "
+                              f"start; got {section!r}")
+            return None
+        before = len(self.problems)
+        self.known_keys(f"{key}.", section, (
+            "snow", "parameters", "overland_manning_n", "start", "output"))
+        if self._get(section, f"{key}.snow") is not None:
+            self.choice(section, f"{key}.snow", SNOW)
+        parameters = self.ef5_parameters(
+            section, f"{key}.parameters",
+            warm=isinstance(section.get("start"), dict))
+        made = dict(
+            snow=section.get("snow"), parameters=parameters,
+            roughness=self.overland_roughness(
+                section, f"{key}.overland_manning_n",
+                parameters.get("alpha0", DERIVED) == DERIVED),
+            start=self.given_states(section, f"{key}.start",
+                                    ef5_states.STAMP, "20151001_0000"),
+            **self.output(section, f"{key}.output")[1])
+        self.ef5_needs(data, values, key, made)
+        return None if len(self.problems) > before else Ef5Options(**made)
+
+    def ef5_parameters(self, section, key, warm):
+        """The parameters of EF5, as Ef5Options has them. A run that starts
+        from given states (``warm``) has the water in the soil from there."""
+        given = self._get(section, key)
+        if given is None:
             return {}
         if not isinstance(given, dict):
             self.problem(key, f"must be a mapping, got {given!r}")
             return {}
-        self.known_keys(f"{key}.", given, ("streamflow", "state_at_end",
-                                           "pixels", "maps"))
-        return dict(
-            streamflow=self.choice(given, f"{key}.streamflow",
-                                   ("outlets", "all")),
-            state_at_end=self.flag({"state_at_end": True, **given},
-                                   f"{key}.state_at_end"),
-            pixels=self.pixels(given, f"{key}.pixels"),
-            maps=self.maps(given, f"{key}.maps", values))
+        self.known_keys(f"{key}.", given, tuple(PARAMETERS))
+        made = {}
+        for name, item in PARAMETERS.items():
+            if name == "iwu" and warm:
+                if name in given:
+                    self.problem(f"{key}.{name}", "is not used: the water in "
+                                 "the soil is that of the given state")
+                continue
+            made[name] = self.ef5_parameter(given, f"{key}.{name}", item)
+        for pair in PAIRS:
+            one, other = (made[name] for name in pair)
+            if None not in (one, other) \
+                    and (one == DERIVED) != (other == DERIVED):
+                self.problem(key, f"{' and '.join(pair)} are one equation: "
+                                  "derive both of them, or give both")
+        return made
+
+    def ef5_parameter(self, section, key, item):
+        """A number, DERIVED or a Raster."""
+        value = self._get(section, key)
+        if value == DERIVED:
+            if not item.derivable:
+                self.problem(key, "cannot be derived from the case; give a "
+                                  f"number, {item.span()}")
+            return DERIVED
+        if isinstance(value, dict) and item.raster:
+            self.known_keys(f"{key}.", value, ("path", "factor", *_SOURCE))
+            return Raster(self.path(value, f"{key}.path"),
+                          1.0 if "factor" not in value else
+                          self.positive(value, f"{key}.factor"),
+                          self.source(value, key))
+        if value is None:
+            return None
+        if type(value) not in (int, float) or not math.isfinite(value):
+            self.problem(key, "must be a number"
+                         + ", {path: ...} for a raster" * item.raster
+                         + f", or {DERIVED}" * item.derivable
+                         + f"; got {value!r}")
+            return None
+        problem = item.problem(value)
+        if problem:
+            self.problem(key, problem)
+        return float(value)
+
+    def overland_roughness(self, section, key, used):
+        """Manning's n of the ground: a number, or {vegetation class:
+        number}; None where alpha0 is not derived with it."""
+        name = key.rpartition(".")[2]
+        if not used:
+            if name in section:
+                self.problem(key, "is not used: alpha0 is not derived")
+            return None
+        value = self._get(section, key)
+        if value is None:
+            return None
+        if isinstance(value, dict):
+            if not value:
+                self.problem(key, "must be a number, or one for each "
+                                  "vegetation class; got none")
+            given = {(of_class, f"{key}.{of_class}"): value
+                     for of_class in value}
+        else:
+            given = {(None, key): section}
+        made = {of_class: self.positive(where, place)
+                for (of_class, place), where in given.items()}
+        for (of_class, place) in given:
+            if made[of_class] and made[of_class] > ROUGHEST:
+                self.problem(place, f"must be at most {ROUGHEST:g}, a "
+                             "Manning's n in s m-1/3; got "
+                             f"{made[of_class]:g}")
+        return made if isinstance(value, dict) else made[None]
+
+    def ef5_needs(self, data, values, key, made):
+        """Report the sections that these settings need and that are not
+        there."""
+        soil = data.get("soil")
+        derived = [name for name, value in made["parameters"].items()
+                   if value == DERIVED]
+        of_soil = [name for name in ("wm", "b", "fc", "under", "leaki")
+                   if name in derived]
+        if data.get("forcing") is None:
+            self.problem(key, "the input files of EF5 need the section "
+                              "forcing")
+        if soil is None and of_soil:
+            self.problem(key, f"{', '.join(of_soil)} cannot be derived "
+                              "without the section soil")
+        elif isinstance(soil, dict) and soil.get("depth") is None \
+                and "under" in derived:
+            self.problem(key, "under and leaki cannot be derived without the "
+                              "section soil.depth")
+        if isinstance(made["roughness"], dict) \
+                and data.get("vegetation") is None:
+            self.problem(f"{key}.overland_manning_n", "has a number for each "
+                         "vegetation class, and there is no section "
+                         "vegetation")
+        forcing = values["forcing"]
+        if forcing is not None and forcing.wind_height is None:
+            self.problem(key, "the evapotranspiration for EF5 needs the wind "
+                              "at 2 m, so forcing.wind_height_m has to say "
+                              "how high above ground it was measured")
 
     def items(self, section, key, example):
         """A list of mappings; () when the key is absent or not usable."""

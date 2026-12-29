@@ -6,6 +6,7 @@ Exit status: 0 on success, 1 when the configuration or a file is not usable,
 
 import argparse
 import sys
+from contextlib import ExitStack
 from datetime import timedelta
 from pathlib import Path
 
@@ -21,6 +22,10 @@ from casewright.dhsvm.directions import (StrandedWaterError,
 from casewright.dhsvm.forcing import MAX_STATIONS
 from casewright.dhsvm.input_set import write_input_set
 from casewright.downloads import DownloadError
+from casewright.ef5 import input_set as ef5
+from casewright.ef5.settings import DERIVED
+from casewright.ef5.terrain import EF5Error
+from casewright.evapotranspiration import add_evapotranspiration
 from casewright.forcing import (AORC, ForcingError, add_forcing,
                                 clock_name)
 from casewright.network import NetworkError
@@ -30,6 +35,13 @@ from casewright.soil_depth import add_cut_depths, add_soil_depth
 from casewright.standard_case import CaseError, new_folder, write_case
 from casewright.terrain import InputError, terrain_case
 from casewright.vegetation import VegetationError, add_vegetation
+
+# For each model, what writes its input into a folder of its name, and how
+# to start it there.
+WRITERS = {
+    "dhsvm": (write_input_set, "start DHSVM in that folder: DHSVM INPUT"),
+    "ef5": (ef5.write_input_set,
+            f"start EF5 in that folder: ef5 {ef5.CONTROL}")}
 
 
 def main(argv=None):
@@ -60,7 +72,7 @@ def _parser():
     validate.set_defaults(run=_validate)
 
     build = commands.add_parser(
-        "build", help="build the standard case and the input of DHSVM",
+        "build", help="build the standard case and the input of the models",
         description="Route the DEM, derive the basin and its channel "
                     "network, give every cell its soil class, its soil "
                     "depth and its vegetation class and every channel cell "
@@ -73,9 +85,10 @@ def _parser():
                     "not written where DHSVM's own flow directions, which "
                     "it takes from the DEM, lead to no channel from more of "
                     "the basin than routing.max_stranded_share allows. "
-                    "Input for EF5 is not made yet. What is downloaded is "
-                    "kept in case.cache_dir, and a later build reads it "
-                    "there.")
+                    "With settings under models.ef5 also write the folder "
+                    "ef5, which holds the control file of EF5 and every "
+                    "file that it names. What is downloaded is kept in "
+                    "case.cache_dir, and a later build reads it there.")
     build.add_argument("config", type=Path, help="configuration file")
     build.set_defaults(run=_build)
     return parser
@@ -97,8 +110,10 @@ def _build(args):
     try:
         config = load_config(args.config, check_files=True)
         folder = config.output_dir / "standard_case"
-        model = config.output_dir / "dhsvm"
-        for made in (folder, model) if config.dhsvm else (folder,):
+        settings = {name: getattr(config, name) for name in WRITERS
+                    if getattr(config, name) is not None}
+        for made in (folder, *(config.output_dir / name
+                               for name in settings)):
             if made.exists():           # before the work, not after it
                 raise CaseError(f"{made} exists; it is never overwritten")
         case, notes = terrain_case(config)
@@ -118,26 +133,30 @@ def _build(args):
                 case, config.forcing, config.period,
                 MAX_STATIONS if "dhsvm" in config.models else None,
                 config.dem_path, config.cache_dir, _say)
+            if config.ef5 is not None:
+                notes += add_evapotranspiration(case)
         print("\n".join(notes), flush=True)     # a long series takes a while
-        if config.dhsvm is None:
+        with ExitStack() as drafts:     # all of the folders, or none
+            for name, options in settings.items():
+                draft = drafts.enter_context(
+                    new_folder(config.output_dir / name))
+                print("\n".join(WRITERS[name][0](
+                    case, options, config.period, draft)), flush=True)
             write_case(case, folder)
-        else:                           # both, or none of them
-            with new_folder(model) as draft:
-                print("\n".join(write_input_set(
-                    case, config.dhsvm, config.period, draft)), flush=True)
-                write_case(case, folder)
     except (ConfigError, CaseError, InputError, RoutingError, BasinError,
             NetworkError, OutletError, DownloadError, SoilError,
             StrandedWaterError, VegetationError, ForcingError,
-            DhsvmFileError, RasterioIOError, DataSourceError) as exc:
+            DhsvmFileError, EF5Error, RasterioIOError,
+            DataSourceError) as exc:
         print(f"casewright: {exc}", file=sys.stderr)
         return 1
     print(f"wrote {folder}")
-    if config.dhsvm is not None:
-        print(f"wrote {model}\nstart DHSVM in that folder: DHSVM INPUT")
-    elif "dhsvm" in config.models:
-        print("dhsvm: models.dhsvm has no settings, so its input files are "
-              "not written")
+    for name in config.models:
+        if name in settings:
+            print(f"wrote {config.output_dir / name}\n{WRITERS[name][1]}")
+        else:
+            print(f"{name}: models.{name} has no settings, so its input "
+                  "files are not written")
     return 0
 
 
@@ -154,16 +173,8 @@ def _validate(args):
         return 1
     period, soil, vegetation = config.period, config.soil, config.vegetation
     depth = plants = weather = "none"
-    dhsvm = ""
-    if config.dhsvm is not None:
-        start = config.dhsvm.start
-        clock = clock_name(timedelta(hours=config.dhsvm.meridian / 15))
-        dhsvm = ("  dhsvm      " + (
-            "cold start" if start is None else
-            f"start from the states in {start.folder}")
-            + f"; clock {clock}\n")
-    elif "dhsvm" in config.models:
-        dhsvm = "  dhsvm      no settings: no input files are written\n"
+    models = "".join(f"  {name:<11}{_settings_of(config, name)}\n"
+                     for name in config.models)
     if config.forcing is not None:
         weather = config.forcing.form + ", " + (
             f"kept in {config.cache_dir}" if config.forcing.form == AORC
@@ -196,7 +207,7 @@ def _validate(args):
                     soil.depth)
     print(f"{args.config}: ok\n"
           f"  case       {config.name}\n"
-          f"  models     {', '.join(config.models)}\n{dhsvm}"
+          f"  models     {', '.join(config.models)}\n{models}"
           f"  basin      {config.basin_polygon}\n"
           f"  dem        {config.dem_path}\n"
           f"  grid       {config.crs.to_string()}, "
@@ -209,3 +220,18 @@ def _validate(args):
           f"{period.end:%Y-%m-%d %H:%M} UTC, {period.steps} steps\n"
           f"  output     {config.output_dir}")
     return 0
+
+
+def _settings_of(config, name):
+    """What the settings of a model are, in a few words."""
+    options = getattr(config, name)
+    if options is None:
+        return "no settings: no input files are written"
+    start = "cold start" if options.start is None else \
+        f"start from the states in {options.start.folder}"
+    if name == "dhsvm":
+        clock = clock_name(timedelta(hours=options.meridian / 15))
+        return f"{start}; clock {clock}"
+    derived = [key for key, value in options.parameters.items()
+               if value == DERIVED]
+    return (f"{start}, no snow; derived: {', '.join(derived) or 'nothing'}")
