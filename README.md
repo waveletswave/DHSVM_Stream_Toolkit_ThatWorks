@@ -37,7 +37,7 @@ cd output/ef5
 
 Take that version: the one of HyDROSLab loses or makes water on its way through the channels.
 
-`report` writes one page for somebody who has not seen how the case was made: where the basin is and how its channels run, its soil, vegetation and weather, how the runs ended, the flow, where every data set and every number comes from, and what the case does not show. The first page has a table of what was looked at. It keeps apart what is in order, what is not, and what nobody has looked at. The page can be made at any time after `build` and holds its maps and charts in one file, `output/report.html`. For DHSVM it repeats what [wader](https://github.com/waveletswave/wader) found, a checker of its own that is asked after the build and before the run:
+`report` writes one page for somebody who has not seen how the case was made: where the basin is and how its channels run, its soil, vegetation and weather, how the runs ended, the flow, where every data set and every number comes from, and what the case does not show. The first page has a table of what was looked at. It keeps apart what is in order, what is not, and what nobody has looked at. The report holds the places of the weather stations, their precipitation and the flow, so look at the terms of your data before you pass it on. The page can be made at any time after `build` and holds its maps and charts in one file, `output/report.html`. For DHSVM it repeats what [wader](https://github.com/waveletswave/wader) found, a checker of its own that is asked after the build and before the run:
 
 ```bash
 cd output/dhsvm

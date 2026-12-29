@@ -378,20 +378,27 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
 - Four cases with both routing engines: Camp Branch with AORC, for DHSVM and
   EF5; Chiwawa; Camp Branch and Arrowwood with the files of their stations.
   A second program computes every number of the reports again, their
-  differences of flow are those of T18, and each of 14 mistakes that are made
-  on purpose is told on the first page.
+  differences of flow are those of T18, and each of 27 mistakes that are made
+  on purpose is told on the first page. (Issue #76 names ten. The first form
+  of the pull request had 14, and its review tried others that the first page
+  did not tell.)
 - Chiwawa is compared with PNNL's case without its shadows and with no snow in
   its first state, `no_old_snow` in `t18_end_to_end.py`. That old snow alone is
   worth up to 4.4% of the flow of a winter (T18).
-- **The mass error of DHSVM** may be 0.1% of the precipitation, or 1 mm. It is
-  mostly rounding, in every step anew (T18), so the 0.2 mm of T18 do not fit a
-  run of another length. The 1 mm is not in issue #76: in ten days without rain
-  the error is up to 0.26 mm, and a share of the rain is nothing.
+- **The mass error of DHSVM** may be 0.1% of the precipitation or 0.5 mm,
+  whichever is more. It is mostly rounding, in every step anew (T18), so the
+  0.2 mm of T18 do not fit a run of another length. The 0.5 mm are not in issue
+  #76: in ten days without rain the error is up to 0.26 mm, and a share of the
+  rain is nothing. They were 1 mm before the review.
+- **A fourth word**, "does not apply", stands beside the three of issue #76:
+  for a model that the case is not made for.
 - The reports of Camp Branch with AORC and of Chiwawa are in `docs/reports/`.
   Those of the two cases with the files of stations are for their owner.
 - Sums over `Aggregated.Values` or the file of a pixel leave out the last
   line: it is the last step once more (PLAN.md, section 4).
-- Result: all of it is met, but for the reader, who is still to come.
+- Result: all of it is met, but for the reader. The reviewer found the answers
+  to all 18 questions in the report, but had seen them before. One who has not
+  is still to come.
 - Status: written, `docs/audit/check_report_2026_12_29.md`. Open: the reader.
 
 ## M4

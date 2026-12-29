@@ -893,61 +893,90 @@ what wader found; the runs; the flow; where the data come from; the
 parameters; how to make it again; what this does not show. A part that cannot
 be filled says what is missing.
 
-**What it reads.** The files that the models read, not the settings that they
-were made from: `INPUT` with its maps, `control.txt` with its grids, and what
-both models wrote. The manifest of the case says where a value comes from. For
-the report the build leaves two more files: `build.txt`, what it said, and
-`build.yaml`, the configuration as it read it. With that one the report can
-tell which key was changed since.
+**What it reads.** The standard case, for the basin, the channels, the soil,
+the vegetation and the weather; the input of the models, `INPUT` and
+`control.txt`, for their constants, options and times; and what both models
+wrote. The manifest of the case says where a value comes from. That these
+belong together is not taken for granted, for anybody can change a file after
+the build. So the build keeps the SHA-256 of every file that it writes for a
+model in `build.sha256`, and the report looks at each file again. Where one is
+another one, the first page and each part that is of the build say so. The
+build leaves two more files: `build.txt`, what it said, and `build.yaml`, the
+configuration as it read it. With that one the report can tell which key was
+changed since.
 
 | `report`, which may be left out | what it says |
 |---|---|
 | `wader` | the file with the answer of `wader check dhsvm INPUT --json`. The package neither imports nor starts wader (section 2.4) |
-| `expected_findings` | what wader is known to find: the rule, how many errors and warnings, and why that is accepted |
+| `expected_findings` | what wader is known to find: the rule, how many errors and warnings, the words that wader has for it, and why it is accepted |
 | `leave_out_days` | the days at the start of a run that no comparison of flows counts, 5 if nothing is said |
 | `flows` | flows to set beside that of the case, each of another run or of a gauge: the file, its clock, the points, and a limit for a point that has one |
 
-**The checks** on the first page have one of three words: passed, not passed,
-not done. The third is for what nobody knows, such as a model that has not run
-or a flow that covers a part of the time. The report has no check of its own
-for the input. It repeats those of the build and of wader, and it looks at
-whether a key was changed since the build and at the runs: whether each came to
-its last step, whether a file of its input is newer than its output, whether
-the output has the steps of the input, the mass error of DHSVM, and what EF5
-did not find.
+**The checks** on the first page have one of four words: passed, not passed,
+not done, does not apply. The third is for what nobody knows: a model that has
+not run, a flow that covers a part of the time, a warning that nobody has
+looked at. The fourth is for a model that the case is not made for, and it
+counts neither way. The report repeats what the build and wader looked at in
+the input, and has no rule of its own for a value there. What it asks itself:
+
+- whether a key of the configuration was changed since the build, and whether
+  the input of each model is the one that the build wrote;
+- whether a run came to the end of the time in the configuration, with its
+  step, and whether a file of its input is newer than its output;
+- whether the output has the steps of the input and numbers that there can be:
+  a flow is never below 0, nor 0 at the outlet in every step;
+- the mass error of DHSVM, whether the lines of its balance add up to that, and
+  what it complains of in the balance that it keeps for each cell;
+- whether as much precipitation came into DHSVM as the weather of the case has,
+  spread over the cells as DHSVM does it and with its change by the elevation:
+  within 0.1% or 0.05 mm, whichever is more (0.0012% at most in the runs of T19
+  of a year or more);
+- what EF5 did not find.
 
 wader has to be asked after the build and before the run, because a run leaves
 output that `DHSVM-RUN-003` warns of. Its answer counts if it is about this
-folder and no file of the input is newer. An error that is not listed is not
-passed, and a warning that is not listed is told. A listed finding that does
-not come is not passed either: then the list is wrong.
+folder and no file of the input is newer. The report knows the 40 rules for
+DHSVM that wader has at `94c5b3c`. What an answer lacks of them was not looked
+at, and that is not done. An error that is not listed is not passed, and a
+warning that is not listed is not done. A finding is the one that is listed if
+wader says the same words of it. One that does not come, or comes in other
+words, is not passed: it is another finding, or the list is wrong. So a new
+version of wader that has other words for the same thing asks for a new list.
 
-**The mass error of DHSVM** may be 0.1% of the precipitation, or 1 mm. T18 had
-0.2 mm, which fits runs of one to three years on its basins. The 1 mm is not
-in issue #76. It was added when a run of ten days showed that the share alone
-does not hold for a short or a dry one: the error comes from DHSVM's rounding
-(`docs/audit/end_to_end_2026_12_28.md`) and is there without rain as well.
-Chiwawa has up to 0.26 mm of it in ten days of August without any.
+**The mass error of DHSVM** may be 0.1% of the precipitation or 0.5 mm,
+whichever is more. T18 had 0.2 mm, which fits runs of one to three years on its
+basins. The 0.5 mm are not in issue #76. They were added when a run of ten days
+showed that the share alone does not hold for a short or a dry one: the error
+comes from DHSVM's rounding (`docs/audit/end_to_end_2026_12_28.md`) and is
+there without rain as well. Chiwawa has up to 0.26 mm of it in ten days of
+August without any, and the 43 runs of T18 have up to 0.44 mm. At first it was
+1 mm, and the review of the pull request found that too much for a short run.
+Where a run passes only by the 0.5 mm, the page says so.
 
 **Flow.** At each point the report gives the volume of the whole time, of each
 year, of November to March and of each month, the low and the high flow, and
 the efficiency of the daily flow, as T18 has them. Both series are set on the
 clock of the other flow and in the longer of the two steps. A limit holds for
-the volumes. The flow of another run stands beside DHSVM, or beside EF5 where
-the case has no DHSVM; a gauge stands beside each. EF5 beside DHSVM has no
-limit, because neither is the truth.
+the volumes. They say nothing of the days, so the first page has the efficiency
+of the daily flow beside them. The flow of another run stands beside DHSVM, or
+beside EF5 where the case has no DHSVM; a gauge stands beside each. EF5 beside
+DHSVM has no limit, because neither is the truth.
 
-**What it leaves out.** No path from the root of a disk, because it can hold
-the name of a person or a machine. No time of writing, so that a second call
-writes the same bytes. No script.
+**What it leaves out.** No path from the root of a disk, no name of a user, and
+no password or key in an address, because they name a person or a machine or
+open a door. No comment of the configuration, which is printed as the program
+read it. No time of writing, so that a second call writes the same bytes. No
+script. What it does have are the places of the weather, the precipitation and
+the flow. The command says so each time: whoever passes a report on has to know
+that the terms of the data allow it.
 
-**Measured** on four cases, each with both engines: a page has 117 to 303 kB
+**Measured** on four cases, each with both engines: a page has 120 to 307 kB
 and prints on 17 to 20 sheets of A4. A second program reads the files of the
-models itself and computed each of the 998 to 1,443 numbers in the tables of a
-page again; none is another. The differences of flow are those of T18. Fourteen
-mistakes were made on purpose, such as a run that is stopped, a grid that EF5
-does not find, or a constant that is changed after the run, and the first page
-tells each of them.
+models itself and computed each of the 1,023 to 1,551 numbers in the tables of
+a page again; none is another. The differences of flow are those of T18.
+Twenty-seven mistakes were made on purpose, such as a run that is stopped, a
+grid that EF5 does not find, or an input that somebody changed between the
+build and the run, and the first page tells each of them.
 
 ## 3. Measurements behind the plan
 

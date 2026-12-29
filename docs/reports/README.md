@@ -17,7 +17,9 @@ them, and no flow in them was measured.
 
 The first page of `chiwawa.html` has a check that is not passed. PNNL's example
 reads its weather three hours late, and this case does the same on purpose, so
-that the flows of the two can be compared.
+that the flows of the two can be compared. Another one is not done: the basin
+touches the edge of PNNL's elevation map, and nobody knows from that map what
+lies beyond.
 
 The reports were made by
 
