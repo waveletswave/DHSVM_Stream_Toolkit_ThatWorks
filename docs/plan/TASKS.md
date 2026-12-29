@@ -374,7 +374,7 @@ comparison, sources and parameters.
   worth up to 4.4% of the flow of a winter (T18).
 - The mass error of DHSVM is given as a share of the precipitation. It is
   mostly rounding, in every step anew (T18), so the 0.2 mm of T18 do not fit a
-  run of another length.
+  run of another length. Issue #76 has the specification.
 - Sums over `Aggregated.Values` or the file of a pixel leave out the last
   line: it is the last step once more (PLAN.md, section 4).
 
