@@ -67,8 +67,10 @@ Criteria:
 The other comparisons have no limit. One table has every reach of the present
 network, not only these places: how the area and the flow of the reach that
 runs along it in the new network differ, how much of the land above the two is
-the same, and whether the new one is of another stream. For Chiwawa a table
-says how much of the difference is snow that PNNL's state files hold, and how much is water that
+the same, and whether the new one is of another stream. What PNNL's cut depth
+does to the flow of these reaches on Chiwawa is asked in t18_deep_cut.py, which
+reads the runs of this script. For Chiwawa a table says how much of the
+difference is snow that PNNL's state files hold, and how much is water that
 stays on the ground; another one follows that snow from month to month. Of
 Camp Branch and Arrowwood, whose station files are not in this repository, the
 tables have differences in percent only, and nothing of what wader says of

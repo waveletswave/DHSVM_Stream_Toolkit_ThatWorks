@@ -317,3 +317,19 @@ def test_the_short_table_is_made_of_that_of_every_reach(t18, reaches):
         rows += t18.short_rows(basin, reaches[reaches.basin == basin.name])
     assert pd.DataFrame(rows).to_csv(index=False, lineterminator="\n") == (
         RECORD / "reaches_in_short.csv").read_text()
+
+
+def test_the_tables_of_the_deeper_cut_agree(t18, reaches):
+    """Those of t18_deep_cut.py. What it says of a reach against `no_old_snow`
+    stands in the table of every reach too, and its short table is made of its
+    reaches."""
+    script = importlib.import_module("t18_deep_cut")
+    own = pd.read_csv(RECORD / "deep_cut_reaches.csv")
+    assert pd.DataFrame(script.compared(own)).to_csv(
+        index=False, lineterminator="\n") == (
+            RECORD / "deep_cut.csv").read_text()
+    paired = reaches[(reaches.basin == "chiwawa") & (reaches.new_reach != "")]
+    both = [name for name in own if name in reaches]
+    assert both == ["engine", "reach", "km2", "new_reach", "area_pct",
+                    "no_old_snow_all_pct", "no_old_snow_nov_mar_pct"]
+    assert own[both].values.tolist() == paired[both].values.tolist()
