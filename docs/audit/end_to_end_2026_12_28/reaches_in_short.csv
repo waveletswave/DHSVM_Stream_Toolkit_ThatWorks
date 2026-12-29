@@ -1,0 +1,9 @@
+basin,engine,against,reaches,with_a_new_one,area_within_3_pct,of_these_flow_over_5_pct,largest_of_these_km2,flow_per_km2_median_pct,flow_per_km2_over_1_pct
+chiwawa,pyflwdir,no_shadows,494,481,390,75,51.91,0.04,124
+chiwawa,pyflwdir,no_old_snow,494,481,390,9,3.704,0.11,4
+chiwawa,grass,no_shadows,494,351,224,33,63.412,-0.04,116
+chiwawa,grass,no_old_snow,494,351,224,10,9.906,0.08,22
+camp_branch,pyflwdir,present,22,21,9,0,,0.21,0
+camp_branch,grass,present,22,22,14,0,,0.21,0
+arrowwood,pyflwdir,present,19,19,9,0,,0.3,0
+arrowwood,grass,present,19,19,13,1,0.135,0.33,0

@@ -726,8 +726,9 @@ runs from such a cell to the next one until it has filled up.
   state holds old snow that melts for years. Without that snow in it, 0.25% at
   most is left with pyflwdir. With GRASS the outlet lacks 1.2%, because 1.8% of
   the basin gives its water to no channel, and one place has 3.7% more, on 4.5%
-  more land. On the two others the volume follows the area of the basin, and
-  the deeper cut of the channels moves the flow in time.
+  more land. On the two others the volume follows the area, at every reach of
+  the network and within 0.5%, and the deeper cut of the channels moves the
+  flow in time.
 - A cold start is seen for 7 months on Chiwawa and for 13 on Camp Branch: so
   long until the flow of every later month is within 5% of a run that starts
   from the state at the end of the first one. The second and the third pass of
@@ -1109,6 +1110,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | The cut depth does not exceed the soil depth of its cell. DHSVM would replace it by 0.95 x soil depth, with a warning only | source: `channel_grid.c:297-301`; run: no such line in any run of `docs/audit/soil_depth_2026_12_27.md` |
 | A channel cell drains the soil only while the water table is above the cut depth | source: `RouteSubSurface.c:272-275` |
 | Routing uses bank height, roughness, slope and length of a reach. Class width is not used | source: `channel.c:311-314` |
+| A cell can stand in `stream.map.dat` for several reaches. DHSVM divides its water among them by the length that each has in it. PNNL's map of Chiwawa has that at all of its 241 confluences, for every reach that meets there. This package writes a cell for one reach only, the one that begins at the confluence. So a short reach can have another flow than that of PNNL's network, though both run in the same cells | source: `channel_grid.c:498-516`; run: `docs/audit/end_to_end_2026_12_28.md`, "Every reach" |
 | Width x length of a record in `stream.map.dat` is at most the area of the cell. It is the share of the cell that is channel: of its rain that much goes straight into the channel. Beyond 1 the share of soil is negative, and a Release build goes on with wrong flows | source: `DHSVMChannel.c:285-286`, `CutBankGeometry.c:114-115`, `MassEnergyBalance.c:466-468`; run |
 | The output directory exists, ends with `/`, and its path has at most 80 characters: `failure_summary.txt` is appended in a 100-byte buffer | source: `InitDump.c:70`, `97`; run |
 | Reach IDs are at most 65535 (`unsigned short`) | source: `channel.h:16` |

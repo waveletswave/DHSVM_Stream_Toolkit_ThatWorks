@@ -13,20 +13,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"
 import wader_rules  # noqa: E402
 
 CLOCK, STRANDED, MAPS = "DHSVM-CFG-001", "DHSVM-NET-014", "DHSVM-MAP-001"
-RECORDS = "DHSVM-MET-004"
+STATES, RECORDS = "DHSVM-STA-003", "DHSVM-MET-004"
+OTHERS = "DHSVM-CFG-003", "DHSVM-NET-013", "DHSVM-RUN-003"
+RULES = CLOCK, STRANDED, MAPS, STATES, *OTHERS, RECORDS
+# what the present cases have in the folders of their runs
+PNNL = {"DHSVM_CFG_001": (1, 0), "DHSVM_CFG_003": (0, 2),
+        "DHSVM_NET_013": (0, 1), "DHSVM_NET_014": (0, 6),
+        "DHSVM_RUN_003": (0, 1), "DHSVM_STA_003": (1, 3)}
+CAMP_BRANCH = {"DHSVM_CFG_003": (0, 1), "DHSVM_RUN_003": (0, 1)}
 
 
 @pytest.fixture(autouse=True)
 def rules(monkeypatch):
-    monkeypatch.setattr(wader_rules, "rules",
-                        lambda: {CLOCK, STRANDED, MAPS, RECORDS})
+    monkeypatch.setattr(wader_rules, "rules", lambda: set(RULES))
 
 
 def said(**findings):
     """Results of wader. Each rule passes but for the errors and warnings that
     are named, as in ``DHSVM_NET_014=(12, 0)``."""
     results = []
-    for rule in (CLOCK, STRANDED, MAPS, RECORDS):
+    for rule in RULES:
         errors, warnings = findings.get(rule.replace("-", "_"), (0, 0))
         results.append({
             "rule": {"id": rule}, "summary": f"what {rule} says",
@@ -48,6 +54,8 @@ def problems(basin, engine, results, stamp="start", **more):
      {"DHSVM_CFG_001": (1, 0), "DHSVM_NET_014": (12, 0)}),
     ("chiwawa", "pyflwdir", "end", {"DHSVM_NET_014": (0, 8)}),
     ("chiwawa", "grass", "end", {"DHSVM_NET_014": (12, 0)}),
+    ("chiwawa", "pnnl", "start", PNNL),
+    ("camp_branch", "pnnl", "start", CAMP_BRANCH),
     ("camp_branch", "pyflwdir", "start", {}),
     ("camp_branch", "grass", "start", {})])
 def test_what_is_expected_is_no_problem(basin, engine, stamp, findings):
@@ -62,11 +70,23 @@ def test_what_is_expected_is_no_problem(basin, engine, stamp, findings):
     # one of the other reading of the stamps
     ("chiwawa", "grass", "end",
      {"DHSVM_CFG_001": (1, 0), "DHSVM_NET_014": (12, 0)}, CLOCK),
+    # what PNNL's first state has, in a case of this package
+    ("chiwawa", "grass", "end",
+     {"DHSVM_NET_014": (12, 0), "DHSVM_STA_003": (1, 3)}, STATES),
     # one place more, and the places of the other engine
     ("chiwawa", "grass", "end", {"DHSVM_NET_014": (13, 0)}, STRANDED),
     ("chiwawa", "pyflwdir", "end", {"DHSVM_NET_014": (12, 0)}, STRANDED),
     # a warning that is not in it
-    ("camp_branch", "grass", "start", {"DHSVM_MAP_001": (0, 1)}, MAPS)])
+    ("camp_branch", "grass", "start", {"DHSVM_MAP_001": (0, 1)}, MAPS),
+    # with the errors of PNNL's own case, one of its warnings less
+    ("chiwawa", "pnnl", "start", {**PNNL, "DHSVM_STA_003": (1, 2)}, STATES),
+    ("chiwawa", "pnnl", "start", {**PNNL, "DHSVM_NET_013": (0, 0)},
+     "DHSVM-NET-013"),
+    # one of them in the case of Camp Branch, and in one of this package
+    ("camp_branch", "pnnl", "start", {**CAMP_BRANCH, "DHSVM_NET_014": (0, 6)},
+     STRANDED),
+    ("camp_branch", "grass", "start", {"DHSVM_CFG_003": (0, 1)},
+     "DHSVM-CFG-003")])
 def test_every_other_finding_is_one(basin, engine, stamp, findings, rule):
     found, = problems(basin, engine, said(**findings), stamp)
     assert found.startswith(f"{rule}: ")
@@ -82,16 +102,11 @@ def test_a_rule_that_is_missing_or_was_not_evaluated_is_one():
 
 
 def test_a_part_of_the_judgement():
-    """For inputs that have files of PNNL: some rules alone, or errors
-    alone."""
-    results = said(DHSVM_MAP_001=(0, 2), DHSVM_MET_004=(0, 1))
-    assert len(problems("camp_branch", "grass", results,
-                        only=(MAPS,))) == 1
-    assert problems("camp_branch", "grass", results, warnings=False) == []
-    results = said(DHSVM_MAP_001=(1, 0))
-    assert problems("camp_branch", "grass", results, only=(RECORDS,)) == []
-    assert len(problems("camp_branch", "grass", results,
-                        warnings=False)) == 1
+    """For inputs that have files of PNNL: some rules alone."""
+    results = said(DHSVM_MAP_001=(0, 2), DHSVM_STA_003=(0, 1))
+    found, = problems("camp_branch", "grass", results, only=(MAPS,))
+    assert found.startswith(f"{MAPS}: ")
+    assert problems("camp_branch", "grass", results, only=(CLOCK,)) == []
 
 
 @pytest.mark.parametrize("basin", ["camp_branch", "arrowwood"])
@@ -99,7 +114,7 @@ def test_a_station_file_that_is_not_here_is_not_described(basin):
     """The station files of these basins are not in the repository: a table
     says whether a rule that reads one finds an error, and nothing else."""
     results = said(DHSVM_CFG_001=(0, 1), DHSVM_MAP_001=(0, 1))
-    clock, _, maps, _ = wader_rules.rows(basin, results)
+    clock, _, maps, *_ = wader_rules.rows(basin, results)
     assert clock == {"basin": basin, "rule": CLOCK,
                      "outcome": "no error", "errors": 0,
                      "warnings": wader_rules.NOT_GIVEN,

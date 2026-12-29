@@ -15,7 +15,7 @@ bash run_all.sh                     # about 15 minutes on two cores
 
 `setup.sh` lists the Ubuntu 24.04 packages it needs. DHSVM, the Chiwawa case
 and the DHSVM runs come from [wader](https://github.com/waveletswave/wader),
-pinned at `38c2e60`; EF5 is `chrimerss/EF5` at `ac5b513`. To use an existing
+pinned at `94c5b3c`; EF5 is `chrimerss/EF5` at `ac5b513`. To use an existing
 wader checkout, case cache or EF5 build, set `WADER_DIR`, `WADER_CACHE` or
 `EF5_BIN`. Leave out `--official` to skip the comparison with
 `HyDROSLab/EF5`. A `wader/` folder that is already in `$CHI_WORK` is used as
