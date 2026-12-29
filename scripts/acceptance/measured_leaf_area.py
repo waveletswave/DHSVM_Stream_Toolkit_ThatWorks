@@ -24,14 +24,17 @@ of a month is the largest one of the year times the share of that month:
 3. A straight line leads from the middle of ten days to that of the next
    ones. Ten days before the first visit there are no leaves yet (this came
    with the program; 1 or 30 days give the same months); after the last one
-   they go on falling by a quarter of the summer's area in ten days.
+   they go on falling, in ten days by a quarter of their mean area in summer.
+   Issue #80 says a quarter of the peak. With that November would be 0.7 in
+   deciduous forest and 0.5 in woody wetland, and not 0.8 and 0.6.
 4. The mean of each month, divided by the highest month. Every site has one
    vote, and the mean of the sites is divided by its highest month again.
 
 The largest leaf area is that of Noah-MP, 4.7 for deciduous forest and 3.5 for
 woody wetland, which has the same season. Mixed forest is the mean of
-deciduous and evergreen forest, as in Noah-MP. All are rounded to a decimal,
-a half upwards.
+deciduous and evergreen forest, as in Noah-MP. Deciduous forest is rounded
+first, to a decimal and a half upwards, and the two others are computed from
+its rounded months.
 
 Tables:
 
@@ -43,7 +46,9 @@ Tables:
   what these give for the latitude of the place (a straight line for each
   month). No limit: one row for the whole country cannot fit every latitude.
 - `other_forests`: plots of mixed forest and of woody wetland from the same
-  data, with and without the wood, against the rows. No limit either.
+  data, with and without the wood, against the rows. No limit either. What the
+  first and the last visit found is held to the ends of the year: no mixed
+  forest was visited from November 7 to April 10.
 - `changes`, with --before: every number and every source of the table that
   is not as in an earlier revision of this repository.
 
@@ -78,7 +83,8 @@ EVERGREEN = 4.0                 # the leaves of evergreen forest, all year
 # Oishi et al. (2018), Agricultural and Forest Meteorology 252, 269-282,
 # doi:10.1016/j.agrformet.2018.01.011, Table 4: the days of 2011 to 2015 on
 # which the leaf area at the tower of Coweeta was at 25, 50 and 75% of its
-# largest value, in spring, and at 75, 50 and 25% in autumn.
+# largest value, in spring, and at 75, 50 and 25% in autumn. They were read
+# from the greenness that a camera on the tower saw.
 COWEETA = {
     2011: ((110, 114, 117), (289, 298, 308)),
     2012: ((103, 108, 113), (288, 294, 300)),

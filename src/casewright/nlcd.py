@@ -85,13 +85,13 @@ June, where 85% were measured. So three classes have the season of 14 sites of
 the National Ecological Observatory Network (NEON), whose plots NLCD calls
 deciduous forest: that forest, woody wetland, and mixed forest as the mean of
 deciduous and evergreen forest, which it is in Noah-MP too. The largest leaf
-area is still that of Noah-MP, and so is the area of the stems, 0.4 in winter.
-The wood of these sites has more, 1.0. But DHSVM has one number for the rain
-that a canopy holds back and for what it transpires, and wood does not
-transpire: from November to March a canopy of 1.0 that only holds rain back
-gives off as much water as one of 0.3 to 0.7 that does both. The data, the
-numbers and what they do to the flow are in
-docs/audit/leaf_area_2026_12_29.md.
+area of deciduous forest and of woody wetland is still that of Noah-MP, and so
+is the area of the stems, 0.4 in winter. The wood of these sites has more, 1.0.
+But DHSVM has one number for the rain that a canopy holds back and for what it
+transpires, and wood does not transpire: from November to March a canopy of 1.0
+that only holds rain back gives off as much water as one of 0.13 to 0.65 that
+does both, as the weather and the understory are. The data, the numbers and
+what they do to the flow are in docs/audit/leaf_area_2026_12_29.md.
 
 The leaf area is that of the ground under the canopy, in both models. DHSVM
 multiplies it by the cover (InitNewMonth.c:124 at e6f333d), and so does

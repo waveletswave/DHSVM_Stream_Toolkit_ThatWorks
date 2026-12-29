@@ -36,8 +36,9 @@ a limit: by how much their evapotranspiration is off that of the reference,
 and the leaf area at which it would be the same. On Camp Branch with the land
 cover of 2015, in two winters; with the rain that a unit of leaf area holds in
 the case and by default in the package; and with the understory of the table
-and one of 0.1, which is what photographs taken downwards have at the 14 sites
-from November to March (`PAI_down` of the same data).
+and one of 0.1. That is about what photographs taken downwards have in November
+and March, at nine of the 14 sites; from the months between there are next to
+none (`PAI_down` of the same data).
 
 `public_winter`: the same test without the station file of Camp Branch, in the
 winter of 2016 to 2017 of the case with the weather of AORC (below), from the
