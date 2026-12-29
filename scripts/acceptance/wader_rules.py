@@ -6,7 +6,8 @@ Branch and Arrowwood no error is expected. The list was written before the
 runs of T18 (issue #69), as the maintainer decided on 2026-12-27: a finding
 that is not in it fails a script, and one that does not come means that the
 list is wrong. The rule for the water in a state, DHSVM-STA-003, came with a
-later wader. How many rules there are is asked of wader and stands nowhere.
+later wader, and the warnings on the present cases were added when they had
+been seen. How many rules there are is asked of wader and stands nowhere.
 """
 
 import json
@@ -17,8 +18,9 @@ from typing import NamedTuple
 
 class Expected(NamedTuple):
     """The findings of one rule on the inputs that it names. None stands for
-    every engine, and for every reading of the time stamps. The engine of
-    PNNL's own case, with its network and its first state, is "pnnl"."""
+    every engine, and for every reading of the time stamps. "pnnl" stands
+    for a present case, PNNL's and that of Camp Branch, with its own network
+    and its own first state, in the folder of its run."""
 
     basin: str
     rule: str
@@ -38,11 +40,26 @@ EXPECTED = (
              "cells reaches no channel"),
     Expected("chiwawa", "DHSVM-NET-014", "grass", None, 12, 0,
              "the same, for 997 cells"),
+    Expected("chiwawa", "DHSVM-NET-014", "pnnl", None, 0, 6,
+             "the same, for 147 cells with PNNL's network"),
     Expected("chiwawa", "DHSVM-STA-003", "pnnl", None, 1, 3,
              "PNNL's first state: in 3,130 cells it has less than no water "
              "below the roots, which is the error. In 941 it has more than "
              "the pores hold, in 12,110 less than the field capacity below "
-             "the roots, and 57.9 mm stand on the ground"))
+             "the roots, and 57.9 mm stand on the ground"),
+    Expected("chiwawa", "DHSVM-NET-013", "pnnl", None, 0, 1,
+             "PNNL's network has -1 for what follows its outlet, and DHSVM "
+             "reads that as reach 1. The outlet has its flow all the same; "
+             "only the total of the network is 0"),
+    Expected("chiwawa", "DHSVM-CFG-003", "pnnl", None, 0, 2,
+             "PNNL's INPUT has Precipitation Multiplier, an entry that DHSVM "
+             "has not read since October 2018, and the dates of seven "
+             "states, of which these runs write one"),
+    Expected("camp_branch", "DHSVM-CFG-003", "pnnl", None, 0, 1,
+             "its INPUT has the first of the two as well"),
+    *(Expected(basin, "DHSVM-RUN-003", "pnnl", None, 0, 1,
+               "wader is asked after the run, and its results are there")
+      for basin in ("chiwawa", "camp_branch")))
 # The rules that read the station files. The present ones of Camp Branch and
 # Arrowwood are not in this repository, so of these rules the tables say only
 # whether there is an error.
@@ -111,11 +128,11 @@ def expected(basin, engine, stamp="start"):
             and item.stamp in (None, stamp)}
 
 
-def problems(found, basin, engine, stamp="start", only=None, warnings=True):
+def problems(found, basin, engine, stamp="start", only=None):
     """What the rows of one input have that is not expected, and what they
     lack: rules that are missing or were not evaluated, and findings in
-    another number. For inputs that have files of PNNL ``only`` names the
-    rules that are looked at, or only errors count, without ``warnings``."""
+    another number. For an input that has files of PNNL ``only`` can name the
+    rules that are looked at."""
     known, said = expected(basin, engine, stamp), {
         row["rule"]: row for row in found}
     wrong = [f"{rule} is missing" for rule in sorted(rules() - set(said))]
@@ -125,7 +142,7 @@ def problems(found, basin, engine, stamp="start", only=None, warnings=True):
             continue
         if row["outcome"] not in ("pass", "fail", "an error", "no error"):
             wrong.append(f"{rule} was not evaluated: {row['summary']}")
-        elif row["errors"] != errors or warnings and row["warnings"] not in (
+        elif row["errors"] != errors or row["warnings"] not in (
                 others, NOT_GIVEN):
             wrong.append(f"{rule}: {row['errors']} errors, {row['warnings']} "
                          f"warnings, not {errors} and {others}")
