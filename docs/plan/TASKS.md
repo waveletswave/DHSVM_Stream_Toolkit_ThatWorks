@@ -279,30 +279,36 @@ files, then AORC, fetched for the basin and cached.
 
 **T17 wader: rules for soil, vegetation, forcing and configuration.**
 - Accepted when: every rule has a case that passes and one that fails.
-- Status: done (wader pull requests 7, 8, 10 and 11). With the rule for water
-  that reaches no channel (pull request 9) wader has 37 rules at `38c2e60`.
+- Status: done (wader pull requests 7, 8, 10 and 11). With the rules for water
+  that reaches no channel (pull request 9), for canopy gaps (12) and for what
+  the state files hold (13) wader has 40 rules at `94c5b3c`.
 
 **T18 DHSVM end to end: Chiwawa, Camp Branch, Arrowwood.** Issue #69. Two
 pull requests: Chiwawa and Camp Branch, then Arrowwood.
 - Accepted when: one command writes the whole input set; wader reports no
   error but those that were listed beforehand, each with its reason; DHSVM
   ends normally with a mass-balance error of the same size as in existing
-  runs, at most 0.2 mm in the runs of this package whose flow has a limit. The
-  error of the cases that they are compared with is only given (decided by the
-  maintainer on 2026-12-28, after a run in which that of Arrowwood was
-  0.202 mm). **Both engines**, compared as in T11.
+  runs, at most 0.2 mm in the runs of this package whose flow has a limit.
+  That is for these runs only (decided by the maintainer on 2026-12-28, after
+  a run in which the error of Arrowwood's present case was 0.202 mm). Every
+  other run, the cases of the comparison too, has at most 1 mm: with more,
+  something is broken (added after the runs, with the review of PR #73).
+  **Both engines**, compared as in T11.
 - Limits of the flow volume (confirmed by the maintainer on 2026-12-28), for
   the whole period, each year and November to March: Chiwawa those of T11;
   Camp Branch 5% at the outlet, at 2.90 and at 1.22 km2, and 10% at 0.28 km2;
-  Arrowwood 5% at the outlet, at 1.65 and at 0.71 km2, and 10% at 0.13 km2,
-  the reaches 17, 15 and 1 of its present network, which were taken from its
-  maps before its runs. Every case runs twice, the second time from the state
-  at its own end, and the second pass is compared.
+  Arrowwood 5% at the outlet. Every case runs twice, the second time from the
+  state at its own end, and the second pass is compared.
+- Limits inside Arrowwood: 5% at 1.65 and at 0.71 km2 and 10% at 0.13 km2, the
+  reaches 17, 15 and 1 of its present network. Issue #69 left these places
+  open, to be taken from the maps of the basin before its runs, and gives no
+  limit for them. The limits follow those of the other basins, 10% at the
+  smallest place, and were committed with the places before the runs (b9bb503).
 - **The expected errors are listed before the runs** (decided by the
   maintainer on 2026-12-27). An error that is not on the list fails the task.
   One on the list that does not come means that the list is wrong, and it is
   corrected. The list is in `scripts/acceptance/wader_rules.py`, which every
-  acceptance script uses. Of the 37 rules of wader `38c2e60` two find on
+  acceptance script uses. Of the 40 rules of wader `94c5b3c` two find on
   Chiwawa what is known and kept on purpose, and none has an error for Camp
   Branch or Arrowwood. In the runs of 2026-12-28 every finding came as it is
   listed:
@@ -313,6 +319,10 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   | `DHSVM-NET-014`, water that reaches no channel | pyflwdir | 8 warnings | the 8 places on the flats of PNNL's DEM that the build names (below) |
   | the same | GRASS | 12 errors | the 12 places that it names with that network |
 
+  For PNNL's own case, which `t15_forcing.py` holds against the list, it has
+  one more: `DHSVM-STA-003`, with 1 error and 3 warnings, finds what is wrong
+  in PNNL's first state (PLAN.md, section 7). The package does not start from
+  it.
 - How many rules there are is asked of wader (`wader rules`) and stands in no
   script.
 - The limits of T11 hold for runs with the soil and vegetation values of the
@@ -353,8 +363,11 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   snow: against PNNL's case without it in the first state the package differs
   by 0.25% at most with pyflwdir. With GRASS, water that reaches no channel
   and, at one point, more land come to it.
+- Every reach of the three networks was compared as well, without a limit. The
+  flow follows the area, but the area of a small reach is often another.
 - Status: done, `docs/audit/end_to_end_2026_12_28.md`: PR #72 for Chiwawa and
-  Camp Branch, PR #73 for Arrowwood.
+  Camp Branch, PR #73 for Arrowwood. What the review of #73 asked for came
+  after them.
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
 comparison, sources and parameters. Issue #76, confirmed by the maintainer on

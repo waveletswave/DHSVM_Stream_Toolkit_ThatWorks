@@ -55,15 +55,22 @@ Criteria:
   errors are those that are expected and no others. The places that it names
   for water that reaches no channel are those of the manifest.
 - DHSVM ends with status 0 and has a record for every step and no number that
-  is none. The mass error is at most 0.2 mm in the runs of this package that
-  have a limit. For the case that they are compared with it is only given:
-  mass_error.py shows that it is DHSVM's own rounding.
+  is none. The mass error is at most 0.2 mm in the runs of this package whose
+  flow has a limit, which are those of `values`. It is DHSVM's own rounding, as
+  mass_error.py shows, so no other run is held to that: neither `end` and
+  `tables` nor a present case. In these it is at most 1 mm: with more,
+  something is broken.
 - The flow volume of `values` is within the limits of that of `no_shadows` on
   Chiwawa and of `present` on the two others: for the whole period, each year
   and November to March, at the outlet and inside, with both engines. The
   first five days are left out.
 
-The other comparisons have no limit. For Chiwawa a table says how much of the
+The other comparisons have no limit. One table has every reach of the present
+network, not only these places: how the area and the flow of the reach that
+runs along it in the new network differ, how much of the land above the two is
+the same, and whether the new one is of another stream. What PNNL's cut depth
+does to the flow of these reaches on Chiwawa is asked in t18_deep_cut.py, which
+reads the runs of this script. For Chiwawa a table says how much of the
 difference is snow that PNNL's state files hold, and how much is water that
 stays on the ground; another one follows that snow from month to month. Of
 Camp Branch and Arrowwood, whose station files are not in this repository, the
@@ -88,6 +95,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -114,7 +122,10 @@ from casewright.routing import ENGINES  # noqa: E402
 from casewright.standard_case import read_case  # noqa: E402
 
 LEFT_OUT = timedelta(days=5)
-MASS_ERROR = 0.2            # mm
+MASS_ERROR = 0.2            # mm, in the runs of this package with a limit
+BROKEN = 1                  # mm, in every other run
+AREA, FLOW = 3, 5           # %: up to the first a reach has the same area,
+#                             beyond the second its flow is another
 PASSES = ("first", "second", "third")
 SECOND, THIRD = PASSES[1:]
 STRANDED = "DHSVM-NET-014"
@@ -123,6 +134,17 @@ ARROWWOOD = cb.ROOT / "tests" / "fixtures" / "arrowwood" / "dem.tif"
 
 
 # ----------------------------- the cases -------------------------------
+def written(path, rows):
+    """Write a stream file of DHSVM; return its path."""
+    path.write_text("".join(" ".join(row) + "\n" for row in rows))
+    return path
+
+
+def saving(path):
+    """The rows of a stream.network.dat, with every reach writing its flow."""
+    return [[*row[:6], "SAVE", f'"r{row[0]}"'] for row in cb.data_lines(path)]
+
+
 class CampBranch(t16.CampBranch):
     task = "t18"
     streams = cb.STREAMS            # its present network
@@ -134,12 +156,13 @@ class CampBranch(t16.CampBranch):
     compared = (                    # the limits hold for the first of these
         ("values", "present", SECOND), ("values", "deep_cut", SECOND),
         ("present", "deep_cut", SECOND), ("tables", "values", SECOND))
+    at_every_reach = ("present",)   # the case that has the limits comes first
 
     def folder_of(self, run):
         return self.runs / f"t18_{run}"
 
     def present_cases(self):
-        """{name: INPUT file, folder of its states, number of passes}. Both
+        """{name: INPUT file, folder of its states, number of passes}. All
         write the flow of every reach."""
         found = {}
         for name, run in (("present", "old"), ("deep_cut", "old_soil")):
@@ -149,10 +172,10 @@ class CampBranch(t16.CampBranch):
         return found
 
     def names(self):
-        """The columns of the flow of a present case for each point. The
-        present network has two outlets."""
-        ends = [f"r{f[0]}" for _, f in records(
-            self.streams / "stream.network.dat") if f[5] == "0"]
+        """The columns of the flow of a present case for each point. That of
+        Camp Branch has two outlets."""
+        _, below = present_network(self)
+        ends = [f"r{reach}" for reach in below if below[reach] not in below]
         return {"outlet": ends, **{point: [f"r{reach}"] for point, reach
                                    in self.reaches.items()}}
 
@@ -162,9 +185,11 @@ class Arrowwood(t16.Basin):
     the form of Camp Branch's, and the same pipeline made its maps."""
 
     name, task = "arrowwood", "t18"
-    # Taken from the maps, before any run: the reaches of ten cells or more
-    # along which both new networks run in all cells but one at most, and above
-    # which the area, by DHSVM's own directions, is within 3%.
+    # Taken from the maps, before any run, with their limits (b9bb503), as
+    # reaches along which both new networks run in all cells but one at most
+    # and above which the area, by DHSVM's own directions, is within 3.4%. That
+    # they are the only ones of ten cells or more with the area within 3% was
+    # seen after the runs. Shorter ones fit as well: 7, 11, 16, 18 and 19.
     reaches = {"1.65 km2": 17, "0.71 km2": 15, "0.13 km2": 1}
     limits = {"outlet": 5, "1.65 km2": 5, "0.71 km2": 5, "0.13 km2": 10}
     years = CampBranch.years
@@ -173,6 +198,7 @@ class Arrowwood(t16.Basin):
     compared = (
         ("values", "present", SECOND), ("values", "deep_cut", SECOND),
         ("present", "deep_cut", SECOND))
+    at_every_reach = CampBranch.at_every_reach
     files = {("TERRAIN", "DEM File"): "dem.bin",
              ("TERRAIN", "Basin Mask File"): "mask.bin",
              ("SOILS", "Soil Map File"): "soil.bin",
@@ -244,17 +270,14 @@ class Arrowwood(t16.Basin):
             folder, text = t16.empty(self.folder / name), self.text
             for kind in ("Map", "Network", "Class"):
                 path = folder / f"stream.{kind.lower()}.dat"
-                rows = cb.data_lines(self.streams / path.name)
-                for row in rows:
-                    if kind == "Network":       # every reach is written
-                        row[6:] = "SAVE", f'"r{row[0]}"'
-                    if kind == "Map" and name == "deep_cut":
+                rows = (saving if kind == "Network" else cb.data_lines)(
+                    self.streams / path.name)
+                if kind == "Map" and name == "deep_cut":
+                    for row in rows:
                         soil = self.depth[int(row[1]), int(row[0])]
                         row[4] = f"{0.95 * soil:.4f}"
-                path.write_text("".join(" ".join(row) + "\n"
-                                        for row in rows))
                 text = t12.set_entry(text, "ROUTING", f"Stream {kind} File",
-                                     path)
+                                     written(path, rows))
             found[name] = text, self.states, 2
         return found
 
@@ -273,15 +296,18 @@ class Chiwawa(t16.Chiwawa):
         ("no_old_snow", "no_shadows", SECOND),
         ("values", "present", SECOND), ("end", "values", SECOND),
         ("end", "no_shadows_end", SECOND), ("tables", "values", SECOND))
-
-    def folder_of(self, run):
-        return self.runs / f"t18_{run}"
+    at_every_reach = "no_shadows", "no_old_snow"
+    names, folder_of = CampBranch.names, CampBranch.folder_of
 
     def present_cases(self):
-        """As in CampBranch; the points of chi.INTERIOR write their flow."""
-        bare = t12.set_entry(self.text, "OPTIONS", "Shading", "FALSE")
+        """As in CampBranch."""
+        text = t12.set_entry(
+            self.text, "ROUTING", "Stream Network File", written(
+                self.folder / "stream.network.dat",
+                saving(self.streams / "stream.network.dat")))
+        bare = t12.set_entry(text, "OPTIONS", "Shading", "FALSE")
         states = CHI / "modelstate"
-        return {"present": (self.text, states, 2),
+        return {"present": (text, states, 2),
                 "no_shadows": (bare, states, 3),
                 "no_old_snow": (bare, self.without_snow(states), 2),
                 "no_shadows_end": (t12.set_entry(
@@ -312,10 +338,6 @@ class Chiwawa(t16.Chiwawa):
                     lines.append(f"{time:%m/%d/%Y-%H} {numbers}")
             (folder / path.name).write_text("\n".join(lines) + "\n")
         return folder
-
-    def names(self):
-        return {"outlet": ["Chiwawa"], **{
-            point: [INTERIOR[reach]] for point, reach in self.reaches.items()}}
 
 
 # ----------------------------- the runs --------------------------------
@@ -389,14 +411,18 @@ def made_runs(basin, engine, what, passes):
 # ----------------------------- the networks ----------------------------
 def along(reference, cells):
     """The reach that runs along another one, as in chi.match(): that with
-    the most of its cells within one cell; and how many these are."""
-    reference = np.array(reference)
-    near = {reach: int((np.abs(reference[:, None] - own[None]).max(-1).min(1)
-                        <= 1).sum()) for reach, own in cells.items()}
-    best = max(near, key=near.get)
-    if near[best] < len(reference) / 2:
-        raise SystemExit("no reach runs along one of the present network")
-    return best, near[best]
+    the most of the other's cells within one cell, and of two such the one
+    that has more of them in the same place. Then how many are within one
+    cell, and whether that is half of the cells of each of the two."""
+    reference, near = np.array(reference), {}
+    for reach, own in cells.items():
+        apart = np.abs(reference[:, None] - own[None]).max(-1)
+        to_own, to_the_other = apart.min(1), apart.min(0)
+        near[reach] = (int((to_own <= 1).sum()), int((to_own == 0).sum()),
+                       bool(min((to_own <= 1).mean(),
+                                (to_the_other <= 1).mean()) >= 0.5))
+    best = max(near, key=lambda reach: near[reach][:2])
+    return best, near[best][0], near[best][2]
 
 
 def present_network(basin):
@@ -406,28 +432,121 @@ def present_network(basin):
             basin.streams / "stream.network.dat")}
 
 
-def cells_above(dem, mask, spacing, cells, below, reaches):
-    """The cells whose water comes to each of these reaches, {point: mask}:
-    those that DHSVM's own directions lead to it or to a reach above it."""
-    reach_at = {row * mask.shape[1] + col: reach
-                for reach, places in cells.items() for row, col in places}
+def drained(dem, mask, spacing, channels):
+    """The cells whose water DHSVM's own directions lead to each cell of a
+    channel, {its number: their numbers}. They are numbered along the rows."""
     target = dhsvm_targets(dem, mask, spacing)
     own = {}
     for cell in np.flatnonzero(mask):
         at, seen = cell, set()
-        while at not in reach_at and at not in seen:
+        while at not in channels and at not in seen:
             seen.add(at)
             at = target[at]
-        own.setdefault(reach_at.get(at), []).append(cell)
+        own.setdefault(at, []).append(cell)
+    return {at: found for at, found in own.items() if at in channels}
+
+
+def cells_above(dem, mask, spacing, cells, below, reaches):
+    """The cells whose water comes to each of these reaches, {point: mask}:
+    those that DHSVM's own directions lead to it or to a reach above it. A
+    cell in which several reaches meet is with the one below."""
+    places = {reach: {(int(row), int(col)) for row, col in own}
+              for reach, own in cells.items()}
+    reach_at = {row * mask.shape[1] + col: reach
+                for reach, own in places.items()
+                for row, col in own - places.get(below[reach], set())}
     found = {point: np.zeros(mask.shape, bool) for point in reaches}
-    for reach in cells:
-        at = reach
+    for cell, own in drained(dem, mask, spacing, reach_at).items():
+        at = reach_at[cell]
         while at in below:
             for point, wanted in reaches.items():
                 if at == wanted:
-                    found[point].flat[own.get(reach, [])] = True
+                    found[point].flat[own] = True
             at = below[at]
     return found
+
+
+class Land(NamedTuple):
+    """The land of the reaches of a network. ``ends`` has for each cell of the
+    map the number of the channel cell that gets its water, ``share`` for each
+    reach its part of the water of each channel cell, and ``below`` the reach
+    below it."""
+
+    ends: np.ndarray
+    share: dict
+    below: dict
+
+    def __call__(self, reach):
+        """The part of the water of each cell that comes to a reach."""
+        return self.share[reach][self.ends]
+
+    def parts(self, land):
+        """How much of a land comes to each reach, in cells."""
+        water = np.bincount(self.ends.ravel(), land.ravel(),
+                            len(next(iter(self.share.values()))))
+        return {reach: own @ water for reach, own in self.share.items()}
+
+    def stream(self, land):
+        """The reaches of the stream that has this land. The first of them has
+        the most in common with it, as a part of the larger of the two lands.
+        Below that one the stream ends where it meets a larger one. Above, it
+        follows, where reaches meet, the one that gets the most of the land."""
+        parts, whole = self.parts(land), self.parts(np.ones(land.shape))
+        above = {}
+        for reach, to in self.below.items():
+            above.setdefault(to, []).append(reach)
+        reach = max(parts, key=lambda own: parts[own]
+                    / max(whole[own], land.sum()))
+        found = [reach]
+        while self.below[reach] in self.below and reach == max(
+                above[self.below[reach]], key=whole.get):
+            reach = self.below[reach]
+            found.append(reach)
+        reach = found[0]
+        while any(parts[own] for own in above.get(reach, ())):
+            reach = max(above[reach], key=parts.get)
+            found.append(reach)
+        return found
+
+
+def land_of(dem, mask, spacing, channels, below):
+    """The land of each reach: the share of the water of each cell that comes
+    to it or to one above it, by DHSVM's own directions. ``channels`` has the
+    number of the cell, the reach and the length of each piece of channel.
+    Where a cell has more than one, DHSVM divides its water among them by
+    their length (source: channel_grid.c:498-516), and so does this."""
+    length = {}
+    for cell, _, own in channels:
+        length[cell] = length.get(cell, 0) + own
+    number = {cell: at for at, cell in enumerate(length)}
+    ends = np.full(mask.shape, len(number))     # that is: in no channel
+    for cell, own in drained(dem, mask, spacing, length).items():
+        ends.flat[own] = number[cell]
+    share = {reach: np.zeros(len(number) + 1) for reach in below}
+    for cell, reach, own in channels:
+        while reach in below:
+            share[reach][number[cell]] += own / length[cell]
+            reach = below[reach]
+    return Land(ends, share, below)
+
+
+def moved(land, by, shape):
+    """A map in the grid of another one, which has this shape. ``by`` is what
+    the row and the column of a cell lack to those that it has there."""
+    cells = np.array(land.nonzero())
+    places = cells + np.array(by)[:, None]
+    inside = ((places >= 0) & (places < np.array(shape)[:, None])).all(0)
+    found = np.zeros(shape)
+    found[tuple(places[:, inside])] = land[tuple(cells[:, inside])]
+    return found
+
+
+def same_land(one, other, by):
+    """The land that two reaches both have, % of that of the larger one.
+    ``by`` is what the row and the column of a cell in the grid of the other
+    lack to those in the grid of the first."""
+    both = np.minimum(one, moved(other, by, one.shape)).sum()
+    return round(100 * both / max(one.sum(), other.sum()), 2)
 
 
 def shift(basin, grid):
@@ -437,23 +556,31 @@ def shift(basin, grid):
                      round((grid.west - basin.grid.west) / grid.dx)])
 
 
+def built_network(basin, folder):
+    """A case that this package made, and the cells of its reaches: as they
+    are, and in the grid of the present case."""
+    case = read_case(folder.parent / "standard_case")
+    table = case.network.channel_cells
+    cells = {reach: table.loc[own, ["row", "col"]].to_numpy() for reach, own
+             in table.groupby("reach_id").groups.items()}
+    return case, cells, {reach: own + shift(basin, case.grid)
+                         for reach, own in cells.items()}
+
+
 def points_of(basin, folder, above):
     """The reaches of a built case at the compared points, {point: number},
     and rows that describe them. ``above`` has the cells above each point of
     the present case. Of a new reach the rows have the drainage area of its
     network and, of DHSVM's own directions, the area whose water comes to
     it."""
-    case = read_case(folder.parent / "standard_case")
+    case, cells, moved = built_network(basin, folder)
     network, grid = case.network, case.grid
-    table = network.channel_cells
-    cells = {reach: table.loc[own, ["row", "col"]].to_numpy() for reach, own
-             in table.groupby("reach_id").groups.items()}
     present, _ = present_network(basin)
     found, near = {}, {}
     for point, reach in basin.reaches.items():
-        found[point], near[point] = along(present[reach], {
-            own: places + shift(basin, grid) for own, places
-            in cells.items()})
+        found[point], near[point], beside = along(present[reach], moved)
+        if not beside:
+            raise SystemExit("no reach runs along one of the present network")
     size = basin.grid.dx**2 / 1e6                   # km2 of a cell
     before = {point: mask.sum() * size for point, mask in above.items()}
     reaches = network.reaches.set_index("reach_id")
@@ -629,6 +756,109 @@ def flow_rows(basin, flows, folders):
     return rows
 
 
+def volumes(basin, folder):
+    """The flow of each reach in a run, as its sum over the whole period,
+    November to March and each year, without the first days."""
+    flow = t16.flow(folder)[basin.start + LEFT_OUT:]
+    return pd.DataFrame({
+        "all": flow.sum(),
+        "nov_mar": flow[flow.index.month.isin(t12.WINTER)].sum(),
+        **{year: flow.loc[year].sum() for year in basin.years}})
+
+
+def reach_rows(basin, folders):
+    """Every reach of the present network, and how the one that runs along it
+    in the network of each engine differs, %: in the area whose water comes to
+    it, and in the flow of `values` in the second pass. That is compared with
+    the case that has the limits, and for November to March and the whole
+    period with the others of ``at_every_reach``. A reach without a new one
+    has a row, but none of these numbers.
+
+    The rule for the new one looks at the channels alone, so it can take one
+    of another stream, which runs beside the present reach or meets it. Then
+    ``another_stream`` is the present reach with which the new one has the
+    most land in common. ``new_reach_by_land`` is the new one with which the
+    present reach has the most, whether it runs along it or not."""
+    present, below = present_network(basin)
+    cols, size = basin.mask.shape[1], basin.grid.dx**2 / 1e6
+    land = land_of(basin.dem, basin.mask > 0, basin.grid.dx, [
+        (int(f[1]) * cols + int(f[0]), int(f[2]), float(f[3]))
+        for _, f in records(basin.streams / "stream.map.dat")], below)
+    first, *others = basin.at_every_reach
+    old = {name: volumes(basin, folders[name, SECOND])
+           for name in basin.at_every_reach}
+    rows = []
+    for engine in ENGINES:
+        case, _, cells = built_network(
+            basin, folders[f"{engine}_values", "first"])
+        network, table = case.network, case.network.channel_cells
+        new_land = land_of(
+            case.fields["elevation"].values,
+            case.fields["basin_mask"].values == 1, case.grid.dx,
+            list(zip(table.row * case.grid.shape[1] + table.col,
+                     table.reach_id, table.length)),
+            network.reaches.set_index("reach_id").downstream_id.to_dict())
+        new = volumes(basin, folders[f"{engine}_values", SECOND])
+        outlet, = network.outlets.reach_id
+        by = shift(basin, case.grid)
+        for reach, places in present.items():
+            here = land(reach)
+            by_land = new_land.stream(moved(here, -by, case.grid.shape))[0]
+            row = {"basin": basin.name, "engine": engine, "reach": reach,
+                   "cells": len(places), "km2": round(here.sum() * size, 3),
+                   "new_reach": "", "cells_along_the_new_one": "",
+                   "new_reach_by_land": by_land,
+                   "by_land_pct": same_land(here, new_land(by_land), by)}
+            own, near, beside = along(places, cells)
+            if beside:
+                there = new_land(own)
+                stream = land.stream(moved(there, by, here.shape))
+                flow = new.loc["outlet_1" if own == outlet
+                               else f"reach_{own}"]
+                row |= {
+                    "new_reach": own, "cells_along_the_new_one": near,
+                    "area_pct": t12.percent(there.sum(), here.sum()),
+                    "same_land_pct": same_land(here, there, by),
+                    "another_stream": "" if reach in stream else stream[0],
+                    **{f"{key}_pct": t12.percent(
+                        flow[key], old[first][key][f"r{reach}"])
+                       for key in new},
+                    **{f"{name}_{key}_pct": t12.percent(
+                        flow[key], old[name][key][f"r{reach}"])
+                       for name in others for key in ("all", "nov_mar")}}
+            rows.append(row)
+    return rows
+
+
+def short_rows(basin, reaches):
+    """What the table of every reach comes to. How many have a new one; how
+    many of these have the same area; the flow of how many of the last is
+    another, in the whole period, a year or November to March, and the
+    largest of them. And of all that have a new one, how the flow of a km2
+    differs in the whole period: the median, and at how many by over 1%."""
+    first, *_ = basin.at_every_reach
+    rows = []
+    for engine, own in pd.DataFrame(reaches).groupby("engine", sort=False):
+        paired = own[own.new_reach != ""]
+        same = paired[paired.area_pct.abs() <= AREA]
+        for name in basin.at_every_reach:
+            start = "" if name == first else f"{name}_"
+            flows = [f"{start}{key}_pct" for key in (
+                "all", "nov_mar", *(basin.years if name == first else ()))]
+            other = same[(same[flows].abs() > FLOW).any(axis=1)]
+            each = 100 * ((100 + paired[flows[0]]) / (100 + paired.area_pct)
+                          - 1)
+            rows.append({
+                "basin": basin.name, "engine": engine, "against": name,
+                "reaches": len(own), "with_a_new_one": len(paired),
+                f"area_within_{AREA}_pct": len(same),
+                f"of_these_flow_over_{FLOW}_pct": len(other),
+                "largest_of_these_km2": other.km2.max(),
+                "flow_per_km2_median_pct": round(each.median(), 2),
+                "flow_per_km2_over_1_pct": int((each.abs() > 1).sum())})
+    return rows
+
+
 def month_rows(basin, flows):
     """The same for each month, for the runs with the values of the case."""
     rows = []
@@ -732,8 +962,9 @@ def failures(tables, wrong, basins):
     held = {(row["basin"], row["run"]) for row in limited}
     failed += [f"{row['basin']}, {row['run']}, {row['pass']} pass: the mass "
                f"error is {row['mass_error_mm']} mm" for row in tables["runs"]
-               if (row["basin"], row["run"]) in held
-               and not abs(row["mass_error_mm"]) <= MASS_ERROR]
+               if not abs(row["mass_error_mm"]) <= (
+                   MASS_ERROR if (row["basin"], row["run"]) in held
+                   else BROKEN)]
     failed += [f"{row['basin']}, {row['run']}, {row['point']}: {key} is "
                f"{value}, the limit {row['limit_pct']}" for row in limited
                for key, value in row.items()
@@ -796,6 +1027,8 @@ def tables_of(basin, runs):
                 tables["wader"].append(line)
                 tables["findings"] += findings
                 wrong += unlike
+    tables["reaches"] = reach_rows(basin, folders)
+    tables["reaches_in_short"] = short_rows(basin, tables["reaches"])
     tables["runs"] = [run_row(basin, *run, folder)
                       for run, folder in folders.items()]
     flows = {run: flow[basin.start + LEFT_OUT:]
@@ -840,8 +1073,9 @@ def main():
             tables.setdefault(name, []).extend(rows)
 
     for name, rows in tables.items():
-        print(f"\n{name}\n" + pd.DataFrame(rows).fillna("").to_string(
-            index=False))
+        if name != "reaches":           # that has more than a thousand rows
+            print(f"\n{name}\n" + pd.DataFrame(rows).fillna("").to_string(
+                index=False))
         if args.write:
             args.write.mkdir(parents=True, exist_ok=True)
             pd.DataFrame(rows).to_csv(args.write / f"{name}.csv",
