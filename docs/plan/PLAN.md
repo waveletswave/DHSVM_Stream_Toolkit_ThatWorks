@@ -589,11 +589,11 @@ land an understory; the other five no canopy.
 - The case does not hold the sealed surfaces of developed land: an impervious
   fraction above 0 needs more files than v0.1 writes. Their share of the
   basin is printed.
-- One table for the whole country knows neither latitude nor the age of a
-  stand. The 14 sites lie from 32 to 46 degrees north. In April they have
-  between none and 76% of their summer's leaves, in October between 11 and
-  82%. So each value that the user gives takes the place of the one here, by
-  itself.
+- One table for the whole country knows neither the latitude nor the height of
+  a place, nor the age of a stand. The 14 sites lie from 32 to 46 degrees
+  north. In April they have between none and 76% of their summer's leaves, in
+  October between 11 and 82%. So each value that the user gives takes the place
+  of the one here, by itself.
 
 The default moisture thresholds are one number for every soil. That of the
 understory, 0.1, is not above the wilting point of nine of the twelve texture
