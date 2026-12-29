@@ -30,10 +30,10 @@ many percent the flow differs, as in T18.
 
 | | limit | A | B | C | D |
 |---|---|---|---|---|---|
-| 1. size of the file, kB | 2,000 | 121 / 120 | 307 / 293 | 131 / 129 | 124 / 125 |
+| 1. size of the file, kB | 2,000 | 121 / 120 | 307 / 293 | 131 / 130 | 124 / 125 |
 | 1. scripts, and files that it loads | 0 | 0 | 0 | 0 | 0 |
 | 1. bytes that differ in a second call | 0 | 0 | 0 | 0 | 0 |
-| 3. cells of the tables that were made again, of them numbers | all | 1,277; 1,182 / 1,178 | 1,262 / 1,285; 1,520 / 1,551 | 1,201; 1,024 | 1,201; 1,023 / 1,028 |
+| 3. cells of the tables that were made again; numbers in them | all | 1,277; 1,182 / 1,178 | 1,262 / 1,285; 1,517 / 1,549 | 1,201; 1,024 | 1,201; 1,023 |
 | 3. of these another one | 0 | 0 | 0 | 0 | 0 |
 | 4. rows of flow, and numbers in each, as in T18 | all | none | 16 of 16; 5 of 5 | 8 of 8; 8 of 8 | 8 of 8; 8 of 8 |
 | 6. constants of DHSVM that the build says are PNNL's, and that are | the same | 13, the same | 14, the same | 12, the same | 12, the same |
@@ -111,7 +111,10 @@ the configuration, and what DHSVM got as precipitation with what the case has,
 spread over the cells as DHSVM does it: a station lies on the middle of its
 cell, and its weight has one byte. In a year or more the two differ by 0.0012%
 at most, and in 1 to 30 days by less than 0.001 mm, for DHSVM adds up in
-numbers of 4 bytes. 0.1% or 0.05 mm are allowed, whichever is more.
+numbers of 4 bytes. 0.1% or 0.05 mm are allowed, whichever is more. The sum of
+the months in part 4 is another one, by 0.16 mm in the report of A and 0.29 mm
+in that of B: there the stations lie where they are, and nothing changes with
+the elevation. Part 6 says so.
 
 **What wader is known to find** is listed with wader's own words (`says`). The
 number of the rule and how many places it finds do not tell one mistake from
@@ -177,7 +180,7 @@ text, such as a source or a unit, has to be the same too. So it makes the
 checks of the first page again as well, with their words: the checksums of the
 input, what DHSVM got as precipitation, the lines of its balance, the rules of
 wader. It does the same for the reports of the sixteen short runs, which lack
-much of what a year has, such as a winter or any precipitation: 932 to 1,279
+much of what a year has, such as a winter or any precipitation: 932 to 1,278
 numbers in each, and none is another (`short_runs.csv`).
 
 It found two faults of the report, which are mended: names of sources were cut
@@ -193,7 +196,7 @@ the models' files.
 
 ## The tests
 
-2,008 tests pass with Python 3.12 and with 3.11, and none is skipped. 490 of
+2,009 tests pass with Python 3.12 and with 3.11, and none is skipped. 491 of
 them came with this task.
 
 To see whether the tests would notice a fault, 385 small changes were made in
@@ -217,6 +220,26 @@ rules and `94c5b3c` with 40. The three new rules find nothing in them, and
 nothing else is different.
 
 The pages were read on the screen and on paper, A4 and Letter.
+
+## The last run
+
+The tables here, the mistakes, the short runs and the two pages in
+`docs/reports/` come from one run of `t19_report.py` with the last code of the
+pull request, on 2026-12-29 from 09:42 to 10:00 UTC. It made every build again
+and every run of both models, those of PNNL's case and of the present cases
+too. The run before it had the same flows, mass errors and checks.
+
+The two pages differ from those of the run before in three things only: the
+times of the build and of the output; the sentence of part 6 on the two sums of
+the precipitation, which is new; and, for B, the checksum of the outline of the
+basin. That outline is a GeoPackage, which keeps the time at which it was
+written, so nobody could have made the same checksum again. The script gives it
+a fixed time now, and all twelve that it writes for Chiwawa in one run are the
+same file.
+
+B was also run alone (`t19_report.py EF5 WORK chiwawa`), with nothing but
+public files and without EF5. That takes 10 minutes. All criteria are met, and
+the flows, the mass errors and the checks are the same.
 
 ## The questions for the reader
 
