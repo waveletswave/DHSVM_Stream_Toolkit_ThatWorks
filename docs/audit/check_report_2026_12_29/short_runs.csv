@@ -1,17 +1,17 @@
-case,weather,days,start,precipitation_mm,mass_error_mm,share_pct,word
-camp_branch_aorc,dry,1,cold,0.0,-0.035,,passed
-camp_branch_aorc,dry,10,cold,0.0,-0.019,,passed
-camp_branch_aorc,dry,10,a state,0.0,0.002,,passed
-camp_branch_aorc,dry,30,cold,0.167,-0.025,14.97,passed
-camp_branch_aorc,dry,30,a state,0.167,0.009,5.389,passed
-camp_branch_aorc,wet,1,cold,3.705,-0.029,0.783,passed
-camp_branch_aorc,wet,10,cold,117.585,-0.022,0.019,passed
-camp_branch_aorc,wet,10,a state,117.585,0.008,0.007,passed
-chiwawa,dry,1,cold,0.0,0.009,,passed
-chiwawa,dry,10,cold,0.0,0.257,,passed
-chiwawa,dry,10,a state,0.0,0.124,,passed
-chiwawa,dry,30,cold,1.486,0.185,12.45,passed
-chiwawa,dry,30,a state,1.486,0.096,6.46,passed
-chiwawa,wet,1,cold,10.497,0.023,0.219,passed
-chiwawa,wet,10,cold,156.235,0.107,0.068,passed
-chiwawa,wet,10,a state,156.235,0.017,0.011,passed
+case,weather,days,start,precipitation_mm,mass_error_mm,share_pct,word,only_by_the_half_mm,got_its_precipitation
+camp_branch_aorc,dry,1,cold,0.0,-0.035,,passed,True,passed
+camp_branch_aorc,dry,10,cold,0.0,-0.019,,passed,True,passed
+camp_branch_aorc,dry,10,a state,0.0,0.002,,passed,True,passed
+camp_branch_aorc,dry,30,cold,0.167,-0.025,14.97,passed,True,passed
+camp_branch_aorc,dry,30,a state,0.167,0.009,5.389,passed,True,passed
+camp_branch_aorc,wet,1,cold,3.705,-0.029,0.783,passed,True,passed
+camp_branch_aorc,wet,10,cold,117.585,-0.022,0.019,passed,False,passed
+camp_branch_aorc,wet,10,a state,117.585,0.008,0.007,passed,False,passed
+chiwawa,dry,1,cold,0.0,0.009,,passed,True,passed
+chiwawa,dry,10,cold,0.0,0.257,,passed,True,passed
+chiwawa,dry,10,a state,0.0,0.124,,passed,True,passed
+chiwawa,dry,30,cold,1.486,0.185,12.45,passed,True,passed
+chiwawa,dry,30,a state,1.486,0.096,6.46,passed,True,passed
+chiwawa,wet,1,cold,10.497,0.023,0.219,passed,True,passed
+chiwawa,wet,10,cold,156.235,0.107,0.068,passed,False,passed
+chiwawa,wet,10,a state,156.235,0.017,0.011,passed,False,passed
