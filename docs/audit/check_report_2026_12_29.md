@@ -176,7 +176,9 @@ balance, the flows, the constants, the parameters and the options. A cell of
 text, such as a source or a unit, has to be the same too. So it makes the
 checks of the first page again as well, with their words: the checksums of the
 input, what DHSVM got as precipitation, the lines of its balance, the rules of
-wader.
+wader. It does the same for the reports of the sixteen short runs, which lack
+much of what a year has, such as a winter or any precipitation: 932 to 1,279
+numbers in each, and none is another (`short_runs.csv`).
 
 It found two faults of the report, which are mended: names of sources were cut
 short, and places with equally many cells came in an order that was not fixed.

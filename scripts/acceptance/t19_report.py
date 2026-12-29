@@ -30,7 +30,8 @@ one is looked at. The criteria are those of issue #76:
 2. It has the eleven parts. The first page names what a case does not have, as
    not done or, for a model that the case is not made for, as what does not
    apply.
-3. report_again.py computes every number of the tables again, as printed.
+3. report_again.py computes every number of the tables again, as printed. It
+   does so for the short runs below too.
 4. The differences of flow are those of flow_change.csv in the record of T18.
 5. MISTAKES are made one after the other, on ten wet days of Camp Branch, on
    ten wet days of Chiwawa, where wader has findings that are known, and on the
@@ -851,9 +852,10 @@ RUNS = (("dry", 1, False), ("dry", 10, False), ("dry", 10, True),
 
 def short_runs(work, ef5, settings, look):
     """How large the mass error of DHSVM is where little or nothing falls,
-    and what the report says of it. ``settings`` are those of the cases by
-    name; with ``look`` the runs are there. Returns rows and what is not as
-    expected."""
+    and what the report says of it. report_again.py looks at these reports
+    too, for a run of a few days lacks much of what a year has. ``settings``
+    are those of the cases by name; with ``look`` the runs are there. Returns
+    rows and what is not as expected."""
     def one(name, kind, days, warm):
         folder = work / "t19" / "short" / (
             f"{name}_{kind}_{days}_{'state' if warm else 'cold'}")
@@ -868,6 +870,12 @@ def short_runs(work, ef5, settings, look):
         rain, error = (float(re.search(
             rf"(?m)^\s*{re.escape(key)}\s*\.+\s+(\S+)", said)[1])
             for key in ("Precip/Inflow", "Mass Error (mm)"))
+        again_ = subprocess.run(
+            [sys.executable, Path(__file__).with_name("report_again.py"),
+             "case.yaml", BASELINE], cwd=folder, capture_output=True,
+            text=True)
+        if again_.returncode:
+            print(f"{folder.name}: {again_.stdout}{again_.stderr}")
         return {"case": name, "weather": kind, "days": days,
                 "start": "a state" if warm else "cold",
                 "precipitation_mm": rain, "mass_error_mm": error,
@@ -875,7 +883,10 @@ def short_runs(work, ef5, settings, look):
                 if rain else None, "word": word,
                 "only_by_the_half_mm": "passed only because" in text,
                 "got_its_precipitation": found[
-                    "DHSVM got the precipitation of the case"][0]}
+                    "DHSVM got the precipitation of the case"][0],
+                "numbers_again": sum(map(int, re.findall(
+                    r"(?m) (\d+) numbers$", again_.stdout))),
+                "all_as_printed": not again_.returncode}
 
     def make(folder, name, kind, days, warm):
         data = yaml.safe_load(yaml.safe_dump(settings[name]))
@@ -896,6 +907,7 @@ def short_runs(work, ef5, settings, look):
     return rows, [f"{row['case']}, {row['days']} {row['weather']} days, "
                   f"{row['start']}: {row}" for row in rows if not (
                       row["word"] == row["got_its_precipitation"] == PASSED
+                      and row["all_as_printed"]
                       and row["only_by_the_half_mm"] == (
                           abs(row["mass_error_mm"])
                           > 0.001 * row["precipitation_mm"]))]

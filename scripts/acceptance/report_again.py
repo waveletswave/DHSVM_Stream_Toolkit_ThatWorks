@@ -62,7 +62,11 @@ CURVES = {          # width and depth, Bieger et al. (2015), Table 3
     "pacific_mountain_system": (2.76, 0.399, 0.23, 0.294)}
 MEANS = {           # that are likely on land, docs/plan/PLAN.md 2.5
     "air_temperature": (-40, 40), "wind_speed": (0.1, 20),
-    "relative_humidity": (5, 100), "longwave": (100, 500)}
+    "relative_humidity": (5, 100),
+    "shortwave": (0.05, 0.9),           # of the light above the atmosphere
+    "longwave": (100, 500),
+    "precipitation": (10, 18250)}       # mm a year, if there are RAIN_DAYS
+RAIN_DAYS = 30
 PLANTS = {          # what DHSVM calls the numbers of a canopy layer
     "cover": "Fractional Coverage", "trunk space": "Trunk Space",
     "wind attenuation": "Aerodynamic Attenuation",
@@ -299,7 +303,7 @@ class Case:
             if path else None
         self.known = {item["rule"]: item for item
                       in self.report.get("expected_findings", ())}
-        self.beside = {}
+        self.beside, self.above = {}, None
 
     def rows(self, names, table, more=""):
         """Columns of a table of the network."""
@@ -549,30 +553,62 @@ class Case:
             yield [name.replace("_", " "), mean.min(), mean.max(),
                    self.forcing[name].units]
 
+    def sky(self):
+        """{name of a place: the sunlight at the top of the atmosphere there
+        in each step, W/m2}. The sun is the one of NOAA's solar calculator,
+        taken every minute."""
+        if self.above is None:
+            names, x, y, _ = self.places()
+            lon, lat = pyproj.Transformer.from_crs(
+                self.terrain["crs"].crs_wkt, "EPSG:4326",
+                always_xy=True).transform(x, y)
+            bounds = self.forcing["time_bnds"][:].astype("int64")
+            when = bounds[:, :1] + np.arange(30, bounds[0, 1] - bounds[0, 0],
+                                             60)
+            height, near = sun(when.astype("float64"))
+            self.above = {
+                name: (1361 * near * np.maximum(height(a, b), 0)).mean(axis=1)
+                for name, a, b in zip(names, lat, lon)}
+        return self.above
+
     def light(self):
         """The largest share, over the places, of records with more sunlight
         than reaches the top of the atmosphere, and the name of the place.
-        The sun is the one of NOAA's solar calculator, taken every minute.
-        casewright follows it in another way, and the two differ by less than
-        0.1%. A record that is as near to the top may count or not, so there
-        are two more shares: without those records and with all of them."""
-        names, x, y, _ = self.places()
-        lon, lat = pyproj.Transformer.from_crs(
-            self.terrain["crs"].crs_wkt, "EPSG:4326",
-            always_xy=True).transform(x, y)
-        bounds = self.forcing["time_bnds"][:].astype("int64")
-        when = bounds[:, :1] + np.arange(30, bounds[0, 1] - bounds[0, 0], 60)
-        height, near = sun(when.astype("float64"))
+        casewright follows the sun in another way, and the two differ by less
+        than 0.1%. A record that is as near to the top may count or not, so
+        there are two more shares: without those records and with all of
+        them."""
         found = {}
-        for name, a, b, light in zip(names, lat, lon,
-                                     self.of_places("shortwave").T):
-            sky = (1361 * near * np.maximum(height(a, b), 0)).mean(axis=1)
+        for (name, sky), light in zip(self.sky().items(),
+                                      self.of_places("shortwave").T):
             lit = light > 10
             found[name] = [float((light[lit] > part * sky[lit]).mean())
                            if lit.any() else 0.0
                            for part in (1, 1.001, 0.999)]
         worst = max(found, key=found.get)
         return *found[worst], worst if len(found) > 1 else ""
+
+    def days(self):
+        """The length of the weather."""
+        bounds = self.forcing["time_bnds"][:].astype("int64")
+        return (bounds[-1, 1] - bounds[0, 0]) / 86400
+
+    def unlikely(self):
+        """{a variable: the number of places where its mean over the whole
+        time is not one of MEANS}."""
+        found = {}
+        for name, (low, high) in MEANS.items():
+            mean = self.of_places(name).mean(axis=0)
+            if name == "shortwave":
+                mean = mean / [sky.mean() for sky in self.sky().values()]
+            elif name == "precipitation":
+                if self.days() < RAIN_DAYS:
+                    continue
+                mean = mean * len(self.starts()) / self.days() * 365.25
+            off = int(((mean < low) | (mean > high)).sum())
+            if off:
+                found[name] = off
+        return found
 
     # --------------------------- wader ---------------------------------
     def findings(self):
@@ -736,9 +772,10 @@ class Case:
 
     def balance(self):
         found = self.of_balance()
+        rain = found.get("Precip/Inflow")
         return [[name, "from the air to the snow; below 0 from the snow to "
                  "the air" if name == "SnowVaporFlux" else None, value,
-                 100 * value / found["Precip/Inflow"]]
+                 100 * value / rain if rain else NONE]
                 for name, value in found.items()]
 
     # -------------------------- the flow -------------------------------
@@ -1154,8 +1191,14 @@ class Case:
                   (said, (100 * least, 100 * most)), word(part <= 0.02),
                   "4"],
                  ["The means of the 6 variables of the weather",
-                  "in the range that is expected on land", "all of them"
-                  if self.likely() else None, word(self.likely()), "4"]]
+                  "in the range that is expected on land", "; ".join(
+                      f"not that of the {name.replace('_', ' ')}, at {places} "
+                      f"place{'' if places == 1 else 's'}"
+                      for name, places in self.unlikely().items())
+                  or "all of them", word(not self.unlikely()), "4"]]
+        if self.days() < RAIN_DAYS:
+            made[-1][2] += (f"; the precipitation of less than {RAIN_DAYS} "
+                            "days says nothing")
         changed = differing(self.read, self.now)
         made.append(["The configuration is the one of the build",
                      "no key changed", "none changed" if not changed else
@@ -1170,20 +1213,6 @@ class Case:
         """What is not passed comes first, then what was not done."""
         order = BAD, OPEN, GOOD, OUTCOMES["skip"]
         return sorted(rows, key=lambda row: order.index(row[3]))
-
-    def likely(self):
-        """Whether the means are what land may have. The sunlight counts as a
-        part of what reaches the top of the atmosphere, here with its mean
-        over the year at 35 to 48 degrees north, 270 to 340 W/m2."""
-        good = all(low <= self.of_places(name).mean(axis=0).min()
-                   and self.of_places(name).mean(axis=0).max() <= high
-                   for name, (low, high) in MEANS.items())
-        light = self.of_places("shortwave").mean(axis=0)
-        rain = self.of_places("precipitation").sum(axis=0) / (
-            (self.starts()[-1] - self.starts()[0]) / HOUR / 24 / 365.25)
-        return bool(good and 0.05 * 340 <= light.min()
-                    and light.max() <= 0.9 * 270 and 10 <= rain.min()
-                    and rain.max() <= 18250)
 
     def of_wader(self):
         if self.wader is None:
@@ -1269,13 +1298,15 @@ class Case:
             found["Storage Change"] + found["Total Outflow"]
             - found["Total Inflow"] - found["Mass Error (mm)"]))
         good = error <= max(LEAST, MOST * rain)
+        text, *numbers = ("{}%, {} mm of {} mm", 100 * error / rain, error,
+                          rain) if rain else (
+            "{} mm, without any precipitation", error)
+        if good and error > MOST * rain:
+            text += "; " + "above 0.1%, and " * bool(rain) \
+                + "passed only because it is not above 0.5 mm"
         yield ["The mass error of DHSVM", "at most 0.1% of the precipitation "
                "or 0.5 mm, whichever is more",
-               ("{}%, {} mm of {} mm" + (
-                   "; above 0.1%, and passed only because it is not above "
-                   "0.5 mm" if good and error > MOST * rain else ""),
-                100 * error / rain, error, rain) if whole else None,
-               word(good and whole), "6"]
+               (text, *numbers) if whole else None, word(good and whole), "6"]
         said = re.findall(r"(?m)^FINAL MASS BALANCE ERROR: *(.*\S)", (
             folder / "Mass.Final.Balance").read_text())
         yield ["What DHSVM says of its own balance", "no error",
@@ -1307,8 +1338,9 @@ class Case:
                 if limit is None:
                     continue
                 limited, found = True, self.differences(begin, *both)
-                worst = max((found["all"], *found["years"].values(),
-                             found["winter"]), key=abs)
+                worst = max((value for value in (
+                    found["all"], *found["years"].values(), found["winter"])
+                    if value is not None), key=abs)
                 yield [f"The volume of the flow of {model.upper()} beside "
                        f"{name}, {place} ({area:,.2f} {SQUARE})",
                        ("within {}%: all, each year, November to March",
@@ -1359,8 +1391,9 @@ class Case:
             np.median(depth)
         error, rain = (self.of_balance()[key] for key in (
             "Mass Error (mm)", "Precip/Inflow"))
-        yield "runs", ("What does not add up is {} mm, {}% of the "
-                       "precipitation."), abs(error), 100 * abs(error) / rain
+        yield "runs", "What does not add up is {} mm" + (
+            ", {}% of the precipitation." if rain else ". On"), abs(error), *(
+                [100 * abs(error) / rain] if rain else [])
         if "ef5" in self.models:
             yield "runs", ("The flow at the outlet is {} mm over the basin "
                            "in the whole run."), flow[-1]
