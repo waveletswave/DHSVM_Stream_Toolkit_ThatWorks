@@ -229,6 +229,11 @@ def _balance(found, run):
          for name, value in run.balance],
         f"The water of the whole run over the basin, from {BALANCE}.",
         (2, 3))
+    if rain and found.case.forcing:
+        yield para("The precipitation here is what DHSVM got. It can differ "
+                   "a little from the sum in part 4: DHSVM changes it with "
+                   "the elevation of each cell, and it takes each place of "
+                   "the weather to lie on the middle of its cell.")
     error = run.of_balance(ERROR)
     if error is not None:
         part = f", {number(100 * abs(error) / rain, 4)}% of the " \

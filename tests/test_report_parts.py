@@ -445,6 +445,19 @@ def test_what_does_not_add_up(found, rain, error, part, said):
                                                      "explain it" in text)
 
 
+def test_why_dhsvm_has_another_sum_of_the_precipitation(found):
+    said = "The precipitation here is what DHSVM got. It can differ a " \
+        "little from the sum in part 4: DHSVM changes it with the elevation"
+    run = found.runs["dhsvm"]
+    assert said in read(outcome.runs(found))[0]
+    fell, run.balance = run.balance, [
+        (name, 0.0 if name == "Precip/Inflow" else value)
+        for name, value in run.balance]
+    assert said not in read(outcome.runs(found))[0]     # nothing to differ
+    run.balance, found.case.forcing = fell, None
+    assert said not in read(outcome.runs(found))[0]     # no sum in part 4
+
+
 def test_a_balance_that_somebody_changed(found):
     """Its lines hang together, so one of them alone cannot be another."""
     run = found.runs["dhsvm"]
