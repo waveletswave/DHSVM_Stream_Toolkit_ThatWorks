@@ -68,6 +68,10 @@ that are none, the package has to refuse; and it has to write what DHSVM
 takes. A station just south or just east of the grid is both: DHSVM takes it
 for one in the grid, so the package writes it one cell further out.
 
+wader looks at the runs `present` of both basins. It must find what
+wader_rules.py expects of these two cases, with the reason for each finding,
+and nothing else.
+
 Reported without a limit, against the case as it is and without the first
 five days: the flow of Chiwawa with `Interpolation = NEAREST`, the default of
 the package for a grid, in place of PNNL's INVDIST (`nearest`); and with the
@@ -949,10 +953,10 @@ def failures(tables):
     if not 12 < right["warmest_solar_hour_least"] <= right[
             "warmest_solar_hour_most"] < 18:
         failed.append("PNNL's tables are not warmest in the afternoon")
-    # with PNNL's own network, of which wader warns
+    # the present cases, with their own networks and first states
     failed += [f"{basin}: {text}" for (basin,), rows in wader_rules.parted(
-        tables["wader"], "basin").items() for text in wader_rules.problems(
-            rows, basin, "pnnl", warnings=False)]
+        tables["wader"], "basin").items()
+        for text in wader_rules.problems(rows, basin, "pnnl")]
     return failed
 
 

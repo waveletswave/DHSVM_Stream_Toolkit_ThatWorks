@@ -1,0 +1,3 @@
+basin,run,pass,steps,from_the_first_to_the_last,files_with_nan,mass_error_mm
+chiwawa,deep_cut,first,2920,yes,0,-0.097
+chiwawa,deep_cut,second,2920,yes,0,0.005
