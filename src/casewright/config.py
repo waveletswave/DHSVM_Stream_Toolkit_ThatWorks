@@ -286,7 +286,8 @@ class Expected:
     rule: str                   # such as DHSVM-NET-014
     errors: int
     warnings: int
-    reason: str
+    reason: str                 # why it is accepted
+    says: str                   # what wader says of it, in its words
 
 
 @dataclass(frozen=True)
@@ -1607,11 +1608,11 @@ class _Checker:
         """The findings of wader that are known, each with its reason."""
         made = []
         for number, item in enumerate(self.items(
-                section, key, "{rule: DHSVM-NET-014, warnings: 8, reason: "
-                "flats of the DEM, which is not changed}"), start=1):
+                section, key, "{rule: DHSVM-NET-014, warnings: 8, says: "
+                "it ends in 8 places, reason: flats of the DEM}"), start=1):
             place = f"{key}.{number}"
             self.known_keys(f"{place}.", item, ("rule", "errors", "warnings",
-                                                "reason"))
+                                                "says", "reason"))
             rule = self._text(item, f"{place}.rule")
             if rule and not _RULE.fullmatch(rule):
                 self.problem(f"{place}.rule", "must be a rule of wader, such "
@@ -1622,8 +1623,9 @@ class _Checker:
                       for kind in ("errors", "warnings")]
             if counts == [0, 0]:
                 self.problem(place, "expects neither errors nor warnings")
-            made.append(Expected(rule, *counts,
-                                 self._text(item, f"{place}.reason")))
+            made.append(Expected(rule, *counts, *(
+                self._text(item, f"{place}.{part}")
+                for part in ("reason", "says"))))
         return tuple(made)
 
     def flows(self, section, key):

@@ -9,17 +9,24 @@ import pytest
 
 from casewright.config import Expected
 from casewright.report.runs import ResultError
-from casewright.report.wader import (ERROR, WARNING, about_this, judge,
-                                     read_answer)
+from casewright.report.wader import (ERROR, RULES, WARNING, about_this,
+                                     judge, lacking, read_answer)
 
 CLOCK, FLATS, MAPS = "DHSVM-CFG-001", "DHSVM-NET-014", "DHSVM-MAP-001"
+THREE = CLOCK, FLATS, MAPS
 
 
-def answer(folder, outcomes=None, **findings):
+def says(rule):
+    """The words of a rule in the answers here."""
+    return f"what {rule} says"
+
+
+def answer(folder, outcomes=None, rules=RULES, words=None, **findings):
     """An answer of wader about the INPUT in ``folder``, in which each rule
-    has these errors and warnings, as in ``DHSVM_NET_014=(0, 8)``."""
+    has these errors and warnings, as in ``DHSVM_NET_014=(0, 8)``, and says
+    what ``words`` has for it."""
     results = []
-    for rule in (CLOCK, FLATS, MAPS):
+    for rule in rules:
         errors, warnings = findings.get(rule.replace("-", "_"), (0, 0))
         results.append({
             "rule": {"id": rule, "title": f"the title of {rule}",
@@ -27,7 +34,8 @@ def answer(folder, outcomes=None, **findings):
                      "evidence": []},
             "outcome": (outcomes or {}).get(
                 rule, "fail" if errors or warnings else "pass"),
-            "summary": f"what {rule} says", "params": {}, "metrics": {},
+            "summary": (words or {}).get(rule, says(rule)), "params": {},
+            "metrics": {},
             "findings": [{"severity": severity, "level": "L1",
                           "message": f"{severity} {number} of {rule}",
                           "where": {}, "values": {}}
@@ -53,7 +61,8 @@ def folder(tmp_path):
 
 def read(folder, said=None, **more):
     path = folder.parent / "wader.json"
-    path.write_text(json.dumps(said or answer(folder, **more)))
+    path.write_text(json.dumps(said or answer(
+        folder, **{"rules": THREE, **more})))
     return read_answer(path)
 
 
@@ -69,7 +78,7 @@ def test_what_wader_said(folder):
     assert [rule.id for rule in found.rules] == [CLOCK, FLATS, MAPS]
     flats = found.rules[1]
     assert (flats.outcome, flats.title, flats.summary) == (
-        "fail", f"the title of {FLATS}", f"what {FLATS} says")
+        "fail", f"the title of {FLATS}", says(FLATS))
     assert (flats.count(ERROR), flats.count(WARNING)) == (1, 2)
     assert flats.findings[0] == ("error", f"error 1 of {FLATS}")
     assert about_this(found, folder) is None
@@ -84,7 +93,7 @@ def test_nothing_found_and_nothing_expected(folder):
 
 
 def test_a_finding_that_is_expected(folder):
-    flats = Expected(FLATS, 0, 8, "flats of the DEM")
+    flats = Expected(FLATS, 0, 8, "flats of the DEM", says(FLATS))
     found = judged(folder, (flats,), DHSVM_NET_014=(0, 8))
     (rule, item), = found.known
     assert rule.id == FLATS and item is flats
@@ -100,7 +109,7 @@ def test_findings_that_nobody_expected(folder):
 
 
 def test_more_of_them_than_expected(folder):
-    flats = Expected(FLATS, 1, 0, "flats of the DEM")
+    flats = Expected(FLATS, 1, 0, "flats of the DEM", says(FLATS))
     found = judged(folder, (flats,), DHSVM_NET_014=(3, 1))
     assert [(rule.id, *more) for rule, *more in found.unknown] == [
         (FLATS, 2, 1)]
@@ -111,7 +120,7 @@ def test_more_of_them_than_expected(folder):
 @pytest.mark.parametrize("came, fewer", [
     ((0, 0), (2, 3)), ((1, 3), (1, 0)), ((2, 1), (0, 2))])
 def test_an_expected_finding_that_does_not_come(folder, came, fewer):
-    flats = Expected(FLATS, 2, 3, "flats of the DEM")
+    flats = Expected(FLATS, 2, 3, "flats of the DEM", says(FLATS))
     found = judged(folder, (flats,), DHSVM_NET_014=came)
     assert found.missing == [(flats, *fewer)]
     assert found.unknown == []
@@ -119,8 +128,40 @@ def test_an_expected_finding_that_does_not_come(folder, came, fewer):
 
 
 def test_an_expected_rule_that_wader_does_not_have(folder):
-    item = Expected("DHSVM-XYZ-001", 1, 0, "an old name")
+    item = Expected("DHSVM-XYZ-001", 1, 0, "an old name", "...")
     assert judged(folder, (item,)).missing == [(item, 1, 0)]
+
+
+def test_another_finding_of_a_rule_with_a_known_one(folder):
+    """The same rule finds as many errors as before, but of another kind:
+    nobody has looked at that, and the known one did not come."""
+    late = "the light lies around 15.3 h; the sun is down for 5.3% of it"
+    early = "the light lies around 7.6 h; the sun is down for 44.2% of it"
+    known = Expected(CLOCK, 1, 0, "read three hours late", late)
+    found = judged(folder, (known,), DHSVM_CFG_001=(1, 0),
+                   words={CLOCK: late})
+    assert found.unknown == found.missing == []
+    # how the words are broken into lines makes no other finding
+    broken = Expected(CLOCK, 1, 0, known.reason, late.replace("; ", ";\n  "))
+    assert judged(folder, (broken,), DHSVM_CFG_001=(1, 0),
+                  words={CLOCK: late}).missing == []
+    found = judged(folder, (known,), DHSVM_CFG_001=(1, 0),
+                   words={CLOCK: early})
+    assert [(rule.id, *more) for rule, *more in found.unknown] == [
+        (CLOCK, 1, 0)]
+    assert found.missing == [(known, 1, 0)] and found.known == []
+
+
+def test_an_answer_that_lacks_rules(folder):
+    """wader can be asked for some of them (--rules), and an older one has
+    fewer. A newer one may have more."""
+    assert len(RULES) == len(set(RULES)) == 40
+    assert {CLOCK, FLATS, MAPS} < set(RULES)
+    assert lacking(read(folder, rules=RULES)) == []
+    more = (*RULES, "DHSVM-NET-999")
+    assert lacking(read(folder, rules=more)) == []
+    assert lacking(read(folder, rules=RULES[1:])) == [RULES[0]]
+    assert lacking(read(folder, rules=())) == list(RULES)
 
 
 @pytest.mark.parametrize("outcome", ["error", "something new"])

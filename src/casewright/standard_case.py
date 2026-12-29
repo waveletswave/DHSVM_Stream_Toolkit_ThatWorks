@@ -49,9 +49,11 @@ from casewright.grid import (REGULAR, SAME_RESOLUTION, RegularGrid,
 
 FORMAT_VERSION = 1
 MANIFEST = "manifest.json"
-# What a build writes into its folder: the standard case, and for the report
-# what it said and the configuration that it read.
-CASE, SAID, READ = "standard_case", "build.txt", "build.yaml"
+# What a build writes into its folder besides the input of the models: the
+# standard case, and for the report what it said, the configuration that it
+# read and the checksums of that input (checksums.py).
+CASE, SAID, READ, SUMS = ("standard_case", "build.txt", "build.yaml",
+                          "build.sha256")
 TERRAIN = "terrain.nc"
 NETWORK = "network.gpkg"
 FORCING = "forcing.nc"

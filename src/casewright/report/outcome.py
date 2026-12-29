@@ -8,16 +8,20 @@ import pandas as pd
 from casewright.forcing import clock_name
 from casewright.report import figures
 from casewright.report import wader as rules
-from casewright.report.look import MEASURED, MODEL, MODELS, names_of
-from casewright.report.page import (NOTHING, count, items, number, para,
-                                    plain, signed, table, tag)
-from casewright.report.runs import BALANCE, ERROR, RAIN
+from casewright.report.look import (MEASURED, MODEL, MODELS,
+                                    beside_the_build, names_of)
+from casewright.report.page import (NOTHING, SQUARE, count, items, join,
+                                    number, para, plain, signed, table, tag)
+from casewright.report.runs import (BALANCE, ERROR, LEAST, MASS_ERROR, RAIN,
+                                    allowed, odd_lines)
 
 ASK = "wader check dhsvm INPUT --json > {}"
 ANSWER = "../wader.json"        # if the configuration names no file
+KEYS = {name: key for key, name in MODELS.items()}
 OUTCOMES = {rules.PASSED: "in order", rules.IDLE: "does not apply"}
 SHOWN = 5                       # messages of a rule that nobody expected
-SQUARE = "km\N{SUPERSCRIPT TWO}"
+TOGETHER = 0.01                 # of the highest day: one curve hides the other
+MOSTLY = 0.95                   # of the days, that a reader looks for it
 # What DHSVM means by the lines of its balance (source: FinalMassBalance.c).
 TERMS = {
     "Total Inflow": "what comes in",
@@ -59,31 +63,43 @@ def wader(found):
     if found.no_answer:
         yield para(tag("strong", "This answer is not about the input that is "
                        "there now: "), found.clean(found.no_answer), ".")
-    judged = found.judged
+    judged, lost = found.judged, rules.lacking(answer)
     yield para(
         f"wader {answer.version} looked at {count(len(answer.rules), 'rule')}"
         + (" (" + "; ".join(f"{key}: {value}" for key, value
                             in answer.context.items()) + ")"
            if answer.context else "") + ".")
+    if lost:
+        yield para(
+            tag("strong", f"The answer lacks {len(lost)} of the "
+                f"{len(rules.RULES)} rules that this report knows: "),
+            ", ".join(lost), ". Nobody has looked at what they look at. Ask "
+            "wader for all of its rules, or a newer wader.")
     yield tag("h3", "Findings that nobody expected")
     if judged.unknown:
+        yield para(
+            "Each of them can be a mistake. If one is none, the configuration "
+            "can list it under report.expected_findings: its rule, how many "
+            "errors and warnings, what wader says, and why that is accepted.")
         yield table(
             "unexpected", ["Rule", "What it looks at", "Beyond the expected",
                            "What it says"],
             [[_id(rule.id), rule.title, _severities(errors, warnings),
-              _messages(found, rule)]
+              join(found.clean(rule.summary), _messages(found, rule))]
              for rule, errors, warnings in judged.unknown])
     else:
         yield para("None.")
     if judged.missing:
-        yield tag("h3", "Findings that were expected and did not come")
+        yield tag("h3", "Known findings that came otherwise or not at all")
+        now = {rule.id: rule for rule in answer.rules}
         yield table(
-            "lost", ["Rule", "Fewer than expected", "Why it was expected"],
-            [[_id(item.rule), _severities(errors, warnings),
-              found.clean(item.reason)]
-             for item, errors, warnings in judged.missing])
+            "lost", ["Rule", "What the configuration lists",
+                     "What wader says now", "Why it was accepted"],
+            [[_id(item.rule), _severities(item.errors, item.warnings) + ": "
+              + found.clean(item.says), _now(found, now.get(item.rule)),
+              found.clean(item.reason)] for item, *_ in judged.missing])
     if judged.known:
-        yield tag("h3", "Findings that were expected")
+        yield tag("h3", "Known findings")
         yield table(
             "expected", ["Rule", "What it looks at", "What it found",
                          "Why that is so"],
@@ -98,6 +114,13 @@ def wader(found):
                                         class_="fix"),
           found.clean(rule.summary)] for rule in answer.rules],
         widths={1: 34})
+
+
+def _now(found, rule):
+    """What a rule says in the answer, None for one that is not there."""
+    if rule is None:
+        return "the answer does not have this rule"
+    return f"{_outcome(rule)}: {found.clean(rule.summary)}"
 
 
 def _id(rule):
@@ -144,6 +167,8 @@ def runs(found):
             ("Came to its end", lambda run: "yes" if run.finished else "no"),
             ("Output written", lambda run: time(run.written) + " UTC"
              if run.written else NOTHING),
+            ("Input beside what the build wrote", lambda run:
+             beside_the_build(found, KEYS[run.model])[1]),
             ("Input that is newer than the output", lambda run:
              ", ".join(run.newer) if run.newer else "none"
              if run.written else NOTHING),
@@ -209,9 +234,26 @@ def _balance(found, run):
         part = f", {number(100 * abs(error) / rain, 4)}% of the " \
             "precipitation" if rain else ""
         yield para(
-            f"What does not add up is {number(abs(error), 3)} mm{part}. On "
-            "the three basins on which it was looked into, it was the "
-            "rounding of a program that calculates with seven digits.")
+            f"What does not add up is {number(abs(error), 3)} mm{part}. "
+            + ("On the three basins on which it was looked into, it was the "
+               "rounding of a program that calculates with seven digits."
+               if abs(error) <= allowed(rain or 0) else
+               f"That is more than {MASS_ERROR:g}% of the precipitation and "
+               f"more than {LEAST:g} mm. Rounding does not explain it: this "
+               "run loses water or makes some."))
+    odd = odd_lines(run.balance)
+    if odd:
+        yield para(tag("strong", "The lines do not add up: "),
+                   "; ".join(odd), ". DHSVM writes them all from the same "
+                   "numbers, so somebody changed the file.")
+    if run.log:
+        yield para(
+            tag("strong", "DHSVM says below these lines: "),
+            "; ".join(found.clean(text) for text in run.log), ". It does so "
+            "where the soil holds less than nothing, and where more water "
+            "stands on the ground and on the plants at the end than a tenth "
+            "of what came in. In a short or dry run little came in, and the "
+            "second need be no mistake.")
 
 
 def _of_ef5(found, run):
@@ -279,11 +321,36 @@ def _chart(found):
     if other and other.name == lines[0][0] and other.clock != found.clock:
         said += (f" The days of {other.name} are those of its own clock, "
                  f"{clock_name(other.clock)}.")
+    said += _together(lines)
     yield figures.figure(
         figures.lines(days, [(name, color, values.reindex(days) / 86400)
                              for name, color, values in lines],
                       "m\N{SUPERSCRIPT THREE}/s", "Daily flow at the outlet"),
         said)
+
+
+def _together(lines):
+    """Which curves lie on each other, so that one of them is hardly seen."""
+    top = max(values.max() for *_, values in lines)
+    said = ""
+    for place, (one, _, values) in enumerate(lines):
+        for other, _, others in lines[place + 1:]:
+            apart = (values - others).abs().dropna()
+            near = int((apart <= TOGETHER * top).sum())
+            if not near or near < MOSTLY * len(apart):
+                continue
+            said += f" The curves of {one} and {other} lie on each other"
+            most = round(apart.max() / 86400, 3)
+            if near < len(apart):
+                said += (f" on {near} of {len(apart)} days. They are furthest "
+                         f"apart on {apart.idxmax():%Y-%m-%d}, by "
+                         f"{number(most, 3)} m\N{SUPERSCRIPT THREE}/s.")
+            elif most:
+                said += (f": no day differs by more than {number(most, 3)} "
+                         "m\N{SUPERSCRIPT THREE}/s.")
+            else:
+                said += ": they are the same."
+    return said
 
 
 def at_the_outlet(found, key):

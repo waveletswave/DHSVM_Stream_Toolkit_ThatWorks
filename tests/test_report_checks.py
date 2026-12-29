@@ -4,31 +4,41 @@ case that is in order."""
 
 import json
 import os
+import re
 import shutil
 from dataclasses import replace
 
 import numpy as np
 import pytest
 import yaml
-from report_case import (HOUR, START, STEPS, WAVE, build, later, run_dhsvm,
-                         run_ef5, set_report, streamflow)
+from report_case import (HOUR, RAIN, START, STEPS, WAVE, build, later,
+                         run_dhsvm, run_ef5, set_report, streamflow)
 from test_dhsvm_input import DHSVM, camp_branch
 from test_ef5 import GOOD_LOG
-from test_report_wader import CLOCK, FLATS, answer
+from test_report_wader import CLOCK, FLATS, answer, says
 from test_routing import configuration
 
 from casewright.cli import main
-from casewright.report.checks import FAILED, OPEN, PASSED, checks
+from casewright.report.checks import (FAILED, NONE, OPEN, PASSED, checks)
 from casewright.report.look import look
+from casewright.report.wader import RULES
 from casewright.report.whole import NUMBER, verdict
 
 ENDS, MASS = "DHSVM came to its end", "The mass error of DHSVM"
 NEWEST = "DHSVM has read the input that is there now"
+BUILT = "The input of DHSVM is the one that the build wrote"
+GOT = "DHSVM got the precipitation of the case"
+LEAVES = "The flow of DHSVM"
+EDGE = "The basin lies inside the elevation map"
 WADER = "Errors in the input of DHSVM that nobody expected"
+WARNINGS = "Warnings in the input of DHSVM that nobody expected"
+KNOWN = "The known findings of wader are unchanged"
+SAYS = "What DHSVM says of its own balance"
 SUN = "The sunlight fits the clock and the place"
 MEANS = "The means of the 6 variables of the weather"
 OTHER = "The flow beside another run or a gauge"
-BEFORE = "The flow of DHSVM beside the run before, the outlet"
+BESIDE = "The volume of the flow of DHSVM beside the run before"
+BEFORE = f"{BESIDE}, the outlet (3.39 km\N{SUPERSCRIPT TWO})"
 
 
 @pytest.fixture(scope="module")
@@ -93,25 +103,29 @@ def test_everything_is_in_order(case):
     made = checks(look(path_of(case)))
     assert {check.word for check in made} == {PASSED}, made
     assert [check.what for check in made] == [
-        "The basin is the one of the polygon",
+        "The basin is the one of the polygon", EDGE,
         "The outlet is the lowest place of the basin",
         "The outlet is where the polygon has its lowest place",
         "What leaves the basin elsewhere",
         "Water that DHSVM leads to no channel", SUN, MEANS,
-        "The configuration is the one of the build", WADER, ENDS, NEWEST,
-        MASS, "EF5 came to its end",
-        "EF5 has read the input that is there now",
-        "EF5 found the precipitation of every step", "The log of EF5",
-        BEFORE]
+        "The configuration is the one of the build", WADER, WARNINGS,
+        BUILT, ENDS, NEWEST, LEAVES, MASS, SAYS, GOT,
+        "The input of EF5 is the one that the build wrote",
+        "EF5 came to its end", "EF5 has read the input that is there now",
+        "The flow of EF5", "EF5 found the precipitation of every step",
+        "The log of EF5", BEFORE]
     assert {check.part for check in made} <= NUMBER.keys()
     assert all(check.limit for check in made)
     assert verdict(made) == \
-        "Nothing that was looked at is out of order: 17 checks passed."
+        "Nothing that was looked at is out of order: 25 checks passed."
     said = {check.what: check.found for check in made}
     assert said[ENDS] == "24 of 24 steps"
     assert said[MASS] == "0.022%, 0.00 mm of 4.50 mm"
-    assert said[BEFORE] == "at most +2.04%"
-    assert said[WADER] == "none in 3 rules"
+    assert said[BEFORE] == "largest difference +2.04%"
+    assert said[WADER] == said[WARNINGS] == "none in 40 rules"
+    assert said[BUILT] == "none of its 14 files is changed"
+    # the station is lower than the basin, and it rains more above it
+    assert said[GOT] == "4.50 mm, and the case has 4.51 mm"
 
 
 # ------------------------------- the runs ------------------------------
@@ -124,14 +138,16 @@ def test_a_model_that_has_not_run(case):
     after = found(case)
     assert after[ENDS] == (OPEN, "DHSVM has not run")
     assert after["EF5 came to its end"] == (OPEN, "EF5 has not run")
-    assert after["The flow of DHSVM beside the run before"] == (
-        OPEN, "DHSVM has left no flow to compare")
+    assert after[BESIDE] == (OPEN, "DHSVM has left no flow to compare")
     gone = before.keys() - after.keys()
     assert gone == {
-        NEWEST, MASS, BEFORE, "EF5 has read the input that is there now",
+        NEWEST, MASS, SAYS, GOT, LEAVES, BEFORE, "The flow of EF5",
+        "EF5 has read the input that is there now",
         "EF5 found the precipitation of every step", "The log of EF5"}
+    # what they have is looked at all the same
+    assert after[BUILT] == before[BUILT]
     assert verdict(checks(look(path_of(case)))) == (
-        "Nothing that was looked at is out of order: 9 checks passed. 3 "
+        "Nothing that was looked at is out of order: 13 checks passed. 3 "
         "checks were not done.")
 
 
@@ -174,16 +190,61 @@ def test_output_that_is_older_than_the_input(case, model, name, what):
     (5000, 5.0, PASSED, "0.100%, 5.00 mm of 5,000 mm"),
     (5000, 5.01, FAILED, "0.100%, 5.01 mm of 5,000 mm"),
     (5000, -5.01, FAILED, "0.100%, 5.01 mm of 5,000 mm"),
-    # it rounds in a short or a dry run as well
-    (20, -1.0, PASSED, "5.000%, 1.00 mm of 20 mm"),
-    (20, 1.001, FAILED, "5.005%, 1.00 mm of 20 mm"),
-    (0.17, 0.025, PASSED, "14.706%, 0.03 mm of 0.17 mm"),
-    (0, 0.23, PASSED, "0.23 mm, without any precipitation"),
-    (0, 1.01, FAILED, "1.01 mm, without any precipitation")])
+    # it rounds in a short or a dry run as well, and the page says what
+    # is no more than that
+    (500, 0.5, PASSED, "0.100%, 0.50 mm of 500 mm"),
+    (20, -0.5, PASSED, "2.500%, 0.50 mm of 20 mm; above 0.1%, and passed "
+     "only because it is not above 0.5 mm"),
+    (20, 0.501, FAILED, "2.505%, 0.50 mm of 20 mm"),
+    (0.17, 0.025, PASSED, "14.706%, 0.03 mm of 0.17 mm; above 0.1%, and "
+     "passed only because it is not above 0.5 mm"),
+    (0, 0.23, PASSED, "0.23 mm, without any precipitation; passed only "
+     "because it is not above 0.5 mm"),
+    (0, 0, PASSED, "0.00 mm, without any precipitation"),
+    (0, 0.51, FAILED, "0.51 mm, without any precipitation")])
 def test_the_mass_error_is_a_share_of_the_precipitation(case, rain, error,
                                                         word, text):
     run_dhsvm(case / "out" / "dhsvm", rain=rain, error=error)
     assert found(case)[MASS] == (word, text)
+
+
+@pytest.mark.parametrize("line, number, said", [
+    ("ChannelInt", "999.000", "Total Outflow is 3.189 mm, and its parts "
+     "come to 1,001.354 mm"),
+    ("Final Storage", "619.931", "Storage Change is 1.312 mm, and its "
+     "parts come to 1.332 mm"),
+    ("Total Inflow", "4.480", "Total Inflow is 4.480 mm, and its parts "
+     "come to 4.500 mm"),
+    ("Mass Error (mm)", "0.021", "Mass Error (mm) is 0.021 mm, and its "
+     "parts come to 0.001 mm")])
+def test_a_balance_whose_lines_do_not_add_up(case, line, number, said):
+    """DHSVM writes its error, and the lines that it comes from."""
+    path = case / "out" / "dhsvm" / "output" / "Mass.Final.Balance"
+    times, text = path.stat(), path.read_text()
+    changed = re.sub(rf"(?m)^(\s*{re.escape(line)}\s*\.+\s+)\S+$",
+                     rf"\g<1>{number}", text)
+    assert changed != text
+    path.write_text(changed)
+    os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+    word, found_ = found(case)[MASS]
+    assert word == FAILED
+    assert f"its lines do not add up: {said}" in found_
+
+
+@pytest.mark.parametrize("text, word", [
+    ("TOO MUCH SURFACE WATER PONDING 4.502", OPEN),
+    ("Negative soil moisture -0.310", FAILED)])
+def test_what_dhsvm_says_of_its_own_balance(case, text, word):
+    """It writes two complaints below its lines, and more than one of them
+    need be no mistake: a tenth of the water that came in is little in a dry
+    run."""
+    assert found(case)[SAYS] == (PASSED, "none")
+    path = case / "out" / "dhsvm" / "output" / "Mass.Final.Balance"
+    times = path.stat()
+    path.write_text(f"{path.read_text()}FINAL MASS BALANCE ERROR:  {text}\n")
+    os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+    said = found(case)
+    assert said[SAYS] == (word, text) and said[MASS][0] == PASSED
 
 
 def test_output_that_is_not_that_of_the_input(case):
@@ -209,6 +270,180 @@ def test_a_file_that_ef5_did_not_find(case):
     run_ef5(folder, missing=3)
     assert found(case)["EF5 found the precipitation of every step"] == (
         FAILED, "it took 3 steps for dry")
+
+
+# ------------------------------ the input -----------------------------
+def by_hand(case, name, change, seconds=0):
+    """Change a file of the input. Its time stays, as it does where somebody
+    copies another one there with its own time, or is ``seconds`` later."""
+    path = case / "out" / name
+    times, text = path.stat(), path.read_text()
+    changed = change(text)
+    assert changed != text
+    path.write_text(changed)
+    os.utime(path, (times.st_mtime + seconds,) * 2)
+
+
+def twice_the_rain(text):
+    rows = [line.split(" ") for line in text.splitlines()]
+    return "\n".join(" ".join([*row[:-1], repr(2 * float(row[-1]))])
+                     for row in rows) + "\n"
+
+
+def test_input_that_the_build_did_not_write(case):
+    """Somebody changes it before the run, so that nothing is newer than the
+    output and wader was asked about it."""
+    by_hand(case, "dhsvm/forcing/valley.txt", twice_the_rain)
+    run_dhsvm(case / "out" / "dhsvm", rain=2 * RAIN.sum())
+    said = found(case)
+    assert said[BUILT] == (
+        FAILED, "1 of its 14 files is changed: forcing/valley.txt")
+    # DHSVM's own balance shows it too
+    assert said[GOT] == (FAILED, "9.00 mm, and the case has 4.51 mm")
+    assert said[NEWEST][0] == PASSED and said[WADER][0] == PASSED
+    by_hand(case, "dhsvm/INPUT",
+            lambda text: text.replace("Shading = FALSE", "Shading = TRUE"))
+    (case / "out" / "dhsvm" / "input" / "dem.bin").unlink()
+    assert found(case)[BUILT] == (
+        FAILED, "2 of its 14 files are changed: INPUT, forcing/valley.txt; "
+        "1 is missing: input/dem.bin")
+
+
+def test_input_of_ef5_that_the_build_did_not_write(case):
+    what = "The input of EF5 is the one that the build wrote"
+    grids = sorted((case / "out" / "ef5" / "precip").iterdir())
+    for path in grids[:5]:
+        path.unlink()
+    word, said = found(case)[what]
+    assert word == FAILED
+    named = ", ".join(f"precip/{path.name}" for path in grids[:3])
+    assert said.endswith(f"; 5 are missing: {named} and 2 more")
+
+
+def test_files_that_a_model_or_somebody_adds_are_no_input(case):
+    before = found(case)
+    for name in "dhsvm/log", "dhsvm/input/notes.txt", "ef5/ef5.log.old":
+        path = case / "out" / name
+        path.write_text("...")
+        os.utime(path, (0, 0))
+    assert found(case) == before
+
+
+def test_a_build_that_kept_no_checksums(case):
+    """As those before this check did."""
+    path = case / "out" / "build.sha256"
+    lines = path.read_text().splitlines(keepends=True)
+    path.write_text("".join(line for line in lines if "  dhsvm/" in line))
+    said = found(case)
+    assert said[BUILT][0] == PASSED
+    assert said["The input of EF5 is the one that the build wrote"] == (
+        OPEN, "build.sha256 names no file of it")
+    path.unlink()
+    assert found(case)[BUILT] == (
+        OPEN, "build.sha256 is missing. The build keeps the checksums of the "
+        "input there")
+
+
+@pytest.mark.parametrize("key, value, said", [
+    ("Model End", "06/01/2016-12:00",
+     "18 of 24 steps, for its input asks for 18"),
+    ("Model End", "06/02/2016-18:00",
+     "24 of 24 steps, but its input asks for 48"),
+    ("Model Start", "05/31/2016-18:00",
+     "24 of 24 steps, but its input asks for 25")])
+def test_input_for_another_time_than_that_of_the_configuration(
+        case, key, value, said):
+    """The run is whole by what its input asks for."""
+    by_hand(case, "dhsvm/INPUT", lambda text: re.sub(
+        rf"(?m)^({key} = )\S+", rf"\g<1>{value}", text))
+    flows = {"outlet_1": WAVE[:18] if said.startswith("18") else WAVE}
+    run_dhsvm(case / "out" / "dhsvm", flows)
+    assert found(case)[ENDS] == (FAILED, said)
+
+
+def test_input_with_another_step(case):
+    """As many steps, and three times the time."""
+    by_hand(case, "dhsvm/INPUT", lambda text: re.sub(
+        r"(?m)^(Time Step = )\S+", r"\g<1>3", re.sub(
+            r"(?m)^(Model End = )\S+", r"\g<1>06/03/2016-16:00", text)))
+    run_dhsvm(case / "out" / "dhsvm")
+    output = case / "out" / "dhsvm" / "output"
+    streamflow(output / "Streamflow.Only", {"outlet_1": WAVE},
+               step=3 * HOUR)
+    later(output, case / "out" / "dhsvm")
+    assert found(case)[ENDS] == (
+        FAILED, "24 of 24 steps, but a step of its input has 3 h and one of "
+        "the configuration 1 h")
+
+
+def test_input_that_begins_at_another_time(case):
+    """As many steps, on a clock that is another one."""
+    by_hand(case, "dhsvm/INPUT", lambda text: text.replace(
+        "Time Zone Meridian = -75", "Time Zone Meridian = 0"))
+    run_dhsvm(case / "out" / "dhsvm")
+    assert found(case)[ENDS] == (
+        FAILED, "24 of 24 steps, but its input begins at 2016-05-31 19:00 UTC "
+        "and the time of the configuration at 2016-06-01 00:00 UTC")
+
+
+# ---------------------------- the numbers -----------------------------
+def test_a_flow_that_none_can_be(case):
+    run_dhsvm(case / "out" / "dhsvm", {
+        "outlet_1": np.where(np.arange(STEPS) == 5, -1, WAVE)})
+    assert found(case)[LEAVES] == (FAILED, "below 0 in 1 step")
+    run_ef5(case / "out" / "ef5", {"outlet": -WAVE})
+    assert found(case)["The flow of EF5"] == (FAILED, "below 0 in 24 steps")
+    # at any place that is compared, not at the outlet alone
+    both = {"outlet_1": WAVE,
+            "reach_35": np.where(np.arange(STEPS) > 21, -1, WAVE)}
+    run_dhsvm(case / "out" / "dhsvm", both)
+    streamflow(case / "before.txt", both)
+    report(case, flow(points=[{"reach": reach, "column": column} for
+                              reach, column in zip(("outlet", 35), both)]))
+    assert found(case)[LEAVES] == (FAILED, "below 0 in 2 steps")
+
+
+def test_a_flow_that_is_not_that_of_the_outlet(case):
+    run_dhsvm(case / "out" / "dhsvm", {"reach_12": WAVE})
+    assert found(case)[LEAVES] == (OPEN, "it has left none at the outlet")
+
+
+def test_no_water_leaves_in_the_whole_run(case):
+    """That can be right, a cold start in dry weather, or wrong: somebody has
+    to look."""
+    run_ef5(case / "out" / "ef5", {"outlet": 0 * WAVE})
+    said = found(case)
+    assert said[LEAVES] == (PASSED, "none is below 0, and water leaves")
+    word, text = said["The flow of EF5"]
+    assert word == OPEN and text.startswith("0 at the outlet in every step. ")
+
+
+@pytest.mark.parametrize("asked, rain, word", [
+    (None, 4.5, PASSED), (None, 4.555, PASSED), (None, 4.565, FAILED),
+    (None, 4.465, PASSED), (None, 4.455, FAILED), (None, 0, FAILED),
+    (2000, 2001.9, PASSED), (2000, 1997.9, FAILED)])
+def test_the_precipitation_that_dhsvm_got(case, monkeypatch, asked, rain,
+                                          word):
+    """The case has 4.509 mm. DHSVM keeps the weights of the stations in one
+    byte each, which makes less than 0.05 mm of so little and less than 0.1%
+    of the precipitation of years."""
+    if asked:
+        monkeypatch.setattr("casewright.report.checks.for_dhsvm",
+                            lambda case, rate: asked)
+    run_dhsvm(case / "out" / "dhsvm", rain=rain)
+    assert found(case)[GOT][0] == word
+
+
+def test_a_lapse_rate_that_ends_the_precipitation(case):
+    """DHSVM takes 0 where less than nothing would fall, and this check does
+    not follow it there."""
+    def change(seen):
+        seen.entries = [
+            replace(item, value="-0.002")
+            if item.key == "Precipitation Lapse Rate" else item
+            for item in seen.entries]
+    word, said = judged(case, change)[GOT]
+    assert word == OPEN and "the lapse rate" in said
 
 
 # -------------------------------- wader --------------------------------
@@ -239,26 +474,54 @@ def test_wader_was_asked_about_another_input(case):
 
 def test_a_finding_of_wader_that_nobody_expected(case):
     ask(case, DHSVM_CFG_001=(1, 0), DHSVM_NET_014=(2, 3))
-    assert found(case)[WADER] == (
-        FAILED, f"3 errors of {CLOCK}, {FLATS}; 3 warnings that nobody "
-        "expected")
+    said = found(case)
+    assert said[WADER] == (FAILED, f"3 errors of {CLOCK}, {FLATS}")
+    # a warning need be no mistake, but somebody has to look at it
+    assert said[WARNINGS] == (OPEN, f"3 warnings of {FLATS}. Nobody has "
+                              "said why they are accepted")
     ask(case, DHSVM_NET_014=(0, 8))
-    assert found(case)[WADER] == (
-        PASSED, "none in 3 rules; 8 warnings that nobody expected")
+    said = found(case)
+    assert said[WADER] == (PASSED, "none in 40 rules")
+    assert said[WARNINGS][0] == OPEN
 
 
 def test_a_finding_of_wader_that_is_listed(case):
-    what = "Findings of wader that were expected"
-    listed = [{"rule": FLATS, "errors": 2, "reason": "flats of the DEM"}]
+    listed = [{"rule": FLATS, "errors": 2, "says": says(FLATS),
+               "reason": "flats of the DEM"}]
     report(case, expected_findings=listed)
     ask(case, DHSVM_NET_014=(2, 0))
     said = found(case)
-    assert said[WADER] == (PASSED, "none in 3 rules")
-    assert said[what] == (PASSED, "1 rule as expected")
+    assert said[WADER] == (PASSED, "none in 40 rules")
+    assert said[KNOWN] == (PASSED, "1 rule, as listed")
     ask(case)                           # it does not come
-    assert found(case)[what] == (FAILED, f"fewer than expected: {FLATS}")
+    assert found(case)[KNOWN] == (FAILED, f"not as listed: {FLATS}")
     ask(case, DHSVM_NET_014=(1, 0))
-    assert found(case)[what][0] == FAILED
+    assert found(case)[KNOWN][0] == FAILED
+    # as many, and another thing
+    ask(case, DHSVM_NET_014=(2, 0), words={FLATS: "no channel at all"})
+    said = found(case)
+    assert said[KNOWN] == (FAILED, f"not as listed: {FLATS}")
+    assert said[WADER] == (FAILED, f"2 errors of {FLATS}")
+
+
+def test_wader_was_asked_for_some_of_its_rules(case):
+    """What was not looked at is not in order."""
+    ask(case, rules=(CLOCK, FLATS))
+    said = found(case)
+    for what in WADER, WARNINGS:
+        assert said[what] == (
+            OPEN, "none in 2 rules, and the answer lacks 38 of the 40 that "
+            "this report knows, such as DHSVM-CFG-002")
+    ask(case, rules=(CLOCK, FLATS), DHSVM_NET_014=(1, 0))
+    said = found(case)
+    assert said[WADER] == (
+        FAILED, f"1 error of {FLATS}; the answer lacks 38 of the 40 that this "
+        "report knows, such as DHSVM-CFG-002")
+    assert said[WARNINGS][0] == OPEN
+    ask(case, rules=())
+    assert found(case)[WADER][0] == OPEN
+    ask(case, rules=(*RULES, "DHSVM-NET-999"))     # a newer one
+    assert found(case)[WADER] == (PASSED, "none in 41 rules")
 
 
 def test_a_rule_that_wader_did_not_evaluate(case):
@@ -275,22 +538,34 @@ def before(folder, flows, start=START, column="outlet_1"):
 
 def test_a_flow_that_differs_by_more_than_the_limit(case):
     before(case, 0.94 * WAVE)
-    assert found(case)[BEFORE] == (FAILED, "at most +6.38%")
+    assert found(case)[BEFORE] == (FAILED, "largest difference +6.38%")
     before(case, 1.06 * WAVE)
-    assert found(case)[BEFORE] == (FAILED, "at most -5.66%")
+    assert found(case)[BEFORE] == (FAILED, "largest difference -5.66%")
+
+
+def test_the_volume_says_nothing_of_the_days(case):
+    """So the efficiency of the days stands beside it."""
+    def change(seen):
+        place, = seen.flows[0].places
+        seen.flows[0] = replace(seen.flows[0], places=(replace(
+            place, measures={**place.measures, "volume": 0.05,
+                             "winter": -0.04, "nse": -0.2937},
+            years={}),))
+    assert judged(case, change)[BEFORE] == (
+        PASSED, "largest difference +0.05%; daily NSE -0.2937")
 
 
 def test_a_flow_that_covers_a_part_of_the_time(case):
     """Within the limit nobody knows the rest; beyond it is beyond it."""
     # the first of the 24 steps has no number
     before(case, 0.98 * WAVE[:13])
-    assert found(case)[BEFORE] == (OPEN,
-                                   "at most +2.04%, in 12 of 23 steps")
+    assert found(case)[BEFORE] == (
+        OPEN, "largest difference +2.04%, in 12 of 23 steps")
     before(case, 0.9 * WAVE[:13])
-    assert found(case)[BEFORE] == (FAILED,
-                                   "at most +11.11%, in 12 of 23 steps")
+    assert found(case)[BEFORE] == (
+        FAILED, "largest difference +11.11%, in 12 of 23 steps")
     before(case, WAVE, START + 10 * STEPS * HOUR)
-    assert found(case)["The flow of DHSVM beside the run before"] == (
+    assert found(case)[BESIDE] == (
         OPEN, "no step of the outlet is in both flows")
 
 
@@ -299,7 +574,8 @@ def test_a_run_that_ended_early_is_not_compared_as_a_whole(case):
     output = case / "out" / "dhsvm" / "output"
     streamflow(output / "Streamflow.Only", {"outlet_1": WAVE[:10]})
     later(output, output.parent)
-    assert found(case)[BEFORE] == (OPEN, "at most +2.04%, in 9 of 23 steps")
+    assert found(case)[BEFORE] == (
+        OPEN, "largest difference +2.04%, in 9 of 23 steps")
 
 
 def test_a_flow_of_nothing(case):
@@ -316,28 +592,28 @@ def test_the_limit_holds_for_a_year_and_for_the_winter(case):
         seen.flows[0] = replace(seen.flows[0], places=(other, replace(
             place, years={"2016": 1.0, "2017": more}, measures={
                 **place.measures, "winter": winter})))
-    for more, winter, said in ((-5.01, 2.0, (FAILED, "at most -5.01%")),
-                               (4.0, 5.5, (FAILED, "at most +5.50%")),
-                               (-5.0, 2.0, (PASSED, "at most -5.00%"))):
+    for more, winter, word, said in (
+            (-5.01, 2.0, FAILED, "-5.01%"), (4.0, 5.5, FAILED, "+5.50%"),
+            (-5.0, 2.0, PASSED, "-5.00%")):
         made = judged(case, change)
-        assert made[BEFORE] == said
+        assert made[BEFORE] == (word, f"largest difference {said}")
         assert not [what for what in made if "reach 7" in what]
 
 
 def test_a_flow_that_cannot_be_compared(case):
-    what = "The flow of DHSVM beside the run before"
     before(case, WAVE, column="outlet_2")
-    assert found(case)[what] == (OPEN, "before.txt has no column outlet_1")
+    assert found(case)[BESIDE] == (OPEN,
+                                   "before.txt has no column outlet_1")
     (case / "before.txt").unlink()
-    word, said = found(case)[what]
+    word, said = found(case)[BESIDE]
     assert word == OPEN and "cannot be read" in said
     before(case, WAVE)
     report(case, flow(points=[{"reach": 999, "column": "outlet_1",
                                "limit_pct": 5}]))
-    assert found(case)[what] == (OPEN, "the case has no reach 999")
+    assert found(case)[BESIDE] == (OPEN, "the case has no reach 999")
     report(case, flow(points=[{"reach": 1, "column": "outlet_1",
                                "limit_pct": 5}]))
-    word, said = found(case)[what]
+    word, said = found(case)[BESIDE]
     assert word == OPEN and "models.dhsvm.output.streamflow" in said
 
 
@@ -358,11 +634,10 @@ def test_a_gauge_is_set_beside_each_model(case):
         kind="gauge", name="the gauge", form="table", path="gauge.csv",
         stamp="end", points=[{"reach": "outlet", "column": "flow",
                               "limit_pct": 5}]))
-    said = found(case)
-    assert said["The flow of DHSVM beside the gauge, the outlet"] == (
-        PASSED, "at most +2.04%")
-    assert said["The flow of EF5 beside the gauge, the outlet"] == (
-        PASSED, "at most +2.04%")
+    said, place = found(case), "the outlet (3.39 km\N{SUPERSCRIPT TWO})"
+    for model in "DHSVM", "EF5":
+        assert said[f"The volume of the flow of {model} beside the gauge, "
+                    f"{place}"] == (PASSED, "largest difference +2.04%")
 
 
 # ------------------------------- the build -----------------------------
@@ -412,6 +687,18 @@ def test_what_the_build_found_beyond_a_limit(case, check, key, value, what,
     assert said is None or text == said
 
 
+def test_a_basin_at_the_edge_of_the_elevation_map(case):
+    """Nobody can say from the map what lies beyond it."""
+    assert found(case)[EDGE] == (PASSED, "no cell of it is at the edge")
+
+    def change(seen):
+        seen.manifest["checks"]["basin.outline"]["found"][
+            "touches_the_edge_of_the_dem"] = True
+    assert judged(case, change)[EDGE] == (
+        OPEN, "it touches the edge; there a part of the basin may be "
+        "missing")
+
+
 def test_a_case_of_an_older_build(case):
     def change(seen):
         del seen.manifest["checks"]["basin.outline"]
@@ -427,7 +714,18 @@ def test_a_case_of_an_older_build(case):
 def test_the_clock_of_the_weather(case, shares, word, said):
     def change(seen):
         seen.case.forcing.record["above_the_sky"] = shares
-    assert judged(case, change)[SUN] == (word, said)
+    found_ = judged(case, change)[SUN]
+    if word == FAILED:
+        # the build went on with it, and the reader sees why at once
+        assert found_ == (word, f"{said}. The configuration lets the build go "
+                          "on with it and gives no reason")
+        report(case, expected_findings=[{
+            "rule": CLOCK, "errors": 1, "says": says(CLOCK),
+            "reason": "the case before reads it so."}])
+        found_ = judged(case, change)[SUN]
+        said = (f"{said}. The configuration knows of it: the case before "
+                "reads it so")
+    assert found_ == (word, said)
 
 
 def test_means_of_the_weather_that_are_unlikely(case):
@@ -450,22 +748,28 @@ def test_a_case_without_a_model(tmp_path):
     path = configuration(tmp_path)
     assert main(["build", str(path)]) == 0
     said = found(tmp_path)
+    # it is for DHSVM, by its configuration, and not for EF5
     assert said[ENDS] == (OPEN, "the case has no input of DHSVM")
-    assert said["EF5 came to its end"] == (OPEN,
-                                           "the case has no input of EF5")
+    assert said["EF5 came to its end"] == (NONE, "the case is not for EF5")
+    assert not [what for what in said if "that the build wrote" in what]
     assert said[WADER] == (OPEN, "report.wader names no file with its answer")
     assert said[OTHER][0] == OPEN
     assert SUN not in said and MEANS not in said
 
 
 def test_a_case_with_one_model(tmp_path):
-    path = camp_branch(tmp_path, models={"dhsvm": DHSVM})
-    assert main(["build", str(path)]) == 0
-    run_dhsvm(tmp_path / "out" / "dhsvm")
+    out, path = build(tmp_path, models={"dhsvm": DHSVM})
+    run_dhsvm(out / "dhsvm")
     said = found(tmp_path)
     assert said[ENDS][0] == PASSED
-    assert said["EF5 came to its end"] == (OPEN,
-                                           "the case has no input of EF5")
+    assert said["EF5 came to its end"] == (NONE, "the case is not for EF5")
+    # what does not apply is no check, neither done nor open
+    made = checks(look(path))
+    words_ = [check.word for check in made]
+    assert verdict(made).startswith(
+        f"Nothing that was looked at is out of order: {words_.count(PASSED)} "
+        f"checks passed. {words_.count(OPEN)} checks were not done.")
+    assert words_.count(NONE) == 1
 
 
 def test_the_largest_difference_of_any_part_counts(case):
@@ -475,5 +779,5 @@ def test_the_largest_difference_of_any_part_counts(case):
     place.years["2016"] = -7.25
     what = [check for check in checks(seen) if check.what == BEFORE]
     assert [(check.word, check.found) for check in what] == [
-        (FAILED, "at most -7.25%")]
+        (FAILED, "largest difference -7.25%")]
     assert np.isclose(place.measures["volume"], 2.04)

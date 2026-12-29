@@ -12,17 +12,19 @@ import yaml
 from casewright.dhsvm.settings import CHIWAWA, CONSTANTS
 from casewright.ef5.check import LOG
 from casewright.ef5.input_set import CONTROL
-from casewright.report.look import MEASURED, MODELS
+from casewright.report.look import (MEASURED, MODELS, leaves,
+                                    without_report)
 from casewright.report.outcome import ANSWER, ASK, start_of
 from casewright.report.page import (BREAK, GONE, NOTHING, count, items, join,
                                     para, plain, table, tag)
 from casewright.report.runs import ResultError, number_of
-from casewright.standard_case import (CANOPY_LAYERS, MANIFEST, SAID,
+from casewright.standard_case import (CANOPY_LAYERS, MANIFEST, READ, SAID,
                                       SOIL_VALUES, layer_values)
 from casewright.vegetation import CONFIGURATION
 
 NOT_STATED = "not stated"
 NOTE = "note: "                 # begins a warning of the build
+FAR = 2                         # folders from a state up to its case
 # Options of DHSVM that the user sets, and the key of each.
 CHOSEN = {"Gradient": "models.dhsvm.gradient",
           "Interpolation": "forcing.interpolation",
@@ -54,7 +56,9 @@ def sources(found):
     yield table(
         "data", ["Data", "What it is", "Version", "Terms"], rows,
         "Every data set that the case is made of. The checksum, SHA-256, is "
-        "that of the file, or of the numbers that were fetched.", wide=True)
+        "that of the file as the build read it, or of the numbers that were "
+        "fetched. A file that somebody converted before has another one than "
+        "its original.", wide=True)
     if open_:
         yield para(
             tag("strong", "Terms that nobody stated: "),
@@ -195,7 +199,9 @@ def _constants(found):
         "user gave all of them (models.dhsvm.constants), and nothing here "
         "says that they were calibrated for it. " + (
             f"{len(same)} of them are the same as in PNNL's example of the "
-            "Chiwawa, a river in the Cascades of Washington." if same else
+            "Chiwawa, a river in the Cascades of Washington. In a case of "
+            "another basin these are numbers from elsewhere, which somebody "
+            "has to choose for it." if same else
             "None is the one of PNNL's Chiwawa example."))
     yield table(
         "constants", ["Constant", "Value", "Unit and meaning",
@@ -310,6 +316,7 @@ def again(found):
     yield para("The commands, in this order. A build writes into no folder "
                "that is there already, so remove it or name another.")
     yield tag("pre", "\n".join(steps))
+    yield from _states(found)
     if found.read is None:
         yield para("The configuration that the build read was not kept.")
         return
@@ -317,14 +324,89 @@ def again(found):
         yield para(tag("strong", "The configuration was changed since: "),
                    ", ".join(found.changed) + ". The case is that of the one "
                    "below.")
-    yield para("The configuration that the build read. Folders are left out "
-               "of its paths.")
-    yield tag("pre", found.clean(_without_report(found.read)),
+    yield para(
+        "The configuration that the build read, without its comments, and "
+        "without the folders of absolute paths. The files that it names are "
+        "not in this report. Part 8 says where they come from, and has the "
+        "checksum of each.")
+    yield tag("pre", written(without_report(found.read), found.clean),
               class_="two")
     yield para("Its section report, as it is now:")
-    yield tag("pre", found.clean(yaml.safe_dump(
+    yield tag("pre", written(
         {"report": (yaml.safe_load(found.now) or {}).get("report") or {}},
-        sort_keys=False, allow_unicode=True)))
+        found.clean))
+
+
+def _states(found):
+    """The runs that left the states from which the models start. Their
+    folder has the name that the configuration gives it."""
+    named = leaves(without_report(found.read or found.now))
+    for key, run in found.runs.items():
+        options = getattr(found.config, key)
+        if options is None or options.start is None:
+            continue
+        folder = options.start.folder
+        yield para(
+            f"{run.model} starts from the state that another run left at its "
+            "end, in ", tag("code", found.clean(named.get(
+                f"models.{key}.start.folder", folder.name))),
+            ". That run comes first.", " " + _earlier(found, folder)
+            if found.read is not None else "")
+
+
+def _earlier(found, folder):
+    """How the configuration of an earlier run is another one than this. It
+    is there where that run is one of a case that was built."""
+    for place in (folder, *folder.parents)[:FAR + 1]:
+        if (place / READ).is_file():
+            then, now = (leaves(without_report(text)) for text in (
+                (place / READ).read_text(encoding="utf-8"), found.read))
+            said_ = [f"{key}: {said(value)}" for key, value in then.items()
+                     if now.get(key, leaves) != value] + [
+                f"no {name}" for name in _without(then, now)]
+            return ("Its configuration is the one below" + (
+                f" with {'; '.join(map(found.clean, said_))}" if said_
+                else "") + ".")
+    return ("How it was made this report cannot say: no configuration was "
+            "found there.")
+
+
+def _without(then, now):
+    """The keys of ``now`` that ``then`` lacks, both as look.leaves() gives
+    them; a section that it lacks as a whole is named once."""
+    there = {key[:end] for key in then for end in (
+        *(dot.start() for dot in re.finditer(r"\.", key)), None)}
+    gone = {}
+    for key in now:
+        parts = key.split(".")
+        names = [".".join(parts[:n + 1]) for n in range(len(parts))]
+        if not any(name in then for name in names):
+            gone |= dict.fromkeys([name for name in names
+                                   if name not in there][:1])
+    return list(gone)
+
+
+class _Dumper(yaml.SafeDumper):
+    """Writes a list of numbers or names into one line."""
+
+
+_Dumper.add_representer(list, lambda dumper, items: dumper.represent_sequence(
+    "tag:yaml.org,2002:seq", items, flow_style=not any(
+        isinstance(item, dict) for item in items)))
+
+
+def written(data, clean):
+    """What a configuration says as a file of it, without the comments. Every
+    text is made ``clean`` before, as a whole."""
+    def walk(value):
+        if isinstance(value, dict):
+            return {walk(key): walk(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [walk(item) for item in value]
+        return clean(value) if isinstance(value, str) else value
+    return yaml.dump(walk(data), Dumper=_Dumper, default_flow_style=False,
+                     sort_keys=False, allow_unicode=True,
+                     width=float("inf")).rstrip()
 
 
 def _answer(found):
@@ -332,17 +414,6 @@ def _answer(found):
     path = found.config.report.wader
     return ANSWER if path is None else found.clean(
         os.path.relpath(path.resolve(), (found.folder / "dhsvm").resolve()))
-
-
-def _without_report(text):
-    """A configuration without its section `report`, as it was written."""
-    kept, skip = [], False
-    for line in text.splitlines():
-        if re.match(r"[A-Za-z_\"']", line):
-            skip = bool(re.match(r"[\"']?report[\"']?\s*:", line))
-        if not skip:
-            kept.append(line)
-    return "\n".join(kept).strip("\n")
 
 
 # ------------------------------- the limits ----------------------------

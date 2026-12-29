@@ -1,6 +1,8 @@
 """What a build leaves for the report: what it said, the configuration that it
-read, and what its checks of the basin looked at."""
+read, the checksums of the input that it wrote, and what its checks of the
+basin looked at."""
 
+import hashlib
 import stat
 
 import numpy as np
@@ -12,6 +14,7 @@ from test_ef5_input import EF5, WEATHER
 from test_routing import configuration
 
 from casewright.basin import Basin, looked_at
+from casewright.checksums import as_built
 from casewright.cli import main
 from casewright.dhsvm.settings import CHIWAWA as THEIRS
 from casewright.dhsvm.settings import CONSTANTS, of_chiwawa
@@ -55,6 +58,45 @@ def test_the_build_keeps_the_configuration_as_it_read_it(tmp_path, capsys,
     assert (tmp_path / "out" / "build.yaml").read_bytes() == read
 
 
+def test_the_build_keeps_the_checksums_of_the_input_of_the_models(
+        tmp_path, capsys):
+    """In the form of sha256sum, whose -c then looks at them."""
+    path = camp_branch(tmp_path, models={"dhsvm": DHSVM, "ef5": EF5},
+                       forcing=WEATHER)
+    assert main(["build", str(path)]) == 0
+    out = tmp_path / "out"
+    files = [item for name in ("dhsvm", "ef5")
+             for item in sorted((out / name).rglob("*")) if item.is_file()]
+    assert len(files) > 70
+    lines = (out / "build.sha256").read_text(encoding="utf-8")
+    assert lines.splitlines() == [
+        f"{hashlib.sha256(item.read_bytes()).hexdigest()}  "
+        f"{item.relative_to(out).as_posix()}" for item in files]
+    assert lines.endswith("\n")
+    found = as_built(out)
+    assert {name: (item.files, item.changed, item.missing)
+            for name, item in found.items()} == {
+        name: (sum(name in item.relative_to(out).parts for item in files),
+               (), ()) for name in ("dhsvm", "ef5")}
+
+
+def test_a_build_without_input_of_a_model_has_no_checksums(tmp_path, capsys):
+    assert main(["build", str(configuration(tmp_path))]) == 0
+    assert not (tmp_path / "out" / "build.sha256").exists()
+    assert as_built(tmp_path / "out") is None
+
+
+@pytest.mark.parametrize("text", [
+    "INPUT\n", "abc  dhsvm/INPUT\n", f"{'0' * 64}  INPUT\n",
+    f"{'0' * 64} dhsvm/INPUT\n", f"{'0' * 64}  dhsvm/../../a\n",
+    f"{'0' * 64}  /dhsvm/INPUT\n"])
+def test_a_file_that_has_no_checksums(tmp_path, text):
+    (tmp_path / "build.sha256").write_text(f"{'0' * 64}  dhsvm/a\n{text}")
+    with pytest.raises(CaseError, match="build.sha256, line 2: is no "
+                                        "checksum of a file"):
+        as_built(tmp_path)
+
+
 def test_a_build_that_fails_keeps_nothing(tmp_path, capsys):
     path = camp_branch(tmp_path, settled("start", {"folder": "."}))
     assert main(["build", str(path)]) == 1
@@ -63,7 +105,8 @@ def test_a_build_that_fails_keeps_nothing(tmp_path, capsys):
     assert not list((tmp_path / "out").glob(".*"))
 
 
-@pytest.mark.parametrize("name", ["build.txt", "build.yaml"])
+@pytest.mark.parametrize("name", ["build.txt", "build.yaml",
+                                  "build.sha256"])
 def test_what_another_build_said_is_not_overwritten(name, tmp_path, capsys):
     path = configuration(tmp_path)
     (tmp_path / "out").mkdir()

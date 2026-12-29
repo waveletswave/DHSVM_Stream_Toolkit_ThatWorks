@@ -2,7 +2,8 @@
 
     standard_case/      what the build made
     build.txt           what it said, and
-    build.yaml          the configuration that it read
+    build.yaml          the configuration that it read, and
+    build.sha256        the checksums of the input that it wrote
     dhsvm/, ef5/        the input of the models, and what they left there
     report.html         the report itself
 
@@ -20,17 +21,19 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from casewright.checksums import as_built
 from casewright.config import Config, Point, load_config
 from casewright.ef5.input_set import OUTLET as GAUGE
 from casewright.report import runs, wader
 from casewright.report.flow import (FlowError, Pair, Series, by_month,
                                     by_year, measures, pair)
-from casewright.report.page import Paths
-from casewright.standard_case import (CASE, MANIFEST, READ, SAID,
+from casewright.report.page import Paths, count
+from casewright.standard_case import (CASE, MANIFEST, READ, SAID, SUMS,
                                       StandardCase, read_case)
 
 MODELS = {"dhsvm": "DHSVM", "ef5": "EF5"}
 MODEL, MEASURED = "model", "gauge"      # kinds of a flow
+FEW = 3                         # files that are named
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,7 @@ class Look:
     said: list | None = None    # lines; None where the file is missing
     read: str | None = None     # the text of build.yaml
     changed: list | None = None     # keys that are not as they were read
+    built: dict | None = None   # {a key of MODELS: checksums.AsBuilt}
     runs: dict = field(default_factory=dict)        # {a key of MODELS: Run}
     entries: list = field(default_factory=list)     # of DHSVM's input file
     answer: wader.Answer | None = None
@@ -94,6 +98,12 @@ class Look:
         """That of the report: DHSVM's where it is one of the models."""
         run = self.runs.get("dhsvm")
         return run.clock if run else timedelta(0)
+
+    @property
+    def altered(self):
+        """The models whose input is not the one that the build wrote."""
+        return [MODELS[key] for key, item in (self.built or {}).items()
+                if not item.same]
 
     @property
     def judged(self):
@@ -119,6 +129,7 @@ def look(path):
         found.said = (folder / SAID).read_text(encoding="utf-8").splitlines()
     if read is not None:
         found.read, found.changed = read, differences(read, now)
+    found.built = as_built(folder)
     reaches = {place.reach for flow in config.report.flows
                for place in flow.points} | {None}
     if (folder / "dhsvm").is_dir():
@@ -132,6 +143,37 @@ def look(path):
     found.answer, found.no_answer = _answer(config.report.wader, folder)
     found.flows = [*_with_others(found), *_with_each_other(found)]
     return found
+
+
+# ------------------------------ the input ------------------------------
+def beside_the_build(found, key):
+    """Whether the input of a model is the one that the build wrote, None if
+    nobody can say, and that in words."""
+    if found.built is None:
+        return None, (f"{SUMS} is missing. The build keeps the checksums of "
+                      "the input there")
+    if key not in found.built:
+        return None, f"{SUMS} names no file of it"
+    item = found.built[key]
+    changed, missing = len(item.changed), len(item.missing)
+    text = f"none of its {count(item.files, 'file')} is changed"
+    if changed:
+        text = (f"{changed} of its {count(item.files, 'file')} "
+                f"{_are(changed)} changed: {_some(item.changed)}")
+    if missing:
+        text += (f"; {missing} {_are(missing)} missing: "
+                 f"{_some(item.missing)}")
+    return item.same, text
+
+
+def _are(number):
+    return "is" if number == 1 else "are"
+
+
+def _some(names):
+    """The first of some names, and how many more there are."""
+    more = len(names) - FEW
+    return ", ".join(names[:FEW]) + (f" and {more} more" if more > 0 else "")
 
 
 # -------------------------------- wader --------------------------------
@@ -154,19 +196,23 @@ def _answer(path, folder):
 def differences(before, now):
     """The keys of two configurations that do not say the same. The section
     `report` does not count, for no build reads it."""
-    old, new = (_leaves({key: value for key, value in
-                         (yaml.safe_load(text) or {}).items()
-                         if key != "report"}) for text in (before, now))
+    old, new = (leaves(without_report(text)) for text in (before, now))
     return sorted(key for key in old.keys() | new.keys()
-                  if old.get(key, _leaves) != new.get(key, _leaves))
+                  if old.get(key, leaves) != new.get(key, leaves))
 
 
-def _leaves(data, prefix=""):
+def without_report(text):
+    """What a configuration says, but for its section `report`."""
+    return {key: value for key, value in (yaml.safe_load(text) or {}
+                                          ).items() if key != "report"}
+
+
+def leaves(data, prefix=""):
     """{a.b.c: value} of a nested mapping."""
     found = {}
     for key, value in data.items():
         if isinstance(value, dict) and value:
-            found |= _leaves(value, f"{prefix}{key}.")
+            found |= leaves(value, f"{prefix}{key}.")
         else:
             found[f"{prefix}{key}"] = value
     return found
@@ -260,10 +306,13 @@ def _with_each_other(found):
         return []
     said = dict(model="EF5", name="DHSVM", kind=MODEL, clock=found.clock)
     new, old = found.runs["ef5"], found.runs["dhsvm"]
-    if new.flow is None or old.flow is None:
-        return [Compared(**said, problem="one of the two has left no flow")]
+    names = names_of(found.case, None)
+    if any(run.flow is None or names[key] not in run.flow.values
+           for key, run in found.runs.items()):
+        return [Compared(**said, problem="one of the two has left no flow at "
+                                         "the outlet")]
     try:
-        names, area = names_of(found.case, None), _area(found.case, None)
+        area = _area(found.case, None)
         both = Point(None, names["dhsvm"], area)    # on the same cells
         return [Compared(**said, places=(_place(
             "the outlet", area, both, new, names["ef5"], old.flow,

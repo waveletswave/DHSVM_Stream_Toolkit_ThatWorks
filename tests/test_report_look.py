@@ -146,6 +146,12 @@ def test_the_limit_holds_for_every_volume():
 
 
 # --------------------------- what is not there -------------------------
+def test_a_key_without_a_value_is_another_configuration():
+    """`c:` with nothing behind it is not the same as no such line."""
+    assert looking.differences("a: {b: 1, c: }", "a: {b: 1}") == ["a.c"]
+    assert not looking.differences("a: {b: 1}\nreport: {d: 1}", "a: {b: 1}")
+
+
 def test_a_flow_beside_a_case_without_a_model(tmp_path):
     table(tmp_path, "2016-10-01T00:00,1", "2016-10-01T01:00,1")
     path = configuration(tmp_path)

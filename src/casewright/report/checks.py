@@ -1,26 +1,40 @@
 """What of a case is in order, what is not, and what nobody has looked at.
 
-A check has a limit, what was found, and one of three words. It is "not done"
-where a file is missing or a model has not run, and never "passed" for that.
-None of them is new: they repeat what the build and wader looked at, and look
-at whether the runs are whole and belong to the input that is there now.
+A check has a limit, what was found, and one word. "Passed" and "not passed"
+are for what was looked at. It is "not done" where a file is missing, a model
+has not run or somebody still has to say whether what was found is a mistake,
+and never "passed" for that. It "does not apply" to a model that the case is
+not made for.
+
+What the build and wader looked at in the input is repeated here, and no value
+of it is judged anew. What is added is whether the models had the input that
+the build wrote, and whether their runs are whole and give numbers that there
+can be.
 """
 
 from dataclasses import dataclass
+from datetime import timezone
 
 from casewright.ef5.check import LOG
 from casewright.forcing import CLOCK_LIMIT, LIKELY, RAIN_DAYS
 from casewright.report import wader
 from casewright.report.flow import largest
-from casewright.report.page import count, number, signed
-from casewright.report.runs import ERROR, RAIN, RESULTS
+from casewright.report.look import MODELS, beside_the_build, names_of
+from casewright.report.page import (NOTHING, SQUARE, count, number, plain,
+                                    signed)
+from casewright.report.rain import LEAST as ROUNDED
+from casewright.report.rain import SHARE, for_dhsvm, near
+from casewright.report.runs import (ERROR, LEAST, MASS_ERROR, NEGATIVE, RAIN,
+                                    RESULTS, allowed, number_of, odd_lines)
 from casewright.standard_case import READ
 
 PASSED, FAILED, OPEN = "passed", "not passed", "not done"
-MASS_ERROR = 0.1            # %, of the precipitation, at most, but
-LEAST = 1                   # mm in any case: DHSVM rounds in dry days too
-NO_DHSVM = "the case has no input of DHSVM"
+NONE = "does not apply"
 STRANDED = "dhsvm.stranded_water"
+# of wader, about water that is stranded and about the clock of the weather
+FLATS, CLOCK = "DHSVM-NET-014", "DHSVM-CFG-001"
+AS_THE_BUILD = "The input of {} is the one that the build wrote"
+ENDS = "{} came to its end"
 
 
 @dataclass(frozen=True)
@@ -39,6 +53,15 @@ def checks(found):
     return [*_basin(found), *_stranded(found), *_weather(found),
             *_configuration(found), *_wader(found), *_dhsvm(found),
             *_ef5(found), *_flows(found)]
+
+
+def reason(found, rule):
+    """Why the configuration accepts what this rule of wader finds, or
+    None."""
+    for item in found.config.report.expected:
+        if item.rule == rule:
+            return found.clean(item.reason).rstrip(".")
+    return None
 
 
 def _word(good):
@@ -60,11 +83,17 @@ def _basin(found):
     cells = outlets["cells_from_the_lowest_place_of_the_polygon"]
     others = outlets["share_of_the_others"]
     more = len(found.case.network.outlets) - 1
+    edge = outline["touches_the_edge_of_the_dem"]
     return [
         Check("The basin is the one of the polygon",
               f"at least {100 * limits.min_overlap:g}% of the area in both",
               f"{100 * overlap:.1f}%", _word(overlap >= limits.min_overlap),
               "basin"),
+        Check("The basin lies inside the elevation map",
+              "no cell of it at the edge",
+              "it touches the edge; there a part of the basin may be missing"
+              if edge else "no cell of it is at the edge",
+              OPEN if edge else PASSED, "basin"),
         Check("The outlet is the lowest place of the basin", "0 m above it",
               f"{height:.2f} m", _word(height <= 0), "basin"),
         Check("The outlet is where the polygon has its lowest place",
@@ -97,18 +126,6 @@ def _weather(found):
     forcing, period = found.case.forcing, found.config.period
     if forcing is None:
         return []
-    what = "The sunlight fits the clock and the place"
-    limit = (f"at most {100 * CLOCK_LIMIT:g}% of its records above the top "
-             "of the atmosphere")
-    shares = {name: part for name, part
-              in forcing.record.get("above_the_sky", {}).items()
-              if part is not None}
-    worst = max(shares, key=shares.get, default=None)
-    made = [Check(what, limit, "the weather has no sunlight", OPEN, "ground")
-            if worst is None else Check(
-                what, limit, f"{100 * shares[worst]:.2f}%" + (
-                    f" at {worst}" if len(shares) > 1 and shares[worst]
-                    else ""), _word(shares[worst] <= CLOCK_LIMIT), "ground")]
     unlikely = forcing.record.get("unlikely", {})
     few = period.steps * period.timestep.total_seconds() < 86400 * RAIN_DAYS
     text = "; ".join(f"not that of the {name.replace('_', ' ')}, at "
@@ -117,10 +134,32 @@ def _weather(found):
     if few:
         text += (f"; the precipitation of less than {RAIN_DAYS} days says "
                  "nothing")
-    return [*made, Check(
+    return [_clock(found, forcing), Check(
         f"The means of the {len(LIKELY)} variables of the weather",
         "in the range that is expected on land", text, _word(not unlikely),
         "ground")]
+
+
+def _clock(found, forcing):
+    what = "The sunlight fits the clock and the place"
+    limit = (f"at most {100 * CLOCK_LIMIT:g}% of its records above the top "
+             "of the atmosphere")
+    shares = {name: part for name, part
+              in forcing.record.get("above_the_sky", {}).items()
+              if part is not None}
+    if not shares:
+        return Check(what, limit, "the weather has no sunlight", OPEN,
+                     "ground")
+    worst = max(shares, key=shares.get)
+    text = f"{100 * shares[worst]:.2f}%" + (
+        f" at {worst}" if len(shares) > 1 and shares[worst] else "")
+    good = shares[worst] <= CLOCK_LIMIT
+    if not good:                # the build stops here unless it is told to
+        why = reason(found, CLOCK)
+        text += f". The configuration knows of it: {why}" if why else (
+            ". The configuration lets the build go on with it and gives no "
+            "reason")
+    return Check(what, limit, text, _word(good), "ground")
 
 
 def _configuration(found):
@@ -137,28 +176,38 @@ def _configuration(found):
 
 # -------------------------------- wader --------------------------------
 def _wader(found):
-    what = "Errors in the input of DHSVM that nobody expected"
-    limit = "none that wader finds"
     if found.no_answer:
-        return [Check(what, limit, found.no_answer, OPEN, "wader")]
-    judged = found.judged
-    errors, warnings = (judged.beyond(kind) for kind in (
-        wader.ERROR, wader.WARNING))
-    text = count(errors, "error") if errors else "none in " + count(
-        len(found.answer.rules), "rule")
-    if errors:
-        text += " of " + ", ".join(rule.id for rule, more, _
-                                   in judged.unknown if more)
-    if warnings:
-        text += (f"; {count(warnings, 'warning')} that nobody expected")
-    made = [Check(what, limit, text, _word(not errors), "wader")]
-    if found.config.report.expected:
-        lost = ", ".join(item.rule for item, *_ in judged.missing)
+        return [Check(_beyond("Errors"), "none that wader finds",
+                      found.no_answer, OPEN, "wader")]
+    judged, lost = found.judged, wader.lacking(found.answer)
+    made = []
+    # An error is a mistake until somebody says why it is none. A warning may
+    # be one: somebody has to look.
+    for kind, word, more in (
+            (wader.ERROR, FAILED, ""),
+            (wader.WARNING, OPEN, ". Nobody has said why they are accepted")):
+        beyond = judged.beyond(kind)
+        text = "none in " + count(len(found.answer.rules), "rule")
+        if beyond:
+            text = f"{count(beyond, kind)} of " + ", ".join(
+                rule.id for rule, *numbers in judged.unknown
+                if numbers[kind == wader.WARNING]) + more
+        if lost:
+            text += (f"{';' if beyond else ', and'} the answer lacks "
+                     f"{len(lost)} of the {len(wader.RULES)} that this "
+                     f"report knows, such as {lost[0]}")
         made.append(Check(
-            "Findings of wader that were expected", "all of them come",
-            "fewer than expected: " + lost if lost else
-            count(len(found.config.report.expected), "rule") + " as expected",
-            _word(not lost), "wader"))
+            _beyond(f"{kind.capitalize()}s"), "none that wader finds", text,
+            word if beyond else OPEN if lost else PASSED, "wader"))
+    listed = found.config.report.expected
+    if listed:
+        others = ", ".join(item.rule for item, *_ in judged.missing)
+        made.append(Check(
+            "The known findings of wader are unchanged",
+            "as many as the configuration lists, in the same words",
+            f"not as listed: {others}" if others else
+            f"{count(len(listed), 'rule')}, as listed", _word(not others),
+            "wader"))
     if judged.left_out:
         made.append(Check(
             "Rules that wader did not evaluate", "none", ", ".join(
@@ -166,57 +215,147 @@ def _wader(found):
     return made
 
 
+def _beyond(findings):
+    return f"{findings} in the input of DHSVM that nobody expected"
+
+
 # --------------------------------- runs --------------------------------
-def _whole(run, last):
-    """Whether a run came to its end and belongs to the input."""
-    name = run.model
+def _run(found, key, last):
+    """Whether the input of a model is the one of the build, and whether its
+    run came to its end and had that input. Also the run, if there is one
+    with an output."""
+    name, run, period = MODELS[key], found.runs.get(key), found.config.period
+    ends = ENDS.format(name)
+    if run is None:
+        there = key in found.config.models
+        return None, [Check(
+            ends, NOTHING, f"the case has no input of {name}" if there else
+            f"the case is not for {name}", OPEN if there else NONE, "runs")]
+    same, text = beside_the_build(found, key)
+    made = [Check(AS_THE_BUILD.format(name),
+                  "every file has the checksum of the build", text,
+                  OPEN if same is None else _word(same), "runs")]
+    limit = f"the {count(period.steps, 'step')} of the configuration"
     if run.written is None:
-        return [Check(f"{name} came to its end", count(run.steps, "step"),
-                      f"{name} has not run", OPEN, "runs")]
-    done = f"{run.done:,} of {count(run.steps, 'step')}"
-    if run.done == run.steps and not run.finished:
+        return None, [*made, Check(ends, limit, f"{name} has not run", OPEN,
+                                   "runs")]
+    done = f"{run.done:,} of {count(period.steps, 'step')}"
+    other = _other_time(run, period)
+    if other:
+        done += other
+    elif run.done == run.steps and not run.finished:
         done += f", but no {last}"
-    made = [
-        Check(f"{name} came to its end", count(run.steps, "step"), done,
-              _word(run.finished), "runs"),
+    return run, [
+        *made, Check(ends, limit, done, _word(run.finished and not other),
+                     "runs"),
         Check(f"{name} has read the input that is there now",
               "no file newer than the output",
               f"{count(len(run.newer), 'file')} newer, such as "
               f"{run.newer[0]}" if run.newer else "none is newer",
               _word(not run.newer), "runs"),
         *(Check(f"The output of {name}", "the steps of the input, each with "
-                "a number", text, FAILED, "runs") for text in run.wrong)]
-    return made
+                "a number", text, FAILED, "runs") for text in run.wrong),
+        _leaves(found, key, run)]
+
+
+def _other_time(run, period):
+    """How the time that the input of a model asks for is not that of the
+    configuration, or None."""
+    if run.steps != period.steps:
+        return (f", {'for' if run.done == run.steps else 'but'} its input "
+                f"asks for {run.steps:,}")
+    if run.step != period.timestep:
+        own, asked = (plain(step.total_seconds() / 3600)
+                      for step in (run.step, period.timestep))
+        return (f", but a step of its input has {own} h and one of the "
+                f"configuration {asked} h")
+    begin = run.begin - run.clock
+    asked = period.start.astimezone(timezone.utc).replace(tzinfo=None)
+    if begin != asked:
+        return (f", but its input begins at {begin:%Y-%m-%d %H:%M} UTC and "
+                "the time of the configuration at "
+                f"{asked:%Y-%m-%d %H:%M} UTC")
+    return None
+
+
+def _leaves(found, key, run):
+    """Whether the flow is one that there can be."""
+    what, limit = f"The flow of {run.model}", "never below 0, nor always 0"
+    name = names_of(found.case, None)[key]
+    if run.flow is None or name not in run.flow.values:
+        return Check(what, limit, "it has left none at the outlet", OPEN,
+                     "flow")
+    below = int((run.flow.values < 0).any(axis=1).sum())
+    if below:
+        return Check(what, limit, f"below 0 in {count(below, 'step')}",
+                     FAILED, "flow")
+    if not run.flow.values[name].any():
+        return Check(what, limit, "0 at the outlet in every step. That can be "
+                     "right in dry weather after a cold start; else water is "
+                     "lost", OPEN, "flow")
+    return Check(what, limit, "none is below 0, and water leaves", PASSED,
+                 "flow")
 
 
 def _dhsvm(found):
-    run = found.runs.get("dhsvm")
+    run, made = _run(found, "dhsvm", "balance after the last one")
     if run is None:
-        return [Check("DHSVM came to its end", "", NO_DHSVM, OPEN, "runs")]
-    made = _whole(run, "balance after the last one")
-    if run.written is None:
         return made
+    return [*made, *_balance(run), *_rain(found, run)]
+
+
+def _balance(run):
+    """Whether the water of DHSVM adds up, by what it says of it."""
     error, rain = run.of_balance(ERROR), run.of_balance(RAIN)
     what = "The mass error of DHSVM"
-    limit = f"at most {MASS_ERROR:g}% of the precipitation, or {LEAST:g} mm"
+    limit = (f"at most {MASS_ERROR:g}% of the precipitation or {LEAST:g} mm, "
+             "whichever is more")
     if error is None or rain is None:
-        return [*made, Check(what, limit, "DHSVM did not write its balance",
-                             OPEN, "runs")]
-    error = abs(error)
-    text = (f"{100 * error / rain:.3f}%, {error:.2f} mm of "
-            f"{number(rain, 0 if rain >= 10 else 2)} mm" if rain
-            else f"{error:.2f} mm, without any precipitation")
-    return [*made, Check(what, limit, text, _word(
-        error <= max(LEAST, rain * MASS_ERROR / 100)), "runs")]
+        return [Check(what, limit, "DHSVM did not write its balance", OPEN,
+                      "runs")]
+    error, good = abs(error), abs(error) <= allowed(rain)
+    text, above = f"{error:.2f} mm, without any precipitation", ""
+    if rain:
+        text = (f"{100 * error / rain:.3f}%, {error:.2f} mm of "
+                f"{number(rain, 0 if rain >= 10 else 2)} mm")
+        above = f"above {MASS_ERROR:g}%, and "
+    if good and error > rain * MASS_ERROR / 100:
+        text += (f"; {above}passed only because it is not above "
+                 f"{LEAST:g} mm")
+    odd = odd_lines(run.balance)
+    if odd:
+        text += "; its lines do not add up: " + "; ".join(odd)
+    return [Check(what, limit, text, _word(good and not odd), "runs"),
+            Check("What DHSVM says of its own balance", "no error",
+                  "; ".join(run.log) or "none", PASSED if not run.log else
+                  FAILED if any(NEGATIVE in text for text in run.log)
+                  else OPEN, "runs")]
+
+
+def _rain(found, run):
+    """Whether as much came into DHSVM as the weather of the case has."""
+    got = run.of_balance(RAIN)
+    if got is None:
+        return []
+    own = [item for item in found.entries if item.section == "CONSTANTS"]
+    asked = for_dhsvm(found.case, number_of(own,
+                                            "Precipitation Lapse Rate"))
+    what = "DHSVM got the precipitation of the case"
+    limit = (f"within {SHARE:g}% or {ROUNDED:g} mm, whichever is more, "
+             "with its change by the elevation")
+    if asked is None:
+        return [Check(what, limit, "the lapse rate of the input takes more "
+                      "away than there is, and DHSVM goes on with 0 there",
+                      OPEN, "runs")]
+    return [Check(what, limit, f"{number(got, 2)} mm, and the case has "
+                  f"{number(asked, 2)} mm",
+                  _word(near(got, asked)), "runs")]
 
 
 def _ef5(found):
-    run = found.runs.get("ef5")
+    run, made = _run(found, "ef5",
+                     f"complete {RESULTS}, which it writes last")
     if run is None:
-        return [Check("EF5 came to its end", "",
-                      "the case has no input of EF5", OPEN, "runs")]
-    made = _whole(run, f"complete {RESULTS}, which it writes last")
-    if run.written is None:
         return made
     if run.finished:
         made.append(Check(
@@ -242,33 +381,41 @@ def _flows(found):
     for item in asked:
         if item.name not in named:          # one model beside the other
             continue
-        what = f"The flow of {item.model or 'a model'} beside {item.name}"
+        what = (f"The volume of the flow of {item.model or 'a model'} beside "
+                f"{item.name}")
         if item.problem:
-            made.append(Check(what, "", item.problem, OPEN, "flow"))
+            made.append(Check(what, NOTHING, item.problem, OPEN, "flow"))
             continue
         for place in item.places:
             if place.limit is not None:
-                made.append(_flow(f"{what}, {place.name}", place))
+                made.append(_flow(f"{what}, {place.name} "
+                                  f"({number(place.area, 2)} {SQUARE})",
+                                  place))
     if not named:
         made.append(Check(
-            "The flow beside another run or a gauge", "", "the configuration "
-            "names none to compare with, report.flows", OPEN, "flow"))
+            "The flow beside another run or a gauge", NOTHING,
+            "the configuration names none to compare with, report.flows",
+            OPEN, "flow"))
     elif not made:
         made.append(Check(
-            "The flow beside another run or a gauge", "",
+            "The flow beside another run or a gauge", NOTHING,
             "it is compared, but without a limit", OPEN, "flow"))
     return made
 
 
 def _flow(what, place):
+    """The largest difference of a volume. It says nothing of the days, so
+    the efficiency of the daily flow stands beside it."""
     worst, part = largest(place.volumes), ""
     if place.found.shared < place.found.asked:
         part = (f", in {place.found.shared:,} of "
                 f"{count(place.found.asked, 'step')}")
-    limit = (f"volume within {place.limit:g}%: all, each year, November to "
-             "March")
+    limit = f"within {place.limit:g}%: all, each year, November to March"
     if worst is None:
         return Check(what, limit, "the other flow is 0", OPEN, "flow")
     word = FAILED if abs(worst) > place.limit else OPEN if part else PASSED
-    return Check(what, limit, f"at most {signed(worst)}%{part}", word,
-                 "flow")
+    text = f"largest difference {signed(worst)}%{part}"
+    daily = number(place.measures["nse"], 4)
+    if daily != NOTHING:                    # else there are too few days
+        text += f"; daily NSE {daily}"
+    return Check(what, limit, text, word, "flow")

@@ -38,6 +38,7 @@ def test_what_it_holds(tmp_path):
     found = parsed(tmp_path, {
         "wader": "wader.json", "leave_out_days": 0,
         "expected_findings": [{"rule": "DHSVM-NET-014", "warnings": 8,
+                               "says": "it ends in 8 places",
                                "reason": "flats of the DEM"}],
         "flows": [FLOWS, {
             "name": "the case of before", "kind": "model", "form": "dhsvm",
@@ -46,7 +47,8 @@ def test_what_it_holds(tmp_path):
     assert found.wader == tmp_path / "wader.json"
     assert found.leave_out == 0
     assert found.expected == (
-        Expected("DHSVM-NET-014", 0, 8, "flats of the DEM"),)
+        Expected("DHSVM-NET-014", 0, 8, "flats of the DEM",
+                 "it ends in 8 places"),)
     assert found.flows == (
         OtherFlow("gauge at the bridge", "gauge", "table",
                   tmp_path / "gauge.csv", timedelta(hours=-8),
@@ -64,19 +66,29 @@ def test_what_it_holds(tmp_path):
     ({"leave_out_days": 1.5}, "report.leave_out_days: must be a whole"),
     ({"leave_out_days": 367}, "report.leave_out_days: must be a whole"),
     ({"expected_findings": {}}, "report.expected_findings: must be a list"),
-    ({"expected_findings": [{"rule": "NET", "errors": 1, "reason": "x"}]},
+    ({"expected_findings": [{"rule": "NET", "errors": 1, "says": "y",
+                             "reason": "x"}]},
      "report.expected_findings.1.rule: must be a rule of wader"),
     ({"expected_findings": [{"rule": "DHSVM-NET-014, on flats", "errors": 1,
-                             "reason": "x"}]},
+                             "says": "y", "reason": "x"}]},
      "report.expected_findings.1.rule: must be a rule of wader"),
-    ({"expected_findings": [{"rule": "DHSVM-NET-014", "errors": 1}]},
+    ({"expected_findings": [{"rule": "DHSVM-NET-014", "errors": 1,
+                             "says": "y"}]},
      "report.expected_findings.1.reason: is missing"),
-    ({"expected_findings": [{"rule": "DHSVM-NET-014", "reason": "x"}]},
-     "report.expected_findings.1: expects neither errors nor warnings"),
-    ({"expected_findings": [{"rule": "DHSVM-NET-014", "errors": -1,
+    ({"expected_findings": [{"rule": "DHSVM-NET-014", "errors": 1,
                              "reason": "x"}]},
+     "report.expected_findings.1.says: is missing"),
+    ({"expected_findings": [{"rule": "DHSVM-NET-014", "says": "y",
+                             "reason": "x"}]},
+     "report.expected_findings.1: expects neither errors nor warnings"),
+    ({"expected_findings": [{"rule": "DHSVM-NET-014", "errors": 1, "says": "y",
+                             "reason": "x", "because": "z"}]},
+     "report.expected_findings.1.because: unknown key"),
+    ({"expected_findings": [{"rule": "DHSVM-NET-014", "errors": -1,
+                             "says": "y", "reason": "x"}]},
      "report.expected_findings.1.errors: must be a whole number"),
-    ({"expected_findings": [{"rule": "A-1", "errors": 1, "reason": "x"}] * 2},
+    ({"expected_findings": [{"rule": "A-1", "errors": 1, "says": "y",
+                             "reason": "x"}] * 2},
      "report.expected_findings: A-1 is there twice"),
     ({"flows": [{**FLOWS, "kind": "guess"}]}, "report.flows.1.kind: "),
     ({"flows": [{**FLOWS, "form": "excel"}]}, "report.flows.1.form: "),
@@ -152,8 +164,10 @@ def test_the_example_shows_the_section(tmp_path):
                                            in block)), tmp_path).report
     assert found.wader == tmp_path / "wader.json"
     assert found.leave_out == ReportOptions().leave_out
-    assert found.expected == (Expected("DHSVM-NET-014", 0, 8, "flats of the "
-                                       "DEM, which is not changed"),)
+    assert found.expected == (Expected(
+        "DHSVM-NET-014", 0, 8, "flats of the DEM, which is not changed",
+        "the water of 234 of 55056 basin cells (0.43%) reaches no channel; it "
+        "ends in 8 places (8 routing neighbours)"),)
     assert [(flow.kind, flow.form, flow.stamp, flow.path.name, flow.points)
             for flow in found.flows] == [
         ("model", "dhsvm", "start", "Streamflow.Only",

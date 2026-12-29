@@ -122,6 +122,65 @@ def test_no_absolute_path_is_printed(text, said):
     assert clean(text) == (text if said is None else said)
 
 
+@pytest.mark.parametrize("text, said", [
+    ("file:///srv/anna/secret/dem.tif", "*/dem.tif"),
+    ("path=file://hydro01/share/anna/dem.tif, twice",
+     "path=*/dem.tif, twice"),
+    ("sftp://anna@hydro01:22/data/anna/dem.tif", "*/dem.tif"),
+    ("smb://hydro01/Anna Maria/My data/dem.tif", "*/dem.tif"),
+    ("anna@hydro01:/data/anna/dem.tif", "*/dem.tif"),
+    ("anna@hydro01.univ.edu:runs/dem.tif", "runs/dem.tif"),
+    ("made on anna@hydro01, by hand",
+     "made on \N{HORIZONTAL ELLIPSIS}, by hand"),
+    # a space in the name of a folder that no configuration names
+    ("/Users/Anna Maria/My data/dem.tif", "*/dem.tif"),
+    (r"C:\Users\Anna Maria\My data\dem.tif is missing",
+     "*/dem.tif is missing"),
+    ("/Users/anna/Dropbox (Univ of X)/dem.tif, twice", "*/dem.tif, twice"),
+    ("(/Users/anna/My data/a.tif) and '/mnt/Big disk/b.tif'",
+     "(*/a.tif) and '*/b.tif'"),
+    ("/vsizip//srv/anna/x.zip/dem.tif", "*/dem.tif"),
+    ("/Volumes/Anna's disk/dem.tif", "*/dem.tif"),
+    ("/data/Anna Maria/dem.tif", "*/dem.tif"),
+    ("~berta/data/dem.tif", "*/dem.tif"), ("~/dem.tif", None),
+    ("file:/srv/anna/dem.tif", "file:*/dem.tif"),
+    (r"\\server\My share\of Anna\dem.tif", "*/dem.tif"),
+    # and none: the sentence goes on after the path
+    ("reads /srv/anna/a.tif and writes /srv/anna/b.tif",
+     "reads */a.tif and writes */b.tif"),
+    ("in /srv/anna/a.tif 3 m or b/c", "in */a.tif 3 m or b/c"),
+    ("in /srv/anna/runs the wind is 3 m/s", "in */runs the wind is 3 m/s"),
+    ("in /home/anna/runs. The wind is 3 m/s",
+     "in ~/runs. The wind is 3 m/s"),
+    ("in /home/berta/runs. The wind is 3 m/s",
+     "in */runs. The wind is 3 m/s"),
+    # the folder of a person names the person
+    ("/home/berta", "~"), ("/home/berta is full", "~ is full"),
+    ("in /Users/berta, twice", "in ~, twice"), (r"C:\Users\Anna Maria", "~"),
+    ("/cluster/home/berta", "~"), ("/home/berta/dem.tif", "*/dem.tif"),
+    # what opens a door
+    ("https://anna:pw@x.org/dem.tif", "https://x.org/dem.tif"),
+    ("https://x.org/a.tif?token=SECRET123&v=2",
+     "https://x.org/a.tif?token=\N{HORIZONTAL ELLIPSIS}&v=2"),
+    ("https://x.org/a?v=2&X-Amz-Credential=AKIA%2F2026&X-Amz-Signature=0a1b",
+     "https://x.org/a?v=2&X-Amz-Credential=\N{HORIZONTAL ELLIPSIS}"
+     "&X-Amz-Signature=\N{HORIZONTAL ELLIPSIS}"),
+    ("https://x.org/a?api_key=1&sig=2&key=3#top",
+     "https://x.org/a?api_key=\N{HORIZONTAL ELLIPSIS}&sig="
+     "\N{HORIZONTAL ELLIPSIS}&key=\N{HORIZONTAL ELLIPSIS}#top"),
+    # and what does not, or is no path
+    ("https://www.mrlc.gov/geoserver/ows?SERVICE=WCS&BBOX=1,2&KEYWORD=snow",
+     None),
+    ("s3://noaa-nws-aorc-v1-1-1km/2016.zarr", None),
+    ("the data of anna@univ.edu: a table", None),
+    ("about 10 m / 30 m, x @ y, 3 m3/s", None)])
+def test_no_name_of_a_person_or_a_machine_is_printed(text, said):
+    """* stands for the folders that are gone."""
+    clean = Paths({Path("/home/anna"): "~"})
+    assert clean(text) == (text if said is None else said.replace(
+        "*", "\N{HORIZONTAL ELLIPSIS}"))
+
+
 def test_the_home_of_somebody_is_not_printed(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: Path("/home/anna"))
     clean = Paths.of(tmp_path / "out", tmp_path)

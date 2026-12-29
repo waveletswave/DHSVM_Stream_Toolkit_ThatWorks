@@ -8,6 +8,9 @@ DHSVM (source, at e6f333d; run):
 - `output/Mass.Final.Balance` is written after the last step alone
   (MainDHSVM.c:408). So a run without it did not come to its end. The exit
   status stands in no file.
+- Below its lines DHSVM says there what it finds wrong with the water of the
+  basin: soil with less than nothing in it, or more water on the ground and
+  on the plants than a tenth of what came in (FinalMassBalance.c:108-119).
 
 EF5 (source, at ac5b513; run):
 
@@ -41,7 +44,18 @@ from casewright.ef5.terrain import EF5Error
 from casewright.report.flow import Series
 
 BALANCE, STREAMFLOW = "Mass.Final.Balance", "Streamflow.Only"
-ERROR, RAIN = "Mass Error (mm)", "Precip/Inflow"     # in the first of these
+ERROR, RAIN = "Mass Error (mm)", "Precip/Inflow"     # lines of the first
+# How its lines add up, without roads: a line, its parts and what is taken off
+# (FinalMassBalance.c:46-57). It has three decimals of each.
+LINES = (("Total Inflow", (RAIN, "SnowVaporFlux"), ()),
+         ("Total Outflow", ("ET", "ChannelInt", "RoadInt"), ()),
+         ("Storage Change", ("Final Storage",), ("Initial Storage",)),
+         (ERROR, ("Storage Change", "Total Outflow"), ("Total Inflow",)))
+ADDS_UP = 0.01              # mm
+NEGATIVE = "Negative soil moisture"     # what DHSVM says of it
+# What the mass error of DHSVM may come to: a share of the precipitation or, if
+# that is less, a part of a mm, because DHSVM rounds in dry days too.
+MASS_ERROR, LEAST = 0.1, 0.5        # %, mm
 RESULTS = "results.json"
 SECOND = timedelta(seconds=1)
 
@@ -76,8 +90,9 @@ class Run:
     wrong: list = field(default_factory=list)       # with the output, words
     balance: list = field(default_factory=list)     # (name, mm), of DHSVM
     dry: int = 0                # steps for which EF5 found no precipitation
-    log: list | None = None     # what the log of EF5 complains of; None if
-    #                             nobody kept it
+    log: list | None = None     # what the model complains of, EF5 in its log,
+    #                             None if nobody kept it, and DHSVM in its
+    #                             balance
     flow: Series | None = None
 
     @property
@@ -167,7 +182,7 @@ def dhsvm(folder, reaches):
         run.wrong.append(f"{STREAMFLOW} has steps without a number")
     balance = folder / OUTPUT / BALANCE
     if balance.is_file():
-        run.balance = read_balance(balance)
+        run.balance, run.log = read_balance(balance), complaints(balance)
         run.finished = run.done == run.steps and bool(run.balance)
         path = balance
     _times(run, path, input_files(folder), folder)
@@ -217,6 +232,31 @@ def read_balance(path):
     """The lines of `Mass.Final.Balance` with a number, as (name, mm)."""
     found = re.findall(r"(?m)^\s*(\S.*?)\s*\.{2,}\s+(\S+)\s*$", _text(path))
     return [(name, float(value)) for name, value in found]
+
+
+def complaints(path):
+    """What DHSVM finds wrong with the water, below these lines."""
+    return re.findall(r"(?m)^FINAL MASS BALANCE ERROR:\s*(\S.*?)\s*$",
+                      _text(path))
+
+
+def allowed(rain):
+    """How large the mass error may be, mm, with this precipitation."""
+    return max(LEAST, rain * MASS_ERROR / 100)
+
+
+def odd_lines(balance):
+    """The lines that are not what their parts come to, in words."""
+    found, odd = dict(balance), []
+    for name, parts, less in LINES:
+        if not {name, *parts, *less} <= found.keys():
+            continue
+        total = sum(found[part] for part in parts) \
+            - sum(found[part] for part in less)
+        if not abs(found[name] - total) <= ADDS_UP:     # or no number
+            odd.append(f"{name} is {found[name]:,.3f} mm, and its parts "
+                       f"come to {total:,.3f} mm")
+    return odd
 
 
 # ---------------------------------- EF5 --------------------------------

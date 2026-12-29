@@ -8,9 +8,11 @@ of the input, and keeps its answer in a file, which the configuration names
     wader check dhsvm INPUT --json > wader.json
 
 The findings that are known beforehand, each with its reason, stand in the
-configuration too (`report.expected_findings`). A finding beyond them is one
-that nobody has looked at, and one of them that does not come means that the
-list is wrong.
+configuration too (`report.expected_findings`), with the words that wader says
+of them. A finding beyond them is one that nobody has looked at, and one of
+them that does not come means that the list is wrong. A rule that finds as
+much as before and says other words of it has found another thing: that is
+both of the two.
 """
 
 import json
@@ -23,6 +25,14 @@ from casewright.report.runs import ResultError, input_files
 
 ERROR, WARNING = "error", "warning"
 PASSED, FOUND, IDLE = "pass", "fail", "skip"    # else: not evaluated
+# The rules for DHSVM that wader has at 94c5b3c, by `wader rules dhsvm`. It can
+# be asked for some of them alone (--rules), and what an answer lacks was not
+# looked at.
+RULES = tuple(f"DHSVM-{part}-{number:03d}" for part, numbers in (
+    ("CFG", range(1, 6)), ("MAP", range(1, 4)), ("MET", range(1, 5)),
+    ("NET", (1, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14)), ("RUN", range(1, 5)),
+    ("SOIL", range(1, 4)), ("STA", (1, 3, 4)), ("VEG", range(1, 8)))
+    for number in numbers)
 
 
 @dataclass(frozen=True)
@@ -90,29 +100,37 @@ def read_answer(path):
                           ) from exc
 
 
+def lacking(answer):
+    """Those of RULES that the answer says nothing of."""
+    there = {rule.id for rule in answer.rules}
+    return [name for name in RULES if name not in there]
+
+
 def judge(rules, expected):
     """Sort the rules by what ``expected``, config.Expected, says of them."""
     known = {item.rule: item for item in expected}
     judged = Judged([], [], [], [], [], [])
+    came = {}
     for rule in rules:
-        item = known.get(rule.id)
-        errors, warnings = rule.count(ERROR), rule.count(WARNING)
-        listed = (item.errors, item.warnings) if item else (0, 0)
         if rule.outcome not in (PASSED, FOUND):
             (judged.idle if rule.outcome == IDLE else judged.left_out
              ).append(rule)
             continue
+        errors, warnings = rule.count(ERROR), rule.count(WARNING)
+        item = known.get(rule.id)
+        if item and item.says.split() != rule.summary.split():
+            item = None                 # it is not the finding that is known
+        listed = (item.errors, item.warnings) if item else (0, 0)
         more = max(errors - listed[0], 0), max(warnings - listed[1], 0)
         if any(more):
             judged.unknown.append((rule, *more))
         if item and (errors or warnings):
             judged.known.append((rule, item))
+            came[rule.id] = errors, warnings
         elif not errors and not warnings:
             judged.clean.append(rule)
-    said = {rule.id: (rule.count(ERROR), rule.count(WARNING))
-            for rule in rules}
     for item in expected:
-        errors, warnings = said.get(item.rule, (0, 0))
+        errors, warnings = came.get(item.rule, (0, 0))
         fewer = max(item.errors - errors, 0), max(item.warnings - warnings, 0)
         if any(fewer):
             judged.missing.append((item, *fewer))

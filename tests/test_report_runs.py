@@ -200,14 +200,72 @@ def test_a_line_that_is_no_entry_is_named(folder):
         runs.read_input(path)
 
 
+def balance(rain=1575.773, error=-0.226):
+    """What DHSVM writes at its end, where its lines hang together."""
+    change = rain - 3.189 + error
+    return BALANCE.format(rain=rain, change=change, final=618.599 + change,
+                          soil=618.591 + change, error=error)
+
+
 def test_the_balance_of_dhsvm_in_full(tmp_path):
     path = tmp_path / "Mass.Final.Balance"
-    path.write_text(BALANCE.format(rain=1575.773, inflow=1575.773,
-                                   error=-0.226))
+    path.write_text(balance())
     found = runs.read_balance(path)
     assert found[0] == ("Total Inflow", 1575.773)
     assert found[-1] == ("Mass Error (mm)", -0.226)
-    assert ("Final Soil Moisture", 618.551) in found
+    assert ("Final Soil Moisture", 2190.949) in found
+    assert runs.complaints(path) == []
+
+
+def test_what_dhsvm_says_below_its_balance(tmp_path):
+    """FinalMassBalance.c:108-119."""
+    path = tmp_path / "Mass.Final.Balance"
+    path.write_text(balance() + """
+FINAL MASS BALANCE ERROR:  Negative soil moisture -3.218
+FINAL MASS BALANCE ERROR:  TOO MUCH SURFACE WATER PONDING 0.512
+""")
+    assert runs.complaints(path) == [
+        "Negative soil moisture -3.218",
+        "TOO MUCH SURFACE WATER PONDING 0.512"]
+    assert len(runs.read_balance(path)) == 16
+
+
+@pytest.mark.parametrize("name, value, said", [
+    ("ChannelInt", 999.0, "Total Outflow is 3.189 mm, and its parts come to "
+     "1,001.354 mm"),
+    ("RoadInt", 2.0, "Total Outflow is 3.189 mm, and its parts come to "
+     "5.189 mm"),
+    ("Precip/Inflow", 1570.0, "Total Inflow is 1,575.773 mm, and its parts "
+     "come to 1,570.000 mm"),
+    ("SnowVaporFlux", 5.0, "Total Inflow is 1,575.773 mm, and its parts come "
+     "to 1,580.773 mm"),
+    ("Initial Storage", 600.0, "Storage Change is 1,572.358 mm, and its "
+     "parts come to 1,590.957 mm"),
+    ("Mass Error (mm)", 0.0, "Mass Error (mm) is 0.000 mm, and its parts "
+     "come to -0.226 mm"),
+    ("Mass Error (mm)", np.nan, "Mass Error (mm) is nan mm, and its parts "
+     "come to -0.226 mm")])
+def test_lines_of_the_balance_that_do_not_hang_together(tmp_path, name,
+                                                        value, said):
+    path = tmp_path / "Mass.Final.Balance"
+    path.write_text(balance())
+    found = runs.read_balance(path)
+    assert runs.odd_lines(found) == []
+    # DHSVM rounds each line to three decimals
+    near = [(key, number + 0.004 * (key == name)) for key, number in found]
+    assert runs.odd_lines(near) == []
+    changed = [(key, value if key == name else number)
+               for key, number in found]
+    assert runs.odd_lines(changed) == [said]
+    # what is not there cannot be looked at
+    assert runs.odd_lines([]) == []
+
+
+@pytest.mark.parametrize("rain, most", [
+    (0, 0.5), (4.5, 0.5), (500, 0.5), (501, 0.501), (1576, 1.576)])
+def test_how_large_the_mass_error_may_be(rain, most):
+    """A share of the precipitation, and in a short or dry run half a mm."""
+    assert runs.allowed(rain) == pytest.approx(most)
 
 
 def test_every_reach_of_the_file(tmp_path):

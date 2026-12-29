@@ -15,6 +15,7 @@ from rasterio.errors import RasterioIOError
 
 from casewright import __version__
 from casewright.basin import BasinError, OutletError
+from casewright.checksums import lines_of
 from casewright.config import ConfigError, load_config, template_text
 from casewright.dhsvm import DhsvmFileError
 from casewright.dhsvm.directions import (StrandedWaterError,
@@ -35,8 +36,8 @@ from casewright.report.whole import REPORT, write_report
 from casewright.routing import RoutingError
 from casewright.soil import SoilError, add_soil
 from casewright.soil_depth import add_cut_depths, add_soil_depth
-from casewright.standard_case import (CASE, READ, SAID, CaseError, new_file,
-                                      new_folder, write_case)
+from casewright.standard_case import (CASE, READ, SAID, SUMS, CaseError,
+                                      new_file, new_folder, write_case)
 from casewright.terrain import InputError, terrain_case
 from casewright.vegetation import VegetationError, add_vegetation
 
@@ -94,7 +95,8 @@ def _parser():
                     "file that it names. What is downloaded is kept in "
                     "case.cache_dir, and a later build reads it there. What "
                     f"the build says is kept in {SAID} beside these folders, "
-                    f"and the configuration that it read in {READ}.")
+                    f"the configuration that it read in {READ}, and the "
+                    f"checksums of the input of the models in {SUMS}.")
     build.add_argument("config", type=Path, help="configuration file")
     build.set_defaults(run=_build)
 
@@ -139,7 +141,7 @@ def _build(args):
         settings = {name: getattr(config, name) for name in WRITERS
                     if getattr(config, name) is not None}
         for made in (folder, *(config.output_dir / name
-                               for name in (*settings, SAID, READ))):
+                               for name in (*settings, SAID, READ, SUMS))):
             if made.exists():           # before the work, not after it
                 raise CaseError(f"{made} exists; it is never overwritten")
         case, notes = terrain_case(config)
@@ -164,15 +166,21 @@ def _build(args):
         say(*notes)                     # a long series takes a while
         with ExitStack() as drafts:     # all of it, or none
             kept = {name: drafts.enter_context(
-                new_file(config.output_dir / name)) for name in (SAID, READ)}
+                new_file(config.output_dir / name)) for name in (
+                    SAID, READ, *([SUMS] if settings else []))}
+            sums = []
             for name, options in settings.items():
                 draft = drafts.enter_context(
                     new_folder(config.output_dir / name))
                 say(*WRITERS[name][0](case, options, config.period, draft))
+                sums += lines_of(draft, name)
             last = _written(config, folder, settings)
             kept[SAID].write_text("\n".join([*said, *last]) + "\n",
                                   encoding="utf-8")
             kept[READ].write_bytes(read)
+            if sums:
+                kept[SUMS].write_text("\n".join(sums) + "\n",
+                                      encoding="utf-8")
             write_case(case, folder)
     except (ConfigError, CaseError, InputError, RoutingError, BasinError,
             NetworkError, OutletError, DownloadError, SoilError,

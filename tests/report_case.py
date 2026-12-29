@@ -11,6 +11,7 @@ import yaml
 from test_dhsvm_input import DHSVM, camp_branch
 from test_ef5 import GOOD_LOG
 from test_ef5_input import EF5, WEATHER
+from test_forcing import table, weather
 
 from casewright.cli import main
 
@@ -18,22 +19,23 @@ STEPS, HOUR = 24, timedelta(hours=1)
 START = datetime(2016, 5, 31, 19)       # on DHSVM's clock, UTC-5
 AHEAD = timedelta(hours=-5)
 WAVE = 100 + 40 * np.sin(np.arange(STEPS) / 4)      # m3 in an hour, outlet
+RAIN = np.where(np.arange(STEPS) < 9, 0.5, 0.0)     # mm in an hour
 BALANCE = """
   ********************************               Depth
   Runoff Final Mass Balance                        mm
   ********************************        ------------
-  Total Inflow ...................        {inflow:.3f}
+  Total Inflow ...................        {rain:.3f}
       Precip/Inflow ..............        {rain:.3f}
       SnowVaporFlux ..............        0.000
   Total Outflow ..................        3.189
       ET .........................        2.354
       ChannelInt .................        0.835
       RoadInt ....................        0.000
-  Storage Change .................        -0.039
+  Storage Change .................        {change:.3f}
       Initial Storage ............        618.599
-      Final Storage ..............        618.559
+      Final Storage ..............        {final:.3f}
           Final SWQ ..............        0.000
-          Final Soil Moisture ....        618.551
+          Final Soil Moisture ....        {soil:.3f}
           Final Surface ..........        0.008
           Final Road Surface .....        0.000
 
@@ -49,6 +51,7 @@ def build(folder, report=None, **sections):
     path = camp_branch(folder, **{
         "models": {"dhsvm": DHSVM, "ef5": EF5}, "forcing": WEATHER,
         **sections})
+    table(folder / "valley.txt", weather(STEPS, precipitation=RAIN))
     data = yaml.safe_load(path.read_text())
     data["case"]["output_dir"] = "out"
     if report is not None:
@@ -75,12 +78,15 @@ def streamflow(path, flows, start=START, step=HOUR):
     path.write_text("\n".join(lines) + "\n")
 
 
-def run_dhsvm(folder, flows=None, rain=4.5, error=0.001):
-    """What DHSVM leaves in ``folder``/output when it comes to its end."""
+def run_dhsvm(folder, flows=None, rain=RAIN.sum(), error=0.001):
+    """What DHSVM leaves in ``folder``/output when it comes to its end. The
+    lines of the balance hang together as DHSVM's do."""
+    change = rain - 3.189 + error
     output = folder / "output"
     streamflow(output / "Streamflow.Only", flows or {"outlet_1": WAVE})
     (output / "Mass.Final.Balance").write_text(
-        BALANCE.format(rain=rain, inflow=rain, error=error))
+        BALANCE.format(rain=rain, change=change, final=618.599 + change,
+                       soil=618.591 + change, error=error))
     later(output, folder)
 
 

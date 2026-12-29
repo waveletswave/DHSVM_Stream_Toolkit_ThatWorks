@@ -13,6 +13,7 @@ from pathlib import Path
 GONE = "\N{HORIZONTAL ELLIPSIS}/"       # in place of the folders of a path
 LONG = 32                       # letters of a word that a table may break
 NOTHING = "\N{EN DASH}"                 # a number that there is not
+SQUARE = "km\N{SUPERSCRIPT TWO}"
 CSS = """
 :root { color-scheme: light; --ink: #0b0b0b; --soft: #52514e;
   --line: #d9d8d3; --good: #006300; --bad: #b3261e; --open: #7a4b00; }
@@ -47,7 +48,7 @@ pre { white-space: pre-wrap; border: 1px solid var(--line);
 pre.two { columns: 2; }
 .word { font-weight: 600; }
 .good { color: var(--good); } .bad { color: var(--bad); }
-.open { color: var(--open); }
+.open { color: var(--open); } .none { color: var(--soft); }
 nav ol { columns: 2; padding-left: 22px; }
 a { color: #1f5fae; }
 @page { margin: 15mm; }
@@ -192,11 +193,44 @@ def count(number_, one, more=None):
 
 
 class Paths:
-    """Takes the folders out of the absolute paths in a text."""
+    """Takes out of a text what names a person or a machine or opens a door:
+    the folders of absolute paths, the names of users, and the passwords and
+    keys in addresses."""
 
-    # a path of any kind after what cannot be a part of one
-    ANY = re.compile(r"""(?<![\w./\\~-])(?:[A-Za-z]:[\\/]|/|\\\\)
-                         (?:[^\s/\\"'<>|:;,()\[\]{}]+[\\/])+""", re.X)
+    WORD = r"""(?:[^\s/\\"'<>|:;,()\[\]{}]|\([^()/\\\n]*\)|'(?=s\b))+"""
+    # A folder can have spaces in its name. After a path the sentence goes on
+    # as well, "in /data/dem.tif and a/b": a name has no word that ends like a
+    # file or a sentence, and few words, but where people name folders by hand
+    AND = rf"(?:(?!\S*\.(?:[A-Za-z]\w{{0,4}})?[ ]){WORD}[ ])"
+    PLAIN = rf"(?:{AND}{{0,2}}{WORD}[\\/]+)"
+    SPACED = rf"(?:{AND}*{WORD}[\\/]+)"
+    BEFORE = r"(?<![\w./\\~-])"         # what cannot be a part of a path
+    ROOT = r"(?:(?<!:)//+|/(?!/))"      # and not the // of an address
+    PEOPLE = r"(?:Users|home|Volumes|mnt|media)"
+    LAST = r"""(?:[^\\/:*?"'<>|,;()\n]|\([^()\\/\n]*\))++(?![\\/])"""
+    # Names of a machine and of folders in an address of the web are public.
+    WEB = r"(?:https?|s3|gs|ftps?)://"
+    # (what is taken out, what is to stand there), in this order
+    RULES = tuple((re.compile(pattern), said) for pattern, said in (
+        # https://user:password@host and ?token=...
+        (rf"({WEB})[^\s/@\"'<>]+@", r"\1"),
+        (r"(?i)([?&#](?:sig|key|auth|pass|pwd|[^=&\s]*(?:token|secret|passw|"
+         r"signature|credential|authoriz|api[_-]?key|access[_-]?key|session)"
+         r"[^=&\s]*)=)[^&\s#\"'<>]+", "\\1\N{HORIZONTAL ELLIPSIS}"),
+        # file://, sftp://user@host/ and the like, and user@host:path
+        (rf"(?<![\w+.-])(?!{WEB})[A-Za-z][\w+.-]*://[^\s/\\\"'<>]*[\\/]+"
+         rf"{SPACED}*", GONE),
+        (r"(?<![\w.@/+-])[\w.+-]+@[\w.-]+:(?=[^\s/\\]+[\\/]|[\\/])", ""),
+        # the folder of a person at the end of a path, and all other folders
+        (rf"{BEFORE}[A-Za-z]:[\\/]+Users[\\/]+{LAST}", "~"),
+        (rf"{BEFORE}(?:[A-Za-z]:[\\/]+|\\\\|{ROOT}{PLAIN}*{PEOPLE}/+)"
+         rf"{SPACED}+", GONE),
+        (rf"{BEFORE}{ROOT}{PLAIN}*(?:Users|home)/+(?>{WORD})(?![\\/])",
+         "~"),
+        (rf"{BEFORE}(?:{ROOT}|~(?=\w)){PLAIN}+", GONE),
+        # user@host; an address for mail has a dot behind the @
+        (r"(?<![\w.@/+-])[\w.+-]+@[\w-]+(?![\w.-]*\.\w|[\w@-])",
+         "\N{HORIZONTAL ELLIPSIS}")))
 
     def __init__(self, known):
         """``known`` are the folders that a path of this case can begin with,
@@ -209,7 +243,7 @@ class Paths:
     def of(cls, folder, base, *settings):
         """Those of a case in ``folder`` whose configuration is in ``base``.
         ``settings`` are configurations as they were read: a folder that they
-        name can have a space in it, and is then no path that ANY finds."""
+        name is known then, whatever is in its name."""
         # "pnnl/dem.bin" as the source of a map is no path below "."
         folder, base = Path(folder).absolute(), Path(base).absolute()
         known = {Path.home(): "~"}
@@ -232,7 +266,9 @@ class Paths:
             if folder:                  # not the root of a disk
                 text = re.sub(re.escape(folder) + r"(?=[/\\]|$|[\s\"',;:)])",
                               said, text)
-        return self.ANY.sub(GONE, text)
+        for pattern, said in self.RULES:
+            text = pattern.sub(said, text)
+        return text
 
 
 def _texts(value):

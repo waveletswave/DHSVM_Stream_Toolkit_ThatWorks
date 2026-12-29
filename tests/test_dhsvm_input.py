@@ -1241,7 +1241,7 @@ def test_build_writes_the_case_and_the_input_of_dhsvm(tmp_path, capsys):
     assert f"wrote {folder / 'standard_case'}" in out
     assert f"wrote {folder / 'dhsvm'}" in out
     assert sorted(p.name for p in folder.iterdir()) == [
-        "build.txt", "build.yaml", "dhsvm", "standard_case"]
+        "build.sha256", "build.txt", "build.yaml", "dhsvm", "standard_case"]
     made = folder / "dhsvm"
     assert sorted(p.name for p in made.iterdir()) == sorted([
         INPUT, MAPS, FORCING_FOLDER, STATE, OUTPUT])

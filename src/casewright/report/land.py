@@ -10,16 +10,13 @@ from casewright.channels import REGIONS
 from casewright.ef5.forcing import on_the_basin
 from casewright.forcing import CLOCK_LIMIT, clock_name
 from casewright.report import figures
-from casewright.report.checks import STRANDED
-from casewright.report.page import (count, items, number, para, plain, share,
-                                    table, tag)
+from casewright.report.checks import CLOCK, FLATS, STRANDED, reason
+from casewright.report.page import (SQUARE, count, items, number, para, plain,
+                                    share, table, tag)
 from casewright.standard_case import FORCING_VALUES
 from casewright.vegetation import CONFIGURATION
 
-# of wader, about water that is stranded and about the clock of the weather
-FLATS, CLOCK = "DHSVM-NET-014", "DHSVM-CFG-001"
 KM2 = 1e6
-SQUARE = "km\N{SUPERSCRIPT TWO}"
 LISTED = 12                     # places of stranded water in the table
 MAPS = 12                       # classes with a map of their own
 NAMED = 3                       # sources of a class, where part 9 has them all
@@ -487,10 +484,9 @@ def _record(found):
 
 def _reason(found, rule):
     """Why the configuration accepts what this rule of wader looks at."""
-    for item in found.config.report.expected:
-        if item.rule == rule:
-            return ("The reason that it gives: "
-                    f"{found.clean(item.reason).rstrip('.')}.")
+    why = reason(found, rule)
+    if why:
+        return f"The reason that it gives: {why}."
     return ("It gives no reason (report.expected_findings, for the rule "
             f"{rule} of wader).")
 

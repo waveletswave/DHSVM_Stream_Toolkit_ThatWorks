@@ -497,11 +497,16 @@ models:
 #   # build and before DHSVM runs, in the folder output/dhsvm:
 #   #   wader check dhsvm INPUT --json > ../../wader.json
 #   wader: wader.json
-#   # What it is known to find there and why that is accepted. The report
-#   # shows as not passed what it finds besides, and what does not come
+#   # What it is known to find there and why that is accepted. In the report
+#   # an error that is not listed is not passed, and a warning that is not
+#   # listed is not done. What is listed and does not come, or comes in other
+#   # words, is not passed: then it is another finding
 #   expected_findings:
 #     - rule: DHSVM-NET-014
 #       warnings: 8           # and errors, if there are any
+#       says: >-              # the words of wader, `summary` in its answer
+#         the water of 234 of 55056 basin cells (0.43%) reaches no channel;
+#         it ends in 8 places (8 routing neighbours)
 #       reason: flats of the DEM, which is not changed
 #   leave_out_days: 5         # at the start of a run, where flows are compared
 #   # Flows to set beside that of the case, of another run or of a gauge

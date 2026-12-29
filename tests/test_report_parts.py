@@ -14,18 +14,20 @@ import numpy as np
 import pandas as pd
 import pytest
 import rasterio
+import yaml
 from rasterio.crs import CRS
 from report_case import HOUR, WAVE, build, run_dhsvm, run_ef5
 from test_report_wader import CLOCK, FLATS
 from test_report_whole import Page
 
+from casewright.checksums import AsBuilt
 from casewright.config import Expected, GivenStates, OtherFlow, Point
 from casewright.report import figures, land, origin, outcome, whole
 from casewright.report.checks import FAILED, OPEN, PASSED, Check
 from casewright.report.flow import Pair, Series
 from casewright.report.look import Compared, Place, _with_others, look
 from casewright.report.page import NOTHING
-from casewright.report.wader import Answer, Rule
+from casewright.report.wader import RULES, Answer, Rule
 
 WEST = timedelta(hours=-5)
 
@@ -93,7 +95,8 @@ def test_where_the_water_stays(found):
     assert "the 12 largest of 14 places" in text
     assert "It gives no reason" in text
     found.config = replace(found.config, report=replace(
-        found.config.report, expected=(Expected(FLATS, 0, 2, "flat land"),)))
+        found.config.report, expected=(
+            Expected(FLATS, 0, 2, "flat land", "water stays"),)))
     assert "The reason that it gives: flat land." in \
         read(land.basin(found))[0]
 
@@ -307,8 +310,8 @@ def test_what_is_odd_about_the_weather(found):
         "the rule DHSVM-CFG-001 of wader)." in text
     found.config = replace(found.config, report=replace(
         found.config.report, expected=(
-            Expected(FLATS, 0, 2, "flat land"),
-            Expected(CLOCK, 1, 0, "as in /home/me/old.yaml."))))
+            Expected(FLATS, 0, 2, "flat land", "water stays"),
+            Expected(CLOCK, 1, 0, "as in /home/me/old.yaml.", "late"))))
     text = read(land.ground(found))[0]
     said = accepted + "The reason that it gives: as in " \
         "\N{HORIZONTAL ELLIPSIS}/old.yaml."
@@ -320,16 +323,72 @@ def test_what_is_odd_about_the_weather(found):
 
 
 # --------------------------------- wader -------------------------------
+def answered(found, *rules, expected=()):
+    """The part on wader, where its answer has these rules, and all others
+    are in order."""
+    names = {rule.id for rule in rules}
+    found.answer = Answer("0.1.0", Path("INPUT"), {}, (*rules, *(
+        Rule(name, "a title", "pass", "a summary", ()) for name in RULES
+        if name not in names)), 0.0)
+    found.config = replace(found.config, report=replace(
+        found.config.report, expected=tuple(expected)))
+    return read(outcome.wader(found))
+
+
 def test_an_answer_about_another_input(found):
-    found.answer = Answer("0.1.0", Path("INPUT"), {}, (
-        Rule(FLATS, "a title", "pass", "a summary", ()),), 0.0)
     found.no_answer = "wader was asked about another folder"
-    text, tables = read(outcome.wader(found))
+    text, tables = answered(found)
     assert "This answer is not about the input that is there now: wader was " \
         "asked about another folder." in text
-    assert "wader 0.1.0 looked at 1 rule." in text and "rules" in tables
+    assert "wader 0.1.0 looked at 40 rules." in text and "rules" in tables
     found.no_answer = None
     assert "This answer is not" not in read(outcome.wader(found))[0]
+
+
+def test_rules_that_an_answer_lacks_are_named(found):
+    text = answered(found)[0]
+    assert "The answer lacks" not in text
+    found.answer = replace(found.answer, rules=found.answer.rules[2:])
+    text = read(outcome.wader(found))[0]
+    assert "The answer lacks 2 of the 40 rules that this report knows: " \
+        f"{RULES[0]}, {RULES[1]}. Nobody has looked at what they look at." \
+        in text
+
+
+def test_a_known_finding_with_other_words_is_another_one(found):
+    """The part shows what was listed and what wader says now, and the
+    reason stands beside nothing else."""
+    late = Rule(CLOCK, "the clock", "fail", "light at 7.6 h", ((
+        "error", "one"),))
+    listed = Expected(CLOCK, 1, 0, "read late", "light at 15.6 h")
+    text, tables = answered(found, late, expected=[listed])
+    assert "Findings that nobody expected Each of them can be a mistake." \
+        in text
+    assert "its rule, how many errors and warnings, what wader says, and " \
+        "why that is accepted" in text
+    assert tables["unexpected"][1:] == [[
+        CLOCK, "the clock", "1 error", "light at 7.6 hone"]]
+    assert "Known findings that came otherwise or not at all" in text
+    assert tables["lost"] == [
+        ["Rule", "What the configuration lists", "What wader says now",
+         "Why it was accepted"],
+        [CLOCK, "1 error: light at 15.6 h", "1 error: light at 7.6 h",
+         "read late"]]
+    assert "expected" not in tables
+    # as it was listed
+    text, tables = answered(found, late, expected=[replace(
+        listed, says="light at 7.6 h")])
+    assert "Findings that nobody expected None." in text
+    assert tables["expected"][1:] == [[
+        CLOCK, "the clock", "1 error: light at 7.6 h", "read late"]]
+    assert not {"lost", "unexpected"} & tables.keys()
+    # it is gone, and wader was asked for other rules
+    assert answered(found, expected=[listed])[1]["lost"][1][2] == \
+        "in order: a summary"
+    found.answer = replace(found.answer, rules=tuple(
+        rule for rule in found.answer.rules if rule.id != CLOCK))
+    assert read(outcome.wader(found))[1]["lost"][1][2] == \
+        "the answer does not have this rule"
 
 
 # --------------------------------- runs --------------------------------
@@ -339,12 +398,16 @@ def test_a_run_with_faults(found):
     dhsvm.wrong = ["the steps are others"]
     dhsvm.newer = ["input/dem.bin", "INPUT"]
     ef5.log = ["no PET file", "an error"]
+    found.built["ef5"] = AsBuilt(20, ["control.txt"], ["met/a.tif"])
     text, tables = read(outcome.runs(found))
     rows = {row[0]: row[1:] for row in tables["steps"][1:]}
     assert rows["Steps of the output"] == ["24", "24"]
     assert rows["Came to its end"] == ["no", "yes"]
     assert rows["Input that is newer than the output"] == [
         "input/dem.bin, INPUT", "none"]
+    assert rows["Input beside what the build wrote"] == [
+        "none of its 14 files is changed", "1 of its 20 files is changed: "
+        "control.txt; 1 is missing: met/a.tif"]
     assert "DHSVM: the steps are others." in text
     assert "Its log complains: no PET file; an error." in text
 
@@ -361,14 +424,46 @@ def test_the_flow_of_ef5_over_the_basin(found):
 
 
 @pytest.mark.parametrize("rain, error, part, said", [
-    (4.5, -0.5, "-11.11", "is 0.500 mm, 11.1111% of the precipitation."),
-    (0.0, 0.5, NOTHING, "is 0.500 mm. On the three basins")])
+    (4.5, -0.5, "-11.11", "is 0.500 mm, 11.1111% of the precipitation. On "
+     "the three basins on which it was looked into, it was the rounding"),
+    (0.0, 0.5, NOTHING, "is 0.500 mm. On the three basins"),
+    # more than that is no rounding, and nothing here calls it so
+    (4.5, 0.51, "11.33", "is 0.510 mm, 11.3333% of the precipitation. That "
+     "is more than 0.1% of the precipitation and more than 0.5 mm. Rounding "
+     "does not explain it: this run loses water or makes some."),
+    (2000.0, 1.9, "0.10", "is 1.900 mm, 0.0950% of the precipitation. On the "
+     "three basins"),
+    (2000.0, -2.1, "-0.10", "is 2.100 mm, 0.1050% of the precipitation. That "
+     "is more than")])
 def test_what_does_not_add_up(found, rain, error, part, said):
     found.runs["dhsvm"].balance = [("Precip/Inflow", rain),
                                    ("Mass Error (mm)", error)]
     text, tables = read(outcome.runs(found))
     assert tables["balance"][-1][-1] == part
     assert f"What does not add up {said}" in text
+    assert ("the rounding of a program" in text) != ("Rounding does not "
+                                                     "explain it" in text)
+
+
+def test_a_balance_that_somebody_changed(found):
+    """Its lines hang together, so one of them alone cannot be another."""
+    run = found.runs["dhsvm"]
+    said = "The lines do not add up:"
+    assert said not in read(outcome.runs(found))[0]
+    run.balance = [(name, 999.0 if name == "ChannelInt" else value)
+                   for name, value in run.balance]
+    assert f"{said} Total Outflow is 3.189 mm, and its parts come to " \
+        "1,001.354 mm. DHSVM writes them all from the same numbers, so " \
+        "somebody changed the file." in read(outcome.runs(found))[0]
+
+
+def test_what_dhsvm_says_of_its_own_balance(found):
+    said = "DHSVM says below these lines:"
+    assert said not in read(outcome.runs(found))[0]
+    found.runs["dhsvm"].log = ["Too much is left in /home/me/x.bin"]
+    assert f"{said} Too much is left in \N{HORIZONTAL ELLIPSIS}/x.bin. It " \
+        "does so where the soil holds less than nothing" in \
+        read(outcome.runs(found))[0]
 
 
 @pytest.mark.parametrize("model, stamp, hours, said", [
@@ -405,13 +500,59 @@ def test_the_curve_of_the_days_is_a_flow(found, monkeypatch):
     drawn = []
     monkeypatch.setattr(figures, "lines", lambda days, lines, *more:
                         drawn.append((days, lines)) or "")
-    assert "The mean flow of each day at the outlet." in \
-        read(outcome.flow(found))[0]
+    text = read(outcome.flow(found))[0]
+    assert "The mean flow of each day at the outlet." in text
+    assert "lie on each other" not in text
     (days, lines), = drawn
     assert [name for name, *_ in lines] == ["DHSVM", "EF5"]
     assert list(days) == list(pd.date_range("2016-05-31", periods=4))
     for (_, _, values), height in zip(lines, (2, 3)):
         assert values.fillna(-1).tolist() == [-1, height, height, -1]
+
+
+@pytest.mark.parametrize("height, said", [
+    (2, "The curves of DHSVM and EF5 lie on each other: they are the same."),
+    (2.0149, "The curves of DHSVM and EF5 lie on each other: no day differs "
+     "by more than 0.015 m\N{SUPERSCRIPT THREE}/s."), (2.03, None)])
+def test_curves_that_lie_on_each_other(found, height, said):
+    """One hides the other, and a reader looks for it."""
+    steps = pd.date_range("2016-05-31T19:00", periods=60, freq=HOUR)
+    for name, own, value in (("dhsvm", "outlet_1", 2),
+                             ("ef5", "outlet", height)):
+        found.runs[name].flow = Series(pd.DataFrame(
+            {own: 3600.0 * value}, steps), HOUR)
+    text = read(outcome._chart(found))[0]
+    assert text.endswith(said or "at the outlet.")
+
+
+def test_curves_without_a_common_day():
+    first, second = (pd.Series([0.0, 0.0], pd.date_range(day, periods=2))
+                     for day in ("2016-06-01", "2016-06-03"))
+    lines = [("DHSVM", "", first), ("EF5", "", second)]
+    assert outcome._together(lines) == ""
+    assert outcome._together([lines[0], ("EF5", "", first)]) == \
+        " The curves of DHSVM and EF5 lie on each other: they are the same."
+
+
+@pytest.mark.parametrize("odd, said", [
+    (1, "The curves of DHSVM and EF5 lie on each other on 39 of 40 days. They "
+     "are furthest apart on 2016-06-03, by 1,000.000 m\N{SUPERSCRIPT THREE}"
+     "/s."),
+    (2, "lie on each other on 38 of 40 days. They are furthest apart on "
+     "2016-06-04, by 1,001.000 m\N{SUPERSCRIPT THREE}/s."),
+    (3, None)])
+def test_curves_that_lie_on_each_other_on_most_days(found, odd, said):
+    """In a figure of a year a few days apart are hardly seen."""
+    days = pd.date_range("2016-06-01T00:00", periods=40 * 24, freq=HOUR)
+    flow = np.full(len(days), 5000.0)
+    for name, own, more in (("dhsvm", "outlet_1", 0), ("ef5", "outlet", 1)):
+        values = flow.copy()
+        for n in range(odd):
+            values[(2 + n) * 24:(3 + n) * 24] += more * (1000 + n)
+        found.runs[name].flow = Series(pd.DataFrame(
+            {own: 3600 * values}, days), HOUR)
+    text = read(outcome._chart(found))[0]
+    assert text.endswith(said or "at the outlet.")
 
 
 @pytest.mark.parametrize("clock, more", [
@@ -430,6 +571,7 @@ def test_the_days_of_a_flow_on_another_clock(found, monkeypatch, clock, more):
                                       for name, _, values in lines]) or "")
 
     def beside(flow, step=HOUR):
+        flow = 2 * flow
         found.flows = [Compared("DHSVM", "a gauge", "gauge", clock=clock,
                                 places=(Place("the outlet", 1.0, None, None,
                                               Pair(flow, flow, 100, step), {},
@@ -437,13 +579,13 @@ def test_the_days_of_a_flow_on_another_clock(found, monkeypatch, clock, more):
         return read(outcome._chart(found))[0]
     said = "The mean flow of each day at the outlet."
     assert beside(flow[flow.index.day != 2]).endswith(said + more)
-    assert drawn.pop() == [["a gauge", -1, 1, -1, 1, -1],
+    assert drawn.pop() == [["a gauge", -1, 2, -1, 2, -1],
                            ["DHSVM", -1, 1, 1, 1, -1]]
     # of what has no whole day there is no curve, and no word
     assert beside(flow[:20]).endswith(said)
     assert [name for name, *_ in drawn.pop()] == ["DHSVM"]
     assert beside(6 * flow[5:77:6], 6 * HOUR).endswith(said + more)
-    assert drawn.pop()[0] == ["a gauge", -1, 1, 1, 1, -1]
+    assert drawn.pop()[0] == ["a gauge", -1, 2, 2, 2, -1]
 
 
 def test_a_flow_on_another_clock_for_a_part_of_the_time(found):
@@ -558,11 +700,69 @@ def test_a_case_beside_its_configuration_and_elsewhere(found, tmp_path):
     assert "cd out" not in text and str(tmp_path) not in text
 
 
+def test_the_run_that_left_the_first_state(found, tmp_path):
+    """The commands of one case do not give the states that it starts from,
+    so the part names the run before, and what was other in it."""
+    text = "".join(origin.again(found))
+    assert "That run comes first." not in text
+    folder = tmp_path / "Jane Doe" / "first" / "out"
+    states = folder / "dhsvm" / "output"
+    states.mkdir(parents=True)
+    options = replace(found.config.dhsvm, start=GivenStates(states, None))
+    found.config = replace(found.config, dhsvm=options)
+
+    def named(folder):          # as the configuration says it
+        data = yaml.safe_load(found.read)
+        data["models"]["dhsvm"]["start"] = {"folder": folder}
+        found.read = yaml.safe_dump(data)
+        return read(origin.again(found))[0]
+    said = ("DHSVM starts from the state that another run left at its end, "
+            "in {}. That run comes first.")
+    assert said.format("../first/out/dhsvm/output") in named(
+        "../first/out/dhsvm/output")
+    named(str(states))
+    said = said.format("\N{HORIZONTAL ELLIPSIS}/output")
+    text = read(origin.again(found))[0]
+    assert f"{said} How it was made this report cannot say: no " \
+        "configuration was found there." in text
+    assert "EF5 starts from the state" not in text and "Jane" not in text
+    # the build of that run kept its configuration, two folders up
+    kept = folder / "build.yaml"
+    kept.write_text(found.read + "report:\n  leave_out_days: 3\n")
+    assert f"{said} Its configuration is the one below." in \
+        read(origin.again(found))[0]
+    then = yaml.safe_load(found.read)
+    del then["vegetation"], then["models"]["dhsvm"]["start"]
+    then["case"]["output_dir"] = str(tmp_path / "Jane Doe" / "first out")
+    then["models"]["dhsvm"]["start"] = "warm"
+    then |= {"later": 1, "nothing": None}
+    kept.write_text(yaml.safe_dump(then))
+    text = read(origin.again(found))[0]
+    assert f"{said} Its configuration is the one below with " in text
+    assert "case.output_dir: \N{HORIZONTAL ELLIPSIS}/first out; " in text
+    assert "later: 1; models.dhsvm.start: warm; nothing: None; " \
+        "no vegetation. " in text
+    # with none of this case there is nothing to set it beside
+    data, found.read = found.read, None
+    text = read(origin.again(found))[0]
+    assert "That run comes first. The configuration that the build read was " \
+        "not kept." in text
+    found.read = data
+    # one that lies farther up belongs to something else
+    kept.rename(tmp_path / "Jane Doe" / "first" / "build.yaml")
+    assert "no configuration was found there" in \
+        read(origin.again(found))[0]
+
+
 def test_the_configuration_that_is_shown_is_the_one_of_the_build(found):
     found.now = found.read.replace("camp_branch", "another_name")
     text = "".join(origin.again(found))
     assert "camp_branch" in text and "another_name" not in text
     assert "The configuration was changed since" not in text
+    # but for the section `report`, which no build reads
+    found.read += "report:\n  leave_out_days: 77\n"
+    text = "".join(origin.again(found))
+    assert "leave_out_days: 77" not in text and "Its section report" in text
     found.read = None
     assert "The configuration that the build read was not kept." in \
         "".join(origin.again(found))
