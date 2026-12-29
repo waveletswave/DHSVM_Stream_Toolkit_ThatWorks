@@ -9,17 +9,18 @@ it prints on A4 and Letter.
 | file | case |
 |---|---|
 | `camp_branch_aorc.html` | Camp Branch in North Carolina, 3.4 km2, from October 2016 to September 2017, for DHSVM and EF5. The weather is AORC's. Neither flow is compared with another run or a gauge |
-| `chiwawa.html` | The Chiwawa in Washington, 446 km2, from October 1970 to September 1971, for DHSVM, with the weather, the soil depth and the numbers of PNNL's example. Its flow stands beside that of PNNL's own input |
+| `chiwawa.html` | The Chiwawa in Washington, 446 km2, from October 1970 to September 1971, for DHSVM, with the weather, the soil depth and the numbers of PNNL's example. Its flow stands beside that of PNNL's own input, without the old snow of its first state and with it |
 
 Both show the second run of the case, which starts from the states at the end
 of the first, with the network of pyflwdir. casewright calibrated nothing for
-them, and no flow in them was measured.
+them, and no flow in them was measured. A small difference in `chiwawa.html`
+says that two runs of DHSVM agree, and not that one of them is right.
 
 The first page of `chiwawa.html` has a check that is not passed. PNNL's example
-reads its weather three hours late, and this case does the same on purpose, so
+gets its weather three hours late, and this case does the same on purpose, so
 that the flows of the two can be compared. Another one is not done: the basin
-touches the edge of PNNL's elevation map, and nobody knows from that map what
-lies beyond.
+touches the edge of PNNL's elevation map with 22 of its cells, and nobody knows
+from that map what lies beyond.
 
 The reports were made by
 
