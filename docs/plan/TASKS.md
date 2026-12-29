@@ -396,7 +396,7 @@ pull requests: rain, then snow.
   Darcy's law; no flow went into them (issue #74 and the record).
 - Flow beside that of DHSVM has no limit: neither model is the truth, and no
   parameter of EF5 is calibrated.
-- Result for Camp Branch: all ten are met. From the same case EF5 has 10% more
+- Result for Camp Branch: all ten are met. From the same case EF5 has 16% more
   flow than DHSVM in the water year 2017, and 17% more in 2016 to 2018 with the
   station file and the soil of the present case.
 - Status: rain done, `docs/audit/ef5_input_set_2026_12_28.md`. Snow and Chiwawa

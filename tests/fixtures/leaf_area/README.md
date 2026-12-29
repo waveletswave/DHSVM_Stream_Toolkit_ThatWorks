@@ -76,8 +76,9 @@ From `hf069-01-lai-plot.csv` (342,876 bytes, sha256
 
 For every day with a visit from 1998 to 2025: the mean of `lai`, which is of
 leaves and wood, over the plots with next to no conifers, and the number `n`
-of these plots that were visited. They are A1, A2, A3, B2, B3, B4, C2, C5, D3
-and D4: in `hf069-09-ems-trees.csv` of the same data set (sha256
+of values in it. There are ten such plots, and on seven days some of them have
+more than one value. They are A1, A2, A3, B2, B3, B4, C2, C5, D3 and D4: in
+`hf069-09-ems-trees.csv` of the same data set (sha256
 `4f5f6c1d936e355815a473086dfc3a07a6e14ff030c6ed44776329d702053058`) hemlock and
 pines (`hem`, `rp`, `wp`, `ws`) have less than 1% of the basal area of all
 rows of living trees there. The next plot, C3, has 1.2%.

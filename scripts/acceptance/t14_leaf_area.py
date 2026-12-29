@@ -56,10 +56,10 @@ within 0.5% of that with the table before. With --nlcd the flow of Chiwawa by
 day and by month is written too, as m2_report_2026_12_28 has it for figure 1
 of the M2 report; it is read from the runs in CHI_WORK.
 
-`weather` takes about 45 minutes on 4 cores, for the runs of Chiwawa, whose
-865 stations DHSVM reads in every step; the two others take ten. Of Camp
-Branch, whose station file is not in this repository, `files` and `winter`
-have no number but these differences.
+On 4 cores and beside other runs `files` took 5 minutes, `winter` 8, and
+`weather` an hour, most of it for Chiwawa, whose 865 stations DHSVM reads in
+every step. Of Camp Branch, whose station file is not in this repository,
+`files` and `winter` have no number but these differences.
 
 Exit status 1 if a criterion fails; the script stops if a build or a run does
 not end well.
@@ -116,10 +116,8 @@ RECORDS = {
     "over_ice": ("aorc_2026_12_27/over_ice.csv", "humidity over ice"),
     "wind_at_reference": ("m2_report_2026_12_28/wind.csv", "wind at 36 m")}
 REDONE = {"nlcd": "nlcd_2026_12_27", "end_to_end": "end_to_end_2026_12_28"}
-# Tables of these two that are not compared: wader had fewer rules when the
-# first was made, and the second is written by mass_error.py.
-NOT_COMPARED = {("nlcd_2026_12_27", "wader.csv"),
-                ("end_to_end_2026_12_28", "mass_error.csv")}
+# Not compared: wader had fewer rules when this table was made.
+NOT_COMPARED = {("nlcd_2026_12_27", "wader.csv")}
 COMPARED = ("largest_snow_pct", "flow_all_pct", "flow_nov_mar_pct",
             "flow_highest_1pct_steps_pct", "flow_nse_daily",
             "flow_of_their_middle_80pct")
@@ -365,15 +363,22 @@ def has_the_table(row):
 
 def against_the_record(folder, record):
     """The rows of the tables in a folder that are not those of a record,
-    {table: rows}, and what is wrong with them. Arrowwood is left out."""
+    {table: rows}, and what is wrong with them. Arrowwood is left out. A table
+    of the record that the folder does not have is that of another script, and
+    has to be without a run with this table of classes."""
     changed, wrong = {}, []
     for path in sorted((AUDIT / record).glob("*.csv")):
         if (record, path.name) in NOT_COMPARED:
             continue
         old, new = ([row for row in pd.read_csv(
             place, dtype=str, keep_default_na=False).to_dict("records")
-            if row.get("basin") != "arrowwood"]
+            if row.get("basin") != "arrowwood"] if place.exists() else None
             for place in (path, folder / path.name))
+        if new is None:
+            print(f"{folder} has no {path.name}")
+            if any(map(has_the_table, old)):
+                wrong.append(f"{path.name} of {record} is not in {folder}")
+            continue
         if len(old) != len(new):
             wrong.append(f"{path.name}: {len(new)} rows, and {len(old)} in "
                          f"{record}")

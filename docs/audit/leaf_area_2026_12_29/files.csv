@@ -1,0 +1,8 @@
+basin,case,part,files,not_the_same,which
+chiwawa,values,dhsvm,26,0,
+chiwawa,values,standard_case,4,0,
+camp_branch,values,dhsvm,14,0,
+camp_branch,values,standard_case,4,0,
+camp_branch,tables,dhsvm,14,1,INPUT
+camp_branch,tables,ef5,52572,0,
+camp_branch,tables,standard_case,4,1,manifest.json

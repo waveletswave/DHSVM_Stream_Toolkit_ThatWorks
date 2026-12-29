@@ -22,8 +22,9 @@ month is the largest one of the year times the share of that month:
    years, one vote for a day. The area of the wood of the site is taken off.
    What is left are the leaves, and never less than 0.
 3. A straight line leads from the middle of ten days to that of the next
-   ones. Ten days before the first visit there are no leaves yet; after the
-   last one they go on falling by a quarter of the summer's area in ten days.
+   ones. Ten days before the first visit there are no leaves yet (this came
+   with the program; 1 or 30 days give the same months); after the last one
+   they go on falling by a quarter of the summer's area in ten days.
 4. The mean of each month, divided by the highest month. Every site has one
    vote, and the mean of the sites is divided by its highest month again.
 
