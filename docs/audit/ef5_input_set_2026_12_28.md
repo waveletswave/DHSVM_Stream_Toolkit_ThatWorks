@@ -140,11 +140,16 @@ because it had the same slope.
 
 Now both take the drop to the next cell from the DEM. Where that cell is not
 lower, on a flat or in a pit, they take the drop to the first cell on the way
-of the water that is, over the length of that way. A least slope for all such
-cells would be one more number to choose. Pan et al. (2004,
+of the water that is, over the length of that way. The way ends in the first
+channel cell, at its bed, for from there on the water is in the river. (That
+was added after the review of the second part. In this case no cell of a
+hillside is level, and no number changed.) A least slope for all such cells
+would be one more number to choose. Pan et al. (2004,
 doi:10.1029/2004WR003069) compared the two for the topographic index of
 hillsides of a known shape. Where the slopes are small this one was the more
-accurate.
+accurate. They fill the pits of the DEM first and then look for a lower cell.
+Here nothing is filled, so the way out of a pit is longer and its slope
+smaller. No case had such a cell, and which slope is better was not tested.
 
 On Camp Branch that is little. With pyflwdir every cell of the hillside falls
 by 1 m or more. With GRASS 49 do not, and the flow of the year is 0.5% lower

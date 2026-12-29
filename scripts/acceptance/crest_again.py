@@ -187,20 +187,29 @@ class Case:
                 channel[self.inside])
 
     def slope(self):
-        """How far the land falls from each cell to the first lower one that
-        its water comes to, over the length of the way there; 1 m over the
+        """How far the land falls from each cell to the next, over the
+        distance. A cell that does not fall gets the drop to the first lower
+        point that its water comes to, over the length of the way there: the
+        ground of another cell, or the bed of a channel. It is 1 m over the
         whole way where the water leaves the basin before that."""
         after, _ = self.next_cells()
-        z = self.maps["elevation"].astype(float)
+        ground = np.full(self.inside.shape, np.nan)
+        ground[self.inside] = self.maps["elevation"]
+        z = ground[self.inside].tolist()
+        for cell in self.channels.itertuples():
+            ground[cell.row, cell.col] -= cell.cut_depth
+        low = ground[self.inside].tolist()
         far = np.where(after < 0, self.size, self.lengths())
         found = np.empty(len(z))
         for cell, height in enumerate(z):
-            at, way, fall = cell, 0.0, 0.0
-            while fall <= 0:
+            at, way = after[cell], far[cell]
+            if at >= 0 and z[at] < height:
+                found[cell] = (height - z[at]) / way
+                continue
+            while at >= 0 and low[at] >= height:
                 way += far[at]
                 at = after[at]
-                fall = 1 if at < 0 else height - z[at]
-            found[cell] = fall / way
+            found[cell] = (1 if at < 0 else height - low[at]) / way
         return found
 
     def slope_of_ef5(self):

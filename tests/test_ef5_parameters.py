@@ -22,8 +22,8 @@ from casewright.standard_case import (Field, Network, Soil, SoilClass,
 
 UTM = CRS.from_epsg(32617)
 # A hollow of nine cells of 10 m that drains south in its middle column. The
-# last two cells of that column are the channel; the cell in the south-east
-# corner is outside the basin.
+# last two cells of that column are the channel, cut into the soil by 1.4 and
+# 1.9 m; the cell in the south-east corner is outside the basin.
 ELEVATION = np.array([[130.9, 121.2, 125.0], [118.6, 110.5, 114.3],
                       [109.9, 110.1, 140.0]], dtype="float32")
 DIRECTION = np.array([[2, 4, 8], [1, 4, 16], [1, 4, 255]], dtype="uint8")
@@ -68,7 +68,7 @@ def hollow(**fields):
                 "width": [2.0], "manning_n": [0.05]}),
             channel_cells=pd.DataFrame({
                 "reach_id": [7, 7], "sequence": [0, 1], "row": [1, 2],
-                "col": [1, 1]}),
+                "col": [1, 1], "cut_depth": [1.4, 1.9]}),
             outlets=pd.DataFrame({"reach_id": [7], "row": [2], "col": [1]}),
             sources=("dem",), method="D8"),
         soil=Soil(LAYERS, (SoilClass("loam", LOAM, {}),
@@ -183,33 +183,69 @@ def test_the_slope_that_ef5_takes():
     assert slope[AT[2, 1]] == pytest.approx(1 / 10)         # the outlet
 
 
-@pytest.mark.parametrize("middle, corner, side", [
-    # both are as high as the middle, 0.4 m above the last cell
-    (110.5, 0.4 / (DIAGONAL + 10), 0.4 / 20),
-    # both lie in a pit behind the middle, 0.1 m above the last cell
-    (110.2, 0.1 / (DIAGONAL + 10), 0.1 / 20)])
-def test_the_slope_on_a_flat_and_in_a_pit(middle, corner, side):
+# The way of the water through all cells of the hollow, one after the other.
+WAY = [(0, 0), (0, 1), (0, 2), (1, 2), (1, 1), (1, 0), (2, 0), (2, 1)]
+
+
+def one_way(heights, **channel):
+    """The hollow with other heights, along WAY. Each cell drains into the
+    next, 10 m from there, and the last is the channel, with ``channel`` for
+    the rest of its columns."""
+    elevation, codes = np.full((3, 3), 999.0), DIRECTION.copy()
+    codes[0], codes[1] = (1, 1, 4), (4, 16, 16)
+    for (row, col), height in zip(WAY, heights, strict=True):
+        elevation[row, col] = height
+    case = hollow(elevation=elevation, flow_direction=codes)
+    return replace(case, network=replace(
+        case.network, channel_cells=pd.DataFrame(
+            {"reach_id": [7], "sequence": [0], "row": [2], "col": [1],
+             **{name: [value] for name, value in channel.items()}})))
+
+
+@pytest.mark.parametrize("heights, drops, cells", [
+    # a flat, which ends with a drop of 3 m
+    ([20, 10, 10, 10, 7, 6, 5, 4], [10, 3, 3, 3, 1, 1, 1, 1],
+     [1, 3, 2, 1, 1, 1, 1, 1]),
+    # a pit: the first cell that is lower is 1 cm below it
+    ([14, 12, 7, 9, 8, 6.99, 5, 4], [2, 5, 0.01, 1, 1.01, 1.99, 1, 1],
+     [1, 1, 3, 1, 1, 1, 1, 1]),
+    # a flat down to the channel, which is cut into it by 2 m
+    ([20, 19, 10, 10, 10, 10, 10, 10], [1, 9, 2, 2, 2, 2, 2, 1],
+     [1, 1, 5, 4, 3, 2, 1, 1]),
+    # The channel is lower than the flat. Its bed ends the way, but the cell
+    # beside it falls to its surface and goes by that.
+    ([20, 19, 18, 17, 10, 10, 10, 9.5], [1, 1, 1, 7, 2.5, 2.5, 0.5, 1],
+     [1, 1, 1, 1, 3, 2, 1, 1]),
+    # The bed of the channel is not lower either, and the basin ends there:
+    # 1 m over the whole way.
+    ([20, 19, 18, 17, 16, 15, 10, 12], [1, 1, 1, 1, 1, 5, 1, 1],
+     [1, 1, 1, 1, 1, 1, 2, 1])])
+def test_the_slope_on_a_flat_and_in_a_pit(heights, drops, cells):
     """The drop to the first cell on the way that is lower, over the length
-    of that way."""
-    elevation = ELEVATION.copy()
-    elevation[0, 0] = elevation[0, 1] = middle
-    slope = cell_slopes(hollow(elevation=elevation))
-    assert slope[AT[0, 0]] == pytest.approx(corner, rel=1e-4)
-    assert slope[AT[0, 1]] == pytest.approx(side, rel=1e-4)
-    # a cell that has a lower one beside it goes by that one
-    assert slope[AT[1, 1]] == pytest.approx(0.04, rel=1e-4)
+    of that way. A channel ends it, and counts with its bed."""
+    slope = cell_slopes(one_way(heights, cut_depth=2.0))
+    found = [slope[AT[cell]] for cell in WAY]
+    assert found == pytest.approx(np.divide(drops, cells) / 10, rel=1e-4)
+
+
+def test_the_slope_down_to_a_channel_without_a_bed():
+    """Only where the way of a cell ends there does the bed matter."""
+    falls = [20, 19, 18, 17, 16, 15, 14, 13]
+    assert cell_slopes(one_way(falls)) == pytest.approx(0.1)
+    with pytest.raises(EF5Error) as exc:
+        cell_slopes(one_way([*falls[:5], 13, 13, 13]))
+    assert "from 2 level cells" in str(exc.value)
+    assert "Give soil.depth" in str(exc.value)
 
 
 def test_the_slope_where_the_water_leaves_the_basin():
-    """What lies beyond is not known. EF5 takes 1 m over the side of a cell.
-    Here it is 1 m over the whole way there, if no cell on it is lower."""
+    """What lies beyond is not known. EF5 takes 1 m over the side of a cell,
+    and so does this."""
     codes = DIRECTION.copy()
     codes[0, 1] = 128           # north-east, out of the grid
     for slopes in cell_slopes, ef5_slopes:
         assert slopes(hollow(flow_direction=codes))[AT[0, 1]] == \
             pytest.approx(0.1)
-    # 0.2 m below the outlet, into which it drains
-    assert cell_slopes(hollow())[AT[2, 0]] == pytest.approx(1 / 20)
 
 
 @pytest.mark.parametrize("fall", [0.3, 0.05, 3.0])
@@ -313,7 +349,8 @@ def deep_hollow():
     case = hollow(drainage_area=100 * np.array(
         [[1, 1, 1], [1, 6, 1], [1, 8, np.nan]]))
     network = replace(case.network, channel_cells=pd.DataFrame(
-        {"reach_id": [7], "sequence": [0], "row": [2], "col": [1]}))
+        {"reach_id": [7], "sequence": [0], "row": [2], "col": [1],
+         "cut_depth": [1.9]}))
     return replace(case, network=network)
 
 

@@ -828,7 +828,7 @@ as well:
 | `alpha`, `beta` | Manning's equation with the width, roughness and slope of the reach |
 | `alpha0` | the same with the slope of the cell and `overland_manning_n` |
 | `under`, `leaki` | Darcy's law for a soil full of water: lateral conductivity, the mean over the soil depth as it falls with depth in DHSVM, times slope / (porosity less field capacity) |
-| the slope of a cell, in the last three | the drop to the next cell in the DEM over the distance. Where that one is not lower, on a flat or in a pit, the drop to the first cell on the way of the water that is, over the length of that way (Pan et al. 2004, doi:10.1029/2004WR003069) |
+| the slope of a cell, in the last three | the drop to the next cell in the DEM over the distance. Where that one is not lower, on a flat or in a pit, the drop to the first cell on the way of the water that is, over the length of that way (after Pan et al. 2004, doi:10.1029/2004WR003069, who fill the pits first). The way ends in the first channel cell, at its bed |
 | `th` | the channel cells of the network, as a grid, so that both models have the same channels. Not a key of the configuration |
 
 They are calibrated for no basin, and the build says so. The parameter grids
@@ -851,7 +851,9 @@ no flow went into the new values.
 The slope is not the one that EF5 takes for itself, which has a drop of 1 m at
 least from cell to cell. That one falls out: `under` is divided by its root,
 and EF5 multiplies with it again. Until the review of the first part Darcy's
-speed had it too, and the interflow of gentle hillsides was too fast.
+speed had it too, and the interflow of gentle hillsides was too fast. Until
+that of the second the way down from a level cell went on along the river, and
+the cells beside a channel were too slow.
 
 EF5's store of the interflow has no upper limit (section 3.4). Where much land
 drains through a cell with a gentle slope, it comes to hold more water than the

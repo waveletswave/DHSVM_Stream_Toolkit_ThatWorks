@@ -27,11 +27,22 @@ leaki   is the lateral conductivity, the mean over the depth of the soil as it
 The slope of a cell is the drop to the cell that it drains to over the
 distance, from the original DEM. Where that one is not lower, on a flat or in
 a pit, it is the drop to the first cell on the way of the water that is, over
-the length of that way. On gentle hillsides of a known shape this was better
-than one least slope for all such cells (Pan et al., 2004,
-doi:10.1029/2004WR003069), and it needs no number. Where the water leaves the
-basin before, it is 1 m over that way, for EF5 takes 1 m where it knows no
-more.
+the length of that way. The way ends in the first channel cell, and there the
+height is that of the bed: the elevation less the cut depth. Where the water
+leaves the basin before, it is 1 m over that way, for EF5 takes 1 m where it
+knows no more.
+
+On gentle hillsides of a known shape such a slope was better than one least
+slope for all these cells (Pan et al., 2004, doi:10.1029/2004WR003069). They
+fill the pits of a DEM first. This does not, so a pit has another slope here
+than with them, and which is better was not tested.
+
+It needs no number, but it makes a jump. A cell that falls by 1 mm has 1 mm
+for its drop, and a level one that of the way down to the next lower cell or
+to the bed of a channel, which can be a hundred times as much. That is little
+where few cells fall by less than some centimetres. In a flat basin it is not,
+and there ``under``, ``leaki`` and ``alpha0`` want rasters of the user or a
+calibration.
 
 EF5 has a slope of its own. It cuts the elevations to whole metres and takes
 1 m for each drop that is less (BasicGrids.cpp:940-1076 at ac5b513). That
@@ -128,15 +139,35 @@ def make_parameters(case, options, step):
 
 
 def cell_slopes(case):
-    """The slope of every cell of the basin, down to the first cell on the
-    way of its water that is lower."""
+    """The slope of every cell of the basin: down to the next cell, and where
+    that one is not lower, to the first cell on the way of the water that is.
+    In a channel cell on that way it is the bed that counts."""
     after, length = _next_cells(case)
-    height = _elevation(case)
-    lower, way = after.copy(), length.copy()
-    while (on := (lower >= 0) & (height[lower] >= height)).any():
-        way[on] += length[lower[on]]
-        lower[on] = after[lower[on]]
-    return np.where(lower < 0, LEAST_DROP, height - height[lower]) / way
+    height, bottom = _elevation(case), _bottoms(case)
+    at, way = after.copy(), length.copy()
+    end = np.where(height[at] < height, height[at], bottom[at])
+    while (on := (at >= 0) & (end >= height)).any():
+        way[on] += length[at[on]]
+        at[on] = after[at[on]]
+        end[on] = bottom[at[on]]
+    slope = np.where(at < 0, LEAST_DROP, height - end) / way
+    lost = int(np.isnan(slope).sum())
+    if lost:
+        raise EF5Error(
+            f"alpha0, under and leaki: the way down from {lost} level "
+            f"cell{'' if lost == 1 else 's'} ends at the bed of a channel, "
+            "and the case has no cut depth. Give soil.depth, or numbers or "
+            "rasters in the place of derived")
+    return slope
+
+
+def _bottoms(case):
+    """The elevation of every cell of the basin, and that of the bed in the
+    channel cells: not a number where the case has no cut depth."""
+    height = case.fields["elevation"].values.astype("float64")
+    cells = case.network.channel_cells
+    height[cells.row, cells.col] -= cells.get("cut_depth", np.nan)
+    return height[_mask(case)]
 
 
 def ef5_slopes(case):
