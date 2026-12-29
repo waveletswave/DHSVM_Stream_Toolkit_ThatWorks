@@ -11,8 +11,8 @@ tests/fixtures/leaf_area/, whose README.md says where they come from. Neither
 a network nor a model is needed. docs/audit/leaf_area_2026_12_29.md has the
 results, and issue #80 the criteria.
 
-The rule, written down before its numbers were known. The leaf area of a
-month is the largest one of the year times the share of that month:
+The rule; the record says when each part of it was written down. The leaf area
+of a month is the largest one of the year times the share of that month:
 
 1. Plots of the National Ecological Observatory Network (NEON) that NLCD
    calls deciduous forest, photographed upwards (Brown et al. 2025). A site

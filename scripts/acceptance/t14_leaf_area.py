@@ -26,17 +26,18 @@ as it is build the same configurations with pyflwdir:
   has no canopy. Which others are not is given.
 
 `winter`: the leaf area that serves best in a month without leaves. DHSVM has
-one number for the rain and the light that a canopy holds back, which its wood
-does too, and for what it transpires, which it does not. The reference is a
-canopy of WOOD, as the wood of the sites has it, that cannot open its stomata.
-From the same state it runs from November to March, and so do canopies that
-have some leaf area and nothing else changed. Reported, without a limit: by
-how much their evapotranspiration is off that of the reference, and the leaf
-area at which it would be the same. On Camp Branch with the land cover of
-2015, in two winters; with the rain that a unit of leaf area holds in the case
-and by default in the package; and with the understory of the table and one of
-0.1, which is what photographs taken downwards have at the 14 sites from
-November to March (`PAI_down` of the same data).
+one number for the rain that a canopy holds back, which its wood does too, and
+for what it transpires, which it does not. (The light that passes the trees
+follows from their height in this case, not from the leaf area.) The reference
+is a canopy of WOOD, as the wood of the sites has it, that cannot open its
+stomata. From the same state it runs from November to March, and so do
+canopies that have some leaf area and nothing else changed. Reported, without
+a limit: by how much their evapotranspiration is off that of the reference,
+and the leaf area at which it would be the same. On Camp Branch with the land
+cover of 2015, in two winters; with the rain that a unit of leaf area holds in
+the case and by default in the package; and with the understory of the table
+and one of 0.1, which is what photographs taken downwards have at the 14 sites
+from November to March (`PAI_down` of the same data).
 
 `weather`: what the record of AORC (aorc_2026_12_27.md) and that of the M2
 report (m2_report_2026_12_28.md) say that its terrain, its humidity in frost

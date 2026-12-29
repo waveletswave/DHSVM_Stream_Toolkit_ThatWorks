@@ -87,10 +87,10 @@ deciduous forest: that forest, woody wetland, and mixed forest as the mean of
 deciduous and evergreen forest, which it is in Noah-MP too. The largest leaf
 area is still that of Noah-MP, and so is the area of the stems, 0.4 in winter.
 The wood of these sites has more, 1.0. But DHSVM has one number for the rain
-and the light that a canopy holds back and for what it transpires, and wood
-does not transpire: from November to March a canopy of 1.0 that only holds
-back gives off as much water as one of 0.3 to 0.5 that does both. The data,
-the numbers and what they do to the flow are in
+that a canopy holds back and for what it transpires, and wood does not
+transpire: from November to March a canopy of 1.0 that only holds rain back
+gives off as much water as one of 0.3 to 0.5 that does both. The data, the
+numbers and what they do to the flow are in
 docs/audit/leaf_area_2026_12_29.md.
 
 The leaf area is that of the ground under the canopy, in both models. DHSVM
