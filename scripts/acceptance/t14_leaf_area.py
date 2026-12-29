@@ -11,8 +11,8 @@
 
 measured_leaf_area.py computes the season, and t14_nlcd.py and
 t18_end_to_end.py say what flow the table gives with it. This script has what
-they do not show, in three parts: files, winter and weather. It takes all of
-them, or those that are named. All need the network.
+they do not show, in four parts: files, winter, public_winter and weather. It
+takes all of them, or those that are named. All need the network.
 
 `files`: what a case with its own vegetation has from the change, which should
 be nothing. The package as it was at BEFORE, taken out of git, and the package
@@ -39,6 +39,14 @@ the case and by default in the package; and with the understory of the table
 and one of 0.1, which is what photographs taken downwards have at the 14 sites
 from November to March (`PAI_down` of the same data).
 
+`public_winter`: the same test without the station file of Camp Branch, in the
+winter of 2016 to 2017 of the case with the weather of AORC (below), from the
+state a month after a cold start. The variables of the present case have to be
+set, and it is not read. The test is made for both ways in which DHSVM takes
+the light that passes the trees: from their height, the default, and from
+their leaf area (`variable_light_transmittance: false`), where a canopy that
+has more of one lets less light through.
+
 `weather`: what the record of AORC (aorc_2026_12_27.md) and that of the M2
 report (m2_report_2026_12_28.md) say that its terrain, its humidity in frost
 and the height of its wind are worth in DHSVM. Their cases have the vegetation
@@ -57,10 +65,10 @@ within 0.5% of that with the table before. With --nlcd the flow of Chiwawa by
 day and by month is written too, as m2_report_2026_12_28 has it for figure 1
 of the M2 report; it is read from the runs in CHI_WORK.
 
-On 4 cores and beside other runs `files` took 5 minutes, `winter` 8, and
-`weather` an hour, most of it for Chiwawa, whose 865 stations DHSVM reads in
-every step. Of Camp Branch, whose station file is not in this repository,
-`files` and `winter` have no number but these differences.
+On 4 cores and beside other runs `files` took 5 minutes, `winter` 8,
+`public_winter` 4, and `weather` an hour, most of it for Chiwawa, whose 865
+stations DHSVM reads in every step. Of Camp Branch, whose station file is not
+in this repository, `files` and `winter` have no number but these differences.
 
 Exit status 1 if a criterion fails; the script stops if a build or a run does
 not end well.
@@ -103,7 +111,7 @@ from casewright.standard_case import read_case  # noqa: E402
 ROOT = HERE.parents[1]
 AUDIT = ROOT / "docs" / "audit"
 BEFORE = "52c2a94"              # the last merge with the season of Noah-MP
-PARTS = "files", "winter", "weather"
+PARTS = "files", "winter", "public_winter", "weather"
 TASK = "t14_leaf_area"
 LEAFLESS = 11, 12, 1, 2, 3
 WINTERS = 2016, 2017            # the years in which they begin
@@ -111,6 +119,7 @@ TRIED = 0.1, 0.4, 0.7, 1.0, 2.0
 WOOD = 1.0
 UNDERSTORY = {"of the table, 3.0": 3.0, "as measured, 0.1": 0.1}
 HELD = {"of the case": "0.0004", "of the package": "0.0001"}     # m
+LIGHT = {"height": True, "leaf_area": False}    # by which it passes the trees
 # The runs of the two records beside the case, by the names of their folders.
 RECORDS = {
     "own_terrain": ("aorc_2026_12_27/own_terrain.csv", "AORC's terrain"),
@@ -216,6 +225,19 @@ def canopy(text, number, area, under, shut=False):
     return with_entries(text, "VEGETATION", changed)
 
 
+def against_the_wood(total):
+    """How far the evapotranspiration of each canopy in TRIED is off that of
+    one that has only its wood, in %, and the leaf area at which it would be
+    the same, where there is one. ``total`` gives it for a leaf area and for
+    stomata that are shut or not."""
+    off = [100 * (total(area, False) / total(WOOD, True) - 1)
+           for area in TRIED]
+    return {**{f"with_{area}_pct": round(value, 1)
+               for area, value in zip(TRIED, off)},
+            "the_same_at": round(float(np.interp(0, off, TRIED)), 2)
+            if off[0] < 0 and off == sorted(off) else "none"}
+
+
 def winter_rows(basin):
     case, said = t14.build(basin, "winter", {
         "map": "nlcd", "year": basin.land_cover}, basin.folder / "cache")
@@ -269,18 +291,79 @@ def winter_rows(basin):
     for how in HELD:
         for name, under in UNDERSTORY.items():
             for year in WINTERS:
-                off = [100 * (found[how, year, under, area, False]
-                              / found[how, year, under, WOOD, True] - 1)
-                       for area in TRIED]
                 rows.append({
                     "basin": basin.name, "deciduous_forest_pct": share,
                     "rain_on_a_unit_of_leaf_area": f"{how}, {HELD[how]} m",
                     "understory": name, "winter": f"{year} to {year + 1}",
-                    **{f"with_{area}_pct": round(value, 1)
-                       for area, value in zip(TRIED, off)},
-                    "the_same_at": round(float(np.interp(0, off, TRIED)),
-                                         2)})
+                    **against_the_wood(lambda area, shut: found[
+                        how, year, under, area, shut])})
     return rows
+
+
+def public_winter_rows():
+    """The same for the case with the weather of AORC, a month after its cold
+    start, with the light by the height of the trees and by their leaves."""
+    basin = {one.name: one for one in aorc.BASINS}["camp_branch"]
+    folder = t16.empty(Path(basin.folder).with_name(TASK) / "public_winter")
+    data, cases = basin.configuration(folder), {}
+    data["case"]["cache_dir"] = str(folder / "cache")
+    for light, by_height in LIGHT.items():
+        data["models"]["dhsvm"]["variable_light_transmittance"] = by_height
+        cases[light] = built(folder, data, light) / "dhsvm"
+    case = read_case(folder / "height" / "standard_case")
+    number = [item.name for item in case.vegetation.classes].index(
+        "deciduous_forest") + 1
+    inside = case.fields["vegetation_class"].values[
+        case.fields["basin_mask"].values == 1]
+    share = round(100 * float((inside == number).mean()), 1)
+    year = basin.year[0].astype(object).year
+    begin = f"11/01/{year}-00:00"
+
+    def run(light, name, parts, text):
+        made = aorc.again(cases[light], name, "input", "forcing", *parts)
+        for path in () if parts else (cases[light].with_name(
+                "begun") / "output").glob(f"*.State.11.01.{year}*"):
+            (made / "state").mkdir(exist_ok=True)
+            shutil.copy(path, made / "state")
+        (made / "INPUT").write_text(text)
+        return t16.finished(made)
+
+    def month(light):
+        """From the cold start to the state of the first of November."""
+        text = with_entries((cases[light] / "INPUT").read_text(), "TIME", {
+            "Model End": begin})
+        run(light, "begun", ["state"], with_entries(text, "OUTPUT", {
+            "State Date 1": begin}))
+
+    def evapotranspiration(job):
+        light, held, under, area, shut = job
+        text = with_entries((cases[light] / "INPUT").read_text(),
+                            "CONSTANTS", {"Rain LAI Multiplier": held})
+        text = with_entries(text, "TIME", {
+            "Model Start": begin, "Model End": f"04/01/{year + 1}-00:00"})
+        text = re.sub(r"(?m)^State Date.*\n", "", with_entries(
+            text, "OUTPUT", {"Number of Model States": 0}))
+        made = run(light, "_".join(map(str, (
+            held, under, area, "shut" if shut else "open"))), [],
+            canopy(text, number, area, under, shut))
+        return 1000 * aorc.aggregated(made, "TotalET").sum()
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(month, LIGHT))
+        jobs = [(light, held, under, area, shut) for light in LIGHT
+                for held in HELD.values() for under in UNDERSTORY.values()
+                for area, shut in ((WOOD, True), *((area, False)
+                                                   for area in TRIED))]
+        found = dict(zip(jobs, pool.map(evapotranspiration, jobs)))
+    return [{
+        "basin": basin.name, "deciduous_forest_pct": share,
+        "light_by": light, "rain_on_a_unit_of_leaf_area": f"{held} m",
+        "understory": name, "winter": f"{year} to {year + 1}",
+        "with_the_wood_mm": round(found[light, held, under, WOOD, True], 1),
+        **against_the_wood(lambda area, shut: found[
+            light, held, under, area, shut])}
+            for light in LIGHT for held in HELD.values()
+            for name, under in UNDERSTORY.items()]
 
 
 # ------------------------------ the weather ----------------------------
@@ -478,6 +561,8 @@ def main():
             for row in file_rows(*case, before)]
     if "winter" in parts:
         tables["winter"] = winter_rows(PresentCase())
+    if "public_winter" in parts:
+        tables["public_winter"] = public_winter_rows()
     if "weather" in parts:
         tables["weather"] = weather_rows(before)
     for name, rows in tables.items():
