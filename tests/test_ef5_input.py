@@ -22,7 +22,7 @@ from casewright.ef5.check import check_inputs, read_control, run_ef5
 from casewright.ef5.forcing import write_forcing
 from casewright.ef5.input_set import (CONTROL, DISCHARGE, OUTPUT, STATES,
                                       write_input_set)
-from casewright.ef5.settings import DERIVED, PARAMETERS
+from casewright.ef5.settings import DERIVED, PARAMETERS, parameters_of
 from casewright.ef5.terrain import EF5Error, read_ascii
 from casewright.standard_case import read_case
 
@@ -32,14 +32,18 @@ GIVEN = {"wm": DERIVED, "b": DERIVED, "im": 0, "ke": 1, "fc": DERIVED,
          "beta": DERIVED, "alpha0": DERIVED}
 EF5 = {"snow": "none", "overland_manning_n": 0.1, "parameters": GIVEN,
        "start": "cold"}
+MELT = {"uadj": 0.05, "mbase": 0, "mfmax": 1.2, "mfmin": 0.4, "tipm": 0.2,
+        "nmf": 0.15, "plwhc": 0.04, "scf": 1}
+SNOWY = {**EF5, "snow": "snow17", "temperature_lapse_rate": -0.0065,
+         "parameters": {**GIVEN, **MELT}}
 WEATHER = {**FORCING, "wind_height_m": 10}
 GRIDS = ("alpha", "alpha0", "b", "fc", "leaki", "th", "under", "wm")
 
 
 # ----------------------------- the helpers -----------------------------
-def settled(place=None, value=None):
+def settled(place=None, value=None, settings=EF5):
     """The settings of EF5 with one of them changed."""
-    settings = copy.deepcopy(EF5)
+    settings = copy.deepcopy(settings)
     if place is not None:
         *parents, last = place.split(".")
         target = settings
@@ -71,6 +75,18 @@ def built(tmp_path_factory):
 def folder(built, tmp_path):
     """A copy of the folder for EF5 to break."""
     return shutil.copytree(built / "ef5", tmp_path / "ef5")
+
+
+@pytest.fixture(scope="module")
+def snowy(built, tmp_path_factory):
+    """The folder for EF5 of the same case with snow."""
+    return again(built, tmp_path_factory.mktemp("with"), SNOWY, name="snow")[0]
+
+
+@pytest.fixture
+def cold(snowy, tmp_path):
+    """A copy of it to break."""
+    return shutil.copytree(snowy, tmp_path / "ef5")
 
 
 def again(built, tmp_path, settings=EF5, change=None, name="again"):
@@ -205,7 +221,7 @@ def test_the_parameters_in_the_control_file(built):
         "alpha0_grid": ["parameters/alpha0.tif"]}
     # each says what it is and where it comes from
     text = (folder / CONTROL).read_text()
-    for item in PARAMETERS.values():
+    for item in parameters_of(snow=False).values():
         assert item.meaning in text
     assert text.count("derived: ") == 8 and "not calibrated" in text
 
@@ -298,7 +314,7 @@ def test_what_the_build_says(built, tmp_path):
     _, said = again(built, tmp_path, change=cold)
     assert "not calibrated" in said
     for name in PARAMETERS:
-        assert f"  {name}: " in said
+        assert (f"  {name}: " in said) == (name in GIVEN)
     assert "note: EF5 gets no snow model" in said
     assert "40% of the precipitation" in said
 
@@ -336,13 +352,137 @@ def test_a_dry_period_has_no_share_of_snow(built, tmp_path):
     assert "no snow model" in said and "0% of the precipitation" in said
 
 
+# ------------------------------ the snow -------------------------------
+def test_what_a_run_with_snow_has_besides(built, snowy):
+    def files(folder):
+        return {str(p.relative_to(folder)) for p in folder.rglob("*")
+                if p.is_file()}
+    more = files(snowy) - files(built / "ef5")
+    assert files(built / "ef5") <= files(snowy)
+    assert more == {"terrain/dem.tif"} | {
+        f"temp/temp_2016060{day}{hour:02}.tif" for day, hour in [
+            (1, hour) for hour in range(1, 24)] + [(2, 0)]}
+    # and what both have is the same
+    for name in files(built / "ef5") - {CONTROL}:
+        assert (snowy / name).read_bytes() == (
+            built / "ef5" / name).read_bytes(), name
+    case = read_case(built / "standard_case")
+    inside = case.fields["basin_mask"].values == 1
+    assert (read(snowy / "terrain" / "dem.tif")[inside]
+            == case.fields["elevation"].values[inside]).all()
+    assert check_inputs(snowy / CONTROL) == []
+
+
+def test_the_control_file_of_a_run_with_snow(built, snowy):
+    without, found = (as_ef5_reads(folder / CONTROL)
+                      for folder in (built / "ef5", snowy))
+    kinds = [kind for kind, _, _ in found]
+    assert kinds == ["basic", "precipforcing", "petforcing", "tempforcing",
+                     "gauge", "basin", "crestparamset", "kwparamset",
+                     "snow17paramset", "task", "execute"]
+    names = {kind: name for kind, name, _ in found}
+    assert section(snowy / CONTROL, "tempforcing") == {
+        "type": ["TIF"], "unit": ["C"], "freq": ["1h"], "loc": ["temp"],
+        "name": ["temp_YYYYMMDDHH.tif"], "dem": ["terrain/dem.tif"]}
+    assert section(snowy / CONTROL, "snow17paramset") == {
+        "gauge": ["outlet"], **{name: [f"{value:g}"]
+                                for name, value in MELT.items()}}
+    task = section(snowy / CONTROL, "task")
+    # SNOW before the parameter set that belongs to it
+    keys = list(task)
+    assert keys.index("snow") < keys.index("snow_param_set")
+    assert (task.pop("snow"), task.pop("temp"), task.pop("snow_param_set")
+            ) == (["SNOW17"], [names["tempforcing"]],
+                  [names["snow17paramset"]])
+    # all else is that of a run without snow
+    assert task == section(built / "ef5" / CONTROL, "task")
+    assert [part for part in found if part[0] not in (
+        "tempforcing", "snow17paramset", "task")] == [
+            part for part in without if part[0] != "task"]
+    text = (snowy / CONTROL).read_text()
+    for item in PARAMETERS.values():
+        assert item.meaning in text
+
+
+def test_a_raster_among_the_parameters_of_the_snow(built, tmp_path):
+    """Forest and open land, say."""
+    case = read_case(built / "standard_case")
+    inside = case.fields["basin_mask"].values == 1
+    values = np.where(np.indices(inside.shape)[1] % 2, 0.25, 0.75)
+    with rasterio.open(tmp_path / "melt.tif", "w", driver="GTiff", count=1,
+                       dtype="float32", height=case.grid.rows,
+                       width=case.grid.cols, crs=case.grid.crs,
+                       transform=case.grid.transform) as dst:
+        dst.write(values.astype("float32"), 1)
+    folder, said = again(built, tmp_path, settled(
+        "parameters.mfmin", {"path": str(tmp_path / "melt.tif")}, SNOWY))
+    snow = section(folder / CONTROL, "snow17paramset")
+    assert (snow["mfmin"], snow["mfmin_grid"]) == (
+        ["1"], ["parameters/mfmin.tif"])
+    assert (read(folder / "parameters" / "mfmin.tif")[inside]
+            == values[inside]).all()
+    assert "  mfmin: 0.25 to 0.75 mm degC-1 (6 h)-1, melt.tif" in said
+    # it is looked at as those of CREST are
+    (folder / "parameters" / "mfmin.tif").unlink()
+    broken(folder, "parameters/mfmin.tif", "missing")
+
+
+def lines_of(said, *words):
+    return [line for line in said.splitlines()
+            if all(word in line for word in words)]
+
+
+def test_what_the_build_says_of_the_snow(built, tmp_path):
+    def cold(case):
+        case.forcing.values["precipitation"][:4] = 1.0
+        case.forcing.values["precipitation"][12:13] = 6.0
+        case.forcing.values["air_temperature"][:4] = -5
+        case.forcing.values["air_temperature"][4:] = 9.0
+    _, said = again(built, tmp_path, SNOWY, cold)
+    for name in PARAMETERS:
+        assert f"  {name}: " in said
+    assert "no snow model" not in said
+    line, = lines_of(said, "snow: EF5 takes")
+    assert "below 1 degC" in line and "40% of that of the period" in line
+    assert "-6.5 degC/km" in line
+    # the parenthesis in the wrong place
+    line, = lines_of(said, "not the published one")
+    assert line.startswith("note: ") and "0.44 on April 1" in line
+    assert "0.48 on June 21" in line and "0.88 and 1.20 mm" in line
+    # the step that counts twice
+    line, = lines_of(said, "lets snow get colder")
+    assert line.startswith("note: in steps of 1h") and "0.17 times" in line
+    assert "6 times the published nmf" in line
+    assert "there is no snow, and no water on the ground" in said
+
+
+def test_snow_that_ef5_treats_as_published(built, tmp_path):
+    """With one melt factor for the year and steps of six hours there is
+    nothing to say of either."""
+    case = read_case(built / "standard_case")
+    data = whole(settled("parameters.mfmin", MELT["mfmax"], SNOWY))
+    data["period"]["timestep_minutes"] = 360
+    config = parse_config(data, tmp_path)
+    (tmp_path / "slow").mkdir()
+    said = "\n".join(write_input_set(case, config.ef5, config.period,
+                                     tmp_path / "slow"))
+    assert "snow: EF5 takes" in said
+    assert not lines_of(said, "published")
+    assert section(tmp_path / "slow" / CONTROL, "tempforcing")["freq"] == [
+        "6h"]
+
+
 # ------------------------------ the start ------------------------------
-def states(folder, case, stamp="20151001_0000", **other):
+SNOW_STATES = ("snow17_wi", "snow17_wq", "snow17_deficit", "snow17_ati")
+
+
+def states(folder, case, stamp="20151001_0000", snow=False, **other):
     """State files as EF5 writes them: no data is -9."""
     folder.mkdir()
     inside = case.fields["basin_mask"].values == 1
-    for name in ("crest_SM", "kwr_pCQ", "kwr_pOQ", "kwr_IR"):
-        values = np.where(inside, 1.5, -9)
+    for name in ("crest_SM", "kwr_pCQ", "kwr_pOQ", "kwr_IR"
+                 ) + SNOW_STATES * snow:
+        values = np.where(inside, 1.5 if name != "snow17_ati" else -1.5, -9)
         values = other.get(name, lambda v: v)(values)
         with rasterio.open(
                 folder / f"{name}_{stamp}.tif", "w", driver="GTiff",
@@ -353,8 +493,8 @@ def states(folder, case, stamp="20151001_0000", **other):
     return folder
 
 
-def warm(folder, **more):
-    settings = settled("start", {"folder": str(folder), **more})
+def warm(folder, of=EF5, **more):
+    settings = settled("start", {"folder": str(folder), **more}, of)
     del settings["parameters"]["iwu"]
     return settings
 
@@ -446,9 +586,64 @@ def test_a_state_with_more_water_than_the_soil_takes(built, tmp_path):
     assert f"{30 / inside.sum():.3g} mm over the basin" in said
 
 
+def test_a_start_with_snow_on_the_ground(built, tmp_path):
+    case = read_case(built / "standard_case")
+    states(tmp_path / "earlier", case, snow=True)
+    settings = warm(tmp_path / "earlier", SNOWY, stamp="20151001_0000")
+    folder, said = again(built, tmp_path, settings)
+    assert sorted(p.name for p in (folder / STATES).iterdir()) == sorted(
+        f"{name}_20160601_0000.tif" for name in (
+            "crest_SM", "kwr_IR", "kwr_pCQ", "kwr_pOQ", *SNOW_STATES))
+    for name in SNOW_STATES:
+        assert (folder / STATES / f"{name}_20160601_0000.tif").read_bytes(
+            ) == (tmp_path / "earlier" / f"{name}_20151001_0000.tif"
+                  ).read_bytes()
+    # 1.5 mm of ice and as much water
+    assert "the given state has 3 mm of water in the snow" in said
+    assert "note: the given state" not in said and "cold start" not in said
+    assert check_inputs(folder / CONTROL) == []
+    # a part that is missing later
+    (folder / STATES / "snow17_wq_20160601_0000.tif").unlink()
+    broken(folder, "snow17_wq_20160601_0000.tif", "missing")
+
+
+@pytest.mark.parametrize("name, change, said", [
+    ("snow17_wi", lambda v: np.where(v > 0, -1, v), "below 0"),
+    ("snow17_deficit", lambda v: np.where(v > 0, np.nan, v), "no value"),
+    ("snow17_ati", lambda v: np.where(v > -9, 0.5, v), "above 0"),
+    ("snow17_ati", lambda v: np.where(v > -9, -270, v), "below -100"),
+    ("snow17_wq", lambda v: v[:-1], "rows")])
+def test_a_state_of_the_snow_that_does_not_fit(name, change, said, built,
+                                               tmp_path):
+    case = read_case(built / "standard_case")
+    states(tmp_path / "earlier", case, "20160601_0000", snow=True,
+           **{name: change})
+    with pytest.raises(EF5Error) as exc:
+        again(built, tmp_path, warm(tmp_path / "earlier", SNOWY))
+    assert name in str(exc.value) and said in str(exc.value)
+
+
+def test_the_state_of_a_run_without_snow(built, tmp_path):
+    """EF5 would begin without snow and say so in its log alone."""
+    states(tmp_path / "earlier", read_case(built / "standard_case"),
+           "20160601_0000")
+    with pytest.raises(EF5Error, match="snow17_wi_20160601_0000.tif.*missing"):
+        again(built, tmp_path, warm(tmp_path / "earlier", SNOWY))
+
+
+def test_snow_that_a_run_without_it_leaves_out(built, tmp_path):
+    states(tmp_path / "earlier", read_case(built / "standard_case"),
+           "20160601_0000", snow=True)
+    folder, said = again(built, tmp_path, warm(tmp_path / "earlier"))
+    line, = lines_of(said, "in the snow")
+    assert line.startswith("note: ") and " 3 mm " in line
+    assert "leaves it out" in line
+    assert len(list((folder / STATES).iterdir())) == 4
+
+
 def test_a_build_looks_at_what_it_wrote(built, tmp_path, monkeypatch):
-    def all_but_one(case, period, folder):
-        write_forcing(case, period, folder)
+    def all_but_one(case, period, folder, lapse_rate):
+        write_forcing(case, period, folder, lapse_rate)
         (folder / RAIN).unlink()
     monkeypatch.setattr("casewright.ef5.input_set.write_forcing",
                         all_but_one)
@@ -523,6 +718,41 @@ def test_a_grid_at_another_place(name, folder):
     rewrite(folder / name, transform=from_origin(
         there.c + 3 * there.a, there.f, there.a, there.a))
     broken(folder, name, "3 cells", "of the DEM")
+
+
+COLD_HOUR = "temp/temp_2016060107.tif"
+
+
+@pytest.mark.parametrize("change, said", [
+    (without_a_cell, "1 cell of the basin has no value, which EF5 reads as "
+                     "0 degC"),
+    (lambda v: np.where(v == -9999, v, v + 273.15), "above 70"),
+    (lambda v: np.where(v == -9999, v, v - 273.15), "below -100"),
+    (lambda v: v[:, :-1], "rows")])
+def test_a_temperature_that_cannot_be(change, said, cold):
+    rewrite(cold / COLD_HOUR, change)
+    broken(cold, COLD_HOUR, said)
+
+
+@pytest.mark.parametrize("name", [COLD_HOUR, "terrain/dem.tif"])
+def test_a_missing_file_of_the_temperature(name, cold):
+    (cold / name).unlink()
+    broken(cold, name.rpartition("/")[2], "missing")
+
+
+def test_a_basin_below_the_sea(cold):
+    """The heights of the temperature may have any sign."""
+    rewrite(cold / "terrain" / "dem.tif", lambda v: np.where(
+        v == -9999, v, v - 2000))
+    assert check_inputs(cold / CONTROL) == []
+
+
+def test_the_temperature_is_no_matter_without_snow(folder):
+    """EF5 does not open what the task does not ask for."""
+    path = folder / CONTROL
+    path.write_text(path.read_text() + "\n[TempForcing temp]\nTYPE=TIF\n"
+                    "FREQ=1h\nLOC=nowhere\nNAME=none.tif\n")
+    assert check_inputs(path) == []
 
 
 def test_a_place_that_stands_in_another_file(folder):
@@ -701,7 +931,7 @@ def test_a_raster_a_start_and_the_output(tmp_path):
 
 @pytest.mark.parametrize("place, value, key, said", [
     ("snow", REMOVE, "snow", "is missing"),
-    ("snow", "snow17", "snow", "must be one of none"),
+    ("snow", "snow-17", "snow", "must be one of none, snow17"),
     ("start", REMOVE, "start", "is missing"),
     ("start", "warm", "start", "must be cold, or"),
     ("start", {"folder": "x", "stamp": "10.01.2015.00.00.00"},
@@ -752,6 +982,46 @@ def test_keys_that_would_be_read_by_nothing(tmp_path):
     assert found.startswith("models.ef5.parameters.iwu: is not used")
     found, = problems(whole(settled("parameters.alpha0", 2)), tmp_path)
     assert found.startswith("models.ef5.overland_manning_n: is not used")
+
+
+def test_the_settings_of_the_snow(tmp_path):
+    given = parse_config(whole(SNOWY), tmp_path).ef5
+    assert (given.snow, given.lapse_rate) == ("snow17", -0.0065)
+    assert given.has_snow and not parse_config(whole(), tmp_path).ef5.has_snow
+    assert given.parameters == {
+        k: v if v == DERIVED else float(v)
+        for k, v in {**GIVEN, **MELT}.items()}
+    assert parse_config(whole(), tmp_path).ef5.lapse_rate is None
+
+
+@pytest.mark.parametrize("place, value, key, said", [
+    ("temperature_lapse_rate", REMOVE, "temperature_lapse_rate",
+     "is missing"),
+    ("temperature_lapse_rate", "steep", "temperature_lapse_rate",
+     "must be a number"),
+    # degC for each km
+    ("temperature_lapse_rate", -6.5, "temperature_lapse_rate", "-0.02"),
+    ("parameters.mfmin", REMOVE, "parameters.mfmin", "is missing"),
+    ("parameters.mfmin", "derived", "parameters.mfmin", "cannot be derived"),
+    ("parameters.plwhc", 4, "parameters.plwhc", "from 0 to 0.4"),
+    ("parameters.scf", 0, "parameters.scf", "from 0.1 to 5"),
+    ("parameters.pxtemp", 1, "parameters.pxtemp", "unknown key"),
+    ("parameters.mfmin", 1.3, "parameters",
+     "mfmin, 1.3, is above mfmax, 1.2")])
+def test_mistakes_in_the_settings_of_the_snow(place, value, key, said,
+                                              tmp_path):
+    found, = problems(whole(settled(place, value, SNOWY)), tmp_path)
+    assert found.startswith(f"models.ef5.{key}: "), found
+    assert said in found, found
+
+
+def test_settings_of_the_snow_where_there_is_none(tmp_path):
+    settings = settled("snow", "none", SNOWY)
+    found = problems(whole(settings), tmp_path)
+    assert sorted(text.partition(": ")[0] for text in found) == sorted(
+        f"models.ef5.{name}" for name in (
+            "temperature_lapse_rate", *(f"parameters.{k}" for k in MELT)))
+    assert all("is not used" in text for text in found)
 
 
 def test_the_sections_that_ef5_needs(tmp_path):
@@ -814,6 +1084,12 @@ def test_build_and_validate_say_what_they_do(tmp_path, capsys):
     said = capsys.readouterr().out
     assert "  ef5        cold start, no snow; " in said
     assert "derived: wm, b, fc, under, leaki, alpha, beta, alpha0" in said
+    path.write_text(yaml.safe_dump({
+        **yaml.safe_load(path.read_text()), "models": {"ef5": SNOWY}}))
+    assert main(["validate", str(path)]) == 0
+    assert "  ef5        cold start, Snow-17; " in capsys.readouterr().out
+    path.write_text(yaml.safe_dump({
+        **yaml.safe_load(path.read_text()), "models": {"ef5": EF5}}))
     assert main(["build", str(path)]) == 0
     said = capsys.readouterr().out
     folder = tmp_path / "out" / "ef5"

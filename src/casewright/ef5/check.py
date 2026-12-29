@@ -5,7 +5,8 @@ the control file says, and no water arrives. It takes a forcing file for
 zeros when it is missing or is no GeoTIFF of 4-byte floats in strips, and
 says so in its log only. It says nothing where it cannot read the rows of a
 file, where a grid lies at another place or has no value in a cell: a grid of
-precipitation over half of the basin gives half of the rain. A missing state
+precipitation over half of the basin gives half of the rain, and one of the
+temperature 0 degC in the other half, so that it snows there. A missing state
 is a cold start.
 
 check_inputs looks for all of these in the files of a case, at every grid of
@@ -14,13 +15,15 @@ EF5, and looks at the log and at results.json when EF5 has ended.
 """
 
 import json
+import math
 import re
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from casewright.ef5.grids import Cells, Fault, basin_values
-from casewright.ef5.states import COLD, STATE_FILES, state_name, state_stamp
+from casewright.ef5.states import (COLD, COLDEST, SNOW_FILES, SPANS,
+                                   STATE_FILES, state_name, state_stamp)
 from casewright.ef5.terrain import (NODATA, EF5Error, count_reaching,
                                     read_ascii)
 from casewright.standard_case import ESRI_STEPS
@@ -30,6 +33,7 @@ from casewright.standard_case import ESRI_STEPS
 EF5_STEPS = {1: (0, 1), 2: (-1, 1), 3: (-1, 0), 4: (-1, -1), 5: (0, -1),
              6: (1, -1), 7: (1, 0), 8: (1, 1)}
 
+WARMEST = 70.0          # degC; a grid in kelvin lies above
 _UNITS = {"d": "days", "h": "hours", "u": "minutes", "s": "seconds"}
 _TOKEN = re.compile(r"""
     \s+ | (?:\#|//)[^\n]* | /\*.*?\*/               # blanks and comments
@@ -148,14 +152,24 @@ def _check_directions(codes, inside, outlet, declared):
 
 def _check_forcing(sections, task, folder, cells):
     problems = []
-    for key in ("precip", "pet"):
+    for key in ("precip", "pet", "temp"):
+        if key == "temp" and "snow" not in task:
+            continue
         forcing = sections[key + "forcing", task[key].lower()]
+        lost, span = "which EF5 reads as 0", (0, math.inf)
+        if key == "temp":
+            lost, span = lost + " degC", (COLDEST, WARMEST)
+            # EF5 looks for it in any case, and warns if it is not there
+            fault = _fault(folder / forcing["dem"], cells, "a height",
+                           span=(-math.inf, math.inf))
+            if fault:
+                problems.append(f"{forcing['dem']}: {fault}")
         names = forcing_names(forcing["name"], forcing["freq"],
                               task["time_begin"], task["time_end"])
         found = {}                          # {what is wrong: [(file, text)]}
         for name in names:
             path = Path(forcing["loc"]) / name
-            fault = _fault(folder / path, cells, "which EF5 reads as 0",
+            fault = _fault(folder / path, cells, lost, span=span,
                            geotiff=forcing["type"].lower() == "tif")
             if fault:
                 found.setdefault(fault.word, []).append((path, fault))
@@ -173,7 +187,10 @@ def _check_forcing(sections, task, folder, cells):
 def _check_parameters(sections, task, folder, cells):
     problems = []
     for kind, key in (("crestparamset", "param_set"),
-                      ("kwparamset", "routing_param_set")):
+                      ("kwparamset", "routing_param_set"),
+                      ("snow17paramset", "snow_param_set")):
+        if key == "snow_param_set" and "snow" not in task:
+            continue
         for name, path in sections[kind, task[key].lower()].items():
             if name.endswith("_grid"):
                 fault = _fault(folder / path, cells,
@@ -190,18 +207,20 @@ def _check_states(task, folder, cells):
     if not (folder / task["states"]).is_dir():
         return [f"STATES: there is no folder {task['states']}"]
     stamp = state_stamp(_time(task["time_begin"]))
-    paths = [Path(task["states"]) / state_name(kind, stamp)
-             for kind in STATE_FILES]
+    paths = {Path(task["states"]) / state_name(kind, stamp):
+             SPANS.get(kind, (0, math.inf))
+             for kind in STATE_FILES + SNOW_FILES * ("snow" in task)}
     if not any((folder / path).exists() for path in paths):
         return []                           # a cold start
-    faults = {path: _fault(folder / path, cells, COLD) for path in paths}
+    faults = {path: _fault(folder / path, cells, COLD, span=span)
+              for path, span in paths.items()}
     return [f"{path}: {fault}" for path, fault in faults.items() if fault]
 
 
-def _fault(path, cells, lost, nought=None, geotiff=True):
+def _fault(path, cells, lost, nought=None, geotiff=True, span=(0, math.inf)):
     """What is wrong with the file of a grid, or None."""
     try:
-        basin_values(path, cells, lost, nought, geotiff)
+        basin_values(path, cells, lost, nought, geotiff, span)
     except Fault as fault:
         return fault
     return None

@@ -172,9 +172,11 @@ def test_the_log_is_read():
     assert "does not say" in check_log("")[0]
     assert "only 1 of 9 cells" in check_log("Walked 1 (out of 9) nodes")[0]
     found = check_log(GOOD_LOG + " Missing precip file(a)... Assuming zeros."
-                      * 2 + " Missing PET file(b)... Assuming zeros.")
+                      * 2 + " Missing PET file(b)... Assuming zeros."
+                      + " Missing Temp file(c)... Assuming zeros." * 3)
     assert found == ["2 steps without a precip file, read as zeros",
-                     "1 steps without a PET file, read as zeros"]
+                     "1 steps without a PET file, read as zeros",
+                     "3 steps without a Temp file, read as zeros"]
 
 
 def test_runs(case, tmp_path):

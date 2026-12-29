@@ -13,7 +13,7 @@ from rasterio.transform import from_origin
 from casewright.config import Ef5Options, Raster
 from casewright.ef5.parameters import (cell_slopes, ef5_slopes,
                                        make_parameters)
-from casewright.ef5.settings import DERIVED, PARAMETERS
+from casewright.ef5.settings import DERIVED, PARAMETERS, parameters_of
 from casewright.ef5.terrain import EF5Error
 from casewright.grid import RegularGrid
 from casewright.standard_case import (Field, Network, Soil, SoilClass,
@@ -43,6 +43,8 @@ DERIVABLE = ("wm", "b", "fc", "under", "leaki", "alpha", "beta", "alpha0")
 GIVEN = {"wm": 120.0, "b": 4.0, "im": 5.0, "ke": 0.9, "fc": 20.0,
          "iwu": 100.0, "under": 1e-4, "leaki": 1.0, "alpha": 0.5,
          "beta": 0.6, "alpha0": 2.0}
+SNOW = {"uadj": 0.05, "mbase": 0.0, "mfmax": 1.2, "mfmin": 0.4, "tipm": 0.2,
+        "nmf": 0.15, "plwhc": 0.04, "scf": 1.0}
 AT = {(row, col): i for i, (row, col) in enumerate(
     (row, col) for row in range(3) for col in range(3)
     if (row, col) != (2, 2))}
@@ -75,10 +77,13 @@ def hollow(**fields):
             VegetationClass("meadow", (), {}, {}))))
 
 
-def made(case=None, roughness=None, step=HOUR, **parameters):
-    """The parameters as EF5 gets them, with those of GIVEN for the rest."""
+def made(case=None, roughness=None, step=HOUR, snow="none", **parameters):
+    """The parameters as EF5 gets them, with those of GIVEN for the rest, and
+    of SNOW where there is some."""
+    given = GIVEN if snow == "none" else {**GIVEN, **SNOW}
     return make_parameters(case or hollow(), Ef5Options(
-        parameters={**GIVEN, **parameters}, roughness=roughness), step)
+        parameters={**given, **parameters}, roughness=roughness, snow=snow),
+        step)
 
 
 def refused(*said, **more):
@@ -372,11 +377,44 @@ def test_a_raster_that_cannot_be_used(tmp_path):
     refused("names no coordinate system", wm=Raster(path, 1.0))
 
 
+# ------------------------------ the snow -------------------------------
+def test_the_parameters_of_the_snow():
+    found = made(snow="snow17")
+    without = made()
+    assert list(found) == [*without, "UADJ", "MBASE", "MFMAX", "MFMIN",
+                           "TIPM", "NMF", "PLWHC", "SCF"]
+    for name, value in SNOW.items():
+        assert found[name.upper()].number == value
+        assert found[name.upper()].grid is None
+    # they change none of the others, and are never made from the case
+    assert [found[name].number for name in without] == [
+        item.number for item in without.values()]
+    assert not any(PARAMETERS[name].derivable for name in SNOW)
+
+
+def test_melt_factors_that_differ_from_cell_to_cell(tmp_path):
+    values = np.array([[0.3, 0.4, 0.5]] * 3)
+    least = Raster(raster(tmp_path / "least.tif", values), 1.0)
+    found = made(snow="snow17", mfmin=least)
+    assert found["MFMIN"].grid == pytest.approx(values.ravel()[:8])
+    # the same everywhere all year is possible, but not the most in December
+    made(snow="snow17", mfmin=least, mfmax=least)
+    values[1, 1] = 1.3
+    values[2, 2] = 5            # outside the basin
+    path = raster(tmp_path / "most.tif", values)
+    refused("mfmin is above mfmax", snow="snow17", mfmin=Raster(path, 1.0))
+    values[1, 1] = 1.2
+    made(snow="snow17", mfmin=Raster(raster(tmp_path / "a.tif", values), 1.0),
+         mfmax=1.21)
+
+
 def test_the_table_of_the_parameters():
-    assert set(PARAMETERS) == set(GIVEN)
+    assert list(parameters_of(snow=False)) == list(GIVEN)
+    assert list(parameters_of(snow=True)) == list(PARAMETERS) == [
+        *GIVEN, *SNOW]
     assert [name for name, item in PARAMETERS.items()
             if item.derivable] == list(DERIVABLE)
     for name, item in PARAMETERS.items():
-        assert item.problem(GIVEN[name]) is None
+        assert item.problem({**GIVEN, **SNOW}[name]) is None
         assert item.problem(item.highest * 1.1) and item.problem(-1)
         assert item.units in item.problem(-1) or item.units == "1"

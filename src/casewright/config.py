@@ -31,7 +31,8 @@ from casewright.dhsvm.settings import (CONSTANTS, GRADIENTS, MAP_VARIABLES,
                                        layer_count)
 from casewright.dhsvm.states import STAMP
 from casewright.ef5 import states as ef5_states
-from casewright.ef5.settings import DERIVED, PAIRS, PARAMETERS
+from casewright.ef5.settings import (DERIVED, PAIRS, PARAMETERS,
+                                     parameters_of)
 from casewright.downloads import DownloadError
 from casewright.forcing import AORC, clock_name
 from casewright.grid import (check_discretization, check_routing_resolution,
@@ -53,7 +54,7 @@ SOIL_MAPS = ("uniform", "file", "solus100")
 VEGETATION_MAPS = ("uniform", "file", "nlcd")
 STAMPS = ("start", "end")
 CACHE = "cache"             # beside the configuration, for what is fetched
-SNOW = ("none",)            # what EF5 does with snow
+SNOW = NO_SNOW, SNOW17 = "none", "snow17"           # what EF5 does with it
 ROUGHEST = 5.0              # s m-1/3, Manning's n of the ground
 
 _SOURCE = ("source", "version", "licence")
@@ -265,14 +266,21 @@ class Ef5Options:
 
     parameters: dict            # {a key of settings.PARAMETERS: number,
     #                             DERIVED or Raster}; without iwu where the
-    #                             run starts from given states
-    snow: str = SNOW[0]
+    #                             run starts from given states, and without
+    #                             those of Snow-17 where there is no snow
+    snow: str = NO_SNOW
+    lapse_rate: float | None = None     # degC/m, of the temperature; None
+    #                             without snow: EF5 gets no temperature then
     # Manning's n of the ground, for alpha0: a number, or one for each
     # vegetation class by name; None where alpha0 is given
     roughness: float | dict | None = None
     start: GivenStates | None = None    # None: a cold start
     streamflow: str = "outlets"         # or "all": reaches to write
     state_at_end: bool = True
+
+    @property
+    def has_snow(self):
+        return self.snow == SNOW17
 
 
 @dataclass(frozen=True)
@@ -1404,7 +1412,8 @@ class _Checker:
             return None
         before = len(self.problems)
         self.known_keys(f"{key}.", section, (
-            "snow", "parameters", "overland_manning_n", "start", "output"))
+            "snow", "temperature_lapse_rate", "parameters",
+            "overland_manning_n", "start", "output"))
         if self._get(section, f"{key}.snow") is not None:
             self.choice(section, f"{key}.snow", SNOW)
         parameters = self.ef5_parameters(
@@ -1412,6 +1421,8 @@ class _Checker:
             warm=isinstance(section.get("start"), dict))
         made = dict(
             snow=section.get("snow"), parameters=parameters,
+            lapse_rate=self.ef5_lapse_rate(
+                section, f"{key}.temperature_lapse_rate"),
             roughness=self.overland_roughness(
                 section, f"{key}.overland_manning_n",
                 parameters.get("alpha0", DERIVED) == DERIVED),
@@ -1420,6 +1431,21 @@ class _Checker:
             **self.output(section, f"{key}.output")[1])
         self.ef5_needs(data, values, key, made)
         return None if len(self.problems) > before else Ef5Options(**made)
+
+    def ef5_lapse_rate(self, section, key):
+        """How the temperature changes with the height, or None."""
+        name = key.rpartition(".")[2]
+        if section.get("snow") == NO_SNOW and name in section:
+            self.problem(key, "is not used: EF5 takes a temperature for its "
+                              "snow alone, and snow is none")
+        if section.get("snow") != SNOW17:
+            return None
+        value = self.number(section, key)
+        # the limits are those of DHSVM's constant with this name
+        problem = value is not None and CONSTANTS[name].problem(value)
+        if problem:
+            self.problem(key, problem)
+        return value
 
     def ef5_parameters(self, section, key, warm):
         """The parameters of EF5, as Ef5Options has them. A run that starts
@@ -1430,9 +1456,14 @@ class _Checker:
         if not isinstance(given, dict):
             self.problem(key, f"must be a mapping, got {given!r}")
             return {}
+        used = parameters_of(section.get("snow") == SNOW17)
         self.known_keys(f"{key}.", given, tuple(PARAMETERS))
+        for name in given if section.get("snow") == NO_SNOW else ():
+            if name in PARAMETERS and name not in used:
+                self.problem(f"{key}.{name}", "is not used: it is one of "
+                             "Snow-17, and snow is none")
         made = {}
-        for name, item in PARAMETERS.items():
+        for name, item in used.items():
             if name == "iwu" and warm:
                 if name in given:
                     self.problem(f"{key}.{name}", "is not used: the water in "
@@ -1445,6 +1476,12 @@ class _Checker:
                     and (one == DERIVED) != (other == DERIVED):
                 self.problem(key, f"{' and '.join(pair)} are one equation: "
                                   "derive both of them, or give both")
+        least, most = made.get("mfmin"), made.get("mfmax")
+        if type(least) is type(most) is float and least > most:
+            self.problem(key, f"mfmin, {least:g}, is above mfmax, {most:g}. "
+                              "They are the melt factors of December 21, the "
+                              "least of the year, and of June 21, the "
+                              "greatest")
         return made
 
     def ef5_parameter(self, section, key, item):

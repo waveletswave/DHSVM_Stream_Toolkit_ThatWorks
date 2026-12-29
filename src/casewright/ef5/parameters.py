@@ -52,7 +52,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from casewright.ef5.settings import DERIVED, PARAMETERS
+from casewright.ef5.settings import DERIVED, PARAMETERS, parameters_of
 from casewright.ef5.terrain import EF5Error
 from casewright.soil import read_numbers
 from casewright.standard_case import ESRI_STEPS
@@ -77,13 +77,18 @@ class Made:
     grid: np.ndarray | None     # one value for each cell of the basin
     how: str                    # where it comes from
 
+    @property
+    def values(self):
+        """What it is in every cell, or the one number of all."""
+        return self.number * np.asarray(1 if self.grid is None else self.grid)
+
 
 def make_parameters(case, options, step):
     """The parameters of ``options`` (config.Ef5Options) for ``case`` and a
     run with the time step ``step``, and the two that are not the user's,
     {EF5's key: Made} in EF5's order."""
     made = {}
-    for name in PARAMETERS:
+    for name in parameters_of(options.has_snow):
         value = options.parameters.get(name)
         if value is None:       # iwu, where the run starts from states
             made[name.upper()] = Made(0, None, "not used by this run")
@@ -98,6 +103,11 @@ def make_parameters(case, options, step):
                 _channel_cells(case) >= 0, CHANNEL, NO_CHANNEL),
                 "the channel cells of the network")
             made["ISU"] = Made(0, None, "no interflow at the start")
+    if options.has_snow and (made["MFMIN"].values
+                             > made["MFMAX"].values).any():
+        raise EF5Error("mfmin is above mfmax in the basin. They are the melt "
+                       "factors of December 21, the least of the year, and "
+                       "of June 21, the greatest")
     return made
 
 
