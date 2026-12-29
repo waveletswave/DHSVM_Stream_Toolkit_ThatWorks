@@ -10,8 +10,8 @@ from test_forcing import (START, STATION, forced, gridded, options, period,
                           table, weather)
 from test_standard_case import case as small_case
 
-from casewright.ef5.forcing import (cold_share, frequency, on_the_basin,
-                                    write_forcing)
+from casewright.ef5.forcing import (cold_share, frequency, mean_rain,
+                                    on_the_basin, write_forcing)
 from casewright.ef5.grids import (COMPRESSION, NODATA, PLANAR_CONFIGURATION,
                                   TILE_WIDTH, tiff_tags)
 from casewright.ef5.terrain import EF5Error
@@ -109,6 +109,8 @@ def test_steps_of_minutes(tmp_path):
     assert list(found.values()) == pytest.approx(np.arange(48) / 5, rel=1e-6)
     assert sum(found.values()) / 2 == pytest.approx(
         values["precipitation"].sum())
+    assert mean_rain(case) == pytest.approx(
+        values["precipitation"].sum() / 24)
 
 
 def test_forcing_that_is_not_of_the_period(tmp_path):

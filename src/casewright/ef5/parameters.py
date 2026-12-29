@@ -40,6 +40,13 @@ speed brings to the next cell in a step, and ``under`` is what takes a step
 from cell to cell. Only water that is faster than that has its own speed in
 ``under``, and all of it leaves.
 
+The store of the interflow has no upper limit in EF5, and what leaves it is a
+share of what is there. So where much land drains through a cell with a gentle
+slope, more can be in it than the soil has room for: 23% of the cells of
+Chiwawa after a year. In DHSVM such water comes to the surface
+(UnsaturatedFlow.c:222-241 at e6f333d). overfull() counts these cells before a
+run.
+
 The first three follow the method of EF5's authors with the soil of the case.
 The others do not: their grids belong to cells of 1 km and steps of 5 minutes.
 These come from the channels, slopes and conductivities that DHSVM gets too.
@@ -129,22 +136,29 @@ def _elevation(case):
 
 def _ways(case, elevation):
     """From every cell of the basin to the one that it drains to: the drop
-    and the distance, m."""
+    and the distance, m. Water that leaves the basin falls by the least drop
+    over the side of a cell."""
+    after, length = _next_cells(case)
+    height = elevation[_mask(case)]
+    drop = np.where(after < 0, LEAST_DROP, height - height[after])
+    return np.maximum(drop, LEAST_DROP), length
+
+
+def _next_cells(case):
+    """For every cell of the basin the place among them of the one that it
+    drains to, -1 where that is none of them, and the distance, m."""
     grid, mask = case.grid, _mask(case)
     codes = case.fields["flow_direction"].values
-    drop = np.full(mask.shape, LEAST_DROP)
-    length = np.full(mask.shape, grid.dy)
-    padded = np.pad(np.where(mask, elevation, np.nan), 1,
-                    constant_values=np.nan)
+    place = np.full(mask.shape, -1)
+    place[mask] = np.arange(mask.sum())
+    padded = np.pad(place, 1, constant_values=-1)
+    after, length = np.full(mask.shape, -1), np.full(mask.shape, grid.dy)
     for code, (dr, dc) in ESRI_STEPS.items():
-        there = codes == code
         down = padded[1 + dr:1 + dr + grid.rows, 1 + dc:1 + dc + grid.cols]
-        # water that leaves the basin falls by the least drop over the side
-        # of a cell
-        there &= ~np.isnan(down)
-        drop[there] = np.maximum((elevation - down)[there], LEAST_DROP)
+        there = (codes == code) & (down >= 0)
+        after[there] = down[there]
         length[there] = np.hypot(dr * grid.dy, dc * grid.dx)
-    return drop[mask], length[mask]
+    return after[mask], length[mask]
 
 
 def _mask(case):
@@ -234,15 +248,10 @@ def _darcy(case):
     if "soil_depth" not in case.fields:
         raise EF5Error("the case has no soil depth to derive under and leaki "
                        "from")
-    depth = case.fields["soil_depth"].values[_mask(case)].astype("float64")
+    each, depth = _drains(case), _depth(case)
     # the mean of exp(-f z) from the surface to the lower end; 1 for f = 0
     way = falls * depth
     mean = np.where(way > 0, -np.expm1(-way) / np.where(way > 0, way, 1), 1)
-
-    def drains(soil, layers):
-        return soil["porosity"] - soil["field_capacity"]
-    layers = np.array(case.soil.layers)
-    each = _by_soil(case, drains)               # (cell, layer)
     if (each <= 0).any():
         names = [item.name for item in case.soil.classes if (
             np.array(item.values["porosity"])
@@ -251,10 +260,46 @@ def _darcy(case):
             "under and leaki: cannot be derived where the porosity is not "
             f"above the field capacity: {', '.join(names)}. No water drains "
             "there")
+    return surface * mean * cell_slopes(case) / (_room(case) / depth)
+
+
+def _depth(case):
+    return case.fields["soil_depth"].values[_mask(case)].astype("float64")
+
+
+def _drains(case):
+    """The share of the soil that can drain, as (cell, layer)."""
+    return _by_soil(case, lambda soil, layers: (
+        soil["porosity"] - soil["field_capacity"]))
+
+
+def _room(case):
+    """How much water the soil of every cell has room for above its field
+    capacity, m."""
+    each, layers = _drains(case), np.array(case.soil.layers)
     # what lies below the last layer is like that one
-    share = (each * layers).sum(axis=1) \
-        + each[:, -1] * (depth - layers.sum())
-    return surface * mean * cell_slopes(case) / (share / depth)
+    return (each * layers).sum(axis=1) \
+        + each[:, -1] * (_depth(case) - layers.sum())
+
+
+def overfull(case, made, step, rain):
+    """In how many cells of the basin EF5 would have more interflow than the
+    soil has room for, if ``rain``, mm/h, fell for ever and all of it became
+    interflow. ``made`` comes from make_parameters() for runs with the time
+    step ``step``. None if the case does not say what its soil holds."""
+    if case.soil is None or not {"soil_class", "soil_depth"} <= set(
+            case.fields):
+        return None
+    seconds, hillside = step.total_seconds(), _channel_cells(case) < 0
+    after, length = _next_cells(case)
+    into_a_channel = (after >= 0) & ~hillside[after]
+    way = made["UNDER"].values * np.sqrt(ef5_slopes(case)) * seconds / length
+    leaves = made["LEAKI"].values * np.where(into_a_channel, 1,
+                                             np.minimum(way, 1))
+    cells = case.fields["drainage_area"].values[_mask(case)] / (
+        case.grid.dx * case.grid.dy)
+    comes = rain / 3.6e6 * seconds * cells              # m in a step
+    return int((hillside & (comes > leaves * _room(case))).sum())
 
 
 # ----------------------- the channels and the ground -------------------

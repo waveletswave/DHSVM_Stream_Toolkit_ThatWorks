@@ -36,9 +36,10 @@ import numpy as np
 from casewright import __version__
 from casewright.ef5.check import check_inputs, length, read_control
 from casewright.ef5.forcing import (KINDS, SNOW_BELOW, TEMPERATURE,
-                                    cold_share, frequency, write_forcing)
+                                    cold_share, frequency, mean_rain,
+                                    write_forcing)
 from casewright.ef5.grids import Writer
-from casewright.ef5.parameters import make_parameters
+from casewright.ef5.parameters import make_parameters, overfull
 from casewright.ef5.settings import (CREST, DERIVED, PARAMETERS, ROUTING,
                                      SNOW17)
 from casewright.ef5.snow import melt_factors
@@ -82,6 +83,7 @@ def write_input_set(case, options, period, folder):
             "note: a cell beside a channel gives it the share leaki of its "
             "interflow in every step, however small under is "
             "(KinematicRoute.cpp:541-592). A derived leaki reckons with that")
+    notes += _interflow(case, made, period)
     notes += _snow_notes(share, options.lapse_rate, made, period) \
         if options.has_snow else _rain_alone(case)
     if options.start is None:
@@ -235,6 +237,22 @@ def _ranges(made):
 
 def _percent(share):
     return f"{100 * share:.1f}".removesuffix(".0") + "%"
+
+
+def _interflow(case, made, period):
+    """Where EF5 would have more interflow than the soil can hold."""
+    over = overfull(case, made, period.timestep, mean_rain(case))
+    if not over:
+        return []
+    cells = int((case.fields["basin_mask"].values == 1).sum())
+    return [
+        "note: EF5's store of the interflow has no upper limit. With all "
+        "precipitation of the period as interflow, at its mean rate, "
+        f"{over} of the {cells} cells of the basin ({_percent(over / cells)}) "
+        "would hold more of it than their soil has room for. In DHSVM such "
+        "water comes to the surface. EF5 keeps it back, and where it rains or "
+        "thaws for long its flow comes too late. Calibrate fc, under and "
+        "leaki before you use the flow"]
 
 
 def _rain_alone(case):

@@ -18,14 +18,18 @@ T18, without the first five days, and the water in the snow at the end of every
 month. The snow of EF5 here is that of crest_again.py, which has EF5's in every
 cell (t20_snow.py) and is held against the mean that EF5 writes out.
 
-EF5's snow is not Snow-17 as published. Two more runs of EF5, with the
-network of pyflwdir, say what that is worth:
+EF5's snow is not Snow-17 as published, and its interflow store has no upper
+limit. More runs of EF5 alone, with the network of pyflwdir, say what that is
+worth:
 
 - `published`: EF5 without its snow model gets the rain and the melt that the
   second program makes with none of the three faults (FAULTS there).
 - `one_factor`: what a user can do. mfmin and mfmax are both the mean that the
   melt factor as published has from April to June, and nmf is the one of the
   table times 6 h through the step.
+- `at_once`: with EF5's snow, but all interflow is in a channel at the end of
+  the step in which it forms.
+- `published_at_once`: both.
 
 There is no limit. The parameters of EF5 are those of tables and equations and
 calibrated for no basin, DHSVM has a canopy that holds snow and an energy
@@ -37,7 +41,7 @@ snow_against_heights.csv    the snow by height on three days
 snow_against_balance.csv    where the water of the second year went
 snow_faults.csv             the snow without each of the faults alone
 
-About 10 minutes on 4 cores. No other script may use CHI_WORK meanwhile.
+About 13 minutes on 4 cores. No other script may use CHI_WORK meanwhile.
 """
 
 import argparse
@@ -73,6 +77,7 @@ MONTHS = [datetime(1970 + (month > 12), (month - 1) % 12 + 1, 1)
 BANDS = 0, 1000, 1400, 1800, 9999               # m
 DAYS = "1971-04-01", "1971-06-01", "1971-08-01"
 SPRING = datetime(1971, 4, 1), datetime(1971, 7, 1)
+AT_ONCE = {"under": 1000, "leaki": 1}           # km in a step, and all of it
 ALONE = {(): "as EF5 has it", **{(name,): f"without `{name}`"
                                  for name in FAULTS},
          FAULTS: "without the three"}
@@ -107,20 +112,24 @@ def one_factor():
             "nmf": t20_snow.CONIFERS["nmf"] * 6 / HOURS}
 
 
-def alone(ef5, folder, data, snow, mended=None):
+def alone(ef5, folder, data, snow, mended=None, others=None):
     """Two runs of EF5 without DHSVM, the second from the state of the first.
-    ``snow`` has the parameters; with ``mended`` EF5 gets the rain and the
-    melt of the second program for its precipitation, and has no snow itself.
-    Returns the folder of the second run."""
+    ``snow`` has the parameters of the snow, ``others`` those that are not
+    the derived ones. With ``mended`` EF5 gets the rain and the melt of the
+    second program for its precipitation, and has no snow itself. Returns the
+    folder of the second run."""
     settings = {**data["models"]["ef5"]}
-    settings["parameters"] = t20.DERIVED | snow
+    settings["parameters"] = t20.DERIVED | (others or {}) | snow
     if mended is not None:
-        settings |= {"snow": "none", "parameters": dict(t20.DERIVED)}
+        settings |= {"snow": "none",
+                     "parameters": t20.DERIVED | (others or {})}
         del settings["temperature_lapse_rate"]
+    stamp = f"{pair.utc(data['period']['end']):%Y%m%d_%H%M}"
     before = pack = None
     for number in PASSES:
         if before:
-            settings["start"] = {"folder": str(before / "states")}
+            settings["start"] = {"folder": str(before / "states"),
+                                 "stamp": stamp}
             del settings["parameters"]["iwu"]
         before = t20.build(folder / number, {
             **data, "models": {"ef5": settings},
@@ -281,6 +290,9 @@ def balance_rows(case, engine, folder, lost):
     def gain(*names):
         return sum(state(name, ends[-1]) - state(name, begin)
                    for name in names)
+
+    def interflow(time):        # the state is in mm / seconds of a step
+        return state("kwr_IR", time) * 3600 * HOURS
     table = t20.table(folder / "ef5")
     runoff = float((table.fast + table.slow).sum()) * 3.6 * HOURS
     rain = float(np.sum([row.mean() for row in case.rows("precipitation")])
@@ -304,7 +316,10 @@ def balance_rows(case, engine, folder, lost):
              "more_snow_at_the_end_mm": round(snow, 1),
              "lost_in_the_snow_mm": round(gone, 1),
              "stays_in_soil_and_channels_mm": round(
-                 float(rain - dry - out - snow - gone), 1)}
+                 float(rain - dry - out - snow - gone), 1),
+             **({} if model == "dhsvm" else {
+                 "interflow_at_the_start_mm": round(interflow(begin), 1),
+                 "interflow_at_the_end_mm": round(interflow(ends[-1]), 1)})}
             for model, (rain, dry, out, snow, gone) in known.items()]
 
 
@@ -345,10 +360,11 @@ def main():
     with ProcessPoolExecutor(4) as pool:
         both = {engine: pool.submit(pair.two_runs, ef5, root / engine, data,
                                     CLOCK) for engine, data in cases.items()}
-        more = {"published": pool.submit(alone, ef5, root / "published",
-                                         first, given, FAULTS),
-                "one_factor": pool.submit(alone, ef5, root / "one_factor",
-                                          first, user)}
+        more = {name: pool.submit(alone, ef5, root / name, first, *how)
+                for name, how in {
+                    "published": (given, FAULTS), "one_factor": (user,),
+                    "at_once": (given, None, AT_ONCE),
+                    "published_at_once": (given, FAULTS, AT_ONCE)}.items()}
         both = {engine: job.result() for engine, job in both.items()}
         made = {mended: pool.submit(on_the_ground, both["pyflwdir"], given,
                                     mended) for mended in ALONE}

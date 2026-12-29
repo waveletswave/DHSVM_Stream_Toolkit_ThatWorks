@@ -22,6 +22,7 @@ from casewright.ef5.check import check_inputs, read_control, run_ef5
 from casewright.ef5.forcing import write_forcing
 from casewright.ef5.input_set import (CONTROL, DISCHARGE, OUTPUT, STATES,
                                       write_input_set)
+from casewright.ef5.parameters import make_parameters, overfull
 from casewright.ef5.settings import DERIVED, PARAMETERS, parameters_of
 from casewright.ef5.snow import melt_factors
 from casewright.ef5.terrain import EF5Error, read_ascii
@@ -350,6 +351,34 @@ def test_the_interflow_of_another_time_step(built, tmp_path):
                   for folder in (built / "ef5", tmp_path / "slow"))
     assert 0 < one.max() < 1 / 3
     assert three == pytest.approx(3 * one, rel=1e-6)
+
+
+def test_more_interflow_than_the_soil_can_hold(built, tmp_path):
+    """EF5's store has no upper limit, and the build says where that will
+    show: by the mean precipitation of the period."""
+    def wet(case):
+        case.forcing.values["precipitation"][:] = [[0.0], [4.0]] * 12
+
+    settings = settled("parameters.under", 1e-9)
+    settings["parameters"]["leaki"] = 0.5
+    _, said = again(built, tmp_path, settings, wet)
+    case = read_case(built / "standard_case")
+    wet(case)
+    config = parse_config(whole(settings), tmp_path)
+    cells, over = int((case.fields["basin_mask"].values == 1).sum()), overfull(
+        case, make_parameters(case, config.ef5, config.period.timestep),
+        config.period.timestep, 2.0)
+    assert 0.5 * cells < over < cells
+    line, = (line for line in said.splitlines() if "no upper limit" in line)
+    assert line.startswith("note: ")
+    assert f" {over} of the {cells} cells of the basin" in line
+    assert f"({100 * over / cells:.1f}%)" in line
+    # nothing to say: it does not rain, or all of it is gone after a step
+    _, said = again(built, tmp_path, settings, name="dry")
+    assert "no upper limit" not in said
+    settings["parameters"] |= {"under": 1000, "leaki": 1}
+    _, said = again(built, tmp_path, settings, wet, name="quick")
+    assert "no upper limit" not in said
 
 
 def test_a_dry_period_has_no_share_of_snow(built, tmp_path):

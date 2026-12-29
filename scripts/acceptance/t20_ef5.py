@@ -246,6 +246,13 @@ def compared(folder, log, case, water, hours=1, each=1):
     out = float(discharge(folder)["outlet"].astype(float).sum()) \
         * 3600 * hours
     room = 1000 * case.hillside()[1]
+    # what the build says of it before the run, and the second program
+    said = re.search(r"mean rate, (\d+) of the \d+ cells",
+                     (folder.parents[1] / "said.txt").read_text())
+    said = int(said[1]) if said else 0
+    assert abs(said - case.overfull(hours, settings["under"],
+                                    settings["leaki"])) \
+        <= 0.0001 * cells_of_basin, said
     walked, cells = re.search(r"Walked (\d+) \(out of (\d+)\)", log).groups()
     results = json.loads((folder / "output" / "results.json").read_text())
     unit = 3.6 * hours                  # mm in a step, of a flow in mm/ks
@@ -280,6 +287,7 @@ def compared(folder, log, case, water, hours=1, each=1):
         # EF5 has no limit to it; a soil has
         "interflow_most_mm": round(float(store.max()), 1),
         "cells_with_more_than_the_soil_holds": int((store > room).sum()),
+        "the_build_says": said,
         "interflow_above_that_mm": round(
             float(np.maximum(store - room, 0).mean()), 3),
         "balance_off_pct": round(100 * abs(

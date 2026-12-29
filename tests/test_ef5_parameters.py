@@ -12,7 +12,7 @@ from rasterio.transform import from_origin
 
 from casewright.config import Ef5Options, Raster
 from casewright.ef5.parameters import (cell_slopes, ef5_slopes,
-                                       make_parameters)
+                                       make_parameters, overfull)
 from casewright.ef5.settings import DERIVED, PARAMETERS, parameters_of
 from casewright.ef5.terrain import EF5Error
 from casewright.grid import RegularGrid
@@ -178,6 +178,14 @@ def test_the_slope_of_a_cell():
     assert slope[AT[2, 0]] == pytest.approx(1 / 10)
 
 
+def test_the_slope_where_the_water_leaves_the_basin():
+    """The least drop over the side of a cell, wherever that cell is."""
+    codes = DIRECTION.copy()
+    codes[0, 1] = 128           # north-east, out of the grid
+    assert cell_slopes(hollow(flow_direction=codes))[AT[0, 1]] == \
+        pytest.approx(0.1)
+
+
 def test_ef5_reads_the_elevation_with_three_decimals():
     elevation = ELEVATION.copy()
     elevation[0, 1] = 119.99996
@@ -260,6 +268,60 @@ def test_interflow_that_crosses_a_cell_in_less_than_a_step():
         assert speed[cell] == pytest.approx(darcy(case)[cell], rel=1e-6)
     # the third is slower than that
     assert share[AT[1, 1]] < 1
+
+
+# ----------------------- more than the soil can hold ------------------
+def deep_hollow():
+    """The hollow with its last cell alone for a channel: five cells drain
+    into the one in the middle, and that into the channel."""
+    case = hollow(drainage_area=100 * np.array(
+        [[1, 1, 1], [1, 6, 1], [1, 8, np.nan]]))
+    network = replace(case.network, channel_cells=pd.DataFrame(
+        {"reach_id": [7], "sequence": [0], "row": [2], "col": [1]}))
+    return replace(case, network=network)
+
+
+def test_interflow_for_which_the_soil_has_no_room():
+    """What leaves a cell is a share of what is in it. So where more comes
+    in than leaves a full soil, EF5's store goes above that."""
+    case = deep_hollow()
+    found = made(case, under=DERIVED, leaki=DERIVED)
+    # 0.2 of the 1.5 m of loam in the middle can fill, and six cells drain
+    # through it; mm/h
+    most = darcy(case)[AT[1, 1]] * 0.2 * 1.5 / LENGTH[AT[1, 1]] / 6 * 3.6e6
+    assert most == pytest.approx(0.285, abs=0.001)
+    assert overfull(case, found, HOUR, most / 1.01) == 0
+    assert overfull(case, found, HOUR, 1.01 * most) == 1
+    # the channel is no store, though more drains through it
+    assert overfull(case, found, HOUR, 2.0) == 1
+    # with a longer step a greater share leaves, and more comes in
+    found = made(case, under=DERIVED, leaki=DERIVED, step=3 * HOUR)
+    assert overfull(case, found, 3 * HOUR, most / 1.01) == 0
+    assert overfull(case, found, 3 * HOUR, 1.01 * most) == 1
+
+
+@pytest.mark.parametrize("under, leaki, rain, cells", [
+    (1e-9, 0.5, 1.0, 5),        # the two beside the channel give it half
+    (1e-9, 0.0, 1.0, 7), (1e-9, 0.0, 0.0, 0),
+    (1000.0, 1.0, 1.0, 0),      # all is in the channel after a step
+    (1000.0, 0.5, 1.0, 0), (1000.0, 0.001, 1.0, 7),
+    # 0.59, 0.60, 0.64, 0.68 and 0.76 mm/h can go on from the other five, by
+    # the root of the slope that EF5 has
+    (1e-5, 0.5, 0.66, 3)])
+def test_interflow_with_the_numbers_of_a_user(under, leaki, rain, cells):
+    case = deep_hollow()
+    found = made(case, under=under, leaki=leaki)
+    assert overfull(case, found, HOUR, rain) == cells
+
+
+@pytest.mark.parametrize("lacks", ["soil", "soil_class", "soil_depth"])
+def test_interflow_over_a_soil_that_is_not_known(lacks):
+    case = deep_hollow()
+    if lacks == "soil":
+        case = replace(case, soil=None)
+    else:
+        del case.fields[lacks]
+    assert overfull(case, made(case), HOUR, 1.0) is None
 
 
 def test_what_a_parameter_comes_from_is_said():

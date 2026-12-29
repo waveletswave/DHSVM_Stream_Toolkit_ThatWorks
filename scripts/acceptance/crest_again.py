@@ -236,6 +236,22 @@ class Case:
                              "step, which is not in this program")
         return share, np.where(channel | into, -1, after)
 
+    def overfull(self, hours, under, leaki):
+        """In how many cells there would be more interflow than the soil has
+        room for, if the mean precipitation of the year fell for ever and all
+        of it became interflow."""
+        share, after = self.interflow(hours, under, leaki)
+        _, channel = self.next_cells()
+        rain = np.mean([row.mean() for row in self.rows("precipitation")])
+        # one for every cell of the hillside that drains through a cell
+        drained, on_its_way = np.zeros(len(share)), np.nonzero(~channel)[0]
+        while len(on_its_way):
+            np.add.at(drained, on_its_way, 1)
+            on_its_way = after[on_its_way]
+            on_its_way = on_its_way[on_its_way >= 0]
+        return int((rain * hours * drained
+                    > share * 1000 * self.hillside()[1]).sum())
+
     def grass(self, each=1):
         """The reference evapotranspiration of every interval at the places
         of the forcing that serve the basin, mm: ASCE-EWRI (2005), Eq. 1 with

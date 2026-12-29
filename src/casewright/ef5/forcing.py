@@ -142,6 +142,14 @@ def _weights(places, cells):
     return weights / weights.sum(axis=0)
 
 
+def mean_rain(case):
+    """The mean precipitation of the period on the basin, mm/h."""
+    forcing = case.forcing
+    rain = forcing.values["precipitation"].astype("float64")
+    return float(on_the_basin(case, rain.mean(axis=0, keepdims=True)).mean()
+                 / (forcing.step / timedelta(hours=1)))
+
+
 def cold_share(case, limit):
     """The share of the precipitation on the basin that falls while the air
     has ``limit`` degC or less."""
