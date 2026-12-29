@@ -7,9 +7,10 @@ casewright, what the package makes for EF5 and what EF5 makes of it at ac5b513:
   step, from the nearest place of the forcing or from all, by their distance;
 - the temperature of every cell, at its own height;
 - wm, b and fc from the soil, and rasters at the centres of the cells;
-- the snow of Snow-17 with its faults, and without them, in 8-byte numbers
-  (Snow17Model.cpp:132-336);
-- the water balance of CREST, likewise (CRESTModel.cpp:130-279);
+- the snow of Snow-17 with its faults, and without them (Snow17Model.cpp:
+  132-336): in 8-byte numbers, and in 4-byte numbers that are rounded where
+  EF5 rounds them;
+- the water balance of CREST, in 8-byte numbers (CRESTModel.cpp:130-279);
 - the interflow on its way to a channel, by Darcy's equation where the
   parameters are derived from the case, and else by EF5's rule for ``under``
   and ``leaki`` (KinematicRoute.cpp:310-341, 518-592);
@@ -19,6 +20,8 @@ casewright, what the package makes for EF5 and what EF5 makes of it at ac5b513:
 - the reference evapotranspiration itself, after ASCE-EWRI (2005).
 """
 
+import ctypes
+import ctypes.util
 import json
 from pathlib import Path
 
@@ -313,6 +316,20 @@ class Case:
 
 
 FAULTS = "season", "step", "ripe"
+wide = np.float64
+
+
+def of_c(name):
+    """A function of the C library with 4-byte numbers, as EF5 calls it. The
+    ones of numpy may differ in the last digit."""
+    function = ctypes.CDLL(ctypes.util.find_library("m"))[name]
+    function.restype = ctypes.c_float
+    function.argtypes = [ctypes.c_float] * (1 + (name == "powf"))
+    return np.vectorize(function, otypes=["float32"])
+
+
+FUNCTIONS = {np.float32: [of_c(name) for name in ("sinf", "expf", "powf")],
+             np.float64: [np.sin, np.exp, np.power]}
 
 
 class Snow:
@@ -328,84 +345,110 @@ class Snow:
             liquid that this new ice can hold stays in it, and is not lost
             (276-286)
 
+    ``number`` is the kind of its numbers. EF5 has 4-byte numbers between
+    8-byte constants. With numpy.float32 each is rounded where EF5 rounds it,
+    and what comes out is EF5's to the last digit. With numpy.float64 the same
+    equations are not rounded on their way.
+
     A parameter is a number or one for each cell, in the units of the
     configuration; ``height`` is that of the cells in m. After every step
     ``ice``, ``liquid``, ``deficit`` and ``ati`` are the states of EF5, and
     ``lost`` is the water that has been lost so far, mm.
     """
 
-    def __init__(self, height, hours, mended=(), *, uadj, mbase, mfmax, mfmin,
-                 tipm, nmf, plwhc, scf):
+    def __init__(self, height, hours, mended=(), number=np.float64, *, uadj,
+                 mbase, mfmax, mfmin, tipm, nmf, plwhc, scf):
         assert set(mended) <= set(FAULTS)
-        self.hours, self.mended = hours, mended
-        height = np.asarray(height, "float64").round(3) / 100
-        self.pressure = 33.86 * (29.9 - 0.335 * height
-                                 + 0.00022 * height ** 2.4)
-        self.wind, self.base, self.most, self.least = uadj, mbase, mfmax, mfmin
-        self.memory = 1 - (1 - tipm) ** (hours / 6)
-        self.chill, self.holds, self.catch = nmf, plwhc, scf
-        self.ice, self.liquid, self.deficit, self.ati, self.lost = np.zeros(
-            (5, len(height)))
+        f = self.number = number
+        self.sine, self.exp, self.power = FUNCTIONS[number]
+        self.hours, self.part, self.mended = f(hours), f(hours) / f(6), mended
+        height = f(wide(f(np.asarray(height, "float64").round(3))) / 100)
+        self.pressure = f(33.86 * (29.9 - 0.335 * wide(height) + 0.00022
+                                   * wide(self.power(height, f(2.4)))))
+        (self.wind, self.base, self.most, self.least, memory, self.chill,
+         self.holds, self.catch) = (
+            np.broadcast_to(f(value), len(height)) for value in (
+                uadj, mbase, mfmax, mfmin, tipm, nmf, plwhc, scf))
+        self.memory = f(1 - wide(self.power(f(1 - wide(memory)), self.part)))
+        self.ice, self.liquid, self.deficit, self.ati = np.zeros(
+            (4, len(height)), number)
+        self.lost = np.zeros(len(height))
 
     def factor(self, end):
         """The melt factor in 6 h in the step that ends at this time."""
-        year = end.astype("datetime64[Y]")
-        day = (end.astype("datetime64[D]") - year.astype("datetime64[D]")
-               ).astype(int)
-        season = np.sin((day - 81 * 2 * np.pi) / 366)
+        f, year = self.number, end.astype("datetime64[Y]")
+        day = int((end.astype("datetime64[D]")
+                   - year.astype("datetime64[D]")).astype(int))
+        season = self.sine(f((day - 81 * 2 * np.pi) / 366))
         if "season" in self.mended:
             march = (year.astype("datetime64[M]") + 2).astype(
                 "datetime64[D]") + 20
             season = np.sin(2 * np.pi * (
                 end.astype("datetime64[D]") - march).astype(int) / 366)
-        return (0.5 * season + 0.5) * (self.most - self.least) + self.least
+        return f(0.5 * wide(season) + 0.5) * (
+            self.most - self.least) + self.least
 
     def step(self, rain, temperature, end):
         """A step that ends at this time, with ``rain`` in mm/h. Returns the
         water that leaves the snow or falls where none is, mm/h."""
-        hours, part = self.hours, self.hours / 6
-        t, factor = temperature.astype("float64"), self.factor(end)
-        falls = rain * hours
-        new = np.where(t < 1, falls * self.catch, 0)
-        wet = np.where(t < 1, 0, falls)
+        f, hours, factor = self.number, self.hours, self.factor(end)
+        t, falls = f(temperature), f(rain) * hours
+        new = np.where(t < 1, falls * self.catch, f(0))
+        wet = np.where(t < 1, f(0), falls)
         self.ice = self.ice + new
-        cold = np.minimum(t, 0)
+        cold = np.minimum(t, f(0))
         self.ati = np.minimum(np.where(
             new > 1.5 * hours, cold,
-            self.ati + self.memory * (t - self.ati)), 0)
-        self.deficit = self.deficit - cold * new / 160 \
-            + self.chill * part * factor / self.most * (
-                1 if "step" in self.mended else part) * (self.ati - cold)
-        # melt while it rains, and while it does not
-        vapour = 2.7489e8 * np.exp(-4278.63 / (t + 242.792))
-        warm = 6.12e-10 * hours * ((t + 273) ** 4 - 273.0 ** 4) \
-            + 0.0125 * wet * t + np.maximum(8.5 * self.wind * part * (
-                0.9 * vapour - 6.11 + 0.00057 * self.pressure * t), 0)
-        dry = np.where(t > self.base, factor * part * (t - self.base)
-                       + 0.0125 * wet * t, 0)
-        melt = np.maximum(np.where(wet > 0.25 * hours, warm, dry), 0)
+            self.ati + self.memory * (t - self.ati)), f(0))
+        share = factor if "step" in self.mended else self.part * factor
+        self.deficit = self.deficit + f(-wide(cold * new) / 160) + f(
+            wide(self.chill) * (wide(hours) / 6) * wide(share / self.most)
+            * wide(self.ati - cold))
+        melt = np.maximum(self.melt(t, wet, self.part * factor), f(0))
         gone = melt >= self.ice
-        water = wet + np.where(gone, self.ice + self.liquid, melt)
-        self.ice = np.where(gone, 0, self.ice - melt)
-        self.liquid = np.where(gone, 0, self.liquid)
+        water = np.where(gone, self.ice + self.liquid, melt) + wet
+        self.ice = np.where(gone, f(0), self.ice - melt)
         # some of it freezes, some stays between the ice, the rest leaves
-        self.deficit = np.clip(self.deficit, 0, 0.33 * self.ice)
-        room = self.holds * self.ice
-        bound = self.deficit * (1 + self.holds) + room
-        ripe = ~gone & (water + self.liquid > bound)
-        freezes = np.where(ripe, self.deficit, np.where(
-            gone, 0, np.minimum(water, self.deficit)))
-        leaves = np.where(ripe, water + self.liquid - bound,
-                          np.where(gone, water, 0))
+        most = 0.33 * wide(self.ice)
+        self.deficit = np.maximum(np.where(
+            wide(self.deficit) > most, f(most), self.deficit), f(0))
+        room, frost = self.holds * self.ice, self.deficit * (1 + self.holds)
+        ripe = ~gone & (water + self.liquid > frost + room)
+        soaks = ~gone & ~ripe & (water >= self.deficit)
+        leaves = np.where(ripe, water + self.liquid - room - frost,
+                          np.where(gone, water, f(0)))
         spare = self.holds * self.deficit * ripe
-        kept = room + spare * ("ripe" in self.mended)
-        self.lost = self.lost + spare * ("ripe" not in self.mended)
-        self.liquid = np.where(ripe, kept, np.where(
-            gone, 0, self.liquid + water - freezes))
-        self.ice = self.ice + freezes
-        self.deficit = self.deficit - freezes
-        self.ati = np.where(self.deficit == 0, 0, self.ati)
+        if "ripe" in self.mended:
+            room = room + spare
+        else:
+            self.lost = self.lost + spare
+        self.liquid = np.select(
+            [gone, ripe, soaks], [f(0), room, self.liquid + water
+                                  - self.deficit], self.liquid)
+        freezes = np.select([gone, ripe | soaks], [f(0), self.deficit], water)
+        self.ice, self.deficit = self.ice + freezes, self.deficit - freezes
+        self.ati = np.where(self.deficit == 0, f(0), self.ati)
         return leaves / hours
+
+    def melt(self, t, wet, factor):
+        """What melts at the surface in a step, mm, of ``wet`` mm of rain."""
+        f, hours = self.number, self.hours
+        melt = np.where(t > self.base, f(
+            wide(factor * (t - self.base)) + 0.0125 * wide(wet) * wide(t)),
+            f(0))
+        pours, = np.nonzero((wet > 0.25 * hours) & (self.ice > 0))
+        if len(pours):
+            t, wet = t[pours], wet[pours]
+            vapour = f(2.7489 * 1e8 * wide(self.exp(f(
+                -4278.63 / (wide(t) + 242.792)))))
+            glows = f(6.12e-10) * hours * (
+                self.power(f(wide(t) + 273), f(4))
+                - self.power(f(273), f(4)))
+            melt[pours] = glows + f(0.0125 * wide(wet) * wide(t)) + np.maximum(
+                f(8.5 * wide(self.wind[pours]) * self.part * (
+                    0.9 * wide(vapour) - 6.11
+                    + 0.00057 * wide(self.pressure[pours]) * wide(t))), f(0))
+        return melt
 
 
 def under_snow(rain, temperature, ends, snow, look=None):

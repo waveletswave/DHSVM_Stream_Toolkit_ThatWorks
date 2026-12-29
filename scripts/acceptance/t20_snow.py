@@ -33,6 +33,10 @@ Criteria, for each case:
    degC, in every cell and step.
 3. The water in the snow is that of the second program in every cell and
    step, within 0.02% of the most that the cell has in the year or 0.1 mm.
+   The second program does not round its numbers, and EF5 has 4-byte numbers.
+   So a cell may be further off where the same program with 4-byte numbers has
+   the snow of EF5 to the last digit: there the rounding decides which way the
+   equations go.
 4. In every cell the precipitation of the run is what reached the soil, what
    is left in the snow, and what EF5 loses where snow gets ripe, within 0.01%.
 5. The soil water of the table is that of the second program within 0.02% of
@@ -235,14 +239,17 @@ class Look:
         settings = run.data["models"]["ef5"]
         self.ends = case.ends(run.each)
         self.given = case.numbers(settings["parameters"], NAMES)
-        self.snow = Snow(case.maps["elevation"], run.hours, **self.given)
+        self.snow, self.rounded = (
+            Snow(case.maps["elevation"], run.hours, number=number,
+                 **self.given) for number in (np.float64, np.float32))
         self.wanted = {
             "temp": case.temperature(settings["temperature_lapse_rate"],
                                      run.each),
             **{kind: case.rows(GRIDS[kind][1], run.each)
                for kind in ("precip", "pet")}}
         cells = len(case.row)
-        self.off = {**dict.fromkeys(GRIDS, 0.0), "swe": np.zeros(cells)}
+        self.off = {**dict.fromkeys(GRIDS, 0.0),
+                    "swe": np.zeros(cells), "rounded": np.zeros(cells)}
         self.most, self.fell, self.flakes = np.zeros((3, cells))
         self.means = []
 
@@ -271,9 +278,12 @@ class Look:
                             ("pet", self.grid("pet", step))):
             self.off[kind] = max(self.off[kind], np.abs(
                 found - wanted[kind]).max())
+        self.rounded.step(rain, temperature, self.ends[step])
+        found = self.grid("swe", step)
+        for kind, pack in (("swe", self.snow), ("rounded", self.rounded)):
+            own = pack.ice + pack.liquid
+            self.off[kind] = np.maximum(self.off[kind], np.abs(found - own))
         own = self.snow.ice + self.snow.liquid
-        self.off["swe"] = np.maximum(self.off["swe"], np.abs(
-            self.grid("swe", step) - own))
         self.most = np.maximum(self.most, own)
         falls = wanted["precip"] * self.run.hours
         flakes = np.where(temperature < 1, falls, 0)
@@ -295,6 +305,7 @@ class Look:
                          - 1)
         allowed = np.maximum(LIMITS["snow %"] / 100 * self.most,
                              LIMITS["snow mm"])
+        beyond = self.off["swe"] > allowed
         temperature, swe = np.array(self.means).T
         count = {kind: len(list((self.folder / "output").glob(
             f"{kind}.*.crest.tif"))) for kind in GRIDS}
@@ -308,6 +319,10 @@ class Look:
             "swe_off_mm": round(float(self.off["swe"].max()), 4),
             "swe_off_of_the_limit": round(float(
                 (self.off["swe"] / allowed).max()), 4),
+            "swe_off_with_4_byte_numbers_mm": float(self.off["rounded"].max()),
+            "cells_beyond_the_limit": int(beyond.sum()),
+            "of_them_by_rounding": int(
+                (beyond & (self.off["rounded"] == 0)).sum()),
             "table_temperature_off_degC": t20.largest(
                 table.temperature - temperature, 4),
             "table_swe_off_mm": t20.largest(table.swe - swe, 4)}, {
@@ -441,7 +456,8 @@ def problems_of(rows, snows, balances, frosts, wrong):
                     <= LIMITS[f"grid {unit}"] for kind, unit in (
                         ("precip", "mm/h"), ("pet", "mm/h"),
                         ("temp", "degC"))))
-        need(f"3, {name}: the snow", snow["swe_off_of_the_limit"] <= 1)
+        need(f"3, {name}: the snow", snow["cells_beyond_the_limit"]
+             == snow["of_them_by_rounding"])
     for row in balances:
         need(f"4, {row['case']}: the balance of the snow",
              row["snow_balance_off_pct"] <= LIMITS["snow balance %"])
