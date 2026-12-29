@@ -440,8 +440,12 @@ whoever wants to be the reader should go to the file first.
   untouched, and part 11 says so.
 - That a case is right. The page repeats the checks of the build and of wader,
   and a mistake that none of them knows is not on it.
-- Anything about snow in EF5: that comes with the second pull request of #74,
-  and no case here has it.
+- A year with snow in EF5: none of the four cases has it. Ten days of Chiwawa
+  with EF5's Snow-17 and DHSVM were made by hand when this came together with
+  the second pull request of #74. The second program computes every number of
+  that report again. With one of the four grids of the snow's first state away
+  while EF5 runs, the first page says that EF5 did not find 1 of the 8 grids of
+  its state.
 - A comparison with a gauge. The report takes one, and tests have one; the
   first real one is T23.
 - Other browsers than Chromium, and paper that was in a printer.

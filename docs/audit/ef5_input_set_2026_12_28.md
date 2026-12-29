@@ -109,17 +109,19 @@ its own:
 
 | the outlet, EF5 against DHSVM | | all flow, % | November to March, % | low flow, % | highest 1% of hours, % | daily NSE |
 |---|---|---|---|---|---|---|
-| AORC, pyflwdir | before | +10.5 | +7.0 | -60 | +164 | 0.28 |
-| | now | +10.3 | +2.3 | -37 | +47 | 0.61 |
-| AORC, GRASS | before | +10.5 | +7.8 | -40 | +237 | -0.01 |
-| | now | +9.9 | +2.2 | -11 | +30 | 0.65 |
+| AORC, pyflwdir | before | +16.3 | +18.8 | -48 | +163 | 0.35 |
+| | now | +16.1 | +13.6 | -17 | +46 | 0.62 |
+| AORC, GRASS | before | +16.3 | +19.7 | -21 | +236 | 0.09 |
+| | now | +15.7 | +13.5 | +16 | +29 | 0.63 |
 | station file, pyflwdir | before | +17.4 | +4.1 | +81 | +9 | 0.69 |
 | | now | +17.4 | -0.1 | +104 | -42 | 0.51 |
 | station file, GRASS | before | +17.5 | +3.7 | +86 | +45 | 0.68 |
 | | now | +17.1 | -1.0 | +130 | -47 | 0.48 |
 
 `against_dhsvm_leaki_1.csv` has the comparison before the change, made with
-the package at `e53c706`.
+the package at `e53c706` and the leaves that three forests have since
+2026-12-29. With their old leaves the lines of AORC had 0.28 and -0.01 for the
+NSE before the change, and 0.61 and 0.65 after it.
 
 What is left of criterion 10, 0.28%, lies in the cells beside a channel. What
 leaves a cell counts as 0.1% longer than a step on its way, because EF5 would
@@ -167,8 +169,8 @@ SOLUS100, and at 20 to 23% with that of the present case (source:
 `CalcTransmissivity.c:68-81`). What that is worth was tried by hand, with both
 of these soils and both engines: with the slower speed EF5 has 0.4 to 2.5% less
 flow over the whole time and 4 to 6% less in the highest 1% of the hours, but
-62 to 174% more on days of low flow. The daily NSE against DHSVM falls to 0.47
-and 0.43 with AORC, and to 0.27 and 0.26 with the station file. The full soil
+62 to 174% more on days of low flow. The daily NSE against DHSVM falls to 0.44
+and 0.39 with AORC, and to 0.27 and 0.26 with the station file. The full soil
 was kept because it is what issue #74 has, not because of these numbers. Who
 needs the low flow of EF5 has to calibrate `under` and `leaki`.
 
@@ -189,7 +191,7 @@ in the 1% of the hours in which most of it comes 67.8% and 64.5%
 (`balance.csv`, from the second program; that of the review found the same). So
 the highest flows of EF5 depend more on how many cells the channels take than
 on the hillsides. That is to be kept in mind where they are held against those
-of DHSVM. On Chiwawa, where snow melts for weeks, these cells give 14 and 16%
+of DHSVM. On Chiwawa, where snow melts for weeks, these cells give 14 and 17%
 (`ef5_snow_2026_12_29.md`).
 
 ## What EF5 does with its parameters
@@ -239,8 +241,10 @@ One configuration names both models, and one build writes the input of both.
 Each model runs twice, the second time from its own state at the end, and the
 second runs are compared without their first five days. There is no limit: no
 parameter of EF5 is calibrated, DHSVM is not the truth, and no gauge is used.
-Since 2026-12-29 three forests of the case `aorc` have other leaves, and DHSVM
-less flow: `leaf_area_2026_12_29.md`.
+On 2026-12-29 three forests got other leaves (`leaf_area_2026_12_29.md`), and
+all runs of `aorc` that are compared were made again. DHSVM has 5% less flow
+there than in the first form of this record, and EF5, which has no canopy, the
+flow that it had. So EF5 is now 16% above DHSVM, and was 10%.
 
 - `aorc`: the cases above, water year 2017, with the example's constants for
   DHSVM.
@@ -251,17 +255,17 @@ less flow: `leaf_area_2026_12_29.md`.
 
 The flow at the outlet is in the lines "now" of the table above. At the three
 reaches inside of T18, 2.90, 1.22 and 0.28 km2, it differs in the same way:
-with AORC by +4.8 to +11.4%, and by -3.5 to +6.0% from November to March, with
-a daily NSE of 0.60 to 0.66; with the station file by +12.7 to +17.6%, by -4.3
-to -0.1%, and 0.47 to 0.53 (`against_dhsvm.csv`).
+with AORC by +10.3 to +16.5%, and by +7.0 to +16.3% from November to March,
+with a daily NSE of 0.60 to 0.66; with the station file by +12.7 to +17.6%, by
+-4.3 to -0.1%, and 0.47 to 0.53 (`against_dhsvm.csv`).
 
 Of the water year 2017, in mm over the basin (`against_dhsvm_balance.csv`):
 
 | | DHSVM, pyflwdir | EF5, pyflwdir | DHSVM, GRASS | EF5, GRASS |
 |---|---|---|---|---|
 | precipitation | 1,187.6 | 1,187.4 | 1,187.6 | 1,187.4 |
-| evapotranspiration | 594.8 | 534.0 | 595.1 | 534.1 |
-| outflow | 592.8 | 653.4 | 592.5 | 651.3 |
+| evapotranspiration | 625.1 | 534.0 | 625.5 | 534.1 |
+| outflow | 562.4 | 653.4 | 562.1 | 651.3 |
 | more in the basin at the end | 0.0 | 0.0 | 0.0 | 2.0 |
 
 EF5's higher flow is the water that DHSVM evaporates more. EF5 takes the

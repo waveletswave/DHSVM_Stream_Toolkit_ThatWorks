@@ -195,7 +195,8 @@ def test_the_log_is_read():
 
 def test_the_log_says_from_which_state_ef5_began():
     """A line for each grid, as EF5 prints it at ac5b513. One that is not
-    there is no fault by itself: every cold start has four."""
+    there is no fault by itself: every cold start has four, and eight with
+    snow."""
     read = "Using CREST SM State Grid states/crest_SM_20161001_0500.tif\n"
     lost = ("Kinematic Wave Routing pCQ State Grid "
             "states/kwr_pCQ_20161001_0500.tif not found!\n")
@@ -204,6 +205,15 @@ def test_the_log_says_from_which_state_ef5_began():
         ["states/crest_SM_20161001_0500.tif"],
         ["states/kwr_pCQ_20161001_0500.tif"])
     assert check_log(GOOD_LOG + lost) == []
+
+    snow = [f"Snow-17 {kind} State Grid states/snow17_{kind}_20161001_0500.tif"
+            for kind in ("ati", "wq", "wi", "deficit")]
+    log = f"Using {snow[0]}\n" + "".join(
+        f"{line} not found!\n" for line in snow[1:])
+    assert states_in_log(GOOD_LOG + log) == (
+        ["states/snow17_ati_20161001_0500.tif"],
+        [line.split()[-1] for line in snow[1:]])
+    assert check_log(GOOD_LOG + log) == []
 
 
 def test_the_log_begins_with_the_version_of_ef5():

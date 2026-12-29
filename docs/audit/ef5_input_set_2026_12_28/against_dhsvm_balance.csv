@@ -1,5 +1,5 @@
 engine,model,precipitation_mm,evapotranspiration_mm,outflow_mm,stays_in_the_basin_mm
-grass,dhsvm,1187.6,595.1,592.5,0.0
+grass,dhsvm,1187.6,625.5,562.1,0.0
 grass,ef5,1187.4,534.1,651.3,2.0
-pyflwdir,dhsvm,1187.6,594.8,592.8,0.0
+pyflwdir,dhsvm,1187.6,625.1,562.4,0.0
 pyflwdir,ef5,1187.4,534.0,653.4,0.0
