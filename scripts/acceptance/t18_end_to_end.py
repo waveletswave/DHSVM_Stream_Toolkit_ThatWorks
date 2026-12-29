@@ -487,16 +487,19 @@ class Land(NamedTuple):
         return {reach: own @ water for reach, own in self.share.items()}
 
     def stream(self, land):
-        """The reaches of the stream that has this land. The first of them has
-        the most in common with it, as a part of the larger of the two lands.
-        Below that one the stream ends where it meets a larger one. Above, it
-        follows, where reaches meet, the one that gets the most of the land."""
+        """The reaches of the stream that has this land; none if no water of it
+        comes to a reach. The first of them has the most in common with it, as
+        a part of the larger of the two lands. Below that one the stream ends
+        where it meets a larger one. Above, it follows, where reaches meet, the
+        one that gets the most of the land."""
         parts, whole = self.parts(land), self.parts(np.ones(land.shape))
         above = {}
         for reach, to in self.below.items():
             above.setdefault(to, []).append(reach)
         reach = max(parts, key=lambda own: parts[own]
                     / max(whole[own], land.sum()))
+        if not parts[reach]:
+            return []
         found = [reach]
         while self.below[reach] in self.below and reach == max(
                 above[self.below[reach]], key=whole.get):
@@ -778,7 +781,8 @@ def reach_rows(basin, folders):
     of another stream, which runs beside the present reach or meets it. Then
     ``another_stream`` is the present reach with which the new one has the
     most land in common. ``new_reach_by_land`` is the new one with which the
-    present reach has the most, whether it runs along it or not."""
+    present reach has the most, whether it runs along it or not. It is empty
+    where the water of this land comes to no channel of the new network."""
     present, below = present_network(basin)
     cols, size = basin.mask.shape[1], basin.grid.dx**2 / 1e6
     land = land_of(basin.dem, basin.mask > 0, basin.grid.dx, [
@@ -803,12 +807,14 @@ def reach_rows(basin, folders):
         by = shift(basin, case.grid)
         for reach, places in present.items():
             here = land(reach)
-            by_land = new_land.stream(moved(here, -by, case.grid.shape))[0]
+            by_land = next(iter(new_land.stream(
+                moved(here, -by, case.grid.shape))), "")
             row = {"basin": basin.name, "engine": engine, "reach": reach,
                    "cells": len(places), "km2": round(here.sum() * size, 3),
                    "new_reach": "", "cells_along_the_new_one": "",
                    "new_reach_by_land": by_land,
-                   "by_land_pct": same_land(here, new_land(by_land), by)}
+                   "by_land_pct": "" if by_land == "" else same_land(
+                       here, new_land(by_land), by)}
             own, near, beside = along(places, cells)
             if beside:
                 there = new_land(own)
