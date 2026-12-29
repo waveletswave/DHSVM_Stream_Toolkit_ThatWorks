@@ -182,18 +182,20 @@ def test_the_reach_that_runs_along_another(t18, cells, expected):
 @pytest.mark.parametrize("cells, expected", [
     # a small branch, which ends where it meets the larger one
     ("a", [1]),
+    # no land, or land whose water comes to no reach
+    ("", []), ("e", []),
     # the larger one of the two goes on in 3, up to the stream of 4. With the
     # land between, 3 has more of it than 2, but 2 has less besides
     ("b", [2, 3]), ("bc", [2, 3]), ("abc", [3, 2]),
     # above 3 the stream is where the most of the land is, although the
     # whole land of 2 is larger than that of 1
     ("aBc", [3, 1]),
-    ("d", [4, 5]), ("abcde", [5, 4])])
+    ("d", [4, 5]), ("abcdf", [5, 4])])
 def test_the_stream_that_has_a_land(t18, cells, expected):
     """1 and 2 meet above 3, and 3 and 4 above 5. A capital letter stands for
     one cell of those that have it."""
-    own = np.array(list("aabbbcdddddddde"))
-    above = {1: "a", 2: "b", 3: "abc", 4: "d", 5: "abcde"}
+    own = np.array(list("aabbbcddddddddfe"))
+    above = {1: "a", 2: "b", 3: "abc", 4: "d", 5: "abcdf"}
     land = t18.Land(np.arange(own.size)[None], {
         reach: np.isin(own, list(letters)).astype(float)
         for reach, letters in above.items()}, {1: 3, 2: 3, 3: 5, 4: 5, 5: 0})
@@ -207,15 +209,18 @@ def test_the_stream_that_has_a_land(t18, cells, expected):
 def small(t18, monkeypatch, tmp_path):
     """A basin of three slopes that fall to the east, into the channel at
     their foot: a small one with reach 1, a larger one next to it with 2 and
-    one further south with 4. All go on in 3. The new network has a reach on
-    the second slope and the one at the foot. Its grid begins one row and one
-    column before that of the present case."""
+    one further south with 4. All go on in 3. A slope in the north has a
+    reach of its own, 5, and lies outside the new basin. The new network has
+    a reach on the second slope and the one at the foot. Its grid begins one
+    row and one column before that of the present case."""
     mask = np.zeros((5, 7), bool)
     mask[1, 3:6] = mask[2, :6] = mask[4, 3:6] = mask[1:, 6] = True
+    inside = mask.copy()
+    mask[0, 3:6] = True
     dem = np.tile(np.arange(7.0, 0, -1), (5, 1))
     cells = {1: [(1, 4), (1, 5)], 2: [(2, 4), (2, 5)],
              3: [(1, 6), (2, 6), (3, 6), (4, 6)],
-             4: [(4, 3), (4, 4), (4, 5)]}
+             4: [(4, 3), (4, 4), (4, 5)], 5: [(0, 4), (0, 5)]}
     streams = tmp_path / "streams"
     streams.mkdir()
     (streams / "stream.map.dat").write_text("".join(
@@ -223,7 +228,7 @@ def small(t18, monkeypatch, tmp_path):
         for reach, own in cells.items() for row, col in own))
     (streams / "stream.network.dat").write_text("".join(
         f"{reach} 1 0.1 60.0 1 {to}\n"
-        for reach, to in {1: 3, 2: 3, 4: 3, 3: 0}.items()))
+        for reach, to in {1: 3, 2: 3, 4: 3, 3: 0, 5: 0}.items()))
     basin = SimpleNamespace(
         name="small", mask=mask.astype(int), dem=dem, streams=streams,
         grid=SimpleNamespace(dx=30.0, north=150.0, west=0.0),
@@ -235,7 +240,7 @@ def small(t18, monkeypatch, tmp_path):
                                           if name == "elevation" else
                                           "constant"))
                 for name, field in (("elevation", dem),
-                                    ("basin_mask", basin.mask))},
+                                    ("basin_mask", inside.astype(int)))},
         grid=SimpleNamespace(dx=30.0, dy=30.0, north=180.0, west=-30.0,
                              shape=(6, 8)),
         network=SimpleNamespace(
@@ -258,49 +263,52 @@ def small(t18, monkeypatch, tmp_path):
                     (10, 2016), (11, 2016), (12, 2016), (1, 2017), (5, 2017),
                     (9, 2017)))))
         return tmp_path / name
-    names = "r1", "r2", "r3", "r4"
+    names = "r1", "r2", "r3", "r4", "r5"
     old = folder("present", **dict.fromkeys(names, (99, 1, 1, 1, 1, 1)))
     other = folder("other", **dict.fromkeys(names, (99, 2, 2, 2, 2, 2)))
-    made = folder("made", reach_1=(5, 1, 1, 1, 1, 2),
-                  outlet_1=(5, 2, 2, 2, 1, 1))
+    made = {"first": folder("first", reach_1=(7,) * 6, outlet_1=(7,) * 6),
+            "second": folder("second", reach_1=(5, 1, 1, 1, 1, 2),
+                             outlet_1=(5, 2, 2, 2, 1, 1))}
     return basin, {("present", "second"): old, ("other", "second"): other,
-                   **{(f"{engine}_values", number): made
+                   **{(f"{engine}_values", number): found
                       for engine in t18.ENGINES
-                      for number in ("first", "second")}}
+                      for number, found in made.items()}}
 
 
 def test_every_reach_has_a_row(t18, small):
     basin, folders = small
     rows = pd.DataFrame(t18.reach_rows(basin, folders))
-    assert rows.engine.tolist() == ["pyflwdir"] * 4 + ["grass"] * 4
+    assert rows.engine.tolist() == ["pyflwdir"] * 5 + ["grass"] * 5
     half = [part.drop(columns="engine").reset_index(drop=True)
             for _, part in rows.groupby("engine")]
     pd.testing.assert_frame_equal(*half)
     rows = half[0].set_index("reach")
-    assert rows.cells.to_dict() == {1: 2, 2: 2, 3: 4, 4: 3}
-    # 3, 6, 16 and 3 cells of 900 m2
-    assert rows.km2.tolist() == [0.003, 0.005, 0.014, 0.003]
-    # 1 lies beside the new reach of 2, and 4 has none along it
-    assert rows.new_reach.to_dict() == {1: 1, 2: 1, 3: 2, 4: ""}
+    assert rows.cells.to_dict() == {1: 2, 2: 2, 3: 4, 4: 3, 5: 2}
+    # 3, 6, 16, 3 and 3 cells of 900 m2
+    assert rows.km2.tolist() == [0.003, 0.005, 0.014, 0.003, 0.003]
+    # 1 lies beside the new reach of 2, and 4 and 5 have none along them
+    assert rows.new_reach.to_dict() == {1: 1, 2: 1, 3: 2, 4: "", 5: ""}
     assert rows.another_stream.dropna().to_dict() == {1: 2, 2: "", 3: ""}
     assert rows.same_land_pct.dropna().to_dict() == {1: 0, 2: 100, 3: 100}
     assert rows.area_pct.dropna().to_dict() == {1: 100, 2: 0, 3: 0}
-    # by the land 1 and 4 are nearest to the reach at the foot of the slopes
-    assert rows.new_reach_by_land.to_dict() == {1: 2, 2: 1, 3: 2, 4: 2}
-    assert rows.by_land_pct.to_dict() == {1: 18.75, 2: 100, 3: 100, 4: 18.75}
+    # by the land 1 and 4 are nearest to the reach at the foot of the slopes,
+    # and 5 to none
+    assert rows.new_reach_by_land.to_dict() == {1: 2, 2: 1, 3: 2, 4: 2, 5: ""}
+    assert rows.by_land_pct.to_dict() == {
+        1: 18.75, 2: 100, 3: 100, 4: 18.75, 5: ""}
 
 
 def test_the_flow_of_a_reach_is_that_of_the_period_and_its_parts(t18, small):
-    """Without the first five days."""
+    """Of the second pass, without the first five days."""
     basin, folders = small
-    rows = pd.DataFrame(t18.reach_rows(basin, folders)[:4]).set_index("reach")
+    rows = pd.DataFrame(t18.reach_rows(basin, folders)[:5]).set_index("reach")
     flows = [key for key in rows if re.fullmatch(
         r"(other_)?(all|nov_mar|\d{4})_pct", key)]
     assert flows == ["all_pct", "nov_mar_pct", "2016_pct", "2017_pct",
                      "other_all_pct", "other_nov_mar_pct"]
     assert rows.loc[2, flows].tolist() == [20, 0, 0, 33.33, -40, -50]
     assert rows.loc[3, flows].tolist() == [60, 100, 100, 33.33, -20, 0]
-    assert rows.loc[4, flows].isna().all()
+    assert rows.loc[[4, 5], flows].isna().all(axis=None)
 
 
 @pytest.fixture(scope="module")

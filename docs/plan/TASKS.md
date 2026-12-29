@@ -289,10 +289,11 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   error but those that were listed beforehand, each with its reason; DHSVM
   ends normally with a mass-balance error of the same size as in existing
   runs, at most 0.2 mm in the runs of this package whose flow has a limit.
-  That is for these runs only (decided by the maintainer on 2026-12-28, after
-  a run in which the error of Arrowwood's present case was 0.202 mm). Every
-  other run, the cases of the comparison too, has at most 1 mm: with more,
-  something is broken (added after the runs, with the review of PR #73).
+  The maintainer decided that this is not for the cases of the comparison
+  (2026-12-28, after a run in which the error of Arrowwood's present case was
+  0.202 mm), nor for the runs of this package without a limit of the flow,
+  `end` and `tables` (2026-12-29). In all of these it is at most 1 mm: with
+  more, something is broken (added after the runs, with the review of PR #73).
   **Both engines**, compared as in T11.
 - Limits of the flow volume (confirmed by the maintainer on 2026-12-28), for
   the whole period, each year and November to March: Chiwawa those of T11;
@@ -320,9 +321,10 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   | the same | GRASS | 12 errors | the 12 places that it names with that network |
 
   For PNNL's own case, which `t15_forcing.py` holds against the list, it has
-  one more: `DHSVM-STA-003`, with 1 error and 3 warnings, finds what is wrong
-  in PNNL's first state (PLAN.md, section 7). The package does not start from
-  it.
+  one more error: `DHSVM-STA-003`, with 1 error and 3 warnings, finds what is
+  wrong in PNNL's first state (PLAN.md, section 7). The package does not start
+  from it. The other warnings on that case and on the present one of Camp
+  Branch are on the list too; the record of T18 has them in a table.
 - How many rules there are is asked of wader (`wader rules`) and stands in no
   script.
 - The limits of T11 hold for runs with the soil and vegetation values of the
