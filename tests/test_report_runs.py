@@ -175,6 +175,47 @@ def test_a_time_is_read_as_ef5_reads_it(folder, begin):
     assert (run.begin, run.steps) == (START, STEPS)
 
 
+def test_the_channels_of_dhsvm(folder):
+    """Its classes and not those of the case: with these it computes."""
+    dhsvm = folder / "dhsvm"
+    entries = runs.read_input(dhsvm / "INPUT")
+    named = {item.key: dhsvm / item.value for item in entries
+             if item.key in ("Stream Class File", "Stream Network File")}
+    found = runs.classes_of(dhsvm, entries)
+    lines = [line.split() for line in named["Stream Network File"]
+             .read_text().splitlines() if not line.startswith("#")]
+    assert list(found.index) == [int(line[0]) for line in lines]
+    assert list(found["class"]) == [int(line[4]) for line in lines]
+    # every reach gets another width by hand, through the class that it has
+    path = named["Stream Class File"]
+    text = path.read_text().splitlines()
+    last = text[-1].split()
+    text[-1] = " ".join([last[0], "7.25", "1.5", *last[3:]])
+    path.write_text("\n".join(["# a remark", "", *text]) + "\n")
+    again = runs.classes_of(dhsvm, entries)
+    of_the_last = again["class"] == int(last[0])
+    assert of_the_last.any()
+    assert (again.width[of_the_last] == 7.25).all()
+    assert (again.bank_height[of_the_last] == 1.5).all()
+    assert again[~of_the_last].equals(found[~of_the_last])
+
+
+@pytest.mark.parametrize("text", [None, "", "1 wide 0.5 0.03 0.0001",
+                                  "999 1.0 0.5 0.03 0.0001", "1 0.5"])
+def test_channels_that_cannot_be_read(folder, text):
+    dhsvm = folder / "dhsvm"
+    entries = runs.read_input(dhsvm / "INPUT")
+    name, = (item.value for item in entries
+             if item.key == "Stream Class File")
+    if text is None:
+        (dhsvm / name).unlink()
+    else:
+        (dhsvm / name).write_text(text + "\n")
+    assert runs.classes_of(dhsvm, entries) is None
+    assert runs.classes_of(dhsvm, [item for item in entries if item.key
+                                   != "Stream Network File"]) is None
+
+
 def test_the_time_of_writing_is_utc(folder):
     run_dhsvm(folder / "dhsvm")
     path = folder / "dhsvm" / "output" / "Mass.Final.Balance"
@@ -366,7 +407,27 @@ def test_what_the_log_of_ef5_says(folder):
 
 def test_a_log_that_was_not_kept(folder):
     run_ef5(folder / "ef5", log=None)
-    assert of_ef5(folder).log is None
+    run = of_ef5(folder)
+    assert run.log is run.state is run.version is None
+
+
+def test_what_ef5_says_of_itself_and_of_its_start(folder):
+    run_ef5(folder / "ef5", log=(
+        "****\n**       Version 1.3.3        **\n"
+        "**  Last modified date: 2023-02-14  **\n****\n"
+        "Using CREST SM State Grid states/crest_SM_20160601_0000.tif\n"
+        "Kinematic Wave Routing IR State Grid "
+        "states/kwr_IR_20160601_0000.tif not found!\n" + GOOD_LOG))
+    run = of_ef5(folder)
+    assert run.version == "1.3.3 of 2023-02-14"
+    assert run.state == (["states/crest_SM_20160601_0000.tif"],
+                         ["states/kwr_IR_20160601_0000.tif"])
+    # a grid that is not there is no fault of a cold start: the log alone
+    # cannot tell which of the two it was
+    assert run.log == []
+    run_ef5(folder / "ef5")
+    run = of_ef5(folder)
+    assert run.version is None and run.state == ([], [])
 
 
 def test_two_runs_in_one_file(folder):

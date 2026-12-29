@@ -8,21 +8,27 @@ from pathlib import Path
 import numpy as np
 import rasterio
 import yaml
+from rasterio.crs import CRS
 
-from casewright.dhsvm.settings import CHIWAWA, CONSTANTS
+from casewright import ADDRESS, dhsvm, ef5
+from casewright.dhsvm.settings import (CHIWAWA, CHIWAWA_FIXED, CHIWAWA_MAP,
+                                       CONSTANTS, DHSVMS_OWN)
 from casewright.ef5.check import LOG
 from casewright.ef5.input_set import CONTROL
+from casewright.report.land import middle
 from casewright.report.look import (MEASURED, MODELS, leaves,
                                     without_report)
 from casewright.report.outcome import ANSWER, ASK, start_of
 from casewright.report.page import (BREAK, GONE, NOTHING, count, items, join,
                                     para, plain, table, tag)
 from casewright.report.runs import ResultError, number_of
+from casewright.report.wader import ADDRESS as WADER
 from casewright.standard_case import (CANOPY_LAYERS, MANIFEST, READ, SAID,
-                                      SOIL_VALUES, layer_values)
+                                      SOIL_VALUES, checksum, layer_values)
 from casewright.vegetation import CONFIGURATION
 
 NOT_STATED = "not stated"
+SAME = "as the one above"       # of two data sets with the same words
 NOTE = "note: "                 # begins a warning of the build
 FAR = 2                         # folders from a state up to its case
 # Options of DHSVM that the user sets, and the key of each.
@@ -32,6 +38,10 @@ CHOSEN = {"Gradient": "models.dhsvm.gradient",
               "models.dhsvm.variable_light_transmittance"}
 PARAMETER_SETS = ("CrestParamSet", "KWParamSet", "Snow17ParamSet")
 IN_CHANNELS = ("ALPHA",)        # EF5 reads it nowhere else
+SEALED = "Impervious Fraction"  # DHSVM's, with the number of a class
+MEANS = {SEALED: "the part of a cell that is sealed, for each vegetation "
+         "class"}
+GEOMETRY = "channels.hydraulic_geometry"
 WIDTHS = {0: 27, 1: 19, 2: 10}  # of the tables of the classes, %
 WORDS = {"lai": "leaf area index",
          "rpc": "light at which the stomata are half open"}
@@ -40,7 +50,7 @@ WORDS = {"lai": "leaf area index",
 # -------------------------------- sources ------------------------------
 def sources(found):
     """The data that went into the case."""
-    rows, open_ = [], []
+    rows, open_, before = [], [], None
     for name, item in found.manifest["sources"].items():
         if not any(item[part] for part in ("version", "sha256", "url")):
             # the configuration itself, which part 10 has
@@ -48,23 +58,41 @@ def sources(found):
             continue
         if item["licence"] in ("", NOT_STATED):
             open_.append(name)
+        title = found.clean(item["title"])
         rows.append([
-            name, join(found.clean(item["title"]), *_address(item["url"]),
-                       *_fetched(item), by=BREAK),
+            name, join(SAME if title == before else title,
+                       *_address(item["url"]), *_fetched(item), by=BREAK),
             found.clean(item["version"]) or NOTHING,
             found.clean(item["licence"]) or NOT_STATED])
+        before = title
     yield table(
         "data", ["Data", "What it is", "Version", "Terms"], rows,
         "Every data set that the case is made of. The checksum, SHA-256, is "
         "that of the file as the build read it, or of the numbers that were "
         "fetched. A file that somebody converted before has another one than "
-        "its original.", wide=True)
+        "its original.", wide=True, once=(2, 3))
     if open_:
         yield para(
             tag("strong", "Terms that nobody stated: "),
             f"{_shortened(open_)}. The configuration names no licence for "
             "them, so this report cannot say whether they may be used "
             "elsewhere or passed on. Whoever gave the file knows.")
+    flows = found.config.report.flows
+    if flows:
+        yield table(
+            "flows", ["Flow", "What it is", "Version", "Terms"],
+            [_flow(found, flow) for flow in flows],
+            "The flows that part 7 sets beside those of the case. The "
+            "checksum is that of the file as this report read it.",
+            wide=True, once=(2, 3))
+
+
+def _flow(found, flow):
+    title, version, licence = map(found.clean, flow.described)
+    return [found.clean(flow.name), join(
+        title or NOT_STATED, tag("code", checksum(flow.path), class_="sum")
+        if flow.path.is_file() else "the file is not there", by=BREAK),
+        version or NOTHING, licence or NOT_STATED]
 
 
 def _address(url):
@@ -98,12 +126,13 @@ def _shortened(names, most=4):
 def parameters(found):
     """The numbers that the models run with."""
     yield para(
-        "A number here is one of three things. The user gave it. Or it is a "
-        "default of casewright, taken from a table or from another example, "
-        "and calibrated for no basin. Or it was derived from the maps by a "
-        "rule. casewright calibrates nothing: it chose none of these numbers "
-        "by the flow that it gives. Whether one of the user's was "
-        "calibrated, and for which basin, only the user knows.")
+        "A number here is one of three things. The user, who wrote the "
+        "configuration, gave it. Or it is a default of casewright, taken "
+        "from a table or from another example, and calibrated for no basin. "
+        "Or it was derived from the maps by a rule. casewright calibrates "
+        "nothing: it chose none of these numbers by the flow that it gives. "
+        "Whether one of the user's was calibrated, and for which basin, only "
+        "the user knows.")
     yield from _settings(found)
     if found.case.soil:
         yield from _soils(found)
@@ -124,10 +153,20 @@ def _settings(found):
         if reason == CONFIGURATION:
             reason = "the user" if name in given or not found.read \
                 else "a default of casewright"
-        rows.append([name, said(item["value"]), _unit(item["units"]), reason])
+        rows.append([name, _curves(item["value"]) if name == GEOMETRY else
+                     said(item["value"]), _unit(item["units"]), reason])
     yield tag("h3", "How the basin and its channels were made")
     yield table("settings", ["Key of the configuration", "Value", "Unit",
-                             "From"], rows, once=3)
+                             "From"], rows, once=(3,))
+
+
+def _curves(value):
+    """The two curves of the hydraulic geometry as formulas."""
+    region = value.get("region")
+    curves = "; ".join(
+        f"{what} = {plain(value[key][0])} A^{plain(value[key][1])}"
+        for what, key in (("width", "width"), ("bank height", "depth")))
+    return f"{said(region)}: {curves}" if region else curves
 
 
 def _keys(text):
@@ -157,7 +196,7 @@ def _soils(found):
               _unit(SOIL_VALUES[name][0]), found.clean(item.sources[name])]
              for name in SOIL_VALUES if name in item.values],
             None if i in there else f"{item.name} is not in the basin, and "
-            "the models get it all the same.", (1,), once=3, widths=WIDTHS)
+            "the models get it all the same.", (1,), once=(3,), widths=WIDTHS)
 
 
 def _plants(found):
@@ -179,8 +218,8 @@ def _plants(found):
                     found.clean(item.sources[layer][name])])
         if rows:
             yield table(f"vegetation_{i}", [item.name, "Value", "Unit",
-                                            "From"], rows, None, (1,), once=3,
-                        widths=WIDTHS)
+                                            "From"], rows, None, (1,),
+                        once=(3,), widths=WIDTHS)
         else:
             yield para(f"{item.name} has no canopy and so no numbers.")
 
@@ -192,24 +231,48 @@ def _constants(found):
               for name, item in CONSTANTS.items()}
     same = [name for name, value in values.items()
             if CHIWAWA.get(name) == value]
-    remarks = {item.key: item.remark for item in own}
+    remarks = {item.key: item.remark for item in own} | MEANS
     yield tag("h3", "The constants of DHSVM")
     yield para(
         f"DHSVM takes these {len(values)} numbers for the whole basin. The "
         "user gave all of them (models.dhsvm.constants), and nothing here "
         "says that they were calibrated for it. " + (
             f"{len(same)} of them are the same as in PNNL's example of the "
-            "Chiwawa, a river in the Cascades of Washington. In a case of "
-            "another basin these are numbers from elsewhere, which somebody "
-            "has to choose for it." if same else
+            "Chiwawa, a river in the Cascades of Washington. " + (
+                "This basin lies on the map of that example, so they do not "
+                "come from another basin." if _at_the_example(found.case) else
+                "This basin lies elsewhere, so they come from another basin, "
+                "and somebody has to choose them for this one.") if same else
             "None is the one of PNNL's Chiwawa example."))
+
+    def beside(theirs, value):
+        return tag("strong", "the same") if value == theirs else plain(theirs)
+    head = ["Constant", "Value", "Unit and meaning", "PNNL's Chiwawa example"]
     yield table(
-        "constants", ["Constant", "Value", "Unit and meaning",
-                      "PNNL's Chiwawa example"],
+        "constants", head,
         [[item.key, plain(values[name]), remarks.get(item.key, ""),
-          tag("strong", "the same") if name in same else
-          plain(CHIWAWA[name]) if name in CHIWAWA else "has none"]
+          beside(CHIWAWA[name], values[name]) if name in CHIWAWA else
+          f"none; there DHSVM takes {plain(DHSVMS_OWN[name])} by itself"]
          for name, item in CONSTANTS.items()], None, (1,))
+    yield para("casewright writes these by itself, the same in every case:")
+    fixed = {key: [entry for entry in found.entries if key == (
+        entry.key.rstrip(" 0123456789") if key == SEALED else entry.key)]
+        for key in CHIWAWA_FIXED}
+    yield table(
+        "fixed", head,
+        [[key, " ".join(dict.fromkeys(plain(float(entry.value))
+                                      for entry in entries)),
+          remarks.get(key, ""), join(*dict.fromkeys(
+              beside(CHIWAWA_FIXED[key], float(entry.value))
+              for entry in entries), by=" ")]
+         for key, entries in fixed.items() if entries], None, (1,))
+
+
+def _at_the_example(case):
+    """Whether the middle of the basin lies on the map of PNNL's example."""
+    code, (west, south, east, north) = CHIWAWA_MAP
+    x, y = middle(case, CRS.from_epsg(code))
+    return west <= x <= east and south <= y <= north
 
 
 def _options(found):
@@ -224,7 +287,7 @@ def _options(found):
     yield table(
         "options", ["Option", "Value", "What it does", "From"],
         [[item.key, item.value, item.remark, origin(item.key)]
-         for item in found.entries if item.section == "OPTIONS"], once=3)
+         for item in found.entries if item.section == "OPTIONS"], once=(3,))
 
 
 def _ef5(found):
@@ -299,9 +362,14 @@ def again(found):
     manifest = found.manifest
     yield table(
         "software", ["Program", "Version"],
-        [*manifest["software"].items(), *manifest["other_software"].items()],
+        [*manifest["software"].items(), *manifest["other_software"].items(),
+         *_programs(found)],
         "What the case was made with, on "
-        f"{manifest['created'][:16].replace('T', ' ')} UTC.")
+        f"{manifest['created'][:16].replace('T', ' ')} UTC, and the programs "
+        f"for its input. casewright is at {ADDRESS}." + (
+            " DHSVM writes its version into none of its files, so this "
+            "report cannot say which one ran." if "dhsvm" in found.runs
+            else ""))
     steps = [f"casewright build {config}"]
     base, folder = (path.resolve() for path in (found.path.parent,
                                                 found.folder))
@@ -327,14 +395,28 @@ def again(found):
     yield para(
         "The configuration that the build read, without its comments, and "
         "without the folders of absolute paths. The files that it names are "
-        "not in this report. Part 8 says where they come from, and has the "
-        "checksum of each.")
+        "not in this report. Part 8 says where the data and the flows come "
+        "from, and has the checksum of each.")
     yield tag("pre", written(without_report(found.read), found.clean),
               class_="two")
     yield para("Its section report, as it is now:")
     yield tag("pre", written(
         {"report": (yaml.safe_load(found.now) or {}).get("report") or {}},
         found.clean))
+
+
+def _programs(found):
+    """Those that the input is for, and the one that looked at it."""
+    if "dhsvm" in found.runs:
+        yield "DHSVM, the one that the input is written for", dhsvm.MADE_FOR
+    if "ef5" in found.runs:
+        yield "EF5, the one that the input is written for", ef5.MADE_FOR
+        if found.runs["ef5"].version:
+            yield ("EF5, the one that ran, by its log",
+                   found.runs["ef5"].version)
+    if found.answer:
+        yield ("wader, whose answer is in part 5",
+               f"{WADER}, {found.answer.version}")
 
 
 def _states(found):
@@ -454,8 +536,10 @@ def limits(found):
     if said_.get("Shading") == "FALSE":
         made.append(
             "What the shadow of the mountains does. DHSVM runs without it "
-            "here. In PNNL's Chiwawa example that made 7% more flow in a "
-            "year.")
+            "here. In PNNL's Chiwawa example a run without it had 7% more "
+            "flow in a year than one with it, when both began with PNNL's "
+            "first state, and 4% more when each began with the state at its "
+            "own end.")
     if "ef5" in found.runs and config.ef5.snow == "none":
         made.append("What snow does to the flow of EF5. It runs without a "
                     "snow model here and takes all precipitation for rain.")
@@ -464,8 +548,14 @@ def limits(found):
             f"Which of the models is right. {' and '.join(MODELS.values())} "
             "get the same basin and the same weather and make other things "
             "of them.")
+    if any(run.written for run in found.runs.values()):
+        made.append(
+            "Whether a model read the files that are there now. None of them "
+            "writes what it read. A file that was another one while the "
+            "model ran and was put back later, with its own time, looks "
+            "untouched here.")
     made.append("What another year would show, or a change of the land within "
-                "the time: the vegetation stays as it is on its map.")
+                "the time: the vegetation stays the same in the whole run.")
     yield para("From this case alone one cannot say:")
     yield items(made)
     yield tag("h3", "What the build warned of")

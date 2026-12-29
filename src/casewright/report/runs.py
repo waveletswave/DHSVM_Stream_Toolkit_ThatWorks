@@ -19,10 +19,13 @@ EF5 (source, at ac5b513; run):
   the precipitation alone.
 - `output/discharge.csv` has the discharge of every gauge at the end of a
   step, m3/s. EF5 adds to it where it is there already.
-- What it did not find stands in its log, if that is kept.
+- What it did not find stands in its log, if that is kept, and so do the
+  grids of the state from which it began. It goes on without those that are
+  not there.
 
 Neither writes which input it had. A file of the input that is newer than the
-output is one that the run did not read as it is now.
+output is one that the run did not read as it is now. One that is older says
+less: another file may have been there while the model ran.
 """
 
 import json
@@ -37,7 +40,8 @@ import pandas as pd
 from casewright.dhsvm.entries import COMMENT
 from casewright.dhsvm.input_set import INPUT, OUTPUT
 from casewright.ef5.check import (LOG, check_log, length, moment,
-                                  read_control)
+                                  read_control, states_in_log,
+                                  version_in_log)
 from casewright.ef5.input_set import CONTROL, DISCHARGE, STATES
 from casewright.ef5.input_set import OUTLET as GAUGE
 from casewright.ef5.terrain import EF5Error
@@ -93,6 +97,10 @@ class Run:
     log: list | None = None     # what the model complains of, EF5 in its log,
     #                             None if nobody kept it, and DHSVM in its
     #                             balance
+    state: tuple | None = None  # the grids of a state that EF5 read when it
+    #                             began, and those that it did not find, by
+    #                             its log
+    version: str | None = None  # of the program, by the log of EF5
     flow: Series | None = None
 
     @property
@@ -200,6 +208,27 @@ def input_files(folder):
         if path.is_file())]
 
 
+def classes_of(folder, entries):
+    """The class of channel that DHSVM has for each reach, by the files that
+    its input in ``folder`` names: a table with class, width and bank_height,
+    m, by reach. None where there is no such file, or it is not one."""
+    named = {item.key: item.value for item in entries}
+    try:
+        classes, reaches = (
+            [line.split() for line in (Path(folder) / named[key]).read_text(
+                encoding="utf-8").splitlines()
+             if line.strip() and not line.startswith("#")]
+            for key in ("Stream Class File", "Stream Network File"))
+        known = {int(row[0]): (int(row[0]), float(row[1]), float(row[2]))
+                 for row in classes}
+        return pd.DataFrame(
+            [known[int(row[4])] for row in reaches],
+            [int(row[0]) for row in reaches],
+            ["class", "width", "bank_height"])
+    except (KeyError, IndexError, OSError, ValueError):
+        return None
+
+
 def read_streamflow(path, names=None):
     """`Streamflow.Only` as a table, m3 in each step; all of its reaches, or
     those of ``names`` that it has. A line that ends early, as the last one
@@ -294,8 +323,9 @@ def ef5(folder, gauges, clock=timedelta(0)):
         run.dry = dry or 0
     log = folder / LOG
     if log.is_file():
-        run.log = check_log(log.read_text(encoding="utf-8",
-                                          errors="replace"))
+        text = log.read_text(encoding="utf-8", errors="replace")
+        run.log, run.state = check_log(text), states_in_log(text)
+        run.version = version_in_log(text)
     stamp = f"_{end:%Y%m%d_%H%M}."           # the state at the end is output
     _times(run, path, [p for p in folder.rglob("*") if p.is_file()
                        and p.relative_to(folder).parts[0] not in (OUTPUT, LOG)

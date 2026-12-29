@@ -60,6 +60,9 @@ SETTING_UNITS = {
 CURVES = {          # width and depth, Bieger et al. (2015), Table 3
     "appalachian_highlands": (3.12, 0.415, 0.26, 0.287),
     "pacific_mountain_system": (2.76, 0.399, 0.23, 0.294)}
+DRAINED = {         # by the streams behind them, km2, Table 2 there
+    "appalachian_highlands": (0.2, 2435),
+    "pacific_mountain_system": (16, 20927)}
 MEANS = {           # that are likely on land, docs/plan/PLAN.md 2.5
     "air_temperature": (-40, 40), "wind_speed": (0.1, 20),
     "relative_humidity": (5, 100),
@@ -92,11 +95,30 @@ STRUCTURE = (       # of the input file, no numbers of a class
     "Overstory Present", "Understory Present", "Number of Root Zones",
     "Root Zone Depths", "Impervious Fraction")
 CONSTANTS = 16
+FIXED = "Snow LAI Multiplier", "Outside Basin Value"    # behind those
+DHSVMS_OWN = {      # if its input has none, InitConstants.c:127 and 600
+    "Max Surface Snow Layer Depth": 0.125, "Fresh Snow Albedo": 0.85}
+PROGRAMS = {        # scripts/diagnostics/chiwawa_ef5/setup.sh fetches them
+    "dhsvm": "https://github.com/pnnl/DHSVM-PNNL at e6f333d",
+    "ef5": "https://github.com/chrimerss/EF5 at ac5b513",
+    "wader": "https://github.com/waveletswave/wader"}
+WORDS = {           # that the page explains, and what of it has a number
+    "casewright": None, "Configuration": (
+        "The file of settings that casewright read. Part {} has all of it.",
+        10), "The user": None, "DHSVM": None, "EF5": None, "wader": None,
+    "PNNL": None, "Forcing": None, "State": None, "Reach": None,
+    "Daily NSE": ("The efficiency of Nash and Sutcliffe, of the flow of each "
+                  "day: {} where two flows are the same on all days, below "
+                  "{} where the mean of the other flow would be the better "
+                  "guess.", 1, 0)}
 OUTCOMES = {"pass": "in order", "skip": "does not apply"}
 GOOD, BAD, OPEN = "passed", "not passed", "not done"
 MOST, LEAST = 0.001, 0.5    # of the mass error: of the precipitation, mm
 ROUNDED = 0.05              # mm, by which DHSVM may get more or less of that
 ENDS_AT = 0.01              # mm, by which the lines of the balance may be off
+APART = 0.01, 0.02          # mm, that nothing explains between two numbers
+#                             for the water at the start, and between what
+#                             runs into the channels and out of them
 TOGETHER = "lie on each other"          # what the page says of two curves
 
 
@@ -320,7 +342,8 @@ class Case:
     def tables(self):
         """{table: its rows}, each a list of what its cells say."""
         made = {name: list(make()) for name, make in (
-            ("checks", self.checks), ("words", self.words),
+            ("beside", self.compared_with), ("checks", self.checks),
+            ("words", lambda: map(list, WORDS.items())),
             ("outlets", self.outlets), ("stranded", self.stranded),
             ("reaches", self.reaches),
             ("soil_classes", lambda: self.classes("soil", "Soil")),
@@ -331,7 +354,8 @@ class Case:
             ("lost", self.missed), ("expected", self.expected),
             ("rules", self.rules), ("steps", self.steps),
             ("balance", self.balance), ("data", self.data),
-            ("settings", self.settings), ("constants", self.constants),
+            ("flows", self.given_flows), ("settings", self.settings),
+            ("constants", self.constants), ("fixed", self.fixed),
             ("options", self.options), ("ef5", self.ef5),
             ("software", self.software))}
         made |= self.flows() | self.soils() | self.plants()
@@ -371,12 +395,25 @@ class Case:
 
     # -------------------------- the basin ------------------------------
     def at_the_edge(self):
-        """Whether a cell of the basin has a neighbour without an elevation,
-        so that it lies where the map of the user ends."""
-        known = np.pad(~np.isnan(self.terrain["elevation"][:]), 1)
-        rows, cols = np.nonzero(self.inside)
-        return not all(known[rows + i, cols + j].all()
-                       for i in range(3) for j in range(3))
+        """The cells of the basin that have a neighbour without an elevation,
+        so that they lie where the map of the user ends: a text for the sides
+        on which they have it, and the numbers in it, or nothing. A cell with
+        several such neighbours counts for the first side that is there, and
+        one with a corner alone for the side above or below it."""
+        ground = np.pad(self.terrain["elevation"][:].astype("float64"), 1,
+                        constant_values=np.nan)
+        found = dict.fromkeys(("north", "south", "west", "east"), 0)
+        for row, col in np.argwhere(self.inside):
+            gone = np.isnan(ground[row:row + 3, col:col + 3])
+            if gone.any():
+                found["north" if gone[0, 1] else "south" if gone[2, 1]
+                      else "west" if gone[1, 0] else "east" if gone[1, 2]
+                      else "north" if gone[0].any() else "south"] += 1
+        there = {side: cells for side, cells in found.items() if cells}
+        total = sum(there.values())
+        return (f"{{}} cell{'' if total == 1 else 's'}: " + ", ".join(
+            f"{{}} in the {side}" for side in there), total,
+            *there.values()) if there else ()
 
     def outlets(self):
         for reach, row, col, height, area in self.rows(
@@ -717,8 +754,16 @@ class Case:
                 "written": datetime(1970, 1, 1) + timedelta(
                     seconds=int(made)), "newer": newer}
 
+    def grids_of_the_state(self):
+        """How many grids of a state EF5 read when it began, and how many it
+        did not find: a line of its log names each."""
+        said = re.findall(r"(?m)^(Using )?.*State Grid \S+( not found!)?$", (
+            self.out / "ef5" / "ef5.log").read_text())
+        return sum(bool(read) for read, _ in said), \
+            sum(bool(gone) for _, gone in said)
+
     def from_what(self, model, begin):
-        """From which state a run starts."""
+        """With what a run begins."""
         start = self.given(f"models.{model}.start")
         if start in (None, "cold"):
             return "a cold start: no snow" + (
@@ -752,7 +797,7 @@ class Case:
                   self.as_built(model))
         yield row("Input that is newer than the output", lambda _, r:
                   "none" if not r["newer"] else None)
-        yield row("Starts from", lambda model, r: self.from_what(
+        yield row("Begins with", lambda model, r: self.from_what(
             model, r["begin"]))
 
     def as_built(self, model):
@@ -769,6 +814,76 @@ class Case:
                 / "Mass.Final.Balance").read_text()
         return {" ".join(name.split()): float(value) for name, value
                 in re.findall(r"(?m)^ *(\S[^.\n]*?) *\.\.+ *(\S+)$", text)}
+
+    def at_the_start(self):
+        """The water of the first state, mm, as wader finds it in its files
+        and as DHSVM has to find it there, each as (what wader says, the same
+        computed here). DHSVM leaves out the soil that the channels take out
+        of their cells: a channel takes its width times its length, down to
+        its cut. And it adds up in numbers of 4 bytes, cell after cell and
+        from the top down. None if wader does not say it."""
+        said = {result["rule"]["id"]: result.get("metrics", {})
+                for result in self.wader["results"]} if self.wader else {}
+        there = {name: value for rule in ("DHSVM-STA-003", "DHSVM-STA-004")
+                 for name, value in said.get(rule, {}).items()}
+        if not {"soil_water_mm", "snow_water_mm"} <= set(there):
+            return None
+        folder, shape = self.out / "dhsvm", self.inside.shape
+        state = np.fromfile(next((folder / "state").glob("Soil.State.*")),
+                            "<f4").reshape(-1, *shape)
+        depth = np.fromfile(folder / "input" / "soil_depth.bin",
+                            "<f4").reshape(shape)
+        plants = np.fromfile(folder / "input" / "vegetation_class.bin",
+                             "u1").reshape(shape)
+        length, face, land = np.zeros((3, *shape))
+        for col, row, _, long, cut, wide in self.channels("Map", 6):
+            here = int(row), int(col)
+            length[here] += float(long)
+            face[here] += float(cut) * float(long)
+            land[here] += float(wide) * float(long)
+        whole, left = [], []        # of each layer of each cell, m
+        for row, col in np.argwhere(self.inside):
+            zones = [float(part) for part in self.dhsvm["VEGETATION"][
+                f"Root Zone Depths {plants[row, col]}"][0].split()]
+            thick = np.array([*zones, depth[row, col] - sum(zones)])
+            moist = state[:len(thick), row, col]
+            whole.append(moist * thick)
+            cut = face[row, col] / length[row, col] if length[row, col] else 0
+            taken = np.diff(np.minimum(np.cumsum([0, *thick]), cut))
+            left.append(moist * (
+                thick - taken * land[row, col] / self.size ** 2))
+        rest = sum(there[f"{part}_water_mm"]
+                   for part in ("ground", "snow", "canopy"))
+        cells, short = self.inside.sum() / 1000, np.concatenate(left)
+        return (there["soil_water_mm"], np.concatenate(whole).sum() / cells), \
+            (self.of_balance()["Initial Storage"], rest + np.add.accumulate(
+                short.astype("f4"), dtype="f4")[-1] / cells)
+
+    def channels(self, name, columns=None):
+        """The rows of one of DHSVM's files of the channels."""
+        path = self.dhsvm["ROUTING"][f"Stream {name} File"][0]
+        return [line.split()[:columns] for line in (
+            self.out / "dhsvm" / path).read_text().splitlines()
+            if line.strip() and line[0] != "#"]
+
+    def at_the_outlet(self):
+        """What runs into the channels and what leaves them at the outlet by
+        Streamflow.Only, mm, and what lies between the two: the flow of the
+        first step, which Stream.Flow has in its first line, and the change
+        of the water in the channels."""
+        folder = self.out / "dhsvm"
+
+        def stored(path):
+            return sum(float(line.split()[1])
+                       for line in path.read_text().splitlines() if line)
+        with open(folder / "output" / "Stream.Flow") as file:
+            between = float(file.readline().split()[3])
+        for where, sign in (("output", 1), ("state", -1)):
+            for path in (folder / where).glob("Channel.State.*"):
+                between += sign * stored(path)
+        area = next(self.outlets())[-1] * 1e3           # m3 in a mm
+        return self.of_balance()["ChannelInt"], np.nansum(
+            self.own_flow("dhsvm", "outlet")[1]) / area, between / area
 
     def balance(self):
         found = self.of_balance()
@@ -805,9 +920,9 @@ class Case:
 
     def pairs(self):
         """What is set beside what: (model, name of the other flow, [(place,
-        km2 here and there, limit, the times, both flows)]), and the hours
-        by which the clock of the other flow is ahead of that of the
-        report."""
+        km2 here and there, limit, the times, both flows)], the begin of the
+        run on the clock of the other flow, what the configuration says of
+        that flow, or None if it is the one of the other model)."""
         areas = dict(self.rows("reach_id, drainage_area", "reaches"))
         drained = {**areas, "outlet": self.rows(
             "drainage_area", "outlets", "ORDER BY drainage_area DESC")[0][0]}
@@ -835,21 +950,24 @@ class Case:
                         point.get("limit_pct"), *shared(
                             own - self.clock + clock, values, times,
                             theirs[point["column"]])))
-                made.append((model, flow["name"], places,
-                             self.run(model)["begin"] - self.clock + clock))
+                made.append((model, flow["name"], places, self.run(model)[
+                    "begin"] - self.clock + clock, flow))
         if len(self.models) == 2:
             area = drained["outlet"] / 1e6
             made.append(("ef5", "DHSVM", [(
                 "the outlet", area, area, None, *shared(
                     *self.own_flow("ef5", "outlet"),
                     *self.own_flow("dhsvm", "outlet")))],
-                self.run("ef5")["begin"]))
+                self.run("ef5")["begin"], None))
         return made
+
+    def left_out(self):
+        """The time at the start of a run that no comparison has."""
+        return int(self.report.get("leave_out_days", 5)) * 24 * HOUR
 
     def differences(self, begin, times, new, old):
         """How a flow differs from another one after the days at the start."""
-        kept = times >= begin + int(self.report.get("leave_out_days", 5)) \
-            * 24 * HOUR
+        kept = times >= begin + self.left_out()
         times, new, old = times[kept], new[kept], old[kept]
         winter = np.isin(times.astype("datetime64[M]").astype(int) % 12 + 1,
                          WINTER)
@@ -864,7 +982,11 @@ class Case:
         while first + rest <= times[-1]:
             last = first + np.timedelta64(12, "M")
             here = (times >= first + rest) & (times < last + rest)
-            years[str(first)] = percent(new[here].sum(), old[here].sum())
+            ends = [item.astype("datetime64[s]").item() for item in (
+                first + rest, last + rest - np.timedelta64(1, "s"))]
+            name = " to ".join(f"{item:%b %Y}" for item in ends) \
+                if ends[0].year < ends[1].year else f"{ends[0].year}"
+            years[name] = percent(new[here].sum(), old[here].sum())
             first = last
         return {
             "all": percent(new.sum(), old.sum()),
@@ -875,11 +997,57 @@ class Case:
             "nse": 1 - ((a - b) ** 2).sum() / ((b - b.mean()) ** 2).sum(),
             "years": years, "months": {str(item): percent(
                 new[month == item].sum(), old[month == item].sum())
-                for item in np.unique(month)}}
+                for item in np.unique(month)},
+            # the flow of the day that low is for, and that at which high
+            # begins, m3/s, of both; and how many steps both have
+            "of low": [np.quantile(days, 0.05) / 86400 for days in (a, b)],
+            "of high": [np.quantile(flow, 0.99) / (
+                np.diff(times).min() / np.timedelta64(1, "s"))
+                for flow in (new, old)], "steps": len(times)}
+
+    @staticmethod
+    def volumes(found):
+        """The differences that a limit holds for: {what the page calls the
+        part of the time: %}."""
+        return {name: value for name, value in {
+            "all": found["all"], **found["years"],
+            "November to March": found["winter"]}.items()
+            if value is not None}
+
+    @staticmethod
+    def furthest(numbers):
+        """That of {words behind it: %} which is furthest from 0, by the
+        digits of the page, and as the page has it."""
+        if not numbers:
+            return NONE
+        where = max(numbers, key=lambda name: abs(round(numbers[name], 2)))
+        return f"{{}} ({where})", numbers[where]
+
+    def compared_with(self):
+        """What the first page says of each comparison."""
+        for model, name, places, begin, flow in self.pairs():
+            volumes, months = {}, {}
+            for place, *_, times, new, old in places:
+                found = self.differences(begin, times, new, old)
+                volumes |= {f"{place}, {part}": value for part, value
+                            in self.volumes(found).items()}
+                months |= {f"{place}, {month}": value for month, value
+                           in found["months"].items() if value is not None}
+            limits = [place[3] for place in places]
+            given = sorted({limit for limit in limits if limit is not None})
+            limit = " to ".join(["{}"] * len(given[:2])) + (
+                ", not at each place" if None in limits else "")
+            yield [model.upper(), f"{name}, the other model of this case"
+                   if flow is None else f"{name}: {flow['source']}"
+                   if flow.get("source") else name,
+                   "yes, at a gauge" if flow and flow["kind"] == "gauge"
+                   else "no, the result of a model", self.furthest(volumes),
+                   self.furthest(months), (limit, *dict.fromkeys((
+                       given[0], given[-1]))) if given else "none"]
 
     def flows(self):
         made = {}
-        for i, (_, _, places, begin) in enumerate(self.pairs(), start=1):
+        for i, (_, _, places, begin, _) in enumerate(self.pairs(), start=1):
             found = [self.differences(begin, *both)
                      for *_, both in [(p[:4], p[4:]) for p in places]]
             limited = any(place[3] is not None for place in places)
@@ -919,16 +1087,19 @@ class Case:
 
     def data(self):
         """A file of the user is read again for its checksum; what was
-        fetched is looked for among the downloads that are kept."""
-        files, kept = self.files(), self.downloads()
+        fetched is looked for among the downloads that are kept. What several
+        files have in common stands with the first of them."""
+        files, kept, before = self.files(), self.downloads(), None
         for name, item in self.manifest["sources"].items():
             if name in files:
                 path, said = files[name]
                 path = self.path.parent / path
-                yield [name, f"{said.get('source') or path.name}\n"
-                       + digest(path),
+                title = said.get("source") or path.name
+                yield [name, ("as the one above" if title == before else title)
+                       + "\n" + digest(path),
                        said.get("version") or "not stated",
                        said.get("licence") or "not stated"]
+                before = title
             elif not item["sha256"]:        # one class for the whole grid
                 yield [name, item["title"], NONE, NONE]
             else:
@@ -940,6 +1111,13 @@ class Case:
                 yield [name, "\n".join([item["title"], item["url"], fetched,
                                         item["sha256"]]),
                        item["version"], item["licence"]]
+
+    def given_flows(self):
+        for flow in self.report.get("flows", ()):
+            yield [flow["name"], f"{flow.get('source') or 'not stated'}\n"
+                   + digest(self.path.parent / flow["path"]),
+                   flow.get("version") or NONE,
+                   flow.get("licence") or "not stated"]
 
     def downloads(self):
         """{checksum: day} of what the cache holds. Every file is read again
@@ -975,8 +1153,8 @@ class Case:
             value, origin = self.given(name), "the user"
             if name == "channels.hydraulic_geometry":
                 a, b, c, d = CURVES[value]
-                yield [name, (f"region {value}; width {{}} {{}}; depth {{}} "
-                              "{}", a, b, c, d), SETTING_UNITS[name],
+                yield [name, (f"{value}: width = {{}} A^{{}}; bank height = "
+                              "{} A^{}", a, b, c, d), SETTING_UNITS[name],
                        "Bieger et al. (2015), doi:10.1111/jawr.12282, "
                        "Table 3"]
                 continue
@@ -1047,9 +1225,51 @@ class Case:
             if theirs is not None:
                 other = next((v for key, (v, _) in theirs.items()
                               if key.lower() == name.lower()), None)
-                said = "has none" if other is None else "the same" \
+                said = ("none; there DHSVM takes {} by itself",
+                        DHSVMS_OWN[name]) if other is None else "the same" \
                     if float(other) == float(value) else float(other)
             yield [name, float(value), remark, said]
+
+    def fixed(self):
+        """The numbers that casewright writes in every case. That of the
+        sealed part stands with each class."""
+        if not self.dhsvm:
+            return
+        theirs = entries(self.example) if self.example else {}
+
+        def row(name, own, remark, others):
+            """The numbers of all classes, each once. The example has the
+            same if all of its numbers are."""
+            own, others = ([*dict.fromkeys(map(float, values))]
+                           for values in (own, others))
+            return [name, (" ".join(["{}"] * len(own)), *own), remark,
+                    None if not others else "the same" if own == others
+                    else (" ".join(["{}"] * len(others)), *others)]
+
+        def sealed(section):
+            return [value for key, (value, _) in section.items()
+                    if key.startswith("Impervious Fraction ")]
+        yield row("Impervious Fraction", sealed(self.dhsvm["VEGETATION"]),
+                  None, sealed(theirs.get("VEGETATION", {})))
+        for name in FIXED:
+            value, remark = self.dhsvm["CONSTANTS"][name]
+            yield row(name, [value], remark, [
+                value for key, (value, _) in theirs.get(
+                    "CONSTANTS", {}).items() if key.lower() == name.lower()])
+
+    def on_the_example(self):
+        """Whether the middle of the basin lies on the map of PNNL's example,
+        which is in zone 10 of UTM."""
+        area = {key.lower(): float(value) for key, (value, _) in entries(
+            self.example)["AREA"].items() if re.fullmatch(r"[-\d.]+", value)}
+        north, west, size, rows, cols = map(area.get, (
+            "extreme north", "extreme west", "grid spacing",
+            "number of rows", "number of columns"))
+        row, col = np.nonzero(self.inside)
+        x, y = pyproj.Transformer.from_crs(
+            self.terrain["crs"].crs_wkt, "EPSG:32610",
+            always_xy=True).transform(self.x[col].mean(), self.y[row].mean())
+        return 0 < x - west < cols * size and 0 < north - y < rows * size
 
     def options(self):
         chosen = {"Gradient": "models.dhsvm.gradient",
@@ -1108,6 +1328,17 @@ class Case:
             yield ["routing", f"GRASS {done.stdout.strip()}"]
         else:
             yield ["routing", f"pyflwdir {version('pyflwdir')}"]
+        for model in self.models:
+            yield [f"{model.upper()}, the one that the input is written for",
+                   PROGRAMS[model]]
+        if "ef5" in self.models:
+            number, day = (re.search(rf"{said} *(\S+)", (
+                self.out / "ef5" / "ef5.log").read_text())[1]
+                for said in ("Version", "Last modified date:"))
+            yield ["EF5, the one that ran, by its log", f"{number} of {day}"]
+        if self.wader:
+            yield ["wader, whose answer is in part 5",
+                   f"{PROGRAMS['wader']}, {self.wader['wader_version']}"]
 
     def first_line(self):
         folder = self.out / self.models[0]
@@ -1116,11 +1347,6 @@ class Case:
             return file.readline()
 
     # ------------------------- the first page --------------------------
-    def words(self):
-        for word in ("casewright", "DHSVM", "EF5", "wader", "Reach"):
-            if word.lower() in self.models or word not in ("DHSVM", "EF5"):
-                yield [word, None]
-
     def polygon(self):
         """The cells whose middle is in the polygon of the user, and its
         area, km2."""
@@ -1152,15 +1378,17 @@ class Case:
         lowest = np.argwhere(cells & (ground == ground[cells].min()))
         away = int(np.abs(lowest - (row, col)).max(axis=1).min())
         overlap, least = self.overlap(), limit("min_overlap")
+        edge, *cells_there = self.at_the_edge() or ("",)
         made = [
             ["The basin is the one of the polygon",
              ("at least {}% of the area in both", 100 * least),
              ("{}%", 100 * overlap), word(overlap >= least), "2"],
             ["The basin lies inside the elevation map",
              "no cell of it at the edge",
-             "it touches the edge; there a part of the basin may be missing"
-             if self.at_the_edge() else "no cell of it is at the edge",
-             OPEN if self.at_the_edge() else GOOD, "2"],
+             (f"it touches the edge with {edge}. Somebody has to say whether "
+              "a part of the basin is missing there", *cells_there)
+             if edge else "no cell of it is at the edge",
+             OPEN if edge else GOOD, "2"],
             ["The outlet is the lowest place of the basin", "0 m above it",
              ("{} m", height), word(height <= 0), "2"],
             ["The outlet is where the polygon has its lowest place",
@@ -1182,10 +1410,10 @@ class Case:
         part, least, most, worst = self.light()
         said = "{}%" + (f" at {worst}" if worst and part else "")
         if part > 0.02:         # the build goes on only if it is told to
-            said += (". The configuration knows of it: " + self.known[
-                "DHSVM-CFG-001"]["reason"].rstrip(". \n")
-                if "DHSVM-CFG-001" in self.known else ". The configuration "
-                "lets the build go on with it and gives no reason")
+            said += (". The configuration knows of it, and part 4 has its "
+                     "reason" if "DHSVM-CFG-001" in self.known else ". The "
+                     "configuration lets the build go on with it and gives "
+                     "no reason")
         made += [["The sunlight fits the clock and the place",
                   "at most 2% of its records above the top of the atmosphere",
                   (said, (100 * least, 100 * most)), word(part <= 0.02),
@@ -1214,10 +1442,20 @@ class Case:
         order = BAD, OPEN, GOOD, OUTCOMES["skip"]
         return sorted(rows, key=lambda row: order.index(row[3]))
 
+    def expected_ones(self):
+        """{rule: how many of its errors and warnings the configuration
+        lists}, of those that came, and the sums of both."""
+        beside = self.beside_the_known()
+        came = {rule: [here - more for here, more in zip(both, beside[rule][
+            0])] for rule, both in self.findings().items()
+            if rule in self.known}
+        return came, [sum(each[i] for each in came.values()) for i in (0, 1)]
+
     def of_wader(self):
         if self.wader is None:
             return
         beside, rules = self.beside_the_known(), len(self.wader["results"])
+        came, sums = self.expected_ones()
         for i, (kind, bad, more) in enumerate((
                 ("error", BAD, ""),
                 ("warning", OPEN, ". Nobody has said why they are "
@@ -1225,19 +1463,27 @@ class Case:
             beyond = {rule: here[i] for rule, (here, _) in beside.items()
                       if here[i]}
             total = sum(beyond.values())
+            text, *numbers = (
+                f"{{}} {kind}{'' if total == 1 else 's'} of "
+                f"{', '.join(beyond)}{more}", total) if beyond else (
+                "none in {} rules", rules)
+            if sums[i]:
+                text += (f". {{}} {kind}{'' if sums[i] == 1 else 's'} "
+                         f"{'is' if sums[i] == 1 else 'are'} known: "
+                         + ", ".join(rule for rule, each in came.items()
+                                     if each[i]))
+                numbers.append(sums[i])
             yield [f"{kind.capitalize()}s in the input of DHSVM that nobody "
-                   "expected", "none that wader finds",
-                   (f"{{}} {kind}{'' if total == 1 else 's'} of "
-                    f"{', '.join(beyond)}{more}", total) if beyond
-                   else ("none in {} rules", rules), bad if beyond else GOOD,
-                   "5"]
+                   "expected", "none that wader finds", (text, *numbers),
+                   bad if beyond else GOOD, "5"]
         if self.known:
             others = [rule for rule in self.known if any(beside[rule][1])]
             yield ["The known findings of wader are unchanged",
                    "as many as the configuration lists, in the same words",
                    f"not as listed: {', '.join(others)}" if others else
-                   (f"{{}} rule{'' if len(self.known) == 1 else 's'}, as "
-                    "listed", len(self.known)), word(not others), "5"]
+                   (counted(*sums) + f" of {{}} rule"
+                    f"{'' if len(self.known) == 1 else 's'}, as listed",
+                    len(self.known)), word(not others), "5"]
         idle = [result["rule"]["id"] for result in self.wader["results"]
                 if result["outcome"] not in ("pass", "fail", "skip")]
         if idle:
@@ -1260,8 +1506,8 @@ class Case:
                    ("{} of {} steps", run["done"], run["asked"]),
                    word(run["done"] == run["asked"] == self.steps_asked()),
                    "6"]
-            yield [f"{name} has read the input that is there now",
-                   "no file newer than the output",
+            yield [f"No input of {name} is newer than its output",
+                   "no file that the run cannot have read",
                    None if run["newer"] else "none is newer",
                    word(not run["newer"]), "6"]
             folder = self.out / model / "output"
@@ -1329,24 +1575,47 @@ class Case:
                word(not missing), "6"]
         yield ["The log of EF5", "no missing file, no error, no warning",
                None if bad else "none", word(not bad), "6"]
+        there, gone = self.grids_of_the_state()
+        if self.given("models.ef5.start") in (None, "cold"):
+            yield ["EF5 began as the configuration says",
+                   "cold, without a state", None if there else
+                   "it read no state", word(not there), "6"]
+        else:
+            yield ["EF5 began as the configuration says",
+                   "from the state that it names", None if gone or not there
+                   else ("it read the {} grids of the state", there),
+                   word(there and not gone), "6"]
 
     def of_the_flows(self):
         flows, limited = self.report.get("flows", ()), False
-        for model, name, places, begin in self.pairs()[:len(flows) * len(
-                self.models)]:
+        for model, name, places, begin, flow in self.pairs():
+            run = self.run(model)
             for place, area, _, limit, *both in places:
-                if limit is None:
+                if flow is None or limit is None:
                     continue
                 limited, found = True, self.differences(begin, *both)
-                worst = max((value for value in (
-                    found["all"], *found["years"].values(), found["winter"])
-                    if value is not None), key=abs)
+                parts = self.volumes(found)
+                text, worst = self.furthest(parts)
+                there, whole = found["steps"], run["asked"]
+                asked = whole - self.left_out() / run["step"]
+                long = whole * run["step"] >= 48 * HOUR
+                per = run["step"] / HOUR / (24 if long else 1)
+                text = "largest difference " + text.replace("{}", "{}%") \
+                    + ", in {} of {} " + ("days" if long else "h")
+                if 2 * there < whole:
+                    text += ", less than half of the run"
+                if there < asked:
+                    text += ", for the rest is not in both flows"
                 yield [f"The volume of the flow of {model.upper()} beside "
                        f"{name}, {place} ({area:,.2f} {SQUARE})",
-                       ("within {}%: all, each year, November to March",
-                        limit), ("largest difference {}%; daily NSE {}",
-                                 worst, found["nse"]),
-                       word(abs(worst) <= limit), "7"]
+                       ("within {}%: all" + ", each year" * (
+                           len(found["years"]) > 1) + ", November to March"
+                        * ("November to March" in parts), limit),
+                       (text + "; daily NSE {}", worst,
+                        *(int(10 * steps * per + 1e-6) / 10
+                          for steps in (there, whole)), found["nse"]),
+                       BAD if abs(worst) > limit else OPEN
+                       if 2 * there < whole or there < asked else GOOD, "7"]
         if not limited:
             yield ["The flow beside another run or a gauge", NONE,
                    "it is compared, but without a limit" if flows else
@@ -1365,11 +1634,15 @@ class Case:
         yield "short", f"for a basin of {{}} {SQUARE} at", area
         yield "short", ("on a grid of {} rows and {} columns with cells of "
                         "{} m."), rows, cols, self.size
-        yield "short", ("In this time {} mm of rain and snow fall on the "
-                        "basin in the weather of the case. The flow at the "
-                        "outlet is " + " and ".join(
-                            f"{{}} mm with {name.upper()}"
-                            for name in self.models) + "."), rain, *flow
+        yield "short", (
+            "In this time {} mm of rain and snow fall on the basin in the "
+            "weather of the case. " + "".join(
+                f"{name.upper()} begins with "
+                f"{self.from_what(name, self.run(name)['begin'])}. "
+                for name in self.models) + "The flow at the outlet is "
+            + " and ".join(f"{{}} mm with {name.upper()}"
+                           for name in self.models) + "."), rain, *flow
+        yield from self.of_all_checks()
         yield "basin", (f"The basin has {{}} cells of {{}} m, {{}} {SQUARE}, "
                         "between {} and {} m above sea level."), \
             len(ground), self.size, len(ground) * self.size ** 2 / 1e6, \
@@ -1377,13 +1650,22 @@ class Case:
         yield "basin", (f"The polygon that the user gave has {{}} {SQUARE}. "
                         "{}% of the land that lies in one of the two lies "
                         "in both."), self.polygon()[1], 100 * self.overlap()
+        edge = self.at_the_edge()
+        if edge:
+            yield "basin", ("The basin touches the edge of the elevation map "
+                            f"with {edge[0]}. There its border is that edge "
+                            "and not a divide"), *edge[1:]
         (count, length), = self.rows("count(*), sum(length)", "reaches")
         cuts = [cut for cut, in self.rows("cut_depth", "channel_cells")]
         yield "network", (
             "drain through a cell (routing.channel_area_m2). That gives {} "
             "reaches in {} cells, {} km in all."), count, len(cuts), \
             length / 1000
-        yield "network", "It is {} to {} m here:", min(cuts), max(cuts)
+        yield "network", "The cut depth is {} to {} m here:", min(cuts), \
+            max(cuts)
+        yield from self.of_the_curves()
+        yield from self.of_the_classes()
+        yield from self.of_the_weather()
         depth = np.fromfile(self.out / "dhsvm" / "input" / "soil_depth.bin",
                             "<f4").reshape(self.inside.shape)[self.inside]
         yield "ground", ("The depth of the soil: {} to {} m, the middle "
@@ -1394,33 +1676,168 @@ class Case:
         yield "runs", "What does not add up is {} mm" + (
             ", {}% of the precipitation." if rain else ". On"), abs(error), *(
                 [100 * abs(error) / rain] if rain else [])
+        yield from self.of_the_water()
         if "ef5" in self.models:
             yield "runs", ("The flow at the outlet is {} mm over the basin "
                            "in the whole run."), flow[-1]
+        yield from self.of_the_numbers()
+        yield from self.of_low_and_high()
         for one, other, apart in self.together():
             said = f"The curves of {one} and {other} {TOGETHER}"
-            day, most = max(apart, key=lambda item: item[1])
-            near = sum(each <= self.hidden for _, each in apart)
+            day, most, *there = max(apart, key=lambda item: item[1])
+            near = sum(item[1] <= self.hidden for item in apart)
             if near < len(apart):
                 yield "flow", said + (
-                    " on {} of {} days. They are furthest apart on "
-                    f"{day}, by {{}} {CUBIC}/s."), near, len(apart), most
+                    " on {} of {} days: there they differ by at most {} "
+                    f"{CUBIC}/s, {{}}% of the highest day of this figure. "
+                    f"They are furthest apart on {day}, by {{}} {CUBIC}/s: "
+                    "{} and {}."), near, len(apart), self.hidden, 1, most, \
+                    *there
             elif round(most, 3):
                 yield "flow", said + (": no day differs by more than {} "
                                       f"{CUBIC}/s."), most
             else:
                 yield "flow", said + ": they are the same."
 
+    def of_all_checks(self):
+        """What the checks come to, and how much of it was known before."""
+        words = [row[3] for row in self.checks()]
+        bad, undone = words.count(BAD), words.count(OPEN)
+        every = bad + undone + words.count(GOOD)
+
+        def of(number, one, more):
+            return one if number == 1 else more
+        yield "short", ("{} of {} " + of(every, "check ", "checks ") + of(
+            bad, "is", "are") + " not passed." if bad else "Nothing that was "
+            "looked at is out of order: {} " + of(every - undone, "check",
+                                                  "checks") + " passed."), *(
+            (bad, every) if bad else (every - undone,))
+        if undone:
+            yield "short", "{} " + of(undone, "check was", "checks were") \
+                + " not done.", undone
+        known = counted(*self.expected_ones()[1])
+        if known:
+            yield "short", (f"wader finds {known} that the configuration "
+                            "knows, with a reason for each rule: part 5.")
+
+    def of_the_curves(self):
+        """Whether the curves of a region are drawn for reaches as these."""
+        region = self.given("channels.hydraulic_geometry")
+        if region not in DRAINED:
+            return
+        low, high = DRAINED[region]
+        areas = np.array([row[0] for row in self.rows(
+            "drainage_area", "reaches")]) / 1e6
+        said, numbers, of = [], [low, high], " of the {} reaches here"
+        for away, how in (areas < low, "less"), (areas > high, "more"):
+            if away.any():
+                said.append(f"{{}}{of}, {{}}%, drain {how}")
+                numbers += [away.sum(), *([len(areas)] if of else []),
+                            100 * away.mean()]
+                of = ""
+        yield "network", (
+            f"measured there and that drain {{}} to {{}} {SQUARE}" + (
+                ". " + " and ".join(said) + "; their size goes beyond the "
+                "data." if said else ", as all of the reaches here do.")), \
+            *numbers
+
+    def of_the_classes(self):
+        """How the reaches are another thing in the files of DHSVM."""
+        sizes = {row[0]: tuple(map(float, row[1:3]))
+                 for row in self.channels("Class")}
+        reaches = {str(name): (width, bank) for name, width, bank in
+                   self.rows("reach_id, width, bank_height", "reaches")}
+        both = np.array([(*sizes[row[4]], *reaches[row[0]])
+                         for row in self.channels("Network")])
+        wide = 100 * (both[:, 0] / both[:, 2] - 1)
+        used = len({row[4] for row in self.channels("Network")})
+        yield "network", (
+            f"DHSVM reads the reaches in {{}} class{'' if used == 1 else 'es'}"
+            ". The bank height of a class is at most {} cm from that of its "
+            "reaches. Its width is the mean of theirs, {} to {}% from that "
+            "of one of them,"), used, \
+            100 * np.abs(both[:, 1] - both[:, 3]).max(), wide.min(), \
+            wide.max()
+
+    def of_the_weather(self):
+        """Where the weather comes from, and whether the sun can give it."""
+        places = len(self.places()[0])
+        if "station" in self.forcing.dimensions:
+            step = np.diff(self.forcing["time_bnds"][:][0])[0] / 3600
+            files = "s, a file for each" if places > 1 else ", in one file"
+            yield "ground", (
+                f"The weather comes from {{}} place{files}, with a record for "
+                "every " + ("hour." if step == 1 else "{} hours.")), places, \
+                *([] if step == 1 else [step])
+        part, least, most, _ = self.light()
+        if part > 0.02:
+            yield "ground", (
+                "at the worst place {}% of the records with sunlight are more "
+                "than reaches the top of the atmosphere at that time, and {}% "
+                "are allowed."), (100 * least, 100 * most), 2
+
+    def of_the_water(self):
+        """Two numbers of DHSVM's balance that look like two others, and
+        whether the reason that the page gives for that is the right one."""
+        there = self.at_the_start()
+        if there is not None:
+            near = all(abs(one - other) <= APART[0] for one, other in there)
+            yield "runs", (
+                "Initial Storage is less than what wader finds in the files "
+                "of the first state (part 5, DHSVM-STA-003 and "
+                "DHSVM-STA-004), and neither is wrong: a channel takes a part "
+                "of the soil of its cell away. DHSVM leaves the water of that "
+                "part out, and wader counts it. What is left between the two "
+                "is rounding: DHSVM adds up the cells of the basin with seven "
+                "digits" if near else
+                f"another reason for {there} mm of the first water")
+        if len(self.rows("reach_id", "outlets")) == 1:
+            into, out, between = self.at_the_outlet()
+            yield "runs", (
+                "ChannelInt, {} mm, is what runs into the channels, and what "
+                "leaves them at the outlet is {} mm by Streamflow.Only. "
+                "Between the two lies the flow of the first step"
+                if abs(into - out - between) <= APART[1] else "another reason "
+                f"for {into - out:.3f} mm between {{}} and {{}}"), into, out
+
+    def of_the_numbers(self):
+        """How many constants are those of PNNL's example, and whether they
+        come from another basin."""
+        rows = list(self.constants()) if self.example else []
+        same = sum(row[3] == "the same" for row in rows)
+        if same:
+            yield "parameters", (
+                "{} of them are the same as in PNNL's example of the Chiwawa, "
+                "a river in the Cascades of Washington. " + (
+                    "This basin lies on the map of that example"
+                    if self.on_the_example() else "This basin lies elsewhere")
+                + ", so they"), same
+
+    def of_low_and_high(self):
+        """The flows behind two of the measures, for the first place of the
+        first comparison."""
+        for _, _, places, begin, _ in self.pairs()[:1]:
+            name, *_, times, new, old = places[0]
+            found = self.differences(begin, times, new, old)
+            yield "flow", (
+                f"In the first comparison below that day has {{}} {CUBIC}/s "
+                f"at {name}, and {{}} {CUBIC}/s in the other flow."), \
+                *found["of low"]
+            yield "flow", (
+                "In the first comparison these are the steps from {} "
+                f"{CUBIC}/s on, and from {{}} {CUBIC}/s on in the other "
+                "flow."), *found["of high"]
+
     def together(self):
         """The curves of the figure of the flow that lie on each other: their
-        names, and how far each day is apart, m3/s. That is what a hundredth
-        of the highest day hides on nineteen of twenty days. The curves are
-        the first flow that is compared at the outlet, without the days at the
-        start, and those of the models. Each has the days of its own
-        clock."""
+        names, and of each day how far they are apart and how high both are,
+        m3/s. That is what a hundredth of the highest day hides on nineteen
+        of twenty days. The curves are the first flow that is compared at the
+        outlet, without the days at the start, and those of the models. Each
+        has the days of its own clock."""
         curves, days = [], int(self.report.get("leave_out_days", 5))
-        others = [(name, begin, *place[4:]) for _, name, places, begin
-                  in self.pairs()[:len(self.report.get("flows", ()))]
+        others = [(name, begin, *place[4:]) for _, name, places, begin, flow
+                  in self.pairs() if flow
                   for place in places if place[0] == "the outlet"]
         for name, begin, times, _, theirs in others[:1]:
             kept = times >= begin + days * 24 * HOUR
@@ -1440,10 +1857,11 @@ class Case:
             np.nanmax([*each.values()]) for _, each in found)
         for i, (one, own) in enumerate(found):
             for other, theirs in found[i + 1:]:
-                apart = [(day, abs(own[day] - theirs[day]))
+                apart = [(day, abs(own[day] - theirs[day]), own[day],
+                          theirs[day])
                          for day in sorted(own.keys() & theirs.keys())
                          if not np.isnan(own[day] - theirs[day])]
-                if sum(each > self.hidden for _, each in apart) \
+                if sum(item[1] > self.hidden for item in apart) \
                         <= 0.05 * len(apart):
                     yield one, other, apart
 

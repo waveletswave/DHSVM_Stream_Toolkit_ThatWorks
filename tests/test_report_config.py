@@ -106,6 +106,10 @@ def test_what_it_holds(tmp_path):
      "report.flows.1.utc_offset_hours: is missing"),
     ({"flows": [FLOWS, FLOWS]},
      "report.flows: 'gauge at the bridge' is there twice"),
+    ({"flows": [{**FLOWS, "name": "DHSVM"}]},
+     "report.flows.1.name: DHSVM stands for the model of the case"),
+    ({"flows": [{**FLOWS, "name": "ef5"}]},
+     "report.flows.1.name: ef5 stands for the model of the case"),
     ({"flows": [{**FLOWS, "points": []}]},
      "report.flows.1.points: names no place"),
     ({"flows": [{**FLOWS, "points": [{"column": "a"}]}]},
@@ -132,6 +136,12 @@ def test_the_clocks_that_there_are(tmp_path, hours):
     flow, = parsed(tmp_path, {"flows": [
         {**FLOWS, "utc_offset_hours": hours}]}).flows
     assert flow.clock == timedelta(hours=hours)
+
+
+def test_a_flow_may_have_more_than_the_name_of_a_model(tmp_path):
+    flow, = parsed(tmp_path, {"flows": [
+        {**FLOWS, "name": "DHSVM of 2024"}]}).flows
+    assert flow.name == "DHSVM of 2024"
 
 
 def test_the_days_that_are_left_out(tmp_path):

@@ -69,11 +69,20 @@ def test_the_largest_outlet_comes_first(found):
 
 
 def test_a_basin_at_the_edge_of_the_map(found):
-    said = "The basin touches the edge of the elevation map."
+    said = "The basin touches the edge of the elevation map"
     assert said not in read(land.basin(found))[0]
     found.manifest["checks"]["basin.outline"]["found"][
         "touches_the_edge_of_the_dem"] = True
-    assert said in read(land.basin(found))[0]
+    more = "There its border is that edge and not a divide, so a part of " \
+        "the basin may be missing. How much that is, the map cannot tell."
+    assert f"{said}. {more}" in read(land.basin(found))[0]
+    # the map ends beside one cell
+    rows, cols = np.nonzero(found.case.fields["basin_mask"].values == 1)
+    west = np.argmin(cols)
+    found.case.fields["elevation"].values[:, :cols[west]] = np.nan
+    number = (cols == cols[west]).sum()
+    assert f"{said} with {number} cell{'s' if number > 1 else ''}: " \
+        f"{number} in the west. {more}" in read(land.basin(found))[0]
 
 
 def test_where_the_water_stays(found):
@@ -131,12 +140,48 @@ def test_channels_that_do_not_descend(found):
 def test_how_far_the_curves_hold():
     region = "appalachian_highlands"
     low, high = land.REGIONS[region].areas
-    inside = pd.Series([low, (low + high) / 2, high])
-    assert "as all of the reaches here do." in land._region(region, inside)
-    beyond = pd.Series([low / 2, low, high, 2 * high])
-    assert "2 of the 4 reaches here drain less or more" in land._region(
-        region, beyond)
-    assert land._region("", inside).startswith("The user gave these")
+    inside = [low, (low + high) / 2, high]
+    for more, said in (
+            ([], ", as all of the reaches here do."),
+            ([low / 2], ". 1 of the 4 reaches here, 25%, drain less; their "
+             "size goes beyond the data."),
+            ([2 * high, 3 * high], ". 2 of the 5 reaches here, 40%, drain "
+             "more; their size goes beyond the data."),
+            ([low / 2, 2 * high], ". 1 of the 5 reaches here, 20%, drain "
+             "less and 1, 20%, drain more; their size goes beyond the "
+             "data.")):
+        text = land._region(region, pd.Series([*inside, *more]))
+        assert text.endswith(f"{high:,.0f} km\N{SUPERSCRIPT TWO}{said}")
+    assert land._region("", pd.Series(inside)).startswith("The user gave")
+
+
+def test_the_reaches_as_dhsvm_reads_them(found):
+    """In classes, whose widths are not those of the reaches (N6 of the
+    second review)."""
+    reaches = found.case.network.reaches
+    folder = found.folder / "dhsvm" / "input"
+    classes = {row[0]: float(row[1]) for row in map(str.split, (
+        folder / "stream.class.dat").read_text().splitlines()[1:])}
+    ratios = [classes[row[4]] / width for row, width in zip(map(
+        str.split, (folder / "stream.network.dat").read_text().splitlines()),
+        reaches.width)]
+    said = (f"DHSVM reads the reaches in {len(classes)} classes. The bank "
+            "height of a class is at most 0.5 cm from that of its reaches. "
+            "Its width is the mean of theirs, "
+            f"{100 * min(ratios) - 100:.1f} to +{100 * max(ratios) - 100:.1f}"
+            "% from that of one of them, and DHSVM does not use it")
+    assert said in read(land.network(found))[0]
+    assert "The bank height is another number: from it, the slope and " \
+        "Manning's n" in read(land.network(found))[0]
+    # the class of a reach can have the lower bank of the two
+    found.case.network = replace(found.case.network, reaches=reaches.assign(
+        bank_height=reaches.bank_height + 0.1))
+    apart = float(re.search(r"is at most ([\d.]+) cm from that of its reaches",
+                            read(land.network(found))[0])[1])
+    assert 10 <= apart <= 10.5
+    # without DHSVM, or with files that somebody has broken
+    found.entries = []
+    assert "DHSVM reads the reaches in" not in read(land.network(found))[0]
 
 
 # ---------------------------- soil and plants --------------------------
@@ -286,6 +331,53 @@ def test_the_weather_of_a_grid(found):
     assert float(rain) == pytest.approx(
         forcing.values["precipitation"][:, 0].sum(dtype="float64"), abs=0.05)
     assert "The weather comes from 1 cell of the grid of" in text
+    assert "Whether a station stood there" not in text
+
+
+def test_the_places_of_the_weather_and_the_wind(found):
+    """A file does not say whether a station stood there, and DHSVM takes
+    the wind for that of another height."""
+    text = read(land.ground(found))[0]
+    assert "The weather comes from 1 place, in one file, with a record for " \
+        "every hour. Whether a station stood there, as DHSVM calls each of " \
+        "them, or the numbers are those of a grid, the files do not say." \
+        in text
+    said = "It takes the wind for that 36 m above the ground, its Reference " \
+        "Height. "
+    assert f"{said}It was measured 10 m above the ground " \
+        "(forcing.wind_height_m), and nothing converts it." in text
+    settings = found.case.forcing.settings
+    settings["wind_height_m"] = None
+    assert f"{said}At which height the wind was measured nobody said " \
+        "(forcing.wind_height_m)." in read(land.ground(found))[0]
+    settings["wind_height_m"] = 36
+    assert f"{said}That is where it was measured" in \
+        read(land.ground(found))[0]
+    found.entries, found.runs = [], {"ef5": found.runs["ef5"]}
+    assert "Reference Height" not in read(land.ground(found))[0]
+
+
+@pytest.mark.parametrize("given, said", [
+    ("vegetation: {map: file, date: 2016-05-01}",
+     "The map holds for 2016-11-24. It stays the same in the whole run."),
+    ("vegetation: {map: nlcd, year: 2016}", "The map holds for 2016-11-24."),
+    ("vegetation: {map: file}",
+     "For which year it holds nobody said, so the case takes it for that of "
+     "2016-11-24, where the period starts. It stays the same in the whole "
+     "run."),
+    ("vegetation: {map: uniform}",
+     "The user gave one class for the whole basin. For which year it holds "
+     "nobody said"),
+    ("vegetation: {map: uniform, date: 2016-11-24}",
+     "The user gave one class for the whole basin. It stands for "
+     "2016-11-24.")])
+def test_for_which_year_the_vegetation_holds(found, given, said):
+    """The start of the period is not a year that somebody has given."""
+    found.read = given
+    kind = yaml.safe_load(given)["vegetation"]["map"]
+    found.config = replace(found.config, vegetation=replace(
+        found.config.vegetation, map=kind))
+    assert said in read(land.ground(found))[0]
 
 
 def test_what_is_odd_about_the_weather(found):
@@ -296,8 +388,9 @@ def test_what_is_odd_about_the_weather(found):
     record["filled"] = {"a": {"wind_speed": 1}}
     record["unlikely"] = {"wind_speed": ["a", "b"]}
     text = read(land.ground(found))[0]
-    assert "The sunlight does not fit the sun: up to 3.10% of its records" \
-        in text
+    assert "The sunlight does not fit the sun: at the worst place 3.10% of " \
+        "the records with sunlight are more than reaches the top of the " \
+        "atmosphere at that time, and 2% are allowed." in text
     assert "set to the limit of it: 3 records of the relative humidity, at " \
         "2 places." in text
     assert "because it was missing: 1 record of the wind speed, at 1 place." \
@@ -318,7 +411,8 @@ def test_what_is_odd_about_the_weather(found):
     assert said in text and said + "." not in text
     record["above_the_sky"] = {"a": 0.02, "b": 0.0}         # what is allowed
     text = read(land.ground(found))[0]
-    assert "The sunlight fits the sun: at most 2.00% of its records" in text
+    assert "The sunlight fits the sun: at most 2.00% of the records with " \
+        "sunlight at a place are more than" in text
     assert "on_clock_problem" not in text
 
 
@@ -493,12 +587,88 @@ def test_the_state_that_a_run_starts_from(found, model, stamp, hours, said):
                       start=GivenStates(Path("states"), stamp))
     found.config = replace(found.config, **{model: options})
     run = found.runs[model]
+    run.state = [f"states/{name}.tif" for name in "abcd"], []
     assert outcome.start_of(found, run) == run.begin + hours * HOUR
-    assert outcome._start(found, run) == said
+    assert outcome.beginning(found, run) == said
+    assert f" {run.model} begins with {said}." in whole._result(found)
     text = read(origin.limits(found))[0]
     assert f"The first months of {run.model}." not in text
     assert (f"What the real time before the start did to the flow of "
             f"{run.model}." in text) == bool(hours)
+    assert ("it is not the real state of this time." in
+            read(outcome.runs(found))[0]) == bool(hours)
+
+
+def test_ef5_began_from_another_state_than_the_configuration_says(found):
+    """Its log says so, and every place that names the start does too (N1 of
+    the second review)."""
+    run = found.runs["ef5"]
+    cold = "a cold start: no snow and empty channels"
+    assert outcome.beginning(found, run) == cold
+    run.state = ["states/a.tif"], []
+    said = f"{cold}. But that was not so: it read 1 grid of a state, such " \
+        "as states/a.tif"
+    assert outcome.beginning(found, run) == said
+    rows = {row[0]: row[1:] for row in read(outcome.runs(found))[1]["steps"]}
+    assert rows["Begins with"][1] == said
+    assert f"EF5 begins with {said}." in whole._result(found)
+    found.config = replace(found.config, ef5=replace(
+        found.config.ef5, start=GivenStates(Path("states"), None)))
+    run.state = [], ["states/a.tif", "states/b.tif"]
+    said = "the state of 2016-05-31 19:00. But that was not so: it did not " \
+        "find 2 of the 2 grids of the state, such as states/a.tif, and " \
+        "began without them"
+    assert outcome.beginning(found, run) == said
+    # before it has run, and without a log, nobody can say
+    run.state = None
+    assert outcome.beginning(found, run) == "the state of 2016-05-31 19:00"
+    assert outcome.as_it_should(found, run)[0] is None
+
+
+def test_two_ways_to_count_the_first_water(found):
+    """wader's sum and DHSVM's are not the same number, and the page says
+    why, where it has both."""
+    said = "Initial Storage is less than what wader finds in the files of " \
+        "the first state (part 5, DHSVM-STA-003 and DHSVM-STA-004), and " \
+        "neither is wrong: a channel takes a part of the soil of its cell " \
+        "away. DHSVM leaves the water of that part out, and wader counts " \
+        "it. What is left between the two is rounding: DHSVM adds up the " \
+        "cells of the basin with seven digits, and over many cells that " \
+        "can come to some tenths of a mm."
+    assert found.no_answer and said not in read(outcome.runs(found))[0]
+    found.no_answer = None
+    answered(found)
+    assert said in read(outcome.runs(found))[0]
+    run = found.runs["dhsvm"]
+    whole, run.balance = run.balance, [
+        line for line in run.balance if line[0] != "Initial Storage"]
+    assert said not in read(outcome.runs(found))[0]
+    run.balance = whole
+    answered(found, *(Rule(name, "", "skip", "", ()) for name in (
+        "DHSVM-STA-003", "DHSVM-STA-004")))
+    assert said not in read(outcome.runs(found))[0]
+
+
+def test_what_runs_into_the_channels_and_out_of_them(found):
+    area = float(found.case.network.outlets.drainage_area.max())
+    run = found.runs["dhsvm"]
+    into = run.of_balance("ChannelInt")
+    said = f"ChannelInt, {into:.3f} mm, is what runs into the channels, and " \
+        "what leaves them at the outlet is " \
+        f"{1000 * WAVE[1:].sum() / area:.3f} mm by Streamflow.Only. " \
+        "Between the two lies the flow of the first step, which DHSVM does " \
+        "not write there, and the change of the water in the channels from " \
+        "the start to the end."
+    assert said in read(outcome.runs(found))[0]
+    # a run that stopped, and a basin with a second outlet
+    run.finished = False
+    assert "is what runs into the channels" not in \
+        read(outcome.runs(found))[0]
+    run.finished, network = True, found.case.network
+    found.case.network = replace(network, outlets=pd.concat(
+        [network.outlets, network.outlets], ignore_index=True))
+    assert "is what runs into the channels" not in \
+        read(outcome.runs(found))[0]
 
 
 # --------------------------------- flow --------------------------------
@@ -521,6 +691,14 @@ def test_the_curve_of_the_days_is_a_flow(found, monkeypatch):
     assert list(days) == list(pd.date_range("2016-05-31", periods=4))
     for (_, _, values), height in zip(lines, (2, 3)):
         assert values.fillna(-1).tolist() == [-1, height, height, -1]
+    # DHSVM is there already, and not once more as what EF5 stands beside
+    flows = [found.runs[name].flow.values.iloc[:, 0]
+             for name in ("ef5", "dhsvm")]
+    found.flows = [Compared("EF5", "DHSVM", "model", named=False, places=(
+        Place("the outlet", 1.0, None, None, Pair(*flows, 60, HOUR),
+              60 * HOUR, {}, {}, {}),))]
+    read(outcome._chart(found))
+    assert [name for name, *_ in drawn[-1][1]] == ["DHSVM", "EF5"]
 
 
 @pytest.mark.parametrize("height, said", [
@@ -548,11 +726,12 @@ def test_curves_without_a_common_day():
 
 
 @pytest.mark.parametrize("odd, said", [
-    (1, "The curves of DHSVM and EF5 lie on each other on 39 of 40 days. They "
-     "are furthest apart on 2016-06-03, by 1,000.000 m\N{SUPERSCRIPT THREE}"
-     "/s."),
-    (2, "lie on each other on 38 of 40 days. They are furthest apart on "
-     "2016-06-04, by 1,001.000 m\N{SUPERSCRIPT THREE}/s."),
+    (1, "The curves of DHSVM and EF5 lie on each other on 39 of 40 days: "
+     "there they differ by at most 60.000 m\N{SUPERSCRIPT THREE}/s, 1% of "
+     "the highest day of this figure. They are furthest apart on 2016-06-03, "
+     "by 1,000.000 m\N{SUPERSCRIPT THREE}/s: 5,000.000 and 6,000.000."),
+    (2, "They are furthest apart on 2016-06-04, by 1,001.000 "
+     "m\N{SUPERSCRIPT THREE}/s: 5,000.000 and 6,001.000."),
     (3, None)])
 def test_curves_that_lie_on_each_other_on_most_days(found, odd, said):
     """In a figure of a year a few days apart are hardly seen."""
@@ -587,8 +766,8 @@ def test_the_days_of_a_flow_on_another_clock(found, monkeypatch, clock, more):
         flow = 2 * flow
         found.flows = [Compared("DHSVM", "a gauge", "gauge", clock=clock,
                                 places=(Place("the outlet", 1.0, None, None,
-                                              Pair(flow, flow, 100, step), {},
-                                              {}, {}),))]
+                                              Pair(flow, flow, 100, step),
+                                              100 * HOUR, {}, {}, {}),))]
         return read(outcome._chart(found))[0]
     said = "The mean flow of each day at the outlet."
     assert beside(flow[flow.index.day != 2]).endswith(said + more)
@@ -599,6 +778,26 @@ def test_the_days_of_a_flow_on_another_clock(found, monkeypatch, clock, more):
     assert [name for name, *_ in drawn.pop()] == ["DHSVM"]
     assert beside(6 * flow[5:77:6], 6 * HOUR).endswith(said + more)
     assert drawn.pop()[0] == ["a gauge", -1, 2, 2, 2, -1]
+
+
+def test_an_example_for_low_and_for_high_flow(found):
+    """Of each of the two flows, in m3/s, at the first place of the first
+    comparison that has one."""
+    steps = pd.date_range("2016-05-31T19:00", periods=100, freq=HOUR)
+    flow = pd.Series(np.where(steps.day == 2, 3600.0, 7200.0), steps)
+    found.flows = [
+        Compared("DHSVM", "a lost one", "model", problem="it is not there"),
+        Compared("DHSVM", "a gauge", "gauge", places=(Place(
+            "reach 7", 1.0, None, None, Pair(flow, 3 * flow, 100, HOUR),
+            100 * HOUR, {}, {}, {}),))]
+    cubic = "m\N{SUPERSCRIPT THREE}/s"
+    text = read([outcome._measures(found)])[0]
+    # of the three whole days one has half of the flow of the others: the
+    # day that 5% of them stay below is a tenth of the way between the two
+    assert f"that day has 1.100 {cubic} at reach 7, and 3.300 {cubic} in " \
+        "the other flow." in text
+    assert f"the steps from 2.000 {cubic} on, and from 6.000 {cubic} on in " \
+        "the other flow." in text
 
 
 def test_a_flow_on_another_clock_for_a_part_of_the_time(found):
@@ -639,16 +838,19 @@ def test_what_is_said_of_a_source(found):
         "b": {**known, "url": "https://example.org/b", "retrieved":
               "2026-12-28", "sha256": "abc", "files": {"x": "1", "y": "2"}},
         "c": {**known, "licence": "not stated"},
-        "d": {**item, "version": "2"}}
+        "d": {**item, "version": "2", "title": "another"}}
     made = "".join(origin.sources(found))
     text, tables = read([made])
     assert tables["data"][1:] == [
         ["configuration", "a map", NOTHING, NOTHING],
         ["a", "a maps3://bucket/a.zarr", "1", "CC0"],
-        ["b", "a maphttps://example.org/bFetched on 2026-12-28, from 2 files "
-         "of the server; manifest.json has the checksum of each.abc", "1",
-         "CC0"],
-        ["c", "a map", "1", "not stated"], ["d", "a map", "2", "not stated"]]
+        # what several have in common stands with the first of them
+        ["b", "as the one abovehttps://example.org/bFetched on 2026-12-28, "
+         "from 2 files of the server; manifest.json has the checksum of each."
+         "abc"],
+        ["c", "as the one above", "not stated"], ["d", "another", "2"]]
+    for cell in ('"3">1', '"2">CC0', '"2">not stated'):
+        assert f"<td rowspan={cell}</td>" in made
     assert "Terms that nobody stated: c, d." in text
     assert 'href="https://example.org/b"' in made and 'href="s3' not in made
 

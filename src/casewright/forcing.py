@@ -939,6 +939,10 @@ def _sun_notes(names, lats, lons, values, period, cut, options, record):
                     f"every interval {abs(hours)} h "
                     f"{'later' if hours > 0 else 'earlier'} it would be "
                     f"{min(shares):.1%}")
+            if min(shares) > CLOCK_LIMIT:
+                text += (", still too many: the hours alone do not mend it, "
+                         "as where a series was made from daily values with "
+                         "a sun of its own")
         else:
             text = (f"the shortwave of the forcing does not fit the sun: "
                     f"{said}; no other shift by whole hours halves it")

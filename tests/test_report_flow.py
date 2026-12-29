@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from casewright.report.flow import (FlowError, Series, by_month, by_year,
-                                    largest, measures, millimetres, pair,
+                                    marks, measures, millimetres, pair,
                                     percent, years)
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
@@ -176,8 +176,20 @@ def test_nothing_is_divided_by_zero():
     said = measures(compared(series(np.ones(240)), series(np.zeros(240))))
     assert said == {"volume": None, "winter": None, "low": None,
                     "high": None, "nse": None}
-    assert largest([None, 1.0, -2.0]) == -2
-    assert largest([None]) is None and largest([]) is None
+
+
+def test_the_flows_behind_low_and_high():
+    """In m3/s, for a reader who does not think in quantiles."""
+    days = np.repeat(np.arange(1.0, 101.0), 24)         # m3/s of each day
+    (low, there), high = marks(compared(series(3600 * days),
+                                        series(1800 * days)))
+    assert low == pytest.approx(np.quantile(np.arange(1, 101), 0.05))
+    assert there == pytest.approx(low / 2)
+    assert high == pytest.approx((np.quantile(days, 0.99),
+                                  np.quantile(days, 0.99) / 2))
+    (low, there), high = marks(compared(series(3600 * np.ones(20)),
+                                        series(np.ones(20))))
+    assert np.isnan([low, there]).all() and high[0] == 1    # no whole day
 
 
 def test_years_begin_where_the_run_does():

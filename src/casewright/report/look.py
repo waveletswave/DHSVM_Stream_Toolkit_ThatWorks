@@ -27,13 +27,17 @@ from casewright.ef5.input_set import OUTLET as GAUGE
 from casewright.report import runs, wader
 from casewright.report.flow import (FlowError, Pair, Series, by_month,
                                     by_year, measures, pair)
-from casewright.report.page import Paths, count
+from casewright.report.page import Paths, count, plain
 from casewright.standard_case import (CASE, MANIFEST, READ, SAID, SUMS,
                                       StandardCase, read_case)
 
 MODELS = {"dhsvm": "DHSVM", "ef5": "EF5"}
 MODEL, MEASURED = "model", "gauge"      # kinds of a flow
 FEW = 3                         # files that are named
+WHOLE, WINTER = "all", "November to March"      # parts of the time
+SIDES = (                       # of a cell: its name, rows down and right
+    ("north", -1, 0), ("south", 1, 0), ("west", 0, -1), ("east", 0, 1),
+    ("north", -1, -1), ("north", -1, 1), ("south", 1, -1), ("south", 1, 1))
 
 
 @dataclass(frozen=True)
@@ -45,15 +49,35 @@ class Place:
     theirs: float | None        # km2, the same by the other flow
     limit: float | None         # %, for the volumes
     found: Pair
+    length: timedelta           # of the run
     measures: dict
     years: dict
     months: dict
 
     @property
     def volumes(self):
-        """The differences that the limit holds for, %."""
-        return [self.measures["volume"], *self.years.values(),
-                self.measures["winter"]]
+        """{part of the time: the difference in it, %}, for those that the
+        limit holds for and in which the other flow is not 0."""
+        parts = {WHOLE: self.measures["volume"], **self.years,
+                 WINTER: self.measures["winter"]}
+        return {name: value for name, value in parts.items()
+                if value is not None}
+
+    @property
+    def compared(self):
+        """How long the time is that both flows have."""
+        return self.found.shared * self.found.step
+
+    @property
+    def said(self):
+        """The same in words, beside the length of the run."""
+        day = timedelta(days=1)
+        unit, name = (day, "days") if self.length >= 2 * day \
+            else (timedelta(hours=1), "h")
+        # a run without one of its steps is not there as a whole
+        parts = [plain(10 * time // unit / 10)
+                 for time in (self.compared, self.length)]
+        return f"{parts[0]} of {parts[1]} {name}"
 
 
 @dataclass(frozen=True)
@@ -61,12 +85,23 @@ class Compared:
     """The flow of a model of the case beside another one."""
 
     model: str                  # of the case
-    name: str                   # of the other flow
+    name: str                   # of the other flow, without folders
     kind: str
     described: tuple = ("", "", "")     # its title, version and licence
     clock: timedelta = timedelta(0)     # on which the two are compared
     places: tuple = ()          # Place
     problem: str | None = None  # why there is nothing to compare
+    named: bool = True          # by the configuration; else it is that of
+    #                             the other model of the case
+
+    def largest(self, of):
+        """The place, the part of the time and the number that is furthest
+        from 0, %, among those that ``of`` gives for a place as {part:
+        number}; None if there is no number."""
+        return max(((place, part, value) for place in self.places
+                    for part, value in of(place).items()
+                    if value is not None),
+                   key=lambda item: abs(item[2]), default=None)
 
 
 @dataclass
@@ -143,6 +178,25 @@ def look(path):
     found.answer, found.no_answer = _answer(config.report.wader, folder)
     found.flows = [*_with_others(found), *_with_each_other(found)]
     return found
+
+
+# ------------------------------ the basin ------------------------------
+def at_the_edge(case):
+    """The cells of the basin beside which the elevation map ends, in words
+    and with the side of each, or None if there are none. A cell in a corner
+    counts once."""
+    known = np.pad(~np.isnan(case.fields["elevation"].values), 1)
+    rows, cols = np.nonzero(case.fields["basin_mask"].values == 1)
+    found = {side: 0 for side, *_ in SIDES}
+    left = np.ones(len(rows), dtype=bool)
+    for side, down, right in SIDES:
+        here = left & ~known[rows + 1 + down, cols + 1 + right]
+        found[side] += int(here.sum())
+        left &= ~here
+    return None if left.all() else (
+        f"{count(sum(found.values()), 'cell')}: " + ", ".join(
+            f"{number} in the {side}" for side, number in found.items()
+            if number))
 
 
 # ------------------------------ the input ------------------------------
@@ -249,7 +303,8 @@ def _with_others(found):
         for model in models[:1] if flow.kind == MODEL else models:
             made.append(_compared(found, model, flow))
         if not models:
-            made.append(Compared("", flow.name, flow.kind, flow.described,
+            made.append(Compared("", found.clean(flow.name), flow.kind,
+                                 flow.described,
                                  problem="the case has no input of a model"))
     return made
 
@@ -257,8 +312,8 @@ def _with_others(found):
 def _compared(found, model, flow):
     """One of them."""
     run, case = found.runs[model], found.case
-    said = dict(model=MODELS[model], name=flow.name, kind=flow.kind,
-                described=flow.described, clock=flow.clock)
+    said = dict(model=MODELS[model], name=found.clean(flow.name),
+                kind=flow.kind, described=flow.described, clock=flow.clock)
     if run.flow is None:
         return Compared(**said, problem=f"{MODELS[model]} has left no flow "
                                         "to compare")
@@ -295,8 +350,8 @@ def _place(name, area, point, run, own, other, theirs, clock, days):
     both = pair(Series(values, run.flow.step), other, own, theirs, start, end)
     if not both.shared:
         raise FlowError(f"no step of {name} is in both flows")
-    return Place(name, area, point.area, point.limit, both, measures(both),
-                 by_year(both, begin), by_month(both))
+    return Place(name, area, point.area, point.limit, both, end - begin,
+                 measures(both), by_year(both, begin), by_month(both))
 
 
 def _with_each_other(found):
@@ -304,7 +359,8 @@ def _with_each_other(found):
     limit."""
     if len(found.runs) < 2:
         return []
-    said = dict(model="EF5", name="DHSVM", kind=MODEL, clock=found.clock)
+    said = dict(model="EF5", name="DHSVM", kind=MODEL, clock=found.clock,
+                named=False)
     new, old = found.runs["ef5"], found.runs["dhsvm"]
     names = names_of(found.case, None)
     if any(run.flow is None or names[key] not in run.flow.values

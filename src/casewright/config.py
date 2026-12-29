@@ -1638,6 +1638,11 @@ class _Checker:
             if name and name in [flow.name for flow in made]:
                 self.problem(key, f"{name!r} is there twice")
                 continue
+            if name and name.upper() in ("DHSVM", "EF5"):
+                self.problem(f"{key}.{number}.name", f"{name} stands for the "
+                             "model of the case in the report; give the "
+                             "other flow a name of its own, such as DHSVM of "
+                             "2024")
             place = f"{key}.{number}"
             self.known_keys(f"{place}.", item, (
                 "name", "kind", "form", "path", "utc_offset_hours", "stamp",

@@ -186,7 +186,6 @@ def _add_channel_properties(network, flow, dem, options):
     reaches["bank_height"] = options.geometry.depth_at(area)
     reaches["manning_n"] = options.manning_n
     low, high = (1e6 * v for v in options.geometry.areas)
-    outside = int(((area < low) | (area > high)).sum())
     flat = int((reaches.slope == options.min_slope).sum())
     notes = [f"channels: bank height {reaches.bank_height.min():.2f} to "
              f"{reaches.bank_height.max():.2f} m, slope "
@@ -194,10 +193,15 @@ def _add_channel_properties(network, flow, dem, options):
     if flat:
         notes.append(f"note: {flat} reaches do not descend in the DEM and "
                      f"get the smallest slope, {options.min_slope:g}")
-    if outside:
-        notes.append(f"note: {outside} reaches drain less or more than the "
-                     f"data behind the hydraulic geometry ({low / 1e6:g} to "
-                     f"{high / 1e6:g} km2); their size is extrapolated")
+    beyond = [f"{number} drain {what}" for number, what in (
+        (int((area < low).sum()), "less"), (int((area > high).sum()), "more"))
+        if number]
+    if beyond:
+        notes.append(f"note: of the {len(area)} reaches "
+                     f"{' and '.join(beyond)} than the streams that were "
+                     "measured for the hydraulic geometry, "
+                     f"{low / 1e6:g} to {high / 1e6:g} km2; their size is "
+                     "extrapolated")
     return notes
 
 

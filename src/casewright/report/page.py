@@ -6,6 +6,7 @@ a file is escaped, and no absolute path is printed, because one can hold the
 name of a person or of a machine.
 """
 
+import getpass
 import re
 from html import escape
 from pathlib import Path
@@ -106,10 +107,10 @@ def items(rows):
 
 
 def table(name, head, rows, caption=None, numbers=(), wide=False,
-          widths=None, once=None):
+          widths=None, once=()):
     """A table with the id ``name``. ``numbers`` are the columns that are set
     to the right, ``widths`` {column: its share of the width, %}. A row that
-    is one text is the heading of those below. In the column ``once`` a text
+    is one text is the heading of those below. In the columns ``once`` a text
     that holds for several rows, one below the other, stands there once."""
     kinds = ["n" if i in numbers else None for i in range(len(head))]
     wide_ = {i: f"width:{part}%" for i, part in (widths or {}).items()}
@@ -119,8 +120,9 @@ def table(name, head, rows, caption=None, numbers=(), wide=False,
         tag("thead", tag("tr", *(
             tag("th", cell, class_=kind, scope="col", style=wide_.get(i))
             for i, (cell, kind) in enumerate(zip(head, kinds))))),
-        tag("tbody", *(_row(row, kinds, once, span) for row, span
-                       in zip(rows, _spans(rows, once)))), id=name,
+        tag("tbody", *(_row(row, kinds, spans) for row, *spans in zip(
+            rows, *(_spans(rows, i) if i in once else [1] * len(rows)
+                    for i in range(len(head)))))), id=name,
         class_="slim" if len(head) < 3 else None)
     return tag("div", made, class_="wide") if wide else made
 
@@ -130,7 +132,7 @@ def _spans(rows, column):
     it is in the cell of a row above."""
     found, first = [1] * len(rows), None
     for i, row in enumerate(rows):
-        if column is None or isinstance(row, str):
+        if isinstance(row, str):
             first = None
         elif first is not None and row[column] == rows[first][column]:
             found[first], found[i] = found[first] + 1, 0
@@ -139,15 +141,14 @@ def _spans(rows, column):
     return found
 
 
-def _row(row, kinds, once, span):
+def _row(row, kinds, spans):
     if isinstance(row, str):
         return tag("tr", tag("th", row, colspan=len(kinds), scope="rowgroup"),
                    class_="group")
     return tag("tr", *(
         tag("td", cell, class_=kind or _long(cell),
-            rowspan=span if i == once and span > 1 else None)
-        for i, (cell, kind) in enumerate(zip(row, kinds))
-        if i != once or span))
+            rowspan=span if span > 1 else None)
+        for cell, kind, span in zip(row, kinds, spans) if span))
 
 
 def _long(cell):
@@ -210,13 +211,15 @@ class Paths:
     LAST = r"""(?:[^\\/:*?"'<>|,;()\n]|\([^()\\/\n]*\))++(?![\\/])"""
     # Names of a machine and of folders in an address of the web are public.
     WEB = r"(?:https?|s3|gs|ftps?)://"
+    ADDRESS = re.compile(rf"({WEB}[^\s\"'<>]+)")
     # (what is taken out, what is to stand there), in this order
     RULES = tuple((re.compile(pattern), said) for pattern, said in (
         # https://user:password@host and ?token=...
         (rf"({WEB})[^\s/@\"'<>]+@", r"\1"),
-        (r"(?i)([?&#](?:sig|key|auth|pass|pwd|[^=&\s]*(?:token|secret|passw|"
-         r"signature|credential|authoriz|api[_-]?key|access[_-]?key|session)"
-         r"[^=&\s]*)=)[^&\s#\"'<>]+", "\\1\N{HORIZONTAL ELLIPSIS}"),
+        (r"(?i)([?&#](?:sig|sas|sid|jwt|key|code|auth|pass|pwd?|user(?:name)?|"
+         r"login|e?mail|[^=&\s]*(?:token|secret|passw|signature|credential|"
+         r"authoriz|api[_-]?key|access[_-]?key|session)[^=&\s]*)=)"
+         r"[^&\s#\"'<>]+", "\\1\N{HORIZONTAL ELLIPSIS}"),
         # file://, sftp://user@host/ and the like, and user@host:path
         (rf"(?<![\w+.-])(?!{WEB})[A-Za-z][\w+.-]*://[^\s/\\\"'<>]*[\\/]+"
          rf"{SPACED}*", GONE),
@@ -227,17 +230,23 @@ class Paths:
          rf"{SPACED}+", GONE),
         (rf"{BEFORE}{ROOT}{PLAIN}*(?:Users|home)/+(?>{WORD})(?![\\/])",
          "~"),
-        (rf"{BEFORE}(?:{ROOT}|~(?=\w)){PLAIN}+", GONE),
+        # ~anna is the folder of a person, and ~1/3 a number
+        (rf"{BEFORE}(?:{ROOT}|~(?=[A-Za-z_])){PLAIN}+", GONE),
         # user@host; an address for mail has a dot behind the @
         (r"(?<![\w.@/+-])[\w.+-]+@[\w-]+(?![\w.-]*\.\w|[\w@-])",
          "\N{HORIZONTAL ELLIPSIS}")))
 
-    def __init__(self, known):
+    def __init__(self, known, people=()):
         """``known`` are the folders that a path of this case can begin with,
-        each with what is to stand for it."""
+        each with what is to stand for it. ``people`` are names of users,
+        which can be those of a folder anywhere in a path."""
         self.known = sorted(((str(folder).rstrip("/\\"), said)
                              for folder, said in known.items()),
                             key=lambda item: -len(item[0]))
+        names = "|".join(map(re.escape, sorted(filter(None, people))))
+        self.people = names and re.compile(
+            rf"(?<=[\\/])(?:{names})(?=[\\/\s\"',;:)]|\.?$|\.\s)"
+            rf"|(?<![\w.~/\\-])(?:{names})(?=[\\/])")
 
     @classmethod
     def of(cls, folder, base, *settings):
@@ -258,7 +267,12 @@ class Paths:
                     known[form.parent] = GONE.rstrip("/")
         for path in (base, folder):
             known |= {path: ".", path.resolve(): "."}
-        return cls(known)
+        people = {Path.home().name}
+        try:
+            people.add(getpass.getuser())
+        except (ImportError, KeyError, OSError):
+            pass                        # a user without a name
+        return cls(known, people)
 
     def __call__(self, text):
         text = str(text)
@@ -268,7 +282,11 @@ class Paths:
                               said, text)
         for pattern, said in self.RULES:
             text = pattern.sub(said, text)
-        return text
+        if not self.people:
+            return text
+        # each second part is an address
+        return "".join(part if i % 2 else self.people.sub("~", part)
+                       for i, part in enumerate(self.ADDRESS.split(text)))
 
 
 def _texts(value):

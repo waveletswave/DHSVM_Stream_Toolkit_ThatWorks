@@ -5,14 +5,17 @@ from datetime import timedelta
 
 import numpy as np
 import pandas as pd
+from rasterio.warp import transform
 
 from casewright.channels import REGIONS
 from casewright.ef5.forcing import on_the_basin
 from casewright.forcing import CLOCK_LIMIT, clock_name
 from casewright.report import figures
 from casewright.report.checks import CLOCK, FLATS, STRANDED, reason
+from casewright.report.look import at_the_edge, leaves, without_report
 from casewright.report.page import (SQUARE, count, items, number, para, plain,
-                                    share, table, tag)
+                                    share, signed, table, tag)
+from casewright.report.runs import classes_of, number_of
 from casewright.standard_case import FORCING_VALUES
 from casewright.vegetation import CONFIGURATION
 
@@ -58,9 +61,12 @@ def basin(found):
             f"{100 * got['overlap']:.2f}% of the land that lies in one of "
             "the two lies in both.")
         if got["touches_the_edge_of_the_dem"]:
-            said.append("The basin touches the edge of the elevation map. "
-                        "There its border is that edge and not a divide, so "
-                        "a part of the basin may be missing.")
+            where = at_the_edge(case)
+            said.append("The basin touches the edge of the elevation map"
+                        + (f" with {where}" if where else "") + ". There its "
+                        "border is that edge and not a divide, so a part of "
+                        "the basin may be missing. How much that is, the map "
+                        "cannot tell.")
     yield para(" ".join(said))
     yield table(
         "outlets", ["Reach", "Row", "Column", "x, m", "y, m",
@@ -80,8 +86,10 @@ def _stranded(found):
         return
     said, most = item["found"], found.config.routing.max_stranded_share
     yield tag("h3", "Water that reaches no channel")
-    way = ("DHSVM finds the way of the water on the ground for itself, from "
-           "one cell to the lowest one beside it. ")
+    way = ("DHSVM does not read the flow directions by which the basin was "
+           "found. It finds the way of the water on the ground for itself, "
+           "from one cell to the lowest one beside it, so the water of a "
+           "cell of the basin can miss the channels. ")
     if not said["stranded_cells"]:
         yield para(way + "From every cell of this basin that way leads to a "
                    "channel.")
@@ -155,8 +163,30 @@ def network(found):
                     "the elevation map and got the smallest slope that is "
                     f"allowed, {plain(options.min_slope)}.")
     yield para(" ".join(said))
+    yield from _classes_of(found)
     if depth:
         yield para(_cut(options, cells))
+
+
+def _classes_of(found):
+    """How the reaches are another thing in the files of DHSVM."""
+    classes = classes_of(found.folder / "dhsvm", found.entries)
+    if classes is None:
+        return
+    # by reach, of those that both have
+    reaches = found.case.network.reaches.set_index("reach_id")
+    bank = (classes.bank_height - reaches.bank_height).abs().max()
+    width = 100 * (classes.width / reaches.width - 1)
+    different = classes["class"].nunique()
+    yield para(
+        "DHSVM reads the reaches in "
+        f"{count(different, 'class', 'classes')}"
+        ". The bank height of a class is at most "
+        f"{number(100 * bank, 1)} cm from that of its reaches. Its width is "
+        "the mean of theirs, "
+        f"{signed(width.min(), 1)} to {signed(width.max(), 1)}% from that of "
+        "one of them, and DHSVM does not use it: it has the width of a "
+        "channel from another file, in which each cell has its own.")
 
 
 def _region(region, area):
@@ -164,15 +194,25 @@ def _region(region, area):
     if region not in REGIONS:
         return "The user gave these numbers (channels.hydraulic_geometry)."
     low, high = REGIONS[region].areas
-    away = int(((area < low) | (area > high)).sum())
+    away = [f"{number_}{of}, {100 * number_ / len(area):.0f}%, drain {how}"
+            for number_, how, of in _beyond(area, low, high)]
     return (
         "These are the curves of Bieger and others (2015) for the region "
         f"{region.replace('_', ' ')}, drawn through streams that were "
         "measured there and that drain "
         f"{plain(low)} to {number(high)} {SQUARE}" + (
-            f". {away} of the {len(area)} reaches here drain less or more; "
-            "their size goes beyond the data." if away else
+            f". {_and(away)}; their size goes beyond the data." if away else
             ", as all of the reaches here do."))
+
+
+def _beyond(area, low, high):
+    """How many reaches drain less than ``low``, and how many more than
+    ``high``: (number, less or more, of how many)."""
+    of = f" of the {count(len(area), 'reach', 'reaches')} here"
+    for there, how in (area < low, "less"), (area > high, "more"):
+        if there.any():
+            yield int(there.sum()), how, of
+            of = ""
 
 
 def _cut(options, cells):
@@ -180,8 +220,10 @@ def _cut(options, cells):
     least, most = cells.cut_depth.min(), cells.cut_depth.max()
     text = ("The cut depth is how far a channel is cut into the soil of its "
             "cell. In DHSVM the soil gives its water to the channel through "
-            f"that face. It is {number(least, 2)} to {number(most, 2)} m "
-            "here: ")
+            "that face. The bank height is another number: from it, the slope "
+            "and Manning's n DHSVM calculates how fast the water runs in the "
+            f"channel. The cut depth is {number(least, 2)} to "
+            f"{number(most, 2)} m here: ")
     if options.cut_depth == "soil_depth":
         return (text + f"{plain(options.cut_fraction)} of the depth of the "
                 "soil in the cell (channels.cut_depth_fraction). That is a "
@@ -287,14 +329,16 @@ def _depth(found, values):
 def _vegetation(found):
     case, options = found.case, found.config.vegetation
     title = _title(found, case.fields["vegetation_class"].sources)
-    if options and options.map == "uniform":
-        yield para("The user gave one class for the whole basin. It stands "
-                   f"for {case.vegetation.date} and stays the same in the "
-                   "whole run.")
-    else:
-        yield para(f"The classes come from {title}. The map holds for "
-                   f"{case.vegetation.date} and stays the same in the whole "
-                   "run.")
+    one, day = options and options.map == "uniform", case.vegetation.date
+    given = {"vegetation.date", "vegetation.year"} & leaves(
+        without_report(found.read or found.now)).keys()
+    yield para(
+        ("The user gave one class for the whole basin." if one else
+         f"The classes come from {title}.") + (
+            f" {'It stands' if one else 'The map holds'} for {day}" if given
+            else " For which year it holds nobody said, so the case takes it "
+            f"for that of {day}, where the period starts")
+        + ". It stays the same in the whole run.")
     if case.vegetation.filled[1]:
         yield para(f"{count(case.vegetation.filled[1], 'cell')} of the basin "
                    "had no class there and took that of the nearest cell.")
@@ -367,7 +411,9 @@ def _weather(found):
     grid = forcing.form != "stations"
     where = (f"{count(len(points.names), 'cell')} of the grid of "
              f"{_and([found.clean(title) for title in titles])}" if grid else
-             f"{count(len(points.names), 'station')}, a file for each")
+             f"{count(len(points.names), 'place')}, "
+             + ("a file for each" if len(points.names) > 1 else "in one "
+                "file"))
     how = ("the nearest of them" if forcing.interpolation == "nearest" else
            "all of them, each with the inverse square of its distance as "
            "its weight")
@@ -378,10 +424,13 @@ def _weather(found):
         f"{clock_name(timedelta(hours=offset))}.")
     yield para(
         f"The weather comes from {where}, with a record for every "
-        f"{_hours(forcing.step)}.{read} A cell of the basin takes {how}." + (
+        f"{_hours(forcing.step)}." + (
+            "" if grid else " Whether a station stood there, as DHSVM calls "
+            "each of them, or the numbers are those of a grid, the files do "
+            "not say.") + f"{read} A cell of the basin takes {how}." + (
             " DHSVM then changes the temperature and the precipitation with "
             "the elevation of the cell, by the two lapse rates of part 9."
-            if "dhsvm" in found.runs else ""))
+            if "dhsvm" in found.runs else "") + _wind(found))
     rain = forcing.values["precipitation"].astype("float64")
     heat = forcing.values["air_temperature"].astype("float64")
     pick = (lambda v: v[:, forcing.needed]) if grid else (lambda v: v)
@@ -431,6 +480,24 @@ def _weather(found):
          for name, (low, high) in span.items() if name != "precipitation"],
         None, (1, 2))
     yield from _record(found)
+
+
+def _wind(found):
+    """At which height DHSVM takes the wind to be, and where it was
+    measured."""
+    if not found.entries:
+        return ""
+    height = number_of(found.entries, "Reference Height")
+    measured = found.case.forcing.settings.get("wind_height_m")
+    return (
+        f" It takes the wind for that {plain(height)} m above the ground, "
+        "its Reference Height. " + (
+            "At which height the wind was measured nobody said "
+            "(forcing.wind_height_m)." if measured is None else
+            "That is where it was measured (forcing.wind_height_m)."
+            if measured == height else
+            f"It was measured {plain(measured)} m above the ground "
+            "(forcing.wind_height_m), and nothing converts it."))
 
 
 def by_month(case, clock):
@@ -496,13 +563,15 @@ def _sky(share_):
     records that no sun can give, at the worst place."""
     above = "more than reaches the top of the atmosphere at that time"
     if share_ > CLOCK_LIMIT:
-        return (f"The sunlight does not fit the sun: up to "
-                f"{100 * share_:.2f}% of its records at a place are {above}. "
-                "A clock that is wrong by hours looks like that, and so does "
-                "light that was spread over the wrong hours of the day.")
+        return ("The sunlight does not fit the sun: at the worst place "
+                f"{100 * share_:.2f}% of the records with sunlight are "
+                f"{above}, and {100 * CLOCK_LIMIT:g}% are allowed. A clock "
+                "that is wrong by hours looks like that, and so does light "
+                "that was spread over the wrong hours of the day. Part 11 "
+                "says what another clock would change, by the build.")
     return "The sunlight fits the sun: " + (
-        f"at most {100 * share_:.2f}% of its records at a place are {above}."
-        if share_ else f"none of its records is {above}.")
+        f"at most {100 * share_:.2f}% of the records with sunlight at a place "
+        f"are {above}." if share_ else f"none of its records is {above}.")
 
 
 def _counts(places):
@@ -528,6 +597,15 @@ def _places(case):
 def _area(case):
     mask = case.fields["basin_mask"].values == 1
     return mask.sum() * case.grid.dx * case.grid.dy / KM2
+
+
+def middle(case, crs):
+    """x and y of the middle of the basin in another coordinate system."""
+    x, y = case.grid.centres(*np.nonzero(
+        case.fields["basin_mask"].values == 1))
+    (x,), (y,) = transform(case.grid.crs, crs, [float(x.mean())],
+                           [float(y.mean())])
+    return x, y
 
 
 def _crs(crs):

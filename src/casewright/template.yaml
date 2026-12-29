@@ -511,7 +511,7 @@ models:
 #   leave_out_days: 5         # at the start of a run, where flows are compared
 #   # Flows to set beside that of the case, of another run or of a gauge
 #   flows:
-#     - name: the case of before
+#     - name: the case of before      # DHSVM and EF5 are those of the case
 #       kind: model           # or gauge, for a flow that was measured
 #       form: dhsvm           # the Streamflow.Only of a run of DHSVM
 #       path: ../before/output/Streamflow.Only

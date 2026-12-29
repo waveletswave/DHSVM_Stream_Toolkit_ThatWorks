@@ -2,17 +2,15 @@
 
 from datetime import timezone
 
-import numpy as np
 from rasterio.crs import CRS
-from rasterio.warp import transform
 
 from casewright import __version__
 from casewright.forcing import clock_name
 from casewright.report import land, origin, outcome
 from casewright.report.checks import FAILED, NONE, OPEN, PASSED, checks
 from casewright.report.look import MEASURED, MODELS, look
-from casewright.report.page import (SQUARE, count, number, page, para, table,
-                                    tag)
+from casewright.report.page import (NOTHING, SQUARE, count, number, page,
+                                    para, plain, signed, table, tag)
 from casewright.standard_case import SAID, new_file
 
 REPORT = "report.html"
@@ -34,7 +32,11 @@ OF_THE_BUILD = "basin", "network", "ground", "parameters"  # they show its case
 LOOK = {FAILED: "bad", OPEN: "open", PASSED: "good", NONE: "none"}
 WORDS = (                       # that a reader may not know
     ("casewright", "The program that made this case from maps, weather data "
-     "and a file of settings. It wrote this report too."),
+     "and a configuration. It wrote this report too."),
+    ("Configuration", "The file of settings that casewright read. Part 10 "
+     "has all of it."),
+    ("The user", "Whoever wrote the configuration, and not the reader of "
+     "this report."),
     ("DHSVM", "The Distributed Hydrology Soil Vegetation Model. It follows "
      "snow, evapotranspiration and the water in the soil in every cell of "
      "the grid and leads the water through the channels."),
@@ -43,7 +45,17 @@ WORDS = (                       # that a reader may not know
      "the outlet."),
     ("wader", "A program of its own that looks for mistakes in the finished "
      "input of DHSVM."),
-    ("Reach", "A stretch of channel from one confluence to the next."))
+    ("PNNL", "The Pacific Northwest National Laboratory. It looks after "
+     "DHSVM and gives an example with it, the basin of the Chiwawa River in "
+     "Washington."),
+    ("Forcing", "The weather that a model reads, a record for each step."),
+    ("State", "The water that the soil, the snow and the channels hold at "
+     "one moment. A run begins with the state that another run left, or "
+     "cold, with a simple guess of it."),
+    ("Reach", "A stretch of channel from one confluence to the next."),
+    ("Daily NSE", "The efficiency of Nash and Sutcliffe, of the flow of each "
+     "day: 1 where two flows are the same on all days, below 0 where the "
+     "mean of the other flow would be the better guess."))
 
 
 def write_report(path):
@@ -85,7 +97,8 @@ def short(found, made):
     """What the case is, and what of it is in order."""
     yield para(_what(found))
     yield para(_result(found))
-    yield para(tag("strong", verdict(made)), " ", *_warned(found))
+    yield para(tag("strong", verdict(made)), " ", *_warned(found),
+               *_known(found))
     if found.altered:
         parts = [NUMBER[name] for name in OF_THE_BUILD]
         yield para(tag(
@@ -96,8 +109,11 @@ def short(found, made):
     compared = [item.kind for item in found.flows if item.places]
     if compared and MEASURED not in compared:
         yield para(tag("strong", "No flow in this report was measured."),
-                   " Where the flow is compared, it is with the result of a "
-                   "model.")
+                   " The other flows are results of models too. Where a "
+                   "difference is small, two runs agree, and neither of them "
+                   "is shown to be right.")
+    if compared:
+        yield _others(found)
     order = list(LOOK)
     yield table(
         "checks", ["Looked at", "Limit", "Found", "", "Part"],
@@ -108,10 +124,7 @@ def short(found, made):
         "What was looked at. \"Not done\" means that nobody knows: a file "
         "is missing, a model has not run, or somebody has to say whether "
         "what was found is a mistake.")
-    there = {name for key, name in MODELS.items() if key in found.runs}
-    yield table(
-        "words", ["Word", "What it means here"],
-        [row for row in WORDS if row[0] not in set(MODELS.values()) - there])
+    yield table("words", ["Word", "What it means here"], WORDS)
     yield para(
         f"All times are on a clock of {clock_name(found.clock)}, that of "
         f"{'DHSVM' if 'dhsvm' in found.runs else 'the weather'} here, and a "
@@ -129,6 +142,58 @@ def _warned(found):
         return ["The build warned of nothing."]
     return [f"The build warned of {count(len(notes), 'thing')}: ",
             tag("a", f"part {NUMBER['limits']}", href="#limits"), "."]
+
+
+def _known(found):
+    """How much wader finds that the configuration lists. The checks have it
+    as well, and all of their rows for it are passed."""
+    if found.no_answer or not found.judged.accepted:
+        return []
+    return [f" wader finds {found.judged.accepted} that the configuration "
+            "knows, with a reason for each rule: ",
+            tag("a", f"part {NUMBER['wader']}", href="#wader"), "."]
+
+
+def _others(found):
+    """With what the flow is compared, and how far it is away from it at
+    most: that a check is passed says neither."""
+    rows = []
+    for item in found.flows:
+        if not item.places:
+            continue
+        limits = {place.limit for place in item.places}
+        given = sorted(limits - {None})
+        limit = " to ".join(dict.fromkeys(plain(end) for end in (
+            given[0], given[-1]))) if given else "none"
+        rows.append([
+            item.model, _source(found, item), "yes, at a gauge"
+            if item.kind == MEASURED else "no, the result of a model",
+            _furthest(item, lambda place: place.volumes),
+            _furthest(item, lambda place: place.months),
+            limit + (", not at each place" if given and None in limits
+                     else "")])
+    return table(
+        "beside", ["The flow of", "Beside", "Was that measured?",
+                   "Largest difference of a volume, %",
+                   "Largest difference of a month, %", "Limit, %"], rows,
+        "With what the flow is compared, and the largest of its differences "
+        "at any place. \"All\" is all of the time that both have. Where "
+        "there is no limit, no check below stands for the comparison. Part "
+        f"{NUMBER['flow']} has all of its numbers.", wide=True)
+
+
+def _source(found, item):
+    if not item.named:
+        return f"{item.name}, the other model of this case"
+    title = found.clean(item.described[0])
+    return f"{item.name}: {title}" if title else item.name
+
+
+def _furthest(item, of):
+    """The largest of some differences, and where and when it is."""
+    most = item.largest(of)
+    return NOTHING if most is None else \
+        f"{signed(most[2])} ({most[0].name}, {most[1]})"
 
 
 def _what(found):
@@ -151,10 +216,7 @@ def _what(found):
 
 def _where(case):
     """The middle of the basin in degrees."""
-    x, y = case.grid.centres(*np.nonzero(
-        case.fields["basin_mask"].values == 1))
-    (lon,), (lat,) = transform(case.grid.crs, CRS.from_epsg(4326),
-                               [float(x.mean())], [float(y.mean())])
+    lon, lat = land.middle(case, CRS.from_epsg(4326))
     return (f"{abs(lat):.3f}\N{DEGREE SIGN} {'N' if lat >= 0 else 'S'}, "
             f"{abs(lon):.3f}\N{DEGREE SIGN} {'E' if lon >= 0 else 'W'}")
 
@@ -166,12 +228,15 @@ def _all(names):
 
 
 def _result(found):
-    """How much fell on the basin, and how much runs out of it."""
+    """How much fell on the basin, with what the models begin, and how much
+    runs out of it."""
     said = []
     if found.case.forcing:
         rain = land.by_month(found.case, found.clock).precipitation.sum()
         said.append(f"In this time {number(rain)} mm of rain and snow fall "
                     "on the basin in the weather of the case.")
+    said += [f"{run.model} begins with {outcome.beginning(found, run)}."
+             for run in found.runs.values()]
     flows = []
     for key, run in found.runs.items():
         volume = outcome.at_the_outlet(found, key)

@@ -32,6 +32,8 @@ EF5_STEPS = {1: (0, 1), 2: (-1, 1), 3: (-1, 0), 4: (-1, -1), 5: (0, -1),
 
 LOG = "ef5.log"             # beside the control file, what EF5 says
 _UNITS = {"d": "days", "h": "hours", "u": "minutes", "s": "seconds"}
+# What stands in the box of asterisks at the top of a log (EF5.cpp:59-60)
+_VERSION = re.compile(r"Version (\S+)[\s*]+Last modified date: (\S+)")
 _TOKEN = re.compile(r"""
     \s+ | (?:\#|//)[^\n]* | /\*.*?\*/               # blanks and comments
     | \[ (?P<kind>[^]\s]*) [ ]? (?P<name>[^]\n]*) \]
@@ -276,6 +278,27 @@ def check_log(text):
             problems.append(f"{count} step{'s' * (count > 1)} without a "
                             f"{kind} file, read as zeros")
     return problems
+
+
+def version_in_log(text):
+    """Which EF5 wrote a log, by the lines at its top; None without them."""
+    found = _VERSION.search(text)
+    return found and f"{found[1]} of {found[2]}"
+
+
+def states_in_log(text):
+    """The grids of a state that EF5 read when it began, and those that it
+    did not find, by its log.
+
+    It prints a line for each of them (CRESTModel.cpp:55, 77,
+    KinematicRoute.cpp:145, 168 and Snow17Model.cpp:63, 85 at ac5b513). Where
+    a grid is not there it goes on without one, and that is no fault of a
+    cold start. So check_log() says nothing of it: only the configuration
+    tells which of the two was meant.
+    """
+    found = re.findall(r" State Grid (\S+)( not found!)?", text)
+    return ([name for name, lost in found if not lost],
+            [name for name, lost in found if lost])
 
 
 def _check_results(path):

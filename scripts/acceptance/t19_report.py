@@ -36,8 +36,10 @@ one is looked at. The criteria are those of issue #76:
    does so for the short runs below too.
 4. The differences of flow are those of flow_change.csv in the record of T18.
 5. MISTAKES are made one after the other, on ten wet days of Camp Branch, on
-   ten wet days of Chiwawa, where wader has findings that are known, and on the
-   year of Chiwawa. The first page says of each what the table here expects.
+   its year, on ten wet days of Chiwawa, where wader has findings that are
+   known, and on the year of Chiwawa. The first page says of each what the
+   table here expects. No check has a limit for the days of a flow, so of one
+   that came at another time the page has only the daily NSE.
 6. The build says which of the 16 constants of DHSVM are PNNL's, and these are
    those that report_again.py finds in PNNL's file. (That each parameter of a
    model has a line with its source is a part of 3.)
@@ -113,8 +115,12 @@ KNOWN = {AORC: {FLOWS: OPEN}, "chiwawa": {CLOCK: FAILED, EDGE: OPEN}}
 NOTE = "a comment for nobody else, somebody@example.org"
 PAPER = {"A4": (180, 267), "Letter": (185.9, 249.4)}    # mm, inside 15 mm
 MOST = 2e6                                              # bytes
-PNNL = {"version": "e6f333d", "licence": "BSD 2-clause, Battelle Memorial "
-        "Institute 2020, that of the repository"}
+PNNL = {"version": "commit e6f333d of https://github.com/pnnl/DHSVM-PNNL",
+        "licence": "BSD 2-clause, Copyright Battelle Memorial Institute 2020, "
+        "that of the whole repository: the file may be used and passed on, "
+        "changed or not, if this notice, the conditions and the disclaimer "
+        "stay with it. The example names no other terms"}
+SCRIPT = "scripts/acceptance/{}.py of casewright"
 OWN = ("passed", "not_passed", "not_done",      # for the owner of the files
        "does_not_apply", "tables")
 COLUMNS = {"all_pct": "All, %", "nov_mar_pct": "Nov to Mar, %",
@@ -142,13 +148,12 @@ OTHERS = {      # what the flow is set beside, and whether it has a limit
 SAID_OF = {
     "no_old_snow": ("PNNL's case without the snow of its first state",
                     "DHSVM with PNNL's own input, but without the shadows of "
-                    "the mountains and without the 76.6 mm of snow that its "
-                    "first state holds, snow of earlier years that this case "
-                    "does not have"),
+                    "the mountains and without the 76.6 mm of snow of earlier "
+                    "years that its first state holds"),
     "no_shadows": ("PNNL's case with that snow",
-                   "DHSVM with PNNL's own input, but without the shadows of "
-                   "the mountains. Its first state holds 76.6 mm of snow of "
-                   "earlier years"),
+                   "DHSVM with PNNL's own input and its first state, which "
+                   "holds 76.6 mm of snow of earlier years, but without the "
+                   "shadows of the mountains"),
     "present": ("the case as it is now",
                 "DHSVM with the input that the earlier pipeline made")}
 SAYS = {        # wader of the year of Chiwawa, by rule and engine
@@ -158,6 +163,19 @@ SAYS = {        # wader of the year of Chiwawa, by rule and engine
     "(0.43%) reaches no channel; it ends in 8 places (8 routing neighbours)",
     ("DHSVM-NET-014", "grass"): "the water of 997 of 55033 basin cells "
     "(1.81%) reaches no channel; it ends in 12 places (8 routing neighbours)"}
+WHY = {         # more than wader_rules.py says, for a reader of the report
+    ("chiwawa", "DHSVM-CFG-001"): "PNNL's tables name each three hours by the "
+    "time at which they end, and DHSVM takes it for the time at which they "
+    "begin. So DHSVM gets all of the weather three hours late: the light of a "
+    "day lies around 15.3 h and not around noon, 12 h. PNNL's case does so "
+    "too, and the flow is compared with it, so this case keeps it. With the "
+    "times read as they are meant the outlet has 0.7% less flow in the year, "
+    "2.5% more from November to March, and 15% more in the highest 1% of the "
+    "steps",
+    ("chiwawa", "DHSVM-NET-014"): "PNNL's DEM has flats, and this case does "
+    "not change it. How much of the basin has no way to a channel there "
+    "depends on the program that draws the channels: 0.43% with pyflwdir and "
+    "1.81% with GRASS. So 2% are allowed"}
 
 
 def configuration(basin, engine):
@@ -168,23 +186,27 @@ def configuration(basin, engine):
     case."""
     _, data = t18.configuration(basin, engine, "values")
     if basin.name == "chiwawa":
-        there = "pnnl/DHSVM-PNNL, TestCase/Chiwawa"
-        data["dem"] |= {"source": f"{there}/input/dem.bin, written as a "
-                        "GeoTIFF, which has this checksum", **PNNL}
+        there = "PNNL's Chiwawa example, TestCase/Chiwawa"
+        by = SCRIPT.format("t18_end_to_end")
+        raster = (f"written as a GeoTIFF on the grid of [AREA] in its INPUT "
+                  f"file ({by})")
+        data["dem"] |= {"source": f"{there}/input/dem.bin, {raster}; PNNL "
+                        "does not say which elevation product it is from",
+                        **PNNL}
         data["basin"] |= {"source": f"{there}/input/mask.bin, its outline, "
-                          "written as a GeoPackage, which has this checksum",
-                          **PNNL}
+                          f"written as a GeoPackage ({by})", **PNNL}
         data["soil"]["depth"] |= {
-            "source": f"{there}/input/soild.bin, written as a GeoTIFF, which "
-            "has this checksum", **PNNL}
+            "source": f"{there}/input/soild.bin, {raster}", **PNNL}
         data["forcing"] |= {
-            "source": f"{there}/LivnehForcing, the lines from 1970-10-01 to "
-            "1971-10-02 of the file of this place, which have this checksum",
+            "source": f"{there}/LivnehForcing, the 2,929 lines from "
+            "1970-10-01 00 h to 1971-10-02 00 h of the file of this place; by "
+            "the name of the folder the weather data of Livneh and others, a "
+            "grid with cells of 1/16 of a degree, and this is one of them",
             **PNNL}
         for part in ("soil", "vegetation"):
             for values in data[part]["classes"].values():
-                values["source"] = (f"{there}/INPUT.Chiwawa.Baseline at "
-                                    f"{PNNL['version']}")
+                values["source"] = ("PNNL's TestCase/Chiwawa/INPUT.Chiwawa."
+                                    "Baseline at e6f333d")
     return data
 
 
@@ -292,7 +314,7 @@ def known_findings(basin, engine, says):
     ``says`` has its words by rule."""
     return [{"rule": item.rule, "errors": item.errors,
              "warnings": item.warnings, "says": says[item.rule],
-             "reason": item.reason}
+             "reason": WHY.get((basin, item.rule), item.reason)}
             for item in wader_rules.EXPECTED if item.basin == basin
             and item.engine in (None, engine)
             and item.stamp in (None, "start")]
@@ -313,6 +335,8 @@ def section(folder, basin, engine, others):
     for name, limited in OTHERS[basin.name]:
         title, source = SAID_OF[name]
         flow = {"name": title, "kind": "model", "source": source,
+                "version": "DHSVM at e6f333d, run by "
+                + SCRIPT.format("t19_report"),
                 "utc_offset_hours": basin.clock}
         columns = {point: own[0] for point, own in names.items()}
         if all(len(own) == 1 for own in names.values()):
@@ -584,14 +608,12 @@ def ends_early(folder, ef5):
 def another_parameter(folder, ef5):
     """The control file of EF5 gets twice the evapotranspiration, before EF5
     runs."""
-    path, out = folder / "out" / "ef5" / "control.txt", "output"
+    path = folder / "out" / "ef5" / "control.txt"
     text, count = re.subn(r"(?m)^KE=\S+", "KE=2", path.read_text())
     if count != 1:
         raise SystemExit(f"{path}: KE is there {count} times")
     path.write_text(text)
-    shutil.rmtree(path.parent / out)
-    (path.parent / out).mkdir()
-    run(folder, ef5, "ef5")
+    once_more(folder, ef5)
 
 
 def with_its_old_time(folder, ef5):
@@ -692,14 +714,55 @@ def no_such_finding(folder, ef5):
 
 def _without(kind):
     def made_(folder, ef5):
-        out = folder / "out" / "ef5"
-        path = sorted((out / kind).glob("*.tif"))[100]
-        path.unlink()
-        shutil.rmtree(out / "output")
-        (out / "output").mkdir()
-        run(folder, ef5, "ef5")
+        sorted((folder / "out" / "ef5" / kind).glob("*.tif"))[100].unlink()
+        once_more(folder, ef5)
     made_.__doc__ = f"A file of the folder {kind} is gone, and EF5 runs."
     return made_
+
+
+def of_the_first_state(folder):
+    """The names that the grids of a state have for the time at which EF5
+    begins: what stands behind the name of a grid."""
+    return "_{}_{}.tif".format(*re.search(
+        r"(?m)^TIME_BEGIN=(\d{8})(\d{4})",
+        (folder / "out" / "ef5" / "control.txt").read_text()).groups())
+
+
+def once_more(folder, ef5):
+    """Run EF5 again, which adds to an output that is there."""
+    shutil.rmtree(folder / "out" / "ef5" / "output")
+    (folder / "out" / "ef5" / "output").mkdir()
+    run(folder, ef5, "ef5")
+
+
+def a_state_by_hand(folder, ef5):
+    """Somebody puts the state of another time into the folder states of a
+    case that begins cold, and EF5 runs."""
+    begin, states = of_the_first_state(folder), folder / "out/ef5/states"
+    for path in [*states.iterdir()]:
+        shutil.copy(path, states / re.sub(r"_\d{8}_\d{4}\.tif$", begin,
+                                          path.name))
+    once_more(folder, ef5)
+
+
+def state_was_away(folder, ef5):
+    """The files of the first state are elsewhere while EF5 runs, and are put
+    back with their own time."""
+    states, away = folder / "out" / "ef5" / "states", folder / "away"
+    away.mkdir()
+    for path in states.glob("*" + of_the_first_state(folder)):
+        path.rename(away / path.name)
+    once_more(folder, ef5)
+    for path in [*away.iterdir()]:
+        path.rename(states / path.name)
+    away.rmdir()
+
+
+def one_day_of_a_year(folder, ef5):
+    """The configuration leaves 364 of the 365 days of the run out of the
+    comparison."""
+    report = yaml.safe_load((folder / "case.yaml").read_text())["report"]
+    configured(folder, {**report, "leave_out_days": 364})
 
 
 def no_log(folder, ef5):
@@ -743,6 +806,7 @@ def at_another_time(folder, ef5):
 ERRORS = "Errors in the input of DHSVM that nobody expected"
 FINDINGS = "The known findings of wader are unchanged"
 AS_BUILT = "The input of {} is the one that the build wrote"
+BEGAN = "EF5 began as the configuration says"
 BESIDE = "The volume of the flow of DHSVM beside {}, the outlet ({} " \
     "km\N{SUPERSCRIPT TWO})"
 TEN, YEAR = "chiwawa_ten_days", "chiwawa_year"
@@ -756,7 +820,7 @@ MISTAKES = {            # with the line of the first page, its word and, where
         (weather_is_gone, AS_BUILT.format("DHSVM"), FAILED,
          "1 is missing"),
         (changed_after_the_run,
-         "DHSVM has read the input that is there now", FAILED),
+         "No input of DHSVM is newer than its output", FAILED),
         (has_not_run, "EF5 came to its end", OPEN),
         (was_stopped, "DHSVM came to its end", FAILED),
         (ends_early, "DHSVM came to its end", FAILED,
@@ -771,15 +835,21 @@ MISTAKES = {            # with the line of the first page, its word and, where
         (_without("precip"), "EF5 found the precipitation of every step",
          FAILED),
         (_without("pet"), "The log of EF5", FAILED),
+        (a_state_by_hand, BEGAN, FAILED, "it read 4 grids of a state"),
         (no_log, "The log of EF5", OPEN),
         (half_a_flow, BESIDE.format("the run before", 3.39), OPEN),
         (no_flow, FLOWS, OPEN),
         (other_settings, "The configuration is the one of the build",
          FAILED)),
+    AORC: ((state_was_away, BEGAN, FAILED,
+            "it did not find 4 of the 4 grids"),),
     TEN: ((wrong_clock, FINDINGS, FAILED, "DHSVM-CFG-001"),),
-    # A limit of the volume cannot see it. So the row has to show it.
+    # A limit of the volume cannot see the first. So the row has to show it.
     YEAR: ((at_another_time, BESIDE.format(SAID_OF["no_old_snow"][0], 445.95),
-            PASSED, "daily NSE -"),)}
+            PASSED, "daily NSE -"),
+           (one_day_of_a_year, BESIDE.format(
+               SAID_OF["no_old_snow"][0], 445.95), OPEN,
+            "in 1 of 365 days, less than half of the run"))}
 
 
 def wet_days(work, ef5):
@@ -819,8 +889,8 @@ def mistakes(name, folder, ef5):
         good.rename(folder)
     shutil.copytree(folder, good)
     before, rows, wrong = first_page(), [], []
-    known = {WET: {}, TEN: KNOWN["chiwawa"] | {FLOWS: OPEN},
-             YEAR: KNOWN["chiwawa"]}[name]
+    known = {WET: {}, AORC: KNOWN[AORC], YEAR: KNOWN["chiwawa"],
+             TEN: KNOWN["chiwawa"] | {FLOWS: OPEN}}[name]
     if others(before) != known:
         wrong.append(f"{name}: before a mistake is made: {others(before)}")
     for make, what, word, *found_ in MISTAKES[name]:
@@ -995,7 +1065,8 @@ def main():
         wrong += unlike
     places = {}
     if AORC in names:
-        places[WET] = work / "t19" / WET / "case"
+        places |= {WET: work / "t19" / WET / "case", AORC: work / "t19"
+                   / AORC / ENGINES[0] / "second"}
     if "chiwawa" in names:
         ten = work / "t19" / "short" / "chiwawa_wet_10_cold"
         says = json.loads((ten / "wader.json").read_text())["results"]

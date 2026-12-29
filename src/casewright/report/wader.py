@@ -23,6 +23,7 @@ from casewright.dhsvm.input_set import INPUT
 from casewright.report.page import count
 from casewright.report.runs import ResultError, input_files
 
+ADDRESS = "https://github.com/waveletswave/wader"
 ERROR, WARNING = "error", "warning"
 PASSED, FOUND, IDLE = "pass", "fail", "skip"    # else: not evaluated
 # The rules for DHSVM that wader has at 94c5b3c, by `wader rules dhsvm`. It can
@@ -76,6 +77,22 @@ class Judged:
         """Errors or warnings that nobody expected."""
         place = 1 if severity == ERROR else 2
         return sum(item[place] for item in self.unknown)
+
+    def expected(self, severity):
+        """{rule: how many of its errors or warnings the configuration
+        lists}, of those that came."""
+        kind = "errors" if severity == ERROR else "warnings"
+        made = {rule.id: min(rule.count(severity), getattr(item, kind))
+                for rule, item in self.known}
+        return {rule: number for rule, number in made.items() if number}
+
+    @property
+    def accepted(self):
+        """The same for both and for all rules, in words; "" for none."""
+        sums = {kind: sum(self.expected(kind).values())
+                for kind in (ERROR, WARNING)}
+        return " and ".join(count(number, kind) for kind, number
+                            in sums.items() if number)
 
 
 def read_answer(path):

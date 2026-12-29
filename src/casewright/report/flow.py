@@ -103,6 +103,18 @@ def measures(found):
             1 - ((days[0] - days[1]) ** 2).sum() / spread), 4)}
 
 
+def marks(found):
+    """What lies behind the measures low and high of a Pair, m3/s of each of
+    the two series: the flow of the day that 5% of the days stay below, NaN
+    without a whole day, and the one from which on a step is one of the
+    highest 1%."""
+    both = found.new, found.other
+    return (tuple(float(_days(series, found.step).quantile(LOW))
+                  / DAY.total_seconds() for series in both),
+            tuple(float(series.quantile(HIGH)) / found.step.total_seconds()
+                  for series in both))
+
+
 def _days(series, step):
     """The volume of every day that has all of its steps."""
     groups = series.groupby(series.index.floor("D"))
@@ -142,12 +154,6 @@ def by_month(found):
     return {month: percent(found.new[months == month].sum(),
                            found.other[months == month].sum())
             for month in dict.fromkeys(months)}
-
-
-def largest(values):
-    """The one of ``values`` that is furthest from 0; None if there is
-    none."""
-    return max((v for v in values if v is not None), key=abs, default=None)
 
 
 def millimetres(volume, area):

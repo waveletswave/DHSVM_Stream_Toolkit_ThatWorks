@@ -18,8 +18,9 @@ from datetime import timezone
 from casewright.ef5.check import LOG
 from casewright.forcing import CLOCK_LIMIT, LIKELY, RAIN_DAYS
 from casewright.report import wader
-from casewright.report.flow import largest
-from casewright.report.look import MODELS, beside_the_build, names_of
+from casewright.report.look import (MODELS, WHOLE, WINTER, at_the_edge,
+                                    beside_the_build, names_of)
+from casewright.report.outcome import as_it_should, start_of
 from casewright.report.page import (NOTHING, SQUARE, count, number, plain,
                                     signed)
 from casewright.report.rain import LEAST as ROUNDED
@@ -90,10 +91,9 @@ def _basin(found):
               f"{100 * overlap:.1f}%", _word(overlap >= limits.min_overlap),
               "basin"),
         Check("The basin lies inside the elevation map",
-              "no cell of it at the edge",
-              "it touches the edge; there a part of the basin may be missing"
-              if edge else "no cell of it is at the edge",
-              OPEN if edge else PASSED, "basin"),
+              "no cell of it at the edge", _edge(found) if edge else
+              "no cell of it is at the edge", OPEN if edge else PASSED,
+              "basin"),
         Check("The outlet is the lowest place of the basin", "0 m above it",
               f"{height:.2f} m", _word(height <= 0), "basin"),
         Check("The outlet is where the polygon has its lowest place",
@@ -105,6 +105,13 @@ def _basin(found):
               f"{100 * others:.2f}%, at {count(more, 'other outlet')}"
               if more else "there is one outlet",
               _word(others <= limits.other_outlets_limit), "basin")]
+
+
+def _edge(found):
+    where = at_the_edge(found.case)
+    return ("it touches the edge" + (f" with {where}" if where else "")
+            + ". Somebody has to say whether a part of the basin is missing "
+            "there")
 
 
 def _stranded(found):
@@ -155,10 +162,9 @@ def _clock(found, forcing):
         f" at {worst}" if len(shares) > 1 and shares[worst] else "")
     good = shares[worst] <= CLOCK_LIMIT
     if not good:                # the build stops here unless it is told to
-        why = reason(found, CLOCK)
-        text += f". The configuration knows of it: {why}" if why else (
-            ". The configuration lets the build go on with it and gives no "
-            "reason")
+        text += (". The configuration knows of it, and part 4 has its reason"
+                 if reason(found, CLOCK) else ". The configuration lets the "
+                 "build go on with it and gives no reason")
     return Check(what, limit, text, _word(good), "ground")
 
 
@@ -196,6 +202,12 @@ def _wader(found):
             text += (f"{';' if beyond else ', and'} the answer lacks "
                      f"{len(lost)} of the {len(wader.RULES)} that this "
                      f"report knows, such as {lost[0]}")
+        known = judged.expected(kind)
+        if known:
+            number_ = sum(known.values())
+            text += (f". {count(number_, kind)} "
+                     f"{'is' if number_ == 1 else 'are'} known: "
+                     + ", ".join(known))
         made.append(Check(
             _beyond(f"{kind.capitalize()}s"), "none that wader finds", text,
             word if beyond else OPEN if lost else PASSED, "wader"))
@@ -206,8 +218,8 @@ def _wader(found):
             "The known findings of wader are unchanged",
             "as many as the configuration lists, in the same words",
             f"not as listed: {others}" if others else
-            f"{count(len(listed), 'rule')}, as listed", _word(not others),
-            "wader"))
+            f"{judged.accepted} of {count(len(listed), 'rule')}, as "
+            "listed", _word(not others), "wader"))
     if judged.left_out:
         made.append(Check(
             "Rules that wader did not evaluate", "none", ", ".join(
@@ -248,8 +260,8 @@ def _run(found, key, last):
     return run, [
         *made, Check(ends, limit, done, _word(run.finished and not other),
                      "runs"),
-        Check(f"{name} has read the input that is there now",
-              "no file newer than the output",
+        Check(f"No input of {name} is newer than its output",
+              "no file that the run cannot have read",
               f"{count(len(run.newer), 'file')} newer, such as "
               f"{run.newer[0]}" if run.newer else "none is newer",
               _word(not run.newer), "runs"),
@@ -314,9 +326,9 @@ def _balance(run):
         return [Check(what, limit, "DHSVM did not write its balance", OPEN,
                       "runs")]
     error, good = abs(error), abs(error) <= allowed(rain)
-    text, above = f"{error:.2f} mm, without any precipitation", ""
+    text, above = f"{error:.3f} mm, without any precipitation", ""
     if rain:
-        text = (f"{100 * error / rain:.3f}%, {error:.2f} mm of "
+        text = (f"{number(100 * error / rain, 4)}%, {error:.3f} mm of "
                 f"{number(rain, 0 if rain >= 10 else 2)} mm")
         above = f"above {MASS_ERROR:g}%, and "
     if good and error > rain * MASS_ERROR / 100:
@@ -363,23 +375,26 @@ def _ef5(found):
             "none is missing", f"it took {count(run.dry, 'step')} for dry"
             if run.dry else "none is missing", _word(not run.dry), "runs"))
     what, limit = "The log of EF5", "no missing file, no error, no warning"
-    if run.log is None:
-        return [*made, Check(what, limit, f"nobody kept it as {LOG}. Files "
-                             "other than those of the precipitation that EF5 "
-                             "did not find are named there alone", OPEN,
-                             "runs")]
-    return [*made, Check(what, limit, "; ".join(run.log) or "none",
-                         _word(not run.log), "runs")]
+    made.append(Check(
+        what, limit, f"nobody kept it as {LOG}. Files other than those of "
+        "the precipitation that EF5 did not find are named there alone",
+        OPEN, "runs") if run.log is None else Check(
+        what, limit, "; ".join(run.log) or "none", _word(not run.log),
+        "runs"))
+    good, text = as_it_should(found, run)
+    return [*made, Check(
+        "EF5 began as the configuration says", "cold, without a state"
+        if start_of(found, run) is None else "from the state that it names",
+        text, OPEN if good is None else _word(good), "runs")]
 
 
 # --------------------------------- flow --------------------------------
 def _flows(found):
     asked = [item for item in found.flows
              if item.problem or any(place.limit for place in item.places)]
-    named = {flow.name for flow in found.config.report.flows}
     made = []
     for item in asked:
-        if item.name not in named:          # one model beside the other
+        if not item.named:                  # one model beside the other
             continue
         what = (f"The volume of the flow of {item.model or 'a model'} beside "
                 f"{item.name}")
@@ -391,7 +406,7 @@ def _flows(found):
                 made.append(_flow(f"{what}, {place.name} "
                                   f"({number(place.area, 2)} {SQUARE})",
                                   place))
-    if not named:
+    if not found.config.report.flows:
         made.append(Check(
             "The flow beside another run or a gauge", NOTHING,
             "the configuration names none to compare with, report.flows",
@@ -404,17 +419,26 @@ def _flows(found):
 
 
 def _flow(what, place):
-    """The largest difference of a volume. It says nothing of the days, so
-    the efficiency of the daily flow stands beside it."""
-    worst, part = largest(place.volumes), ""
-    if place.found.shared < place.found.asked:
-        part = (f", in {place.found.shared:,} of "
-                f"{count(place.found.asked, 'step')}")
-    limit = f"within {place.limit:g}%: all, each year, November to March"
-    if worst is None:
+    """The largest difference of a volume, and how much of the run it is
+    for: nobody has looked at the rest. It says nothing of the days, so the
+    efficiency of the daily flow stands beside it."""
+    parts = place.volumes
+    limit = f"within {place.limit:g}%: " + ", ".join([
+        WHOLE, *["each year"] * (len(place.years) > 1),
+        *[WINTER] * (WINTER in parts)])
+    if not parts:
         return Check(what, limit, "the other flow is 0", OPEN, "flow")
-    word = FAILED if abs(worst) > place.limit else OPEN if part else PASSED
-    text = f"largest difference {signed(worst)}%{part}"
+    where = max(parts, key=lambda name: abs(parts[name]))
+    text = (f"largest difference {signed(parts[where])}% ({where}), in "
+            f"{place.said}")
+    little = 2 * place.compared < place.length
+    lacks = place.found.shared < place.found.asked
+    if little:
+        text += ", less than half of the run"
+    if lacks:
+        text += ", for the rest is not in both flows"
+    word = FAILED if abs(parts[where]) > place.limit else \
+        OPEN if little or lacks else PASSED
     daily = number(place.measures["nse"], 4)
     if daily != NOTHING:                    # else there are too few days
         text += f"; daily NSE {daily}"

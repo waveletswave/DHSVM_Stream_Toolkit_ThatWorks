@@ -5,16 +5,21 @@ from datetime import datetime, timedelta
 
 import pandas as pd
 
+from casewright.ef5.check import LOG
 from casewright.forcing import clock_name
 from casewright.report import figures
 from casewright.report import wader as rules
+from casewright.report.flow import marks, millimetres
 from casewright.report.look import (MEASURED, MODEL, MODELS,
                                     beside_the_build, names_of)
 from casewright.report.page import (NOTHING, SQUARE, count, items, join,
                                     number, para, plain, signed, table, tag)
 from casewright.report.runs import (BALANCE, ERROR, LEAST, MASS_ERROR, RAIN,
-                                    allowed, odd_lines)
+                                    STREAMFLOW, allowed, odd_lines)
 
+INTO = "ChannelInt"             # lines of DHSVM's balance
+AT_FIRST = "Initial Storage"
+FIRST = {"DHSVM-STA-003", "DHSVM-STA-004"}      # wader's of the first state
 ASK = "wader check dhsvm INPUT --json > {}"
 ANSWER = "../wader.json"        # if the configuration names no file
 KEYS = {name: key for key, name in MODELS.items()}
@@ -30,10 +35,10 @@ TERMS = {
                      "air",
     "Total Outflow": "what leaves",
     "ET": "evapotranspiration",
-    "ChannelInt": "flow into the channels",
+    INTO: "flow into the channels",
     "RoadInt": "flow into the ditches of roads",
     "Storage Change": "how much more water the basin holds at the end",
-    "Initial Storage": "in the basin at the start",
+    AT_FIRST: "in the basin at the start",
     "Final Storage": "in the basin at the end",
     "Final SWQ": "of it in the snow",
     "Final Soil Moisture": "of it in the soil",
@@ -172,11 +177,19 @@ def runs(found):
             ("Input that is newer than the output", lambda run:
              ", ".join(run.newer) if run.newer else "none"
              if run.written else NOTHING),
-            ("Starts from", lambda run: _start(found, run))]
+            ("Begins with", lambda run: beginning(found, run))]
     yield table("steps", ["", *ran], [
         [what, *(of(run) for run in ran.values())] for what, of in rows],
         "The clock is that of the report, "
         f"{clock_name(found.clock)}; only the time of the output is in UTC.")
+    if any(start_of(found, run) not in (None, run.begin)
+           for run in ran.values()):
+        yield para(
+            "A model needs months until the water in its soil no longer "
+            "shows how the run began. So a run often begins with the state "
+            "at the end of another one, even of another year: that is nearer "
+            "to the truth than a cold start, and it is not the real state of "
+            "this time.")
     for name, run in ran.items():
         for text in run.wrong:
             yield para(tag("strong", f"{name}: "), found.clean(text), ".")
@@ -201,7 +214,38 @@ def start_of(found, run):
     return datetime.strptime(stamp, "%Y%m%d_%H%M") + run.clock
 
 
-def _start(found, run):
+def as_it_should(found, run):
+    """Whether EF5 began from the state of the configuration, or without
+    one if it names none: None if nobody can say. Also in words."""
+    if run.state is None:
+        return None, (f"nobody kept its log as {LOG}, and nothing else says "
+                      "it")
+    there, gone = run.state
+    if start_of(found, run) is None:
+        return not there, (
+            f"it read {count(len(there), 'grid')} of a state, such as "
+            f"{there[0]}" if there else "it read no state")
+    if gone:
+        return False, (
+            f"it did not find {len(gone)} of the "
+            f"{count(len(there) + len(gone), 'grid')} of the state, such as "
+            f"{gone[0]}, and began without "
+            f"{'it' if len(gone) == 1 else 'them'}")
+    if not there:
+        return False, "its log names no state that it read"
+    return True, f"it read the {count(len(there), 'grid')} of the state"
+
+
+def beginning(found, run):
+    """With what a run begins, in words: by the configuration, and by the log
+    of EF5 where that says something else. DHSVM writes no such log."""
+    good, said = as_it_should(found, run)
+    return _planned(found, run) + (
+        f". But that was not so: {said}" if good is False else "")
+
+
+def _planned(found, run):
+    """The start that the configuration asks for."""
     state = start_of(found, run)
     if state is None:
         return ("a cold start: no snow, and the soil at its field capacity"
@@ -234,6 +278,9 @@ def _balance(found, run):
                    "a little from the sum in part 4: DHSVM changes it with "
                    "the elevation of each cell, and it takes each place of "
                    "the weather to lie on the middle of its cell.")
+    said = " ".join([*_two_ways(found, run), *_at_the_end(found, run)])
+    if said:
+        yield para(said)
     error = run.of_balance(ERROR)
     if error is not None:
         part = f", {number(100 * abs(error) / rain, 4)}% of the " \
@@ -259,6 +306,38 @@ def _balance(found, run):
             "stands on the ground and on the plants at the end than a tenth "
             "of what came in. In a short or dry run little came in, and the "
             "second need be no mistake.")
+
+
+def _two_ways(found, run):
+    """Why wader has another number for the water at the start."""
+    if found.no_answer or run.of_balance(AT_FIRST) is None or not FIRST & {
+            rule.id for rule in found.answer.rules
+            if rule.outcome in (rules.PASSED, rules.FOUND)}:
+        return
+    yield (f"{AT_FIRST} is less than what wader finds in the files of the "
+           f"first state (part 5, {' and '.join(sorted(FIRST))}), and neither "
+           "is wrong: a channel takes a part of the soil of its cell away. "
+           "DHSVM leaves the water of that part out, and wader counts it. "
+           "What is left between the two is rounding: DHSVM adds up the "
+           "cells of the basin with seven digits, and over many cells that "
+           "can come to some tenths of a mm.")
+
+
+def _at_the_end(found, run):
+    """How the water that runs into the channels is another number than the
+    flow at the outlet."""
+    volume, into = at_the_outlet(found, "dhsvm"), run.of_balance(INTO)
+    outlets = found.case.network.outlets
+    if volume is None or into is None or not run.finished \
+            or len(outlets) > 1:
+        return
+    area = float(outlets.drainage_area.max())
+    yield (f"{INTO}, {number(into, 3)} mm, is what runs into the channels, "
+           "and what leaves them at the outlet is "
+           f"{number(millimetres(volume.sum(), area), 3)} mm by {STREAMFLOW}. "
+           "Between the two lies the flow of the first step, which DHSVM "
+           "does not write there, and the change of the water in the "
+           "channels from the start to the end.")
 
 
 def _of_ef5(found, run):
@@ -294,7 +373,7 @@ def flow(found):
                    "It shows how far results of models lie apart, and not "
                    "which of them is right.")
     if any(item.places for item in found.flows):
-        yield _measures(found.config.report.leave_out)
+        yield _measures(found)
     for number_, item in enumerate(found.flows, start=1):
         yield from _beside(found, item, number_)
 
@@ -305,8 +384,7 @@ def _chart(found):
     lines, other = [], None
     for item in found.flows:
         for place in item.places:
-            if place.name == "the outlet" and item.name not in \
-                    figures.SERIES and not lines:
+            if place.name == "the outlet" and item.named and not lines:
                 lines.append((item.name, figures.OTHERS, figures.daily(
                     place.found.other, place.found.step)))
                 other = item
@@ -335,24 +413,31 @@ def _chart(found):
 
 
 def _together(lines):
-    """Which curves lie on each other, so that one of them is hardly seen."""
-    top = max(values.max() for *_, values in lines)
-    said = ""
-    for place, (one, _, values) in enumerate(lines):
-        for other, _, others in lines[place + 1:]:
+    """Which curves lie on each other, so that one of them is hardly seen,
+    and what that means here."""
+    lines = [(name, values / 86400) for name, _, values in lines]
+    near_ = TOGETHER * max(values.max() for _, values in lines)
+    cubic, said = "m\N{SUPERSCRIPT THREE}/s", ""
+    for place, (one, values) in enumerate(lines):
+        for other, others in lines[place + 1:]:
             apart = (values - others).abs().dropna()
-            near = int((apart <= TOGETHER * top).sum())
+            near = int((apart <= near_).sum())
             if not near or near < MOSTLY * len(apart):
                 continue
             said += f" The curves of {one} and {other} lie on each other"
-            most = round(apart.max() / 86400, 3)
+            most = round(apart.max(), 3)
             if near < len(apart):
-                said += (f" on {near} of {len(apart)} days. They are furthest "
-                         f"apart on {apart.idxmax():%Y-%m-%d}, by "
-                         f"{number(most, 3)} m\N{SUPERSCRIPT THREE}/s.")
+                day = apart.idxmax()
+                said += (
+                    f" on {near} of {len(apart)} days: there they differ by "
+                    f"at most {number(near_, 3)} {cubic}, "
+                    f"{100 * TOGETHER:g}% of the highest day of this figure. "
+                    f"They are furthest apart on {day:%Y-%m-%d}, by "
+                    f"{number(most, 3)} {cubic}: {number(values[day], 3)} and "
+                    f"{number(others[day], 3)}.")
             elif most:
                 said += (f": no day differs by more than {number(most, 3)} "
-                         "m\N{SUPERSCRIPT THREE}/s.")
+                         f"{cubic}.")
             else:
                 said += ": they are the same."
     return said
@@ -368,16 +453,26 @@ def at_the_outlet(found, key):
     return run.flow.values[name]
 
 
-def _measures(days):
-    """What the measures are."""
+def _measures(found):
+    """What the measures are, and an example of the two that need one."""
+    days = found.config.report.leave_out
+    place = next(item.places[0] for item in found.flows if item.places)
+    cubic = "m\N{SUPERSCRIPT THREE}/s"
+    (low, there), high = marks(place.found)
+    a_day = "" if low != low else (
+        f" In the first comparison below that day has {number(low, 3)} "
+        f"{cubic} at {place.name}, and {number(there, 3)} {cubic} in the "
+        "other flow.")
     return tag(
         "div", para("What the numbers mean:"), items([
             "All, a year, November to March: how much more water runs off in "
             "that time than in the other flow, in % of the other.",
-            "Low flow: the same for the volume of a day that only 5% of the "
-            "days stay below.",
-            "High flow: the same for the highest 1% of the steps of each "
-            "flow.",
+            "Low flow: the same for one day with little water, the one that "
+            "only 5% of the days stay below." + a_day,
+            "High flow: the same for the water of the highest 1% of the "
+            "steps of each flow. In the first comparison these are the steps "
+            f"from {number(high[0], 3)} {cubic} on, and from "
+            f"{number(high[1], 3)} {cubic} on in the other flow.",
             "Daily NSE, the efficiency of Nash and Sutcliffe: 1 where the "
             "flows of all days are the same, below 0 where the mean of the "
             "other flow would be the better guess.",
@@ -392,14 +487,14 @@ def _beside(found, item, number_):
     title, version, licence = item.described
     what = {MODEL: "the result of a model and was not measured",
             MEASURED: "measured at a gauge"}[item.kind]
-    if item.name in MODELS.values():
-        yield para(f"Both are results of models of this case. No limit is "
+    if not item.named:
+        yield para("Both are results of models of this case. No limit is "
                    "set, for neither is the truth.")
     else:
         yield para(f"The other flow, {item.name}, is {what}. " + (
             f"It comes from {found.clean(title)}" if title else
             "The configuration does not say where it comes from")
-            + (f", {found.clean(version)}" if version else "")
+            + (f" ({found.clean(version)})" if version else "")
             + (f"; its terms: {found.clean(licence)}" if licence else "")
             + ".")
     if item.problem:

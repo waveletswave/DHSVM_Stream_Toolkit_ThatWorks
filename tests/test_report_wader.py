@@ -101,6 +101,27 @@ def test_a_finding_that_is_expected(folder):
     assert [rule.id for rule in found.clean] == [CLOCK, MAPS]
 
 
+def test_how_many_of_the_findings_are_known(folder):
+    """Only those that came count, and of these only as many as are
+    listed."""
+    expected = (Expected(CLOCK, 1, 0, "as the example has it", says(CLOCK)),
+                Expected(FLATS, 2, 8, "flats of the DEM", says(FLATS)),
+                Expected(MAPS, 1, 0, "gone since", says(MAPS)))
+    found = judged(folder, expected, DHSVM_CFG_001=(1, 0),
+                   DHSVM_NET_014=(3, 5))
+    assert found.expected(ERROR) == {CLOCK: 1, FLATS: 2}
+    assert found.expected(WARNING) == {FLATS: 5}
+    assert found.accepted == "3 errors and 5 warnings"
+    assert judged(folder, expected[:1],
+                  DHSVM_CFG_001=(1, 0)).accepted == "1 error"
+
+
+def test_none_of_the_findings_is_known(folder):
+    found = judged(folder, DHSVM_NET_014=(1, 1))
+    assert found.expected(ERROR) == found.expected(WARNING) == {}
+    assert found.accepted == ""
+
+
 def test_findings_that_nobody_expected(folder):
     found = judged(folder, DHSVM_NET_014=(2, 1), DHSVM_MAP_001=(0, 3))
     assert [(rule.id, *more) for rule, *more in found.unknown] == [

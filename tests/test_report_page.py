@@ -40,7 +40,7 @@ def test_a_heading_between_the_rows_of_a_table():
 def test_what_holds_for_several_rows_stands_there_once():
     made = table("t", "abc", [(1, 2, "x"), (3, 4, "x"), "hex", (5, 6, "x"),
                               (7, 8, "y"), (9, 0, "y"), (1, 1, "x")],
-                 once=2, widths={0: 27})
+                 once=(2,), widths={0: 27})
     body = made.split("<tbody>")[1]
     assert body.startswith(
         '<tr><td>1</td><td>2</td><td rowspan="2">x</td></tr>'
@@ -50,6 +50,14 @@ def test_what_holds_for_several_rows_stands_there_once():
         '<tr><td>9</td><td>0</td></tr>' \
         '<tr><td>1</td><td>1</td><td>x</td></tr>' in body
     assert '<th scope="col" style="width:27%">a</th>' in made
+    # two columns, each for itself. The third has the same number in all of
+    # its rows, and nobody said that it is one number for them all
+    made = table("t", "abc", [(1, 2, "x"), (1, 2, "y"), (1, 3, "y")],
+                 once=(1, 2))
+    assert made.split("<tbody>")[1].startswith(
+        '<tr><td>1</td><td rowspan="2">2</td><td>x</td></tr>'
+        '<tr><td>1</td><td rowspan="2">y</td></tr>'
+        '<tr><td>1</td><td>3</td></tr>')
 
 
 def test_a_long_word_may_break_in_a_table_and_a_short_one_not():
@@ -168,17 +176,57 @@ def test_no_absolute_path_is_printed(text, said):
     ("https://x.org/a?api_key=1&sig=2&key=3#top",
      "https://x.org/a?api_key=\N{HORIZONTAL ELLIPSIS}&sig="
      "\N{HORIZONTAL ELLIPSIS}&key=\N{HORIZONTAL ELLIPSIS}#top"),
+    ("https://x.org/a?code=abc&pw=1&jwt=e.y.z&sas=2&sid=3",
+     "https://x.org/a?code=*&pw=*&jwt=*&sas=*&sid=*"),
+    ("https://x.org/a?user=berta&email=b%40x.org&login=b&year=2016",
+     "https://x.org/a?user=*&email=*&login=*&year=2016"),
     # and what does not, or is no path
     ("https://www.mrlc.gov/geoserver/ows?SERVICE=WCS&BBOX=1,2&KEYWORD=snow",
      None),
+    ("https://x.org/a?encode=1&epsgcode=32610&users=3", None),
+    ("USGS 3DEP ~1/3 arc-second, ~10/20 m", None),
     ("s3://noaa-nws-aorc-v1-1-1km/2016.zarr", None),
     ("the data of anna@univ.edu: a table", None),
     ("about 10 m / 30 m, x @ y, 3 m3/s", None)])
 def test_no_name_of_a_person_or_a_machine_is_printed(text, said):
-    """* stands for the folders that are gone."""
+    """* stands for the folders that are gone, or for what opens a door."""
     clean = Paths({Path("/home/anna"): "~"})
     assert clean(text) == (text if said is None else said.replace(
         "*", "\N{HORIZONTAL ELLIPSIS}"))
+
+
+@pytest.mark.parametrize("text, said", [
+    # at the end of a path below another folder than /home (N8 of the second
+    # review), and in a path that does not begin at the root
+    ("cache_dir: /scratch/anna", "cache_dir: */~"),
+    ("in /scratch/anna.", "in */~."), ("/scratch/anna is full",
+                                       "*/~ is full"),
+    ("(/scratch/a.maria, /scratch/anna)", "(*/~, */~)"),
+    ("runs/anna/dem.tif and anna/dem.tif", "runs/~/dem.tif and ~/dem.tif"),
+    (r"..\anna\dem.tif", r"..\~\dem.tif"),
+    # but not where it is no folder, or another one
+    ("anna, by hand, for anna", None), ("runs/annabel/anna.tif", None),
+    ("runs/anna-2/dem.tif and runs/a.maria.tif", None),
+    # an address of the web is public
+    ("https://github.com/anna/data and runs/anna/x",
+     "https://github.com/anna/data and runs/~/x")])
+def test_no_name_of_the_user_is_printed(tmp_path, monkeypatch, text, said):
+    """That of the home folder and that of the login can be two."""
+    monkeypatch.setattr(Path, "home", lambda: Path("/home/anna"))
+    monkeypatch.setattr("getpass.getuser", lambda: "a.maria")
+    clean = Paths.of(tmp_path / "out", tmp_path)
+    assert clean(text) == (text if said is None else said.replace(
+        "*", "\N{HORIZONTAL ELLIPSIS}"))
+
+
+def test_a_user_without_a_name(tmp_path, monkeypatch):
+    """As in a container that knows only a number."""
+    def nobody():
+        raise KeyError("getpwuid(): uid not found: 1234")
+    monkeypatch.setattr("getpass.getuser", nobody)
+    monkeypatch.setattr(Path, "home", lambda: Path("/"))
+    clean = Paths.of(tmp_path / "out", tmp_path)
+    assert clean("m s-1 or 3 / 4, a/b") == "m s-1 or 3 / 4, a/b"
 
 
 def test_the_home_of_somebody_is_not_printed(tmp_path, monkeypatch):
