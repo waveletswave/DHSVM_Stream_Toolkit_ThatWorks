@@ -1,0 +1,1344 @@
+"""The numbers of a report, computed once more by a second program (for T19).
+
+    python scripts/acceptance/report_again.py CONFIG [INPUT.Chiwawa.Baseline]
+
+CONFIG is the configuration of a case for which `casewright report` was run.
+The other file is that of PNNL's Chiwawa example, for the one column of the
+report that speaks of it.
+
+This program has no line of casewright and other readers. It takes the page
+with html.parser, the standard case with netCDF4 and, because a GeoPackage is
+a database, with sqlite3, and what the models read and wrote with re, csv and
+numpy. From these files it computes what stands in each cell of each table,
+and the numbers of the sentences on the first page and on the basin.
+
+A number is right if it is the one that is computed here, rounded to the
+digits that are printed. A cell with a digit in it of which this program says
+nothing is named as not looked at, and so is a table that it does not know.
+"""
+
+import argparse
+import csv
+import hashlib
+import json
+import platform
+import re
+import sqlite3
+import subprocess
+import sys
+from datetime import datetime, timedelta
+from decimal import Decimal
+from html.parser import HTMLParser
+from importlib.metadata import version
+from pathlib import Path
+
+import netCDF4
+import numpy as np
+import pyogrio
+import pyproj
+import rasterio
+import shapely
+import yaml
+
+NUMBER = r"([-+]?\d[\d,]*(?:\.\d+)?(?:e[-+]\d+)?)"
+WINTER = (11, 12, 1, 2, 3)
+HOUR = np.timedelta64(3600, "s")
+SQUARE = "km\N{SUPERSCRIPT TWO}"
+NONE = "\N{EN DASH}"
+DEFAULTS = {        # of the configuration, as its commented example has them
+    "routing.min_overlap": 0.9, "routing.other_outlets_limit": 0.01,
+    "routing.max_outlet_distance": 3, "routing.on_outlet_problem": "stop",
+    "routing.max_stranded_share": 0, "channels.manning_n": 0.045,
+    "channels.min_slope": 0.0001, "channels.shortest_reach_m": 0,
+    "channels.cut_depth": "soil_depth", "channels.cut_depth_fraction": 0.95}
+SETTING_UNITS = {
+    "routing.channel_area_m2": "m2", "routing.max_outlet_distance": "cells",
+    "channels.hydraulic_geometry": "m, drainage area in km2",
+    "channels.manning_n": "s m-1/3", "channels.min_slope": "m m-1",
+    "channels.shortest_reach_m": "m"}
+CURVES = {          # width and depth, Bieger et al. (2015), Table 3
+    "appalachian_highlands": (3.12, 0.415, 0.26, 0.287),
+    "pacific_mountain_system": (2.76, 0.399, 0.23, 0.294)}
+MEANS = {           # that are likely on land, docs/plan/PLAN.md 2.5
+    "air_temperature": (-40, 40), "wind_speed": (0.1, 20),
+    "relative_humidity": (5, 100), "longwave": (100, 500)}
+PLANTS = {          # what DHSVM calls the numbers of a canopy layer
+    "cover": "Fractional Coverage", "trunk space": "Trunk Space",
+    "wind attenuation": "Aerodynamic Attenuation",
+    "radiation attenuation": "Radiation Attenuation",
+    "diffuse transmittance": "Diffuse Radiation Attenuation",
+    "light extinction": "Monthly Light Extinction",
+    "canopy view adjustment": "Canopy View Adj Factor",
+    "snow interception capacity": "Max Snow Int Capacity",
+    "mass release drip ratio": "Mass Release Drip Ratio",
+    "snow interception efficiency": "Snow Interception Eff",
+    "height": "Height", "leaf area index": "{} Monthly LAI",
+    "albedo": "{} Monthly Alb", "minimum resistance": "Minimum Resistance",
+    "maximum resistance": "Maximum Resistance",
+    "moisture threshold": "Moisture Threshold",
+    "vapour pressure deficit": "Vapor Pressure Deficit",
+    "light at which the stomata are half open": "Rpc",
+    "root fraction": "{} Root Fraction"}
+OF_THE_OVERSTORY = tuple(PLANTS)[:10]
+OF_A_LAYER = ("Height", "Minimum Resistance", "Maximum Resistance",
+              "Moisture Threshold", "Vapor Pressure Deficit", "Rpc")
+STRUCTURE = (       # of the input file, no numbers of a class
+    "Soil Description", "Number of Soil Layers", "Vegetation Description",
+    "Overstory Present", "Understory Present", "Number of Root Zones",
+    "Root Zone Depths", "Impervious Fraction")
+CONSTANTS = 16
+OUTCOMES = {"pass": "in order", "skip": "does not apply"}
+
+
+# ------------------------------- the page ------------------------------
+class Page(HTMLParser):
+    """The tables of a page, {id: rows of texts}, and the text of each part.
+    A cell that goes over several rows stands in each of them."""
+
+    def __init__(self, text):
+        super().__init__(convert_charrefs=True)
+        self.tables, self.parts, self.titles = {}, {"": ""}, []
+        self.rows = self.over = None
+        self.part, self.quiet = "", None
+        self.feed(text)
+        self.parts = {name: " ".join(said.split())
+                      for name, said in self.parts.items()}
+
+    def handle_starttag(self, tag, attrs):
+        said = dict(attrs)
+        if tag in ("style", "title", "script"):
+            self.quiet = tag
+        if tag == "h2":
+            self.part = said["id"]
+            self.parts[self.part] = ""
+        elif tag == "table":
+            self.rows = self.tables[said["id"]] = []
+            self.over = {}
+        elif tag == "tr":
+            self.rows.append([])
+            self._carry()
+        elif tag in ("td", "th"):
+            self.rows[-1].append("")
+            if "rowspan" in said:
+                self.over[len(self.rows[-1]) - 1] = int(said["rowspan"])
+        elif tag in ("br", "li") and self.rows and self.rows[-1][-1]:
+            self.rows[-1][-1] += "\n"
+
+    def handle_endtag(self, tag):
+        if tag == self.quiet:
+            self.quiet = None
+        elif tag in ("td", "th"):
+            self._carry()
+        elif tag == "table":
+            self.rows = None
+        elif tag in ("p", "li", "figcaption", "h2", "h3", "caption"):
+            self.parts[self.part] += " "
+
+    def handle_data(self, data):
+        if self.quiet:
+            if self.quiet == "title":
+                self.titles.append(data)
+            return
+        if self.rows:
+            self.rows[-1][-1] += data
+        elif self.rows is None:
+            self.parts[self.part] += data
+
+    def _carry(self):
+        """Take a cell of the row above, if it goes on to this place."""
+        place = len(self.rows[-1])
+        left = self.over.get(place, 1)
+        if left > 1 and len(self.rows[-2]) > place:
+            self.over[place] = left - 1
+            self.rows[-1].append(self.rows[-2][place])
+            self._carry()
+
+
+def is_same(text, value):
+    """Whether a printed number is ``value``, to the digits that it has. For
+    two numbers: whether it lies between them."""
+    said = Decimal(text.replace(",", ""))
+    digit = 10.0 ** said.as_tuple().exponent
+    low, high = value if isinstance(value, tuple) else (value, value)
+    rest = 0.5 * digit * (1 + 1e-6) + 1e-9 * abs(high)
+    return low - rest <= float(said) <= high + rest
+
+
+def agrees(text, wanted):
+    """Whether a text is the wanted one: a text; a number; or a text with {}
+    in the place of each number, and these."""
+    if isinstance(wanted, str):
+        return text == wanted
+    if not isinstance(wanted, tuple):
+        wanted = "{}", wanted
+    said, *values = wanted
+    found = re.fullmatch(re.escape(said).replace(r"\{\}", NUMBER), text)
+    return bool(found) and len(found.groups()) == len(values) and all(
+        map(is_same, found.groups(), values))
+
+
+def three(values, factor=1):
+    """The smallest, the middle and the largest number, or the only one."""
+    values = np.asarray(values, "float64") * factor
+    if values.min() == values.max():
+        return "{}", values[0]
+    return "{} / {} / {}", values.min(), np.median(values), values.max()
+
+
+def share(part):
+    """A part of 1 in % with one decimal; a small one is not 0."""
+    return "< 0.1" if 0 < part < 0.0005 else 100 * part
+
+
+def signed(value):
+    """The sign that a difference has in the page is not looked at apart:
+    the number has it, and a + is one of Decimal's."""
+    return NONE if value is None else value
+
+
+# --------------------------- files of the models -----------------------
+def entries(path):
+    """The input file of DHSVM as {section: {key: (value, remark)}}."""
+    found, section = {}, None
+    for line in Path(path).read_text().splitlines():
+        head = re.fullmatch(r"\s*\[(.+)\]\s*", line.partition("#")[0])
+        pair = re.match(r"\s*([^#=]+?)\s*=\s*([^#]*?)\s*(?:#\s*(.*))?$", line)
+        if head:
+            section = found.setdefault(head[1], {})
+        elif pair:
+            section[pair[1]] = pair[2], (pair[3] or "").strip()
+    return found
+
+
+def streamflow(path):
+    """The flow that DHSVM writes for every step, m3: the times where they
+    begin, and {name of a reach: numbers}."""
+    with open(path) as file:
+        names = [name.strip('"') for name in file.readline().split()[1:]]
+        rows = [line.split() for line in file]
+    numbers = np.array([row[1:] or ["nan"] * len(names) for row in rows],
+                       "float64")
+    return moments([row[0] for row in rows], "%m.%d.%Y-%H:%M:%S"), dict(
+        zip(names, numbers.T))
+
+
+def discharge(path):
+    """What EF5 writes: the times at which the steps end, UTC, and m3/s."""
+    times, found = {}, {}
+    with open(path, newline="") as file:
+        for time, gauge, flow in csv.reader(file):
+            times[time] = None
+            found.setdefault(gauge, []).append(float(flow))
+    return moments(times, "%Y-%m-%d %H:%M"), {
+        name: np.array(flow) for name, flow in found.items()}
+
+
+def table_of_flow(path):
+    """A table of a user: the times in its first column, and m3/s."""
+    with open(path, newline="") as file:
+        rows = [row for row in csv.reader(file) if row[0][:1] != "#"]
+    numbers = np.array([[part or "nan" for part in row[1:]]
+                        for row in rows[1:]], "float64")
+    return np.array([row[0] for row in rows[1:]], "datetime64[s]"), dict(
+        zip([name.strip() for name in rows[0][1:]], numbers.T))
+
+
+def moments(texts, form):
+    return np.array([datetime.strptime(text, form) for text in texts],
+                    "datetime64[s]")
+
+
+def percent(new, old):
+    return None if old == 0 else 100 * (new / old - 1)
+
+
+# -------------------------------- a case -------------------------------
+class Case:
+    """The files of a case, and what each table of its report has to say."""
+
+    def __init__(self, config, example=None):
+        self.path = Path(config).resolve()
+        self.now = yaml.safe_load(self.path.read_text())
+        self.report = self.now.get("report") or {}
+        self.out = self.path.parent / self.now["case"]["output_dir"]
+        self.read = yaml.safe_load((self.out / "build.yaml").read_text())
+        self.example = example
+        case = self.out / "standard_case"
+        self.manifest = json.loads((case / "manifest.json").read_text())
+        self.network = sqlite3.connect(case / "network.gpkg")
+        self.terrain = netCDF4.Dataset(case / "terrain.nc")
+        self.forcing = netCDF4.Dataset(case / "forcing.nc")
+        for file in (self.terrain, self.forcing):
+            file.set_auto_mask(False)
+        self.inside = self.terrain["basin_mask"][:] == 1
+        self.x, self.y = self.terrain["x"][:], self.terrain["y"][:]
+        self.size = float(self.x[1] - self.x[0])
+        self.models = [name for name in ("dhsvm", "ef5")
+                       if (self.out / name).is_dir()]
+        self.dhsvm = entries(self.out / "dhsvm" / "INPUT") \
+            if "dhsvm" in self.models else {}
+        self.clock = int(float(self.dhsvm["AREA"]["Time Zone Meridian"][0])
+                         / 15) * HOUR if self.dhsvm else 0 * HOUR
+        path = self.report.get("wader")
+        self.wader = json.loads((self.path.parent / path).read_text()) \
+            if path else None
+
+    def rows(self, names, table, more=""):
+        """Columns of a table of the network."""
+        return self.network.execute(
+            f"SELECT {names} FROM {table} {more}").fetchall()
+
+    def given(self, key, section=None):
+        """A value of the configuration that the build read, or None."""
+        found = self.read
+        for name in key.split("."):
+            found = found.get(name) if isinstance(found, dict) else None
+        return found
+
+    def tables(self):
+        """{table: its rows}, each a list of what its cells say."""
+        made = {name: list(make()) for name, make in (
+            ("checks", self.checks), ("words", self.words),
+            ("outlets", self.outlets), ("stranded", self.stranded),
+            ("reaches", self.reaches),
+            ("soil_classes", lambda: self.classes("soil", "Soil")),
+            ("vegetation_classes",
+             lambda: self.classes("vegetation", "Vegetation")),
+            ("weather", self.weather), ("months", self.months),
+            ("means", self.means), ("unexpected", self.unexpected),
+            ("lost", self.missed), ("expected", self.expected),
+            ("rules", self.rules), ("steps", self.steps),
+            ("balance", self.balance), ("data", self.data),
+            ("settings", self.settings), ("constants", self.constants),
+            ("options", self.options), ("ef5", self.ef5),
+            ("software", self.software))}
+        made |= self.flows() | self.soils() | self.plants()
+        return {name: rows for name, rows in made.items() if rows}
+
+    # -------------------------- the basin ------------------------------
+    def outlets(self):
+        for reach, row, col, height, area in self.rows(
+                "reach_id, row, col, elevation, drainage_area", "outlets",
+                "ORDER BY drainage_area DESC"):
+            yield [reach, row, col, self.x[col], self.y[row], height,
+                   area / 1e6]
+
+    def lost(self):
+        """Where wader, not the build, finds water that has no way out:
+        (x, y, cells, cells in the loop)."""
+        found = [item for result in self.wader["results"]
+                 if result["rule"]["id"] == "DHSVM-NET-014"
+                 for item in result["findings"]] if self.wader else []
+        return sorted(((item["where"]["x"], item["where"]["y"],
+                        item["values"]["water_of_cells"],
+                        item["values"]["cells"]) for item in found),
+                      key=lambda row: (-row[2], *row[:2]))
+
+    def stranded(self):
+        return map(list, self.lost()[:12])
+
+    def reaches(self):
+        rows = np.array(self.rows("reach_id, drainage_area, length, slope, "
+                                  "width, bank_height", "reaches"))
+        cuts = np.array(self.rows("reach_id, cut_depth", "channel_cells"))
+        area = rows[:, 1] / 1e6
+        for power in range(-6, 8):
+            low, high = 10.0 ** power, 10.0 ** (power + 1)
+            here = rows[(area >= low) & (area < high)]
+            if len(here):
+                own = cuts[np.isin(cuts[:, 0], here[:, 0]), 1]
+                yield [("{} to {}", low, high), len(here),
+                       here[:, 2].sum() / 1000, *map(three, here[:, 3:].T),
+                       three(own)]
+
+    def classes(self, name, title):
+        """The shares of the classes, from the map that DHSVM reads."""
+        section = self.dhsvm[title.upper() if title == "Vegetation"
+                             else "SOILS"]
+        cells = np.fromfile(self.out / "dhsvm" / "input"
+                            / f"{name}_class.bin", "u1").reshape(
+                                self.inside.shape)[self.inside]
+        numbers, counts = np.unique(cells, return_counts=True)
+        for i in np.argsort(-counts, kind="stable"):
+            number = numbers[i]
+            row = [section[f"{title} Description {number}"][0], counts[i],
+                   share(counts[i] / len(cells))]
+            if title == "Vegetation":
+                row.append(" and ".join(
+                    layer.lower() for layer in ("Overstory", "Understory")
+                    if section[f"{layer} Present {number}"][0] == "TRUE"))
+            yield [*row, self.origin(name, number)]
+
+    def origin(self, name, number):
+        """Where the numbers of a class come from, by the manifest."""
+        said = [text for part in self.manifest[name]["classes"][number - 1][
+            "sources"].values() for text in (
+                part.values() if isinstance(part, dict) else [part])]
+        ours = sum("not calibrated" in text for text in said)
+        if ours == len(said):
+            return "defaults of casewright, not calibrated"
+        others = []                     # that somebody named
+        for text in said:
+            if "not calibrated" not in text and text != "configuration" \
+                    and text not in others:
+                others.append(text)
+        user = "the user's"
+        if len(others) > 3:
+            user += f", from {len(others)} sources: part 9"
+        elif others:
+            user += ", from " + "; ".join(others)
+        return ("{} of {} are defaults of casewright, not calibrated; the "
+                "others are " + user, ours, len(said)) if ours else user
+
+    # -------------------------- the weather ----------------------------
+    def places(self):
+        """The places of the weather: names, x and y on the map of the case,
+        and how to take their numbers out of a variable."""
+        nc = self.forcing
+        if "station" in nc.dimensions:
+            return list(nc["station_name"][:]), nc["x"][:], nc["y"][:], \
+                np.s_[...]
+        row, col = np.nonzero(nc["needed"][:] == 1)
+        x, y = pyproj.Transformer.from_crs(
+            nc["crs"].crs_wkt, self.terrain["crs"].crs_wkt,
+            always_xy=True).transform(nc["x"][:][col], nc["y"][:][row])
+        return [f"cell_{a}_{b}" for a, b in zip(row, col)], x, y, \
+            np.s_[..., row, col]
+
+    def of_places(self, name):
+        """A variable of the weather as (step, place)."""
+        return self.forcing[name][:][self.places()[3]].astype("float64")
+
+    def weights(self):
+        """The part that each place has in the mean of the basin."""
+        _, x, y, _ = self.places()
+        row, col = np.nonzero(self.inside)
+        square = (self.x[col][:, None] - x) ** 2 \
+            + (self.y[row][:, None] - y) ** 2
+        if self.manifest["forcing"]["interpolation"] == "nearest":
+            return np.bincount(square.argmin(axis=1),
+                               minlength=len(x)) / len(row)
+        parts = 1 / square
+        return (parts / parts.sum(axis=1)[:, None]).mean(axis=0)
+
+    def starts(self):
+        """Where the steps of the weather begin, on the clock of the
+        report."""
+        return self.forcing["time_bnds"][:][:, 0].astype(
+            "int64").astype("datetime64[s]") + self.clock
+
+    def weather(self):
+        names, x, y, here = self.places()
+        return [list(row) for row in zip(
+            names, x, y, self.forcing["elevation"][:][here],
+            self.of_places("precipitation").sum(axis=0),
+            self.of_places("air_temperature").mean(axis=0))]
+
+    def of_months(self):
+        """{month: [precipitation, mean temperature, evapotranspiration]} of
+        the basin, and the same for the whole time."""
+        month = self.starts().astype("datetime64[M]")
+        columns = []
+        for name in ("precipitation", "air_temperature",
+                     "reference_evapotranspiration"):
+            if name in self.forcing.variables:
+                values = self.of_places(name) @ self.weights()
+                of = np.mean if name == "air_temperature" else np.sum
+                columns.append([of(values[month == item])
+                                for item in np.unique(month)] + [of(values)])
+        return dict(zip([*map(str, np.unique(month)), "All"],
+                        map(list, zip(*columns))))
+
+    def months(self):
+        return [[name, *row] for name, row in self.of_months().items()]
+
+    def means(self):
+        for name in ("air_temperature", "wind_speed", "relative_humidity",
+                     "shortwave", "longwave"):
+            mean = self.of_places(name).mean(axis=0)
+            yield [name.replace("_", " "), mean.min(), mean.max(),
+                   self.forcing[name].units]
+
+    def light(self):
+        """The largest share, over the places, of records with more sunlight
+        than reaches the top of the atmosphere, and the name of the place.
+        The sun is the one of NOAA's solar calculator, taken every minute.
+        casewright follows it in another way, and the two differ by less than
+        0.1%. A record that is as near to the top may count or not, so there
+        are two more shares: without those records and with all of them."""
+        names, x, y, _ = self.places()
+        lon, lat = pyproj.Transformer.from_crs(
+            self.terrain["crs"].crs_wkt, "EPSG:4326",
+            always_xy=True).transform(x, y)
+        bounds = self.forcing["time_bnds"][:].astype("int64")
+        when = bounds[:, :1] + np.arange(30, bounds[0, 1] - bounds[0, 0], 60)
+        height, near = sun(when.astype("float64"))
+        found = {}
+        for name, a, b, light in zip(names, lat, lon,
+                                     self.of_places("shortwave").T):
+            sky = (1361 * near * np.maximum(height(a, b), 0)).mean(axis=1)
+            lit = light > 10
+            found[name] = [float((light[lit] > part * sky[lit]).mean())
+                           if lit.any() else 0.0
+                           for part in (1, 1.001, 0.999)]
+        worst = max(found, key=found.get)
+        return *found[worst], worst if len(found) > 1 else ""
+
+    # --------------------------- wader ---------------------------------
+    def findings(self):
+        """{rule: (errors, warnings)} that wader has."""
+        return {result["rule"]["id"]: tuple(
+            sum(item["severity"] == kind for item in result["findings"])
+            for kind in ("error", "warning"))
+            for result in self.wader["results"]} if self.wader else {}
+
+    def rules(self):
+        for result in self.wader["results"] if self.wader else ():
+            rule = result["rule"]
+            said = counted(*self.findings()[rule["id"]]) or OUTCOMES.get(
+                result["outcome"], "not evaluated")
+            yield [rule["id"], rule["title"], said,
+                   self.inner(result["summary"])]
+
+    def inner(self, text):
+        """A message without the folder of the case."""
+        return text.replace(f"{self.out.resolve()}/", "./")
+
+    def beyond(self):
+        """{rule: (errors, warnings)} more than were expected, below 0 for
+        fewer."""
+        found, known = self.findings(), {
+            item["rule"]: (item.get("errors", 0), item.get("warnings", 0))
+            for item in self.report.get("expected_findings", ())}
+        return {rule: tuple(int(n) for n in np.subtract(
+            found.get(rule, (0, 0)), known.get(rule, (0, 0))))
+            for rule in [*found, *(set(known) - set(found))]}
+
+    def unexpected(self):
+        for result in self.wader["results"] if self.wader else ():
+            rule = result["rule"]
+            more = [max(n, 0) for n in self.beyond()[rule["id"]]]
+            if any(more):
+                said = [self.inner(item["message"]) for item in sorted(
+                    result["findings"], key=lambda item: item["severity"])
+                    if item["severity"] in ("error", "warning")]
+                yield [rule["id"], rule["title"], counted(*more), "\n".join(
+                    said[:5] + [f"and {len(said) - 5} more"] * (
+                        len(said) > 5))]
+
+    def missed(self):
+        for item in self.report.get("expected_findings", ()):
+            fewer = [max(-n, 0) for n in self.beyond()[item["rule"]]]
+            if any(fewer):
+                yield [item["rule"], counted(*fewer), item["reason"].rstrip()]
+
+    def expected(self):
+        told = {result["rule"]["id"]: result for result
+                in (self.wader or {"results": ()})["results"]}
+        for item in self.report.get("expected_findings", ()):
+            rule = told[item["rule"]]
+            yield [item["rule"], rule["rule"]["title"], counted(
+                *self.findings()[item["rule"]]) + ": " + rule["summary"],
+                item["reason"].rstrip()]
+
+    # -------------------------- the runs -------------------------------
+    def run(self, model):
+        """What a run was asked for and what it left, on the clock of the
+        report: begin, step, steps asked for and done, when it was written,
+        and whether a file of its input is newer."""
+        folder = self.out / model
+        if model == "dhsvm":
+            said = self.dhsvm["TIME"]
+            step = np.timedelta64(round(float(said["Time Step"][0]) * 3600),
+                                  "s")
+            begin, last = (moments([said[key][0]], "%m/%d/%Y-%H:%M")[0]
+                           for key in ("Model Start", "Model End"))
+            asked = int((last - begin) / step) + 1
+            done = len(streamflow(folder / "output" / "Streamflow.Only")[0])
+            output = folder / "output" / "Mass.Final.Balance"
+        else:
+            text = re.sub(r"#.*", "", (folder / "control.txt").read_text())
+            begin, end = (moments([re.search(
+                rf"(?m)^{key}=(\d+)", text)[1]], "%Y%m%d%H%M")[0]
+                + self.clock for key in ("TIME_BEGIN", "TIME_END"))
+            count, unit = re.search(r"(?m)^TIMESTEP=(\d+)([hu])",
+                                    text).groups()
+            step = int(count) * (HOUR if unit == "h" else HOUR // 60)
+            asked = int((end - begin) / step)
+            done = len(discharge(folder / "output" / "discharge.csv")[0])
+            output = folder / "output" / "results.json"
+        own = {"dhsvm": ("INPUT", "input", "forcing", "state"),
+               "ef5": ("control.txt", "terrain", "precip", "pet",
+                       "parameters")}[model]
+        made = output.stat().st_mtime
+        newer = [path for name in own for path in (
+            [folder / name] if (folder / name).is_file()
+            else (folder / name).rglob("*"))
+            if path.is_file() and path.stat().st_mtime > made]
+        return {"begin": begin, "step": step, "asked": asked, "done": done,
+                "written": datetime(1970, 1, 1) + timedelta(
+                    seconds=int(made)), "newer": newer}
+
+    def from_what(self, model, begin):
+        """From which state a run starts."""
+        start = self.given(f"models.{model}.start")
+        if start in (None, "cold"):
+            return "a cold start: no snow" + (
+                ", and the soil at its field capacity" if model == "dhsvm"
+                else " and empty channels")
+        stamp = start.get("stamp")
+        time = begin if stamp is None else moments([stamp], (
+            "%m.%d.%Y.%H.%M.%S" if model == "dhsvm" else "%Y%m%d_%H%M"))[0] \
+            + (0 * HOUR if model == "dhsvm" else self.clock)
+        return f"the state of {written(time)}" + (
+            "" if time == begin else ", the end of another run, although "
+            f"this one begins {written(begin)}")
+
+    def steps(self):
+        runs = {model: self.run(model) for model in self.models}
+
+        def row(name, of):
+            return [name, *(of(model, run) for model, run in runs.items())]
+        yield row("The first step begins", lambda _, r: written(r["begin"]))
+        yield row("The last step ends", lambda _, r: written(
+            r["begin"] + r["asked"] * r["step"]))
+        yield row("Length of a step", lambda _, r: ("{} h",
+                                                    r["step"] / HOUR))
+        yield row("Steps of the input", lambda _, r: r["asked"])
+        yield row("Steps of the output", lambda _, r: r["done"])
+        yield row("Came to its end", lambda _, r:
+                  "yes" if r["asked"] == r["done"] else "no")
+        yield row("Output written", lambda _, r:
+                  f"{r['written']:%Y-%m-%d %H:%M} UTC")
+        yield row("Input that is newer than the output", lambda _, r:
+                  "none" if not r["newer"] else None)
+        yield row("Starts from", lambda model, r: self.from_what(
+            model, r["begin"]))
+
+    def of_balance(self):
+        """The lines of DHSVM's final balance, {name: mm}."""
+        if "dhsvm" not in self.models:
+            return {}
+        text = (self.out / "dhsvm" / "output"
+                / "Mass.Final.Balance").read_text()
+        return {" ".join(name.split()): float(value) for name, value
+                in re.findall(r"(?m)^ *(\S[^.\n]*?) *\.\.+ *(\S+)$", text)}
+
+    def balance(self):
+        found = self.of_balance()
+        return [[name, "from the air to the snow; below 0 from the snow to "
+                 "the air" if name == "SnowVaporFlux" else None, value,
+                 100 * value / found["Precip/Inflow"]]
+                for name, value in found.items()]
+
+    # -------------------------- the flow -------------------------------
+    def ends(self):
+        """The reaches that end at an outlet, and the largest of these."""
+        return [row[0] for row in self.rows(
+            "reach_id", "reaches", "WHERE downstream_id = 0 ORDER BY "
+            "reach_id")], self.rows("reach_id", "outlets",
+                                    "ORDER BY drainage_area DESC")[0][0]
+
+    def own_flow(self, model, reach):
+        """The flow of a reach, or of the outlet for "outlet": where the
+        steps begin on the clock of the report, and m3 in each."""
+        ends, main = self.ends()
+        if model == "ef5":
+            times, found = discharge(self.out / "ef5" / "output"
+                                     / "discharge.csv")
+            step = times[1] - times[0]
+            return times - step + self.clock, found[
+                "outlet" if reach in ("outlet", main) else f"reach_{reach}"
+            ] * step.astype(int)
+        times, found = streamflow(self.out / "dhsvm" / "output"
+                                  / "Streamflow.Only")
+        reach = main if reach == "outlet" else reach
+        return times, found[f"outlet_{ends.index(reach) + 1}"
+                            if reach in ends else f"reach_{reach}"]
+
+    def pairs(self):
+        """What is set beside what: (model, name of the other flow, [(place,
+        km2 here and there, limit, the times, both flows)]), and the hours
+        by which the clock of the other flow is ahead of that of the
+        report."""
+        areas = dict(self.rows("reach_id, drainage_area", "reaches"))
+        drained = {**areas, "outlet": self.rows(
+            "drainage_area", "outlets", "ORDER BY drainage_area DESC")[0][0]}
+        made = []
+        for flow in self.report.get("flows", ()):
+            path = self.path.parent / flow["path"]
+            times, theirs = (streamflow if flow["form"] == "dhsvm"
+                             else table_of_flow)(path)
+            step = np.diff(times).min()
+            if flow["form"] == "table":
+                theirs = {name: values * step.astype(int)
+                          for name, values in theirs.items()}
+                times = times - (step if flow["stamp"] == "end" else 0 * HOUR)
+            clock = int(flow["utc_offset_hours"]) * HOUR
+            for model in self.models[:1] if flow["kind"] == "model" \
+                    else self.models:
+                places = []
+                for point in flow["points"]:
+                    own, values = self.own_flow(model, point["reach"])
+                    places.append((
+                        "the outlet" if point["reach"] == "outlet"
+                        else f"reach {point['reach']}",
+                        drained[point["reach"]] / 1e6,
+                        point.get("drainage_area_km2"),
+                        point.get("limit_pct"), *shared(
+                            own - self.clock + clock, values, times,
+                            theirs[point["column"]])))
+                made.append((model, flow["name"], places,
+                             self.run(model)["begin"] - self.clock + clock))
+        if len(self.models) == 2:
+            area = drained["outlet"] / 1e6
+            made.append(("ef5", "DHSVM", [(
+                "the outlet", area, area, None, *shared(
+                    *self.own_flow("ef5", "outlet"),
+                    *self.own_flow("dhsvm", "outlet")))],
+                self.run("ef5")["begin"]))
+        return made
+
+    def differences(self, begin, times, new, old):
+        """How a flow differs from another one after the days at the start."""
+        kept = times >= begin + int(self.report.get("leave_out_days", 5)) \
+            * 24 * HOUR
+        times, new, old = times[kept], new[kept], old[kept]
+        winter = np.isin(times.astype("datetime64[M]").astype(int) % 12 + 1,
+                         WINTER)
+        day, where, counts = np.unique(times.astype("datetime64[D]"),
+                                       return_inverse=True,
+                                       return_counts=True)
+        a, b = (np.bincount(where, flow)[counts == counts.max()]
+                for flow in (new, old))
+        month = times.astype("datetime64[M]")
+        years, first = {}, begin.astype("datetime64[M]")
+        rest = begin - first            # a year begins on this day and hour
+        while first + rest <= times[-1]:
+            last = first + np.timedelta64(12, "M")
+            here = (times >= first + rest) & (times < last + rest)
+            years[str(first)] = percent(new[here].sum(), old[here].sum())
+            first = last
+        return {
+            "all": percent(new.sum(), old.sum()),
+            "winter": percent(new[winter].sum(), old[winter].sum()),
+            "low": percent(np.quantile(a, 0.05), np.quantile(b, 0.05)),
+            "high": percent(*(flow[flow >= np.quantile(flow, 0.99)].sum()
+                              for flow in (new, old))),
+            "nse": 1 - ((a - b) ** 2).sum() / ((b - b.mean()) ** 2).sum(),
+            "years": years, "months": {str(item): percent(
+                new[month == item].sum(), old[month == item].sum())
+                for item in np.unique(month)}}
+
+    def flows(self):
+        made = {}
+        for i, (_, _, places, begin) in enumerate(self.pairs(), start=1):
+            found = [self.differences(begin, *both)
+                     for *_, both in [(p[:4], p[4:]) for p in places]]
+            limited = any(place[3] is not None for place in places)
+            several = len(found[0]["years"]) > 1
+            made[f"flow_{i}"] = [[
+                name, here, NONE if there is None else there,
+                *([NONE if limit is None else limit] if limited
+                  else []), signed(one["all"]),
+                *(map(signed, one["years"].values()) if several else ()),
+                *(signed(one[key]) for key in ("winter", "low", "high")),
+                one["nse"]]
+                for (name, here, there, limit, *_), one in zip(places, found)]
+            made[f"flow_{i}_months"] = [
+                [month, *(signed(one["months"][month]) for one in found)]
+                for month in found[0]["months"]]
+        return made
+
+    # --------------------- sources and parameters ----------------------
+    def files(self):
+        """{name of a data set: (the file that the user gave, its section of
+        the configuration)}."""
+        found = {name: (self.given(f"{name}.{key}"), self.read[name])
+                 for name, key in (("dem", "path"), ("basin", "polygon"))}
+        for name, section in (("soil", self.read.get("soil") or {}),
+                              ("soil_depth", (self.read.get("soil") or {}
+                                              ).get("depth") or {}),
+                              ("vegetation",
+                               self.read.get("vegetation") or {})):
+            if section.get("map") == "file":
+                found[name] = section["path"], section
+        forcing = self.read.get("forcing") or {}
+        for station in forcing.get("stations", ()):
+            own = station if {"source", "version", "licence"} & set(station) \
+                else forcing            # what holds for all of them
+            found[f"forcing_{station['name']}"] = station["path"], own
+        return found
+
+    def data(self):
+        """A file of the user is read again for its checksum; what was
+        fetched is looked for among the downloads that are kept."""
+        files, kept = self.files(), self.downloads()
+        for name, item in self.manifest["sources"].items():
+            if name in files:
+                path, said = files[name]
+                path = self.path.parent / path
+                yield [name, f"{said.get('source') or path.name}\n"
+                       + digest(path),
+                       said.get("version") or "not stated",
+                       said.get("licence") or "not stated"]
+            elif not item["sha256"]:        # one class for the whole grid
+                yield [name, item["title"], NONE, NONE]
+            else:
+                day = kept.get(item["sha256"], "no day that is known")
+                fetched = f"Fetched on {day}" + (
+                    f", from {len(item['files'])} files of the server; "
+                    "manifest.json has the checksum of each."
+                    if item["files"] else ".")
+                yield [name, "\n".join([item["title"], item["url"], fetched,
+                                        item["sha256"]]),
+                       item["version"], item["licence"]]
+
+    def downloads(self):
+        """{checksum: day} of what the cache holds. Every file is read again
+        for its own; that of a year of AORC is the one of the list of those
+        of its pieces for the period."""
+        found, years = {}, {}
+        cache = self.path.parent / (self.given("case.cache_dir") or "cache")
+        begin, end = self.forcing["time_bnds"][:][[0, -1], [0, 1]]
+        for path in sorted(cache.glob("*/record.json")):
+            record = json.loads(path.read_text())
+            (name, checksum), = record["files"].items()
+            if digest(path.parent / name) != checksum:
+                raise SystemExit(f"{path.parent / name} has changed")
+            day, asked = record["fetched"][:10], record["request"]
+            found[checksum] = day
+            if asked["product"] == "aorc":
+                first = np.datetime64(f"{asked['year']}-01-01", "s").astype(
+                    int)
+                low, high = (first + 3600 * hour for hour in asked["hours"])
+                if low <= end and high > begin:
+                    years.setdefault((asked["year"], *asked["rows"],
+                                      *asked["columns"]), []).append(
+                                          (low, checksum, day))
+        for pieces in years.values():
+            text = "".join(f"{checksum}\n" for _, checksum, _
+                           in sorted(pieces))
+            found[hashlib.sha256(text.encode()).hexdigest()] = max(
+                day for *_, day in pieces)
+        return found
+
+    def settings(self):
+        for name in self.manifest["parameters"]:
+            value, origin = self.given(name), "the user"
+            if name == "channels.hydraulic_geometry":
+                a, b, c, d = CURVES[value]
+                yield [name, (f"region {value}; width {{}} {{}}; depth {{}} "
+                              "{}", a, b, c, d), SETTING_UNITS[name],
+                       "Bieger et al. (2015), doi:10.1111/jawr.12282, "
+                       "Table 3"]
+                continue
+            if value is None:
+                value, origin = DEFAULTS[name], "a default of casewright"
+            yield [name, value, SETTING_UNITS.get(name, ""), origin]
+
+    def of_class(self, section, number):
+        """{key: (value, unit)} of a class in the input of DHSVM."""
+        found = {}
+        for key, said in self.dhsvm[section].items():
+            name, _, last = key.rpartition(" ")
+            if last == str(number) and name not in STRUCTURE \
+                    and not name.startswith("Number of"):
+                found[name] = said
+        return found
+
+    def soils(self):
+        made = {}
+        for i, item in enumerate(self.manifest["soil"]["classes"], start=1):
+            own = self.of_class("SOILS", i)
+            made[f"soil_{i}"] = [[
+                name.replace("_", " "), in_words(own.pop(
+                    name.replace("_", " ").title())), unit_of(
+                        self.manifest["soil"]["units"][name]), text]
+                for name, text in item["sources"].items()]
+            if own:
+                raise SystemExit(f"the report lacks {', '.join(own)}")
+        return made
+
+    def plants(self):
+        """The numbers of the vegetation classes. DHSVM has those of both
+        layers in one line for some of them."""
+        made, layers = {}, ("Overstory", "Understory")
+        for i, item in enumerate(self.manifest["vegetation"]["classes"],
+                                 start=1):
+            own, rows, seen = self.of_class("VEGETATION", i), [], set()
+            there = [layer for layer in layers if self.dhsvm["VEGETATION"][
+                f"{layer} Present {i}"][0] == "TRUE"]
+            for layer in there:
+                rows.append([layer])
+                texts = iter(item["sources"][layer.lower()].values())
+                for name, key in PLANTS.items():
+                    if layer == "Understory" and name in OF_THE_OVERSTORY:
+                        continue
+                    key = key.format(layer)
+                    value, unit = own[key]
+                    seen.add(key)
+                    if key in OF_A_LAYER:
+                        value = value.split()[there.index(layer)]
+                    rows.append([name, in_words((value, unit)), unit,
+                                 next(texts)])
+            if there:
+                made[f"vegetation_{i}"] = rows
+                left = set(own) - seen
+                if left:
+                    raise SystemExit(f"the report lacks {', '.join(left)}")
+        return made
+
+    def constants(self):
+        if not self.dhsvm:
+            return
+        theirs = entries(self.example).get("CONSTANTS", {}) \
+            if self.example else None
+        for name, (value, remark) in list(
+                self.dhsvm["CONSTANTS"].items())[:CONSTANTS]:
+            said = None
+            if theirs is not None:
+                other = next((v for key, (v, _) in theirs.items()
+                              if key.lower() == name.lower()), None)
+                said = "has none" if other is None else "the same" \
+                    if float(other) == float(value) else float(other)
+            yield [name, float(value), remark, said]
+
+    def options(self):
+        chosen = {"Gradient": "models.dhsvm.gradient",
+                  "Interpolation": "forcing.interpolation",
+                  "Variable Light Transmittance":
+                      "models.dhsvm.variable_light_transmittance"}
+        for name, (value, remark) in self.dhsvm.get("OPTIONS", {}).items():
+            key = chosen.get(name)
+            yield [name, value, remark, "set by casewright" if key is None
+                   else ("a default of casewright" if self.given(key) is None
+                         else "the user") + f", {key}"]
+
+    def ef5(self):
+        """The product of each number and its grid, as EF5 makes it."""
+        if "ef5" not in self.models:
+            return
+        text = (self.out / "ef5" / "control.txt").read_text()
+        lines = [line for part in re.findall(
+            r"(?ms)^\[(?:Crest|KW|Snow17)ParamSet.*?\](.*?)(?=^\[|\Z)", text)
+            for line in part.splitlines() if "=" in line.partition("#")[0]]
+        said = {}
+        for line in lines:
+            key, value, remark = re.match(
+                r"(\w+)=(\S+)\s*(?:#\s*(.*))?$", line).groups()
+            said[key] = value, remark or ""
+        channel = np.zeros_like(self.inside)
+        for row, col in self.rows("row, col", "channel_cells"):
+            channel[row, col] = True
+        for key, (value, remark) in said.items():
+            if key == "GAUGE" or key.endswith("_GRID"):
+                continue
+            values = np.array([float(value)])
+            grid, how = said.get(f"{key}_GRID", (None, ""))
+            if grid:
+                with rasterio.open(self.out / "ef5" / grid) as file:
+                    values = values * file.read(1).astype("float64")[
+                        channel if key == "ALPHA" else self.inside]
+            each, cells = np.unique(values, return_counts=True)
+            meaning, _, origin = remark.partition("; ")
+            origin = how.partition("; ")[2] or how or origin
+            yield [key, three(values) if len(each) != 2 else (
+                "{} in {} cells, {} in {} cells", each[0], cells[0],
+                each[1], cells[1]), meaning,
+                "the user" if origin == "configuration" else origin]
+
+    def software(self):
+        yield ["casewright", re.search(r"written by casewright (\S+?)\.?\n",
+                                       self.first_line())[1]]
+        yield ["python", platform.python_version()]
+        yield ["gdal", rasterio.__gdal_version__]
+        for name in ("numpy", "rasterio", "netCDF4", "geopandas"):
+            yield [name, version(name)]
+        if self.given("routing.engine") == "grass":
+            done = subprocess.run(["grass", "--config", "version"],
+                                  capture_output=True, text=True)
+            yield ["routing", f"GRASS {done.stdout.strip()}"]
+        else:
+            yield ["routing", f"pyflwdir {version('pyflwdir')}"]
+
+    def first_line(self):
+        folder = self.out / self.models[0]
+        with open(folder / ("INPUT" if self.models[0] == "dhsvm"
+                            else "control.txt")) as file:
+            return file.readline()
+
+    # ------------------------- the first page --------------------------
+    def words(self):
+        for word in ("casewright", "DHSVM", "EF5", "wader", "Reach"):
+            if word.lower() in self.models or word not in ("DHSVM", "EF5"):
+                yield [word, None]
+
+    def polygon(self):
+        """The cells whose middle is in the polygon of the user, and its
+        area, km2."""
+        table = pyogrio.read_dataframe(self.path.parent
+                                       / self.given("basin.polygon"))
+        shape = table.to_crs(self.terrain["crs"].crs_wkt).union_all()
+        shapely.prepare(shape)
+        return shapely.contains_xy(shape, *np.meshgrid(self.x, self.y)), \
+            shape.area / 1e6
+
+    def overlap(self):
+        """Of the land in the basin or in the polygon the part in both."""
+        cells, _ = self.polygon()
+        return (cells & self.inside).sum() / (cells | self.inside).sum()
+
+    def checks(self):
+        """Those of a case that was built, asked about and run: every line of
+        the table on the first page, with its word."""
+        def limit(key):
+            value = self.given(f"routing.{key}")
+            return DEFAULTS[f"routing.{key}"] if value is None else value
+
+        def word(good):
+            return "passed" if good else "not passed"
+        areas = [row[0] for row in self.rows("drainage_area", "outlets",
+                                             "ORDER BY drainage_area DESC")]
+        _, row, col, *_ = next(self.outlets())
+        ground = self.terrain["elevation"][:]
+        height = ground[row, col] - ground[self.inside].min()
+        cells, _ = self.polygon()
+        lowest = np.argwhere(cells & (ground == ground[cells].min()))
+        away = int(np.abs(lowest - (row, col)).max(axis=1).min())
+        overlap, least = self.overlap(), limit("min_overlap")
+        made = [
+            ["The basin is the one of the polygon",
+             ("at least {}% of the area in both", 100 * least),
+             ("{}%", 100 * overlap), word(overlap >= least), "2"],
+            ["The outlet is the lowest place of the basin", "0 m above it",
+             ("{} m", height), word(height <= 0), "2"],
+            ["The outlet is where the polygon has its lowest place",
+             ("at most {} cells away", limit("max_outlet_distance")),
+             f"{away} cell{'' if away == 1 else 's'}",
+             word(away <= limit("max_outlet_distance")), "2"],
+            ["What leaves the basin elsewhere",
+             ("at most {}% of its area", 100 * limit("other_outlets_limit")),
+             "there is one outlet" if len(areas) == 1 else None,
+             word(sum(areas[1:]) / areas[0]
+                  <= limit("other_outlets_limit")), "2"]]
+        lost, basin = sum(row[2] for row in self.lost()), self.inside.sum()
+        most = limit("max_stranded_share")
+        made.append(["Water that DHSVM leads to no channel",
+                     ("at most {}% of the basin", 100 * most) if most
+                     else "none",
+                     ("{}%, {} of {} cells", 100 * lost / basin, lost, basin)
+                     if lost else "none", word(lost / basin <= most), "2"])
+        part, least, most, worst = self.light()
+        made += [["The sunlight fits the clock and the place",
+                  "at most 2% of its records above the top of the atmosphere",
+                  ("{}%" + (f" at {worst}" if worst and part else ""),
+                   (100 * least, 100 * most)), word(part <= 0.02), "4"],
+                 ["The means of the 6 variables of the weather",
+                  "in the range that is expected on land", "all of them"
+                  if self.likely() else None, word(self.likely()), "4"]]
+        changed = differing(self.read, self.now)
+        made.append(["The configuration is the one of the build",
+                     "no key changed", "none changed" if not changed else
+                     f"{len(changed)} key{'' if len(changed) == 1 else 's'} "
+                     f"changed: {', '.join(changed)}", word(not changed),
+                     "10"])
+        return self.in_order(made + self.of_wader() + self.of_the_runs()
+                             + self.of_the_flows())
+
+    @staticmethod
+    def in_order(rows):
+        """What is not passed comes first, then what was not done."""
+        order = "not passed", "not done", "passed"
+        return sorted(rows, key=lambda row: order.index(row[3]))
+
+    def likely(self):
+        """Whether the means are what land may have. The sunlight counts as a
+        part of what reaches the top of the atmosphere, here with its mean
+        over the year at 35 to 48 degrees north, 270 to 340 W/m2."""
+        good = all(low <= self.of_places(name).mean(axis=0).min()
+                   and self.of_places(name).mean(axis=0).max() <= high
+                   for name, (low, high) in MEANS.items())
+        light = self.of_places("shortwave").mean(axis=0)
+        rain = self.of_places("precipitation").sum(axis=0) / (
+            (self.starts()[-1] - self.starts()[0]) / HOUR / 24 / 365.25)
+        return bool(good and 0.05 * 340 <= light.min()
+                    and light.max() <= 0.9 * 270 and 10 <= rain.min()
+                    and rain.max() <= 18250)
+
+    def of_wader(self):
+        found, beyond = self.findings(), self.beyond()
+        errors, more = (sum(max(n, 0) for n in column)
+                        for column in zip(*beyond.values()))
+        lost = any(n < 0 for both in beyond.values() for n in both)
+        known = self.report.get("expected_findings", ())
+        made = [["Errors in the input of DHSVM that nobody expected",
+                 "none that wader finds",
+                 f"none in {len(found)} rules" + (
+                     f"; {more} warning{'' if more == 1 else 's'} that "
+                     "nobody expected" if more else "")
+                 if not errors else None,
+                 "not passed" if errors else "passed", "5"]]
+        if known:
+            made.append(["Findings of wader that were expected",
+                         "all of them come",
+                         None if lost else f"{len(known)} rule"
+                         f"{'' if len(known) == 1 else 's'} as expected",
+                         "not passed" if lost else "passed", "5"])
+        return made
+
+    def of_the_runs(self):
+        made = []
+        for model, name in (("dhsvm", "DHSVM"), ("ef5", "EF5")):
+            if model not in self.models:
+                made.append([f"{name} came to its end", "",
+                             f"the case has no input of {name}", "not done",
+                             "6"])
+                continue
+            run = self.run(model)
+            made += [[f"{name} came to its end", ("{} steps", run["asked"]),
+                      ("{} of {} steps", run["done"], run["asked"]),
+                      "passed" if run["done"] == run["asked"]
+                      else "not passed", "6"],
+                     [f"{name} has read the input that is there now",
+                      "no file newer than the output", None if run["newer"]
+                      else "none is newer", "not passed" if run["newer"]
+                      else "passed", "6"]]
+            if model == "dhsvm":
+                found = self.of_balance()
+                error = abs(found["Mass Error (mm)"])
+                rain = found["Precip/Inflow"]
+                made.append(["The mass error of DHSVM",
+                             "at most 0.1% of the precipitation, or 1 mm",
+                             ("{}%, {} mm of {} mm", 100 * error / rain,
+                              error, rain), "passed"
+                             if error <= 1 or error / rain <= 0.001
+                             else "not passed", "6"])
+                continue
+            missing = json.loads((self.out / "ef5" / "output"
+                                  / "results.json").read_text())[
+                                      "missingQPE"]
+            log = (self.out / "ef5" / "ef5.log").read_text()
+            bad = re.search("Missing|ERROR|WARNING", log)
+            made += [["EF5 found the precipitation of every step",
+                      "none is missing", None if missing
+                      else "none is missing",
+                      "not passed" if missing else "passed", "6"],
+                     ["The log of EF5",
+                      "no missing file, no error, no warning",
+                      None if bad else "none",
+                      "not passed" if bad else "passed", "6"]]
+        return made
+
+    def of_the_flows(self):
+        made, pairs = [], self.pairs()
+        named = [flow["name"] for flow in self.report.get("flows", ())]
+        for model, name, places, begin in pairs:
+            for place, _, _, limit, *both in places:
+                if limit is None or name not in named:
+                    continue
+                found = self.differences(begin, *both)
+                volumes = [found["all"], *found["years"].values(),
+                           found["winter"]]
+                worst = max(volumes, key=abs)
+                made.append([
+                    f"The flow of {model.upper()} beside {name}, {place}",
+                    ("volume within {}%: all, each year, November to March",
+                     limit), ("at most {}%", worst),
+                    "passed" if abs(worst) <= limit else "not passed", "7"])
+        if not made:
+            made.append([
+                "The flow beside another run or a gauge", "", None,
+                "not done", "7"])
+        return made
+
+    # -------------------------- the sentences --------------------------
+    def sentences(self):
+        """(part, a text with {} for each number, *these numbers)."""
+        ground = self.terrain["elevation"][:][self.inside]
+        rows, cols = self.inside.shape
+        area = next(self.outlets())[-1]
+        rain = self.of_months()["All"][0]
+        flow = [1000 * np.nansum(self.own_flow(model, "outlet")[1])
+                / (area * 1e6) for model in self.models]
+        yield "short", f"for a basin of {{}} {SQUARE} at", area
+        yield "short", ("on a grid of {} rows and {} columns with cells of "
+                        "{} m."), rows, cols, self.size
+        yield "short", ("In this time {} mm of rain and snow fall on the "
+                        "basin. The flow at the outlet is " + " and ".join(
+                            f"{{}} mm with {name.upper()}"
+                            for name in self.models) + "."), rain, *flow
+        yield "basin", (f"The basin has {{}} cells of {{}} m, {{}} {SQUARE}, "
+                        "between {} and {} m above sea level."), \
+            len(ground), self.size, len(ground) * self.size ** 2 / 1e6, \
+            ground.min(), ground.max()
+        yield "basin", (f"The polygon that the user gave has {{}} {SQUARE}. "
+                        "{}% of the land that lies in one of the two lies "
+                        "in both."), self.polygon()[1], 100 * self.overlap()
+        (count, length), = self.rows("count(*), sum(length)", "reaches")
+        cuts = [cut for cut, in self.rows("cut_depth", "channel_cells")]
+        yield "network", (
+            "drain through a cell (routing.channel_area_m2). That gives {} "
+            "reaches in {} cells, {} km in all."), count, len(cuts), \
+            length / 1000
+        yield "network", "It is {} to {} m here:", min(cuts), max(cuts)
+        depth = np.fromfile(self.out / "dhsvm" / "input" / "soil_depth.bin",
+                            "<f4").reshape(self.inside.shape)[self.inside]
+        yield "ground", ("The depth of the soil: {} to {} m, the middle "
+                         "value {} m."), depth.min(), depth.max(), \
+            np.median(depth)
+        error, rain = (self.of_balance()[key] for key in (
+            "Mass Error (mm)", "Precip/Inflow"))
+        yield "runs", ("What does not add up is {} mm, {}% of the "
+                       "precipitation."), abs(error), 100 * abs(error) / rain
+
+
+# -------------------------------- words --------------------------------
+def sun(seconds):
+    """The sine of the height of the sun, as a function of a place in degrees,
+    and its radiation as a share of that at the mean distance, at times in
+    seconds since 1970, UTC. The equations are those of the solar calculator
+    of NOAA, after Meeus, Astronomical Algorithms."""
+    century = (seconds / 86400 + 2440587.5 - 2451545) / 36525
+    mean = 280.46646 + century * (36000.76983 + century * 0.0003032)
+    anomaly = np.radians(357.52911 + century * (
+        35999.05029 - 0.0001537 * century))
+    oval = 0.016708634 - century * (0.000042037 + 0.0000001267 * century)
+    centre = (np.sin(anomaly) * (1.914602 - century * 0.004817)
+              + np.sin(2 * anomaly) * (0.019993 - 0.000101 * century)
+              + np.sin(3 * anomaly) * 0.000289)
+    node = np.radians(125.04 - 1934.136 * century)
+    seen = np.radians(mean + centre - 0.00569 - 0.00478 * np.sin(node))
+    tilt = np.radians(23.439291 - 0.0130042 * century
+                      + 0.00256 * np.cos(node))
+    decline = np.arcsin(np.sin(tilt) * np.sin(seen))
+    away = 1.000001018 * (1 - oval ** 2) / (
+        1 + oval * np.cos(anomaly + np.radians(centre)))
+    y, twice = np.tan(tilt / 2) ** 2, np.radians(2 * mean)
+    late = np.degrees(                          # the equation of time
+        y * np.sin(twice) - 2 * oval * np.sin(anomaly)
+        + 4 * oval * y * np.sin(anomaly) * np.cos(twice)
+        - y ** 2 / 2 * np.sin(2 * twice)
+        - 1.25 * oval ** 2 * np.sin(2 * anomaly))
+
+    def height(lat, lon):
+        angle = np.radians(seconds / 240 % 360 - 180 + late + lon)
+        return np.sin(np.radians(lat)) * np.sin(decline) \
+            + np.cos(np.radians(lat)) * np.cos(decline) * np.cos(angle)
+    return height, away ** -2
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def counted(errors, warnings):
+    return " and ".join(f"{number} {what}{'' if number == 1 else 's'}"
+                        for number, what in ((errors, "error"),
+                                             (warnings, "warning"))
+                        if number)
+
+
+def written(time):
+    return str(time.astype("datetime64[m]")).replace("T", " ")
+
+
+def in_words(said):
+    """The numbers of a line of DHSVM's input file; where they are the same,
+    once."""
+    values = [float(part) for part in said[0].split()]
+    if len(values) > 1 and len(set(values)) == 1:
+        return "{} in each", values[0]
+    return " ".join(["{}"] * len(values)), *values
+
+
+def unit_of(unit):
+    return "" if unit == "1" else unit
+
+
+def differing(old, new):
+    """The keys of two configurations that differ, without `report`."""
+    def leaves(data, before=""):
+        found = {}
+        for key, value in data.items():
+            if before or key != "report":
+                found |= leaves(value, f"{before}{key}.") \
+                    if isinstance(value, dict) and value \
+                    else {before + key: value}
+        return found
+    a, b = leaves(old), leaves(new)
+    return sorted(key for key in {*a, *b}
+                  if key not in a or key not in b or a[key] != b[key])
+
+
+def shared(times, new, others, old):
+    """The times that both flows have, with a number in each."""
+    _, i, j = np.intersect1d(times, others, return_indices=True)
+    known = ~np.isnan(new[i]) & ~np.isnan(old[j])
+    return times[i][known], new[i][known], old[j][known]
+
+
+# ------------------------------ the result -----------------------------
+def compared(page, case):
+    """For each table how many cells and numbers were compared, and what is
+    not as it is here."""
+    made, wanted = [], case.tables()
+    for name in dict.fromkeys([*page.tables, *wanted]):
+        rows, own = page.tables.get(name, [[]])[1:], wanted.get(name, [])
+        wrong, cells, digits = [], 0, 0
+        first = [row[0] for row in rows]
+        if sorted(first) == sorted(map(str, (line[0] for line in own))) \
+                and len(set(first)) == len(first):
+            own = sorted(own, key=lambda line: first.index(str(line[0])))
+        if name not in page.tables:
+            wrong.append("is not in the page")
+        elif name not in wanted:
+            wrong.append("this program does not know it")
+        elif len(rows) != len(own):
+            wrong.append(f"has {len(rows)} rows, not {len(own)}")
+        for row, line in zip(rows, own):
+            if len(row) != len(line):
+                wrong.append(f"{row}: not {len(line)} cells")
+                continue
+            for text, value in zip(row, line):
+                if value is None:
+                    if re.search(r"\d", text):
+                        wrong.append(f"not looked at: {text}")
+                    continue
+                cells += 1
+                digits += len(re.findall(NUMBER, text))
+                if not agrees(text, value):
+                    wrong.append(f"{row[0]}: {text!r} is {value}")
+        made.append({"table": name, "rows": len(rows), "cells": cells,
+                     "numbers": digits, "wrong": wrong})
+    wrong, digits, count = [], 0, 0
+    for part, said, *values in case.sentences():
+        found = re.findall(re.escape(said).replace(r"\{\}", NUMBER),
+                           page.parts[part])
+        count, digits = count + 1, digits + len(values)
+        if len(found) != 1 or not all(map(
+                is_same, found[0] if len(values) > 1 else found, values)):
+            wrong.append(f"{part}: {found} is {values} in {said!r}")
+    return [*made, {"table": "sentences", "rows": count, "cells": count,
+                    "numbers": digits, "wrong": wrong}]
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("config", type=Path)
+    parser.add_argument("example", type=Path, nargs="?")
+    args = parser.parse_args()
+    case = Case(args.config, args.example)
+    page = Page((case.out / "report.html").read_text(encoding="utf-8"))
+    rows = compared(page, case)
+    for row in rows:
+        print(f"{row['table']:20} {row['rows']:5} rows {row['cells']:5} "
+              f"cells {row['numbers']:5} numbers"
+              + "".join(f"\n    {text}" for text in row["wrong"]))
+    return 1 if any(row["wrong"] for row in rows) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

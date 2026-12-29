@@ -1,0 +1,678 @@
+"""The report as a whole (casewright/report/whole.py and its parts) and the
+command that writes it."""
+
+import json
+import os
+import re
+import shutil
+from datetime import timedelta
+from html.parser import HTMLParser
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+from report_case import (HOUR, START, WAVE, build, run_dhsvm, run_ef5,
+                         set_report, streamflow)
+from test_dhsvm_input import camp_branch
+from test_report_checks import ask, flow, path_of, report
+from test_report_wader import FLATS
+from test_routing import configuration
+
+from casewright import __version__
+from casewright.cli import main
+from casewright.dhsvm.settings import CONSTANTS
+from casewright.report import land, origin, outcome
+from casewright.report.checks import FAILED, OPEN, PASSED
+from casewright.report.look import look
+from casewright.report.whole import NUMBER, PARTS, WORDS
+from casewright.standard_case import (OVERSTORY_VALUES, SOIL_VALUES,
+                                      VEGETATION_VALUES, read_case)
+
+
+class Page(HTMLParser):
+    """A report as a reader sees it: the text of each part, its tables by
+    their ids as lists of rows, and every address in it."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.tags, self.parts, self.tables, self.ids = [], {}, {}, []
+        self.links, self.loaded, self.part, self.rows = [], [], None, None
+        self.cell, self.quiet, self.over = False, False, None
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        said = dict(attrs)
+        self.tags.append(tag)
+        self.ids += [said["id"]] if "id" in said else []
+        self.links += [said["href"]] if tag == "a" else []
+        self.loaded += [value for key, value in attrs
+                        if key in ("src", "href", "xlink:href", "data")
+                        and tag != "a"]
+        self.quiet |= tag in ("style", "svg")
+        if tag == "h2":
+            self.part = self.parts.setdefault(said["id"], [])
+        elif tag == "table":
+            self.rows = self.tables.setdefault(said["id"], [])
+        elif tag == "tr":
+            self.rows.append([])
+        elif tag in ("td", "th"):
+            self.rows[-1].append("")
+            self.cell = True
+            if "rowspan" in said:
+                self.over = [len(self.rows[-1]) - 1, int(said["rowspan"])]
+
+    def handle_endtag(self, tag):
+        if tag in ("style", "svg"):
+            self.quiet = False
+        elif tag in ("td", "th"):
+            self.cell = False
+        elif tag == "tr" and self.over:     # a cell of a row above
+            place, left = self.over
+            if len(self.rows[-1]) == place:
+                self.rows[-1].append(self.rows[-2][place])
+            self.over = [place, left - 1] if left > 1 else None
+        elif self.part is not None and tag in ("p", "h2", "h3", "li", "pre",
+                                               "caption", "figcaption"):
+            self.part.append("\n")
+
+    def handle_data(self, data):
+        if self.quiet:
+            return
+        if self.cell:
+            self.rows[-1][-1] += data
+        elif self.part is not None:
+            self.part.append(data)
+
+    def text(self, part):
+        return " ".join("".join(self.parts[part]).split())
+
+
+@pytest.fixture(scope="module")
+def made(tmp_path_factory):
+    """A case that both models have run, in a folder whose name has a space
+    and the name of somebody."""
+    folder = tmp_path_factory.mktemp("work") / "Anna Maria"
+    folder.mkdir()
+    out, _ = build(folder)
+    run_dhsvm(out / "dhsvm")
+    run_ef5(out / "ef5", {"outlet": 1.1 * WAVE})
+    streamflow(folder / "before.txt", {"outlet_1": 0.98 * WAVE})
+    ask(folder, DHSVM_NET_014=(0, 2))
+    report(folder, flow(source="the case of <Smith & Sons>", version="v2",
+                        licence="public domain"),
+           expected_findings=[{"rule": FLATS, "warnings": 2,
+                               "reason": "flats of the DEM"}])
+    return folder
+
+
+@pytest.fixture(scope="module")
+def page(made):
+    return Page(written(made))
+
+
+def written(folder):
+    """The report of the case in ``folder``."""
+    assert main(["report", str(path_of(folder))]) == 0
+    return (folder / "out" / "report.html").read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def case(made, tmp_path):
+    """A copy that a test may change, without a report."""
+    folder = shutil.copytree(made, tmp_path / "case",
+                             ignore=shutil.ignore_patterns("report.html"))
+    ask(folder, DHSVM_NET_014=(0, 2))
+    return folder
+
+
+# ------------------------------- the file ------------------------------
+def test_the_command(case, capsys):
+    path = path_of(case)
+    assert main(["report", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert out == (
+        "Nothing that was looked at is out of order: 18 checks passed.\n"
+        f"wrote {case / 'out' / 'report.html'}\n")
+    # what is not in order is told on the screen too
+    (case / "wader.json").unlink()
+    run_dhsvm(case / "out" / "dhsvm", error=1.5)
+    assert main(["report", str(path)]) == 0
+    assert capsys.readouterr().out == (
+        "not done: Errors in the input of DHSVM that nobody expected: there "
+        "is no file wader.json\n"
+        "not passed: The mass error of DHSVM: 33.333%, 1.50 mm of 4.50 mm\n"
+        "1 of 17 checks is not passed. 1 check was not done.\n"
+        f"wrote {case / 'out' / 'report.html'}\n")
+
+
+def test_a_report_while_the_models_run(case):
+    """They write in blocks, so that their files are there and still empty."""
+    for name, last in (("dhsvm/output/Streamflow.Only", "Mass.Final.Balance"),
+                       ("ef5/output/discharge.csv", "results.json")):
+        path = case / "out" / name
+        path.write_text("")
+        (path.parent / last).unlink()
+    checks = {row[0]: row[2:4] for row in Page(written(case)).tables["checks"]}
+    for model in ("DHSVM", "EF5"):
+        assert checks[f"{model} came to its end"] == ["0 of 24 steps", FAILED]
+
+
+def test_the_same_files_make_the_same_report(case):
+    first = written(case)
+    assert written(case) == first
+    # an older one gives way, and nothing else is left
+    path = case / "out" / "report.html"
+    path.write_text("an old one")
+    assert written(case) == first
+    assert sorted(p.name for p in path.parent.iterdir()) == [
+        "build.txt", "build.yaml", "dhsvm", "ef5", "report.html",
+        "standard_case"]
+
+
+def test_the_report_is_the_same_from_every_folder(case, monkeypatch):
+    path, source = path_of(case), "models/first, runs/of/Smith"
+    report(case, flow(source=source, version="v2", licence="CC0"))
+    first = written(case)
+    assert source in first
+    for folder in (case, case / "out" / "ef5", case.parent):
+        monkeypatch.chdir(folder)
+        assert main(["report", os.path.relpath(path)]) == 0
+        assert (case / "out" / "report.html").read_text(
+            encoding="utf-8") == first
+
+
+def test_the_report_stands_alone(made, page):
+    path = made / "out" / "report.html"
+    text = path.read_text(encoding="utf-8")
+    assert path.stat().st_size < 2e6
+    assert "script" not in page.tags and "link" not in page.tags
+    assert not re.search(r"\son\w+=|@import|url\(", text)
+    assert all(address.startswith("data:image/png;base64,")
+               for address in page.loaded)
+    # what is no part of the page itself is an address to follow
+    assert {link for link in page.links if link[0] == "#"} == {
+        f"#{name}" for name in NUMBER}
+    assert len(page.ids) == len(set(page.ids))
+    assert text.count("<h1>") == 1
+
+
+def test_no_absolute_path_and_no_folder_of_somebody(made, page):
+    text = (made / "out" / "report.html").read_text(encoding="utf-8")
+    assert "Anna" not in text and str(made.parent) not in text
+    assert str(Path.home()) not in text and "/tmp/" not in text
+    inner = re.sub(r"<style>.*?</style>|<svg.*?</svg>|</?\w[^>]*>", " ", text,
+                   flags=re.S)
+    assert not re.search(r"(?<![\w./~:\N{HORIZONTAL ELLIPSIS}-])/\w+/", inner)
+
+
+def test_every_part_is_there_and_says_something(page):
+    assert list(page.parts) == [name for name, *_ in PARTS]
+    assert len(PARTS) == 11
+    for name, title, _ in PARTS:
+        text = page.text(name)
+        assert text.startswith(f"{NUMBER[name]}. {title}")
+        assert len(text) > 150, name
+
+
+# ------------------------------ the numbers ----------------------------
+def test_what_the_first_page_says(made, page):
+    text = page.text("short")
+    case = read_case(made / "out" / "standard_case")
+    assert "The case camp_branch is the input of DHSVM and EF5, for a " \
+        "basin of 3.39 km\N{SUPERSCRIPT TWO} at 35.175\N{DEGREE SIGN} N, " \
+        "83.549\N{DEGREE SIGN} W" in text
+    assert "from 2016-05-31 19:00 to 2016-06-01 19:00 in steps of 1 h" in text
+    rain = case.forcing.values["precipitation"].sum()   # one station
+    assert f"In this time {rain:.0f} mm of rain and snow fall" in text
+    volume = WAVE[1:].sum() / 3390.29
+    assert f"at the outlet is {volume:.0f} mm with DHSVM and " \
+        f"{1.1 * WAVE.sum() / 3390.29:.0f} mm with EF5" in text
+    assert "on a clock of UTC-5, that of DHSVM here" in text
+    rows = page.tables["checks"]
+    assert rows[0] == ["Looked at", "Limit", "Found", "", "Part"]
+    assert {row[3] for row in rows[1:]} == {PASSED}
+    assert {row[4] for row in rows[1:]} <= {str(n) for n in NUMBER.values()}
+    assert [row[0] for row in page.tables["words"][1:]] == [
+        word for word, _ in WORDS]
+    notes = [line for line in (made / "out" / "build.txt").read_text(
+        ).splitlines() if line.startswith("note: ")]
+    assert f"The build warned of {len(notes)} things: part 11." in text
+
+
+def test_what_is_not_in_order_comes_first(case):
+    (case / "wader.json").unlink()
+    run_dhsvm(case / "out" / "dhsvm", error=1.5)
+    rows = Page(written(case)).tables["checks"][1:]
+    assert [row[3] for row in rows[:3]] == [FAILED, OPEN, PASSED]
+    assert {row[3] for row in rows[2:]} == {PASSED}
+
+
+def test_the_basin(made, page):
+    case = read_case(made / "out" / "standard_case")
+    outlet, = case.network.outlets.itertuples()
+    x, y = case.grid.centres(outlet.row, outlet.col)
+    assert page.tables["outlets"][1:] == [[
+        str(outlet.reach_id), str(outlet.row), str(outlet.col),
+        f"{x:,.1f}", f"{y:,.1f}", f"{outlet.elevation:.2f}", "3.390"]]
+    text = page.text("basin")
+    assert "The basin has 4,276 cells of 28.2 m, 3.390 km" in text
+    assert "The elevation comes from 3DEP." in text
+    assert "The polygon that the user gave has 3.436 km" in text
+    assert "There is no other place where water leaves the basin." in text
+    assert "From every cell of this basin that way leads to a channel" in text
+
+
+def test_the_channels(made, page):
+    network = read_case(made / "out" / "standard_case").network
+    rows = page.tables["reaches"][1:]
+    assert [row[0] for row in rows] == ["0.01 to 0.1", "0.1 to 1", "1 to 10"]
+    assert sum(int(row[1]) for row in rows) == len(network.reaches)
+    assert sum(float(row[2]) for row in rows) == pytest.approx(
+        network.reaches.length.sum() / 1000, abs=0.15)
+    small = network.reaches[network.reaches.drainage_area < 1e5]
+    assert rows[0][3] == " / ".join(f"{v:.4f}" for v in (
+        small.slope.min(), small.slope.median(), small.slope.max()))
+    cuts = network.channel_cells
+    cuts = cuts[cuts.reach_id.isin(small.reach_id)].cut_depth
+    assert rows[0][6] == " / ".join(f"{v:.2f}" for v in (
+        cuts.min(), cuts.median(), cuts.max()))
+    assert "0.95 of the depth of the soil in the cell" in page.text("network")
+
+
+def test_the_ground(made, page):
+    assert page.tables["soil_classes"][1:] == [
+        ["sandy_loam", "4,276", "100.0",
+         "defaults of casewright, not calibrated"]]
+    (name, cells, part, has, _), = page.tables["vegetation_classes"][1:]
+    assert (name, cells, part, has) == ("forest", "4,276", "100.0",
+                                        "overstory and understory")
+    text = page.text("ground")
+    assert "Its times were read as the end of an interval on a clock of " \
+        "UTC-5." in text
+    assert "The sunlight fits the sun: none of its records is more than" \
+        in text
+    assert "No record was missing, and none was filled in." in text
+
+
+def test_the_months_of_the_weather(made, page):
+    """Their sums, on the clock of the report: two months in a run of a
+    day."""
+    case = read_case(made / "out" / "standard_case")
+    forcing = case.forcing.values
+    rain = forcing["precipitation"].sum(axis=1)
+    evaporation = forcing["reference_evapotranspiration"]
+    evaporation = evaporation.reshape(len(rain), -1).mean(axis=1)
+    heat = forcing["air_temperature"].mean(axis=1, dtype="float64")
+    rows = page.tables["months"][1:]
+    assert [row[0] for row in rows] == ["2016-05", "2016-06", "All"]
+    for row, part in zip(rows, (slice(0, 5), slice(5, None), slice(None))):
+        assert row[1:] == [f"{rain[part].sum():.1f}",
+                           f"{heat[part].mean():.1f}",
+                           f"{evaporation[part].sum():.1f}"]
+
+
+def test_what_wader_found(case, page):
+    text = page.text("wader")
+    assert "wader 0.1.0 looked at 3 rules" in text
+    assert "Findings that nobody expected None." in text
+    assert "unexpected" not in page.tables and "lost" not in page.tables
+    (rule, _, said, why), = page.tables["expected"][1:]
+    assert (rule, said, why) == (
+        FLATS, f"2 warnings: what {FLATS} says", "flats of the DEM")
+    assert [row[2] for row in page.tables["rules"][1:]] == [
+        "in order", "2 warnings", "in order"]
+    ask(case, DHSVM_NET_014=(7, 1), outcomes={"DHSVM-MAP-001": "skip",
+                                              "DHSVM-CFG-001": "error"})
+    tables = Page(written(case)).tables
+    (rule, _, more, said), = tables["unexpected"][1:]
+    assert (rule, more) == (FLATS, "7 errors")
+    assert said == "".join(f"error {n} of {FLATS}" for n in range(1, 6)) \
+        + "and 3 more"
+    assert tables["lost"][1:] == [[FLATS, "1 warning", "flats of the DEM"]]
+    assert [row[2] for row in tables["rules"][1:]] == [
+        "not evaluated", "7 errors and 1 warning", "does not apply"]
+
+
+def test_wader_was_not_asked(case):
+    (case / "wader.json").unlink()
+    text = Page(written(case)).text("wader")
+    assert "wader was not asked, or its answer is not here: there is no " \
+        "file wader.json" in text
+    assert "wader check dhsvm INPUT --json > ../wader.json" in text
+
+
+def test_the_runs(page):
+    rows = {row[0]: row[1:] for row in page.tables["steps"][1:]}
+    assert page.tables["steps"][0] == ["", "DHSVM", "EF5"]
+    assert rows["The first step begins"] == ["2016-05-31 19:00"] * 2
+    assert rows["The last step ends"] == ["2016-06-01 19:00"] * 2
+    assert rows["Steps of the output"] == ["24", "24"]
+    assert rows["Came to its end"] == ["yes", "yes"]
+    assert rows["Starts from"][0].startswith("a cold start")
+    balance = {row[0]: row[2:] for row in page.tables["balance"][1:]}
+    assert len(balance) == 16
+    assert balance["Precip/Inflow"] == ["4.500", "100.00"]
+    assert balance["Final Soil Moisture"] == ["618.551", "13,745.58"]
+    assert balance["Mass Error (mm)"] == ["0.001", "0.02"]
+    # each line has its meaning
+    assert all(row[1] for row in page.tables["balance"])
+
+
+def test_the_flow(page):
+    head, (place, here, there, limit, *more) = page.tables["flow_1"]
+    # one year is the whole time and has no column of its own
+    assert head[3:] == ["Limit, %", "All, %", "Nov to Mar, %", "Low flow, %",
+                        "High flow, %", "Daily NSE"]
+    assert (place, here, limit) == ("the outlet", "3.390", "5")
+    assert there == "\N{EN DASH}"       # nobody said what drains there
+    assert more[0] == "+2.04"           # 1 / 0.98
+    assert page.tables["flow_1_months"][1:] == [["2016-05", "+2.04"],
+                                                ["2016-06", "+2.04"]]
+    (place, here, there, *more), = page.tables["flow_2"][1:]
+    assert (place, here, there, more[0]) == ("the outlet", "3.390", "3.390",
+                                             "+10.00")
+    assert page.tables["flow_2_months"][1:] == [["2016-05", "+10.00"],
+                                                ["2016-06", "+10.00"]]
+    text = page.text("flow")
+    assert "No flow in this report was measured." in text
+    assert "It comes from the case of <Smith & Sons>, v2; its terms: public " \
+        "domain." in text
+    assert "Both are results of models of this case." in text
+    assert "The same by month, on a clock of UTC-5." in text.split(
+        "EF5 beside DHSVM")[-1]
+
+
+def test_a_flow_of_several_years_has_a_column_for_each(case):
+    """The names of the years are those of the run, and none is lost."""
+    found = look(path_of(case))
+    place, = found.flows[0].places
+    place.years.update({"2017": 1.234, "2018": None})
+    head, row = list(outcome._beside(found, found.flows[0], 1))[2].split(
+        "<tbody>")
+    assert re.findall(r">([^<>]*20\d\d[^<>]*), %<", head) == [
+        *place.years]
+    assert "+1.23" in row and "\N{EN DASH}" in row
+
+
+# ------------------------------- the origin ----------------------------
+def test_the_sources(made, page):
+    manifest = json.loads((made / "out" / "standard_case" / "manifest.json"
+                           ).read_text())
+    rows = {row[0]: row[1:] for row in page.tables["data"][1:]}
+    assert rows.keys() == manifest["sources"].keys()
+    dem = manifest["sources"]["dem"]
+    assert rows["dem"][1:] == ["2022-07-25", "public domain"]
+    assert "3DEP" in rows["dem"][0] and dem["sha256"] in rows["dem"][0]
+    assert "Terms that nobody stated:" in page.text("sources")
+
+
+def test_every_parameter_of_dhsvm(made, page):
+    case = read_case(made / "out" / "standard_case")
+    rows = {row[0]: row[1:] for row in page.tables["soil_1"][1:]}
+    item, = case.soil.classes
+    assert len(rows) == len(SOIL_VALUES)
+    for name, value in item.values.items():
+        got, unit, source = rows[name.replace("_", " ")]
+        first = value[0] if isinstance(value, (list, tuple)) else value
+        assert float(got.split()[0]) == pytest.approx(first, rel=1e-6)
+        assert source == item.sources[name]
+        assert unit == ("" if SOIL_VALUES[name][0] == "1"
+                        else SOIL_VALUES[name][0])
+    plants = page.tables["vegetation_1"][1:]
+    assert plants[0] == ["Overstory"]
+    under = plants.index(["Understory"])
+    assert under - 1 == len(VEGETATION_VALUES) + len(OVERSTORY_VALUES)
+    assert len(plants) - under - 1 == len(VEGETATION_VALUES)
+    assert all(len(row) == 1 or row[1] and row[3] for row in plants)
+
+
+def test_the_constants_and_the_options(page):
+    rows = page.tables["constants"][1:]
+    assert [row[0] for row in rows] == [item.key for item
+                                        in CONSTANTS.values()]
+    assert [row[3] for row in rows].count("the same") == 13
+    assert rows[0] == ["Reference Height", "36",
+                       "m, height of the wind of the forcing", "75"]
+    text = page.text("parameters")
+    assert "13 of them are the same as in PNNL's example of the Chiwawa" \
+        in text
+    assert "Whether one of the user's was calibrated, and for which basin, " \
+        "only the user knows." in text
+    options = {row[0]: row[1:] for row in page.tables["options"][1:]}
+    assert options["Shading"] == ["FALSE", "no shadows of the terrain",
+                                  "set by casewright"]
+    assert options["Gradient"][2] == "the user, models.dhsvm.gradient"
+    assert options["Interpolation"][2] == \
+        "a default of casewright, forcing.interpolation"
+
+
+def test_the_parameters_of_ef5(made, page):
+    """Every one of the control file, and the numbers of the grids."""
+    rows = {row[0]: row[1:] for row in page.tables["ef5"][1:]}
+    text = (made / "out" / "ef5" / "control.txt").read_text()
+    named = set(re.findall(r"(?m)^([A-Z]\w*?)(?:_GRID)?=", text.split(
+        "[CrestParamSet")[1].split("[Task")[0]))
+    assert rows.keys() == named - {"GAUGE"}
+    assert rows["IM"][0] == "0" and rows["IM"][2] == "the user"
+    assert rows["TH"][0] == "0.5 in 284 cells, 1e+09 in 3,992 cells"
+    assert re.fullmatch(r"[\d.]+ / [\d.]+ / [\d.]+", rows["LEAKI"][0])
+    # ALPHA of the cells without a channel is no number of a river
+    assert " / 1 " not in rows["ALPHA"][0] + " "
+    assert rows["WM"][2].startswith("derived: ")
+    assert all(row[1] and row[2] for row in rows.values())
+
+
+def test_how_to_make_it_again(made, page):
+    text = "".join(page.parts["again"])
+    steps = ["casewright build case.yaml", "cd out/dhsvm",
+             "wader check dhsvm INPUT --json > ../../wader.json",
+             "DHSVM INPUT", "cd out/ef5", "ef5 control.txt > ef5.log",
+             "casewright report case.yaml"]
+    places = [text.index(step) for step in steps]
+    assert places == sorted(places)
+    assert f"casewright build {path_of(made).name}" in text
+    # the configuration is there as a whole, but for its folders
+    shown = yaml.safe_load(text.split("left out of its paths.")[1].split(
+        "Its section report")[0])
+    read = yaml.safe_load((made / "out" / "build.yaml").read_text())
+    assert shown.keys() == read.keys()
+    assert shown["models"] == read["models"]
+    assert shown["case"] == read["case"]
+    assert shown["dem"]["path"] == "\N{HORIZONTAL ELLIPSIS}/dem.tif"
+    said = yaml.safe_load(text.split("as it is now:")[1])
+    assert said["report"]["flows"][0]["name"] == "the run before"
+    assert dict(page.tables["software"][1:])["casewright"] == __version__
+
+
+def test_a_configuration_that_was_changed_since(case):
+    path = path_of(case)
+    data = yaml.safe_load(path.read_text())
+    data["channels"] = {"manning_n": 0.05}
+    path.write_text(yaml.safe_dump(data))
+    text = Page(written(case)).text("again")
+    assert "The configuration was changed since: channels.manning_n. The " \
+        "case is that of the one below." in text
+    assert "0.05" not in text
+
+
+def test_what_the_report_does_not_show(made, page):
+    text = page.text("limits")
+    assert "Whether the flow is right. It was compared with no measured " \
+        "flow." in text
+    assert "The first months of DHSVM. It starts cold" in text
+    assert "What snow does to the flow of EF5." in text
+    for line in (made / "out" / "build.txt").read_text().splitlines():
+        if line.startswith("note: "):
+            assert " ".join(line[7:].split()) in text
+
+
+def test_with_a_gauge_the_report_does_not_say_that_nothing_was_measured(
+        case):
+    lines = [f"{START + (n + 1) * HOUR:%Y-%m-%dT%H:%M},{value / 3600:.7f}"
+             for n, value in enumerate(WAVE)]
+    (case / "gauge.csv").write_text("\n".join(["time,flow", *lines]))
+    report(case, flow(
+        kind="gauge", name="USGS 1", form="table", path="gauge.csv",
+        stamp="end", points=[{"reach": "outlet", "column": "flow"}]))
+    page = Page(written(case))
+    assert "No flow in this report was measured" not in page.text("flow")
+    assert "The other flow, USGS 1, is measured at a gauge." in \
+        page.text("flow")
+    assert "compared with no measured flow" not in page.text("limits")
+    assert {"flow_1", "flow_2", "flow_3"} <= page.tables.keys()
+
+
+# ----------------------------- less of a case --------------------------
+def test_models_that_have_not_run(case):
+    for name in "dhsvm", "ef5":
+        shutil.rmtree(case / "out" / name / "output")
+        (case / "out" / name / "output").mkdir()
+    page = Page(written(case))
+    assert "No model has left a flow." in page.text("flow")
+    rows = {row[0]: row[1:] for row in page.tables["steps"][1:]}
+    assert rows["Steps of the output"] == ["it has not run"] * 2
+    assert rows["Output written"] == ["\N{EN DASH}"] * 2
+    assert "DHSVM wrote no Mass.Final.Balance." in page.text("runs")
+    assert "The flow at the outlet" not in page.text("short")
+
+
+def test_a_case_of_the_terrain_alone(tmp_path):
+    path = configuration(tmp_path)
+    assert main(["build", str(path)]) == 0
+    page = Page(written(tmp_path))
+    assert list(page.parts) == [name for name, *_ in PARTS]
+    assert "is a data set for hydrological models" in page.text("short")
+    assert "on a clock of UTC, that of the weather here" in page.text("short")
+    assert "The case has no input of DHSVM." in page.text("runs")
+    assert "The case has no input of EF5." in page.text("runs")
+    assert not page.tables.keys() & {"soil_1", "constants", "ef5", "weather"}
+    assert page.text("ground").count("The case has none") == 3
+
+
+def test_a_case_for_ef5_alone(tmp_path):
+    from test_ef5_input import EF5, WEATHER
+    path = camp_branch(tmp_path, models={"ef5": EF5}, forcing=WEATHER)
+    assert main(["build", str(path)]) == 0
+    run_ef5(tmp_path / "out" / "ef5")
+    page = Page(written(tmp_path))
+    assert "is the input of EF5, for" in page.text("short")
+    assert "on a clock of UTC, that of the weather here" in page.text("short")
+    assert [row[0] for row in page.tables["words"][1:]] == [
+        "casewright", "EF5", "wader", "Reach"]
+    assert "constants" not in page.tables and "ef5" in page.tables
+
+
+def by_hand(file, key, value):
+    """Somebody changes a line of the input of a model."""
+    def change(case):
+        path = case / "out" / file
+        lines = path.read_text().splitlines()
+        at, = [i for i, line in enumerate(lines)
+               if re.match(rf"{key}\s*=", line)]
+        lines[at] = f"{key}={value}" if value else ""
+        path.write_text("\n".join(lines) + "\n")
+    return change
+
+
+@pytest.mark.parametrize("break_it, said", [
+    (lambda case: shutil.rmtree(case / "out"), "standard_case"),
+    (lambda case: (case / "out" / "dhsvm" / "INPUT").write_text("[A]\nb\n"),
+     "INPUT, line 2: not understood"),
+    (lambda case: path_of(case).write_text("a: 1"), "schema_version"),
+    (by_hand("dhsvm/INPUT", "Model Start", "soon"),
+     "INPUT: Model Start is no time: soon"),
+    (by_hand("dhsvm/INPUT", "Model End", "05/2016"),
+     "INPUT: Model End is no time: 05/2016"),
+    (by_hand("dhsvm/INPUT", "Model End", "6/1/2016-18:00:00.0"),
+     "INPUT: Model End is no time: 6/1/2016-18:00:00.0"),
+    (by_hand("dhsvm/INPUT", "Time Step", "an hour"),
+     "INPUT: Time Step is no number: an hour"),
+    (by_hand("dhsvm/INPUT", "Reference Height", "3o"),
+     "INPUT: Reference Height is no number: 3o"),
+    (by_hand("ef5/control.txt", "TIME_END", "soon"),
+     "control.txt: soon is no time"),
+    (by_hand("ef5/control.txt", "TIMESTEP", "1 hour"),
+     "control.txt: 1 hour is no time step"),
+    (by_hand("ef5/control.txt", "TIMESTEP", None),
+     "control.txt: 'timestep' is missing"),
+    (lambda case: (case / "out" / "ef5" / "control.txt").write_text(""),
+     "control.txt: has 0 sections [task], not one"),
+    (lambda case: (case / "out" / "ef5" / "control.txt").unlink(),
+     "control.txt: cannot be read"),
+    (lambda case: (case / "out" / "ef5" / "control.txt").write_text("[A]\nb"),
+     "control.txt, line 2: not understood"),
+    (by_hand("ef5/control.txt", "WM", "much"),
+     "control.txt: WM is no number: much"),
+    (lambda case: next((case / "out" / "ef5").rglob("wm*.tif")).unlink(),
+     "wm")])
+def test_a_case_that_cannot_be_read(case, capsys, break_it, said):
+    break_it(case)
+    capsys.readouterr()
+    assert main(["report", str(path_of(case))]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("casewright: ") and said in err
+    assert not (case / "out" / "report.html").exists()
+
+
+# -------------------------------- pieces -------------------------------
+@pytest.mark.parametrize("value, said", [
+    ([0.434] * 3, "0.434 in each"), ([7.114, 6.923, 7.0], "7.114 6.923 7"),
+    ([0.5], "0.5"), (0.00000523, "0.00000523"),
+    ({"width": [3.12, 0.415], "region": "appalachian_highlands"},
+     "width 3.12 0.415; region appalachian_highlands"), (True, "True")])
+def test_a_value_in_words(value, said):
+    assert origin.said(value) == said
+
+
+def test_a_configuration_without_its_section_report():
+    text = ("# mine\ncase:\n  name: a\nreport:\n  # what\n  flows:\n"
+            "    - name: b\n\n# the grid\ngrid:\n  resolution: 1\n")
+    assert yaml.safe_load(origin._without_report(text)) == {
+        "case": {"name": "a"}, "grid": {"resolution": 1}}
+    assert "report" not in origin._without_report('"report": {a: 1}\nb: 2')
+
+
+def test_months_belong_to_the_clock_of_the_report(made):
+    case = read_case(made / "out" / "standard_case")
+    utc, west = (land.by_month(case, timedelta(hours=hours))
+                 for hours in (0, -5))
+    assert list(utc.index) == ["2016-06-01"] and list(utc.steps) == [24]
+    assert list(west.index) == ["2016-05-01", "2016-06-01"]
+    assert list(west.steps) == [5, 19]
+    assert west.precipitation.sum() == pytest.approx(
+        utc.precipitation.sum())
+
+
+def test_classes_of_the_drainage_area():
+    area = np.array([0.0476, 0.3, 1.0, 3.39])
+    import pandas as pd
+    assert land._decades(pd.Series(area)) == [(0.01, 0.1), (0.1, 1.0),
+                                              (1.0, 10.0)]
+    # none of them is empty
+    assert land._decades(pd.Series([0.05, 20.0])) == [(0.01, 0.1),
+                                                      (10.0, 100.0)]
+
+
+@pytest.mark.parametrize("state, begin, said", [
+    ({"folder": "s", "stamp": "10.01.2017.00.00.00"}, None,
+     "the state of 2017-10-01 00:00, the end of another run")])
+def test_where_a_run_starts(made, state, begin, said):
+    from dataclasses import replace
+
+    from casewright.config import GivenStates
+    found = look(path_of(made))
+    run = found.runs["dhsvm"]
+    options = replace(found.config.dhsvm, start=GivenStates(
+        Path(state["folder"]), state["stamp"]))
+    found.config = replace(found.config, dhsvm=options)
+    assert outcome._start(found, run).startswith(said)
+
+
+def test_the_report_of_a_changed_section_is_new(case):
+    before = written(case)
+    set_report(path_of(case), {})
+    after = written(case)
+    assert before != after
+    assert "report.wader names no file with its answer" in after

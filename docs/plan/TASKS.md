@@ -357,10 +357,29 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   Camp Branch, PR #73 for Arrowwood.
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
-comparison, sources and parameters.
+comparison, sources and parameters. Issue #76, confirmed by the maintainer on
+2026-12-29; the design is in PLAN.md 2.12.
 - Accepted when: someone who has not seen the work can read it on its own.
+  That reader is the reviewer of the pull request, who gets the report of
+  Chiwawa before the code and answers the 18 questions of the issue from it.
+- Four cases with both routing engines: Camp Branch with AORC, for DHSVM and
+  EF5; Chiwawa; Camp Branch and Arrowwood with the files of their stations.
+  A second program computes every number of the reports again, their
+  differences of flow are those of T18, and each of 14 mistakes that are made
+  on purpose is told on the first page.
+- Chiwawa is compared with PNNL's case without its shadows and with no snow in
+  its first state, `no_old_snow` in `t18_end_to_end.py`. That old snow alone is
+  worth up to 4.4% of the flow of a winter (T18).
+- **The mass error of DHSVM** may be 0.1% of the precipitation, or 1 mm. It is
+  mostly rounding, in every step anew (T18), so the 0.2 mm of T18 do not fit a
+  run of another length. The 1 mm is not in issue #76: in ten days without rain
+  the error is up to 0.26 mm, and a share of the rain is nothing.
+- The reports of Camp Branch with AORC and of Chiwawa are in `docs/reports/`.
+  Those of the two cases with the files of stations are for their owner.
 - Sums over `Aggregated.Values` or the file of a pixel leave out the last
   line: it is the last step once more (PLAN.md, section 4).
+- Result: all of it is met, but for the reader, who is still to come.
+- Status: written, `docs/audit/check_report_2026_12_29.md`. Open: the reader.
 
 ## M4
 

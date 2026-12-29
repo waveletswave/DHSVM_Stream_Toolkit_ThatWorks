@@ -30,6 +30,7 @@ from casewright.standard_case import ESRI_STEPS
 EF5_STEPS = {1: (0, 1), 2: (-1, 1), 3: (-1, 0), 4: (-1, -1), 5: (0, -1),
              6: (1, -1), 7: (1, 0), 8: (1, 1)}
 
+LOG = "ef5.log"             # beside the control file, what EF5 says
 _UNITS = {"d": "days", "h": "hours", "u": "minutes", "s": "seconds"}
 _TOKEN = re.compile(r"""
     \s+ | (?:\#|//)[^\n]* | /\*.*?\*/               # blanks and comments
@@ -189,7 +190,7 @@ def _check_states(task, folder, cells):
         return []
     if not (folder / task["states"]).is_dir():
         return [f"STATES: there is no folder {task['states']}"]
-    stamp = state_stamp(_time(task["time_begin"]))
+    stamp = state_stamp(moment(task["time_begin"]))
     paths = [Path(task["states"]) / state_name(kind, stamp)
              for kind in STATE_FILES]
     if not any((folder / path).exists() for path in paths):
@@ -223,7 +224,7 @@ def forcing_names(pattern, freq, begin, end):
     a run that starts on 1 June takes July's PET (Simulator.cpp:840-852)."""
     size, unit = re.fullmatch(r"(\d*)([a-z])", freq.lower()).groups()
     size = int(size or 1)
-    now, end = _time(begin), _time(end)
+    now, end = moment(begin), moment(end)
     if unit not in _UNITS and unit != "m":
         raise EF5Error(f"forcing frequency {freq!r} is not supported")
     names = []
@@ -243,13 +244,20 @@ def forcing_names(pattern, freq, begin, end):
 
 def length(step):
     """How long a time step is that EF5 calls `1h` or `30u`."""
-    size, unit = re.fullmatch(r"(\d*)([dhus])", step.lower()).groups()
+    found = re.fullmatch(r"(\d*)([dhus])", step.lower())
+    if not found:
+        raise EF5Error(f"{step} is no time step such as 1h or 30u")
+    size, unit = found.groups()
     return timedelta(**{_UNITS[unit]: int(size or 1)})
 
 
-def _time(text):
-    return datetime.strptime(text + "00000101000000"[len(text):],
-                             "%Y%m%d%H%M%S")
+def moment(text):
+    """A time of a control file: 20161001, or with hour, minute, second."""
+    try:
+        return datetime.strptime(text + "00000101000000"[len(text):],
+                                 "%Y%m%d%H%M%S")
+    except ValueError:
+        raise EF5Error(f"{text} is no time such as 201610010000") from None
 
 
 # ---------------------------- after a run ------------------------------
@@ -265,8 +273,8 @@ def check_log(text):
     for kind in ("precip", "PET", "Temp"):
         count = text.count(f"Missing {kind} file")
         if count:
-            problems.append(f"{count} steps without a {kind} file, read as "
-                            "zeros")
+            problems.append(f"{count} step{'s' * (count > 1)} without a "
+                            f"{kind} file, read as zeros")
     return problems
 
 
@@ -300,7 +308,7 @@ def run_ef5(program, control):
                           cwd=control.parent, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT)
     text = done.stdout.decode(errors="replace")
-    (control.parent / "ef5.log").write_text(text)
+    (control.parent / LOG).write_text(text)
     problems = check_log(text)
     if done.returncode:
         problems.insert(0, f"EF5 ended with status {done.returncode}")

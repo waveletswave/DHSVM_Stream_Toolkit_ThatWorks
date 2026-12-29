@@ -1,0 +1,254 @@
+"""The pieces of HTML that a report is made of.
+
+The report is one file that any browser opens without a network and prints:
+no script, no font and no picture of another place. Everything that comes from
+a file is escaped, and no absolute path is printed, because one can hold the
+name of a person or of a machine.
+"""
+
+import re
+from html import escape
+from pathlib import Path
+
+GONE = "\N{HORIZONTAL ELLIPSIS}/"       # in place of the folders of a path
+LONG = 32                       # letters of a word that a table may break
+NOTHING = "\N{EN DASH}"                 # a number that there is not
+CSS = """
+:root { color-scheme: light; --ink: #0b0b0b; --soft: #52514e;
+  --line: #d9d8d3; --good: #006300; --bad: #b3261e; --open: #7a4b00; }
+* { box-sizing: border-box; }
+body { font: 15px/1.5 system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  color: var(--ink); background: #fff; margin: 0 auto; padding: 24px 20px;
+  max-width: 820px; overflow-wrap: break-word; }
+h1 { font-size: 26px; line-height: 1.25; margin: 0 0 4px; }
+h2 { font-size: 20px; margin: 36px 0 8px; padding-top: 12px;
+  border-top: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 20px 0 6px; }
+p, ul, ol { margin: 8px 0; }
+.under, figcaption, caption { color: var(--soft); font-size: 13px; }
+table { border-collapse: collapse; margin: 10px 0 14px; width: 100%;
+  font-size: 13px; line-height: 1.4; }
+caption { text-align: left; padding: 0 0 4px; }
+th, td { text-align: left; vertical-align: top; padding: 4px 10px 4px 0;
+  border-bottom: 1px solid var(--line); }
+th { color: var(--soft); font-weight: 600; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+tr.group th { color: var(--ink); padding-top: 10px; }
+table.slim { width: auto; min-width: 45%; }
+.long, .sum, a { overflow-wrap: anywhere; }
+.sum { font-size: 10px; }
+.fix, .word { white-space: nowrap; }
+figure { margin: 14px 0; }
+svg { display: block; width: 100%; height: auto; }
+svg text { font-family: system-ui, "Segoe UI", Helvetica, Arial, sans-serif; }
+code, pre { font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+pre { white-space: pre-wrap; border: 1px solid var(--line);
+  padding: 8px 10px; margin: 8px 0; }
+pre.two { columns: 2; }
+.word { font-weight: 600; }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.open { color: var(--open); }
+nav ol { columns: 2; padding-left: 22px; }
+a { color: #1f5fae; }
+@page { margin: 15mm; }
+@media print {
+  body { max-width: none; padding: 0; font-size: 10pt; line-height: 1.4; }
+  h1 { font-size: 17pt; } h2 { font-size: 13pt; margin-top: 18pt; }
+  h3 { font-size: 11pt; margin-top: 10pt; }
+  table { font-size: 8.5pt; line-height: 1.3; }
+  th, td { padding: 2pt 7pt 2pt 0; }
+  .under, figcaption, caption { font-size: 8.5pt; }
+  pre { font-size: 7.5pt; }
+  h2, h3, caption { break-after: avoid; }
+  tr, figure { break-inside: avoid; } tr.group { break-after: avoid; }
+  thead { display: table-header-group; }
+  a { color: inherit; text-decoration: none; }
+}
+@media (max-width: 560px) { nav ol, pre.two { columns: 1; }
+  .wide { overflow-x: auto; } .wide table { min-width: 520px; } }
+"""
+
+
+class Html(str):
+    """Text that is HTML already."""
+
+
+BREAK = Html("<br>")
+
+
+def html(value):
+    """A value as HTML: as it is if it is that, else escaped."""
+    return value if isinstance(value, Html) else Html(escape(str(value)))
+
+
+def join(*parts, by=""):
+    """Several values as one piece of HTML."""
+    return Html(html(by).join(html(part) for part in parts))
+
+
+def tag(name, *inside, **attributes):
+    """An element. ``class_`` stands for class; None leaves one out."""
+    said = "".join(f' {key.rstrip("_").replace("_", "-")}='
+                   f'"{escape(str(value))}"'
+                   for key, value in attributes.items() if value is not None)
+    return Html(f"<{name}{said}>{join(*inside)}</{name}>")
+
+
+def para(*inside, **attributes):
+    """A paragraph."""
+    return tag("p", *inside, **attributes)
+
+
+def items(rows):
+    """A list."""
+    return tag("ul", *(tag("li", row) for row in rows))
+
+
+def table(name, head, rows, caption=None, numbers=(), wide=False,
+          widths=None, once=None):
+    """A table with the id ``name``. ``numbers`` are the columns that are set
+    to the right, ``widths`` {column: its share of the width, %}. A row that
+    is one text is the heading of those below. In the column ``once`` a text
+    that holds for several rows, one below the other, stands there once."""
+    kinds = ["n" if i in numbers else None for i in range(len(head))]
+    wide_ = {i: f"width:{part}%" for i, part in (widths or {}).items()}
+    rows = list(rows)
+    made = tag(
+        "table", *([tag("caption", caption)] if caption else []),
+        tag("thead", tag("tr", *(
+            tag("th", cell, class_=kind, scope="col", style=wide_.get(i))
+            for i, (cell, kind) in enumerate(zip(head, kinds))))),
+        tag("tbody", *(_row(row, kinds, once, span) for row, span
+                       in zip(rows, _spans(rows, once)))), id=name,
+        class_="slim" if len(head) < 3 else None)
+    return tag("div", made, class_="wide") if wide else made
+
+
+def _spans(rows, column):
+    """For each row over how many rows its cell in the ``column`` goes; 0 if
+    it is in the cell of a row above."""
+    found, first = [1] * len(rows), None
+    for i, row in enumerate(rows):
+        if column is None or isinstance(row, str):
+            first = None
+        elif first is not None and row[column] == rows[first][column]:
+            found[first], found[i] = found[first] + 1, 0
+        else:
+            first = i
+    return found
+
+
+def _row(row, kinds, once, span):
+    if isinstance(row, str):
+        return tag("tr", tag("th", row, colspan=len(kinds), scope="rowgroup"),
+                   class_="group")
+    return tag("tr", *(
+        tag("td", cell, class_=kind or _long(cell),
+            rowspan=span if i == once and span > 1 else None)
+        for i, (cell, kind) in enumerate(zip(row, kinds))
+        if i != once or span))
+
+
+def _long(cell):
+    """The class of a cell with a word that is too long for a column."""
+    return None if isinstance(cell, Html) or all(
+        len(word) <= LONG for word in str(cell).split()) else "long"
+
+
+def number(value, decimals=0):
+    """A number with commas; NOTHING for None and NaN."""
+    if value is None or value != value:
+        return NOTHING
+    text = f"{value:,.{decimals}f}"
+    return text.removeprefix("-") if not text.strip("-0.,") else text
+
+
+def signed(value, decimals=2):
+    """A difference, with its sign."""
+    text = number(value, decimals)
+    return text if text.startswith("-") or text == NOTHING \
+        or not text.strip("0.,") else "+" + text
+
+
+def share(part):
+    """A part of 1 in %, with one decimal. What is not 0 does not look so."""
+    return "< 0.1" if 0 < part < 0.0005 else number(100 * part, 1)
+
+
+def plain(value):
+    """A number in as few digits as say it."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return str(value)
+    text = f"{value:.7g}"
+    if "e" in text:
+        text = f"{value:.12f}".rstrip("0") if 1e-12 < abs(value) < 1 \
+            else text
+    return text
+
+
+def count(number_, one, more=None):
+    """``1 cell`` or ``3 cells``."""
+    return f"{number_:,} {one if number_ == 1 else more or one + 's'}"
+
+
+class Paths:
+    """Takes the folders out of the absolute paths in a text."""
+
+    # a path of any kind after what cannot be a part of one
+    ANY = re.compile(r"""(?<![\w./\\~-])(?:[A-Za-z]:[\\/]|/|\\\\)
+                         (?:[^\s/\\"'<>|:;,()\[\]{}]+[\\/])+""", re.X)
+
+    def __init__(self, known):
+        """``known`` are the folders that a path of this case can begin with,
+        each with what is to stand for it."""
+        self.known = sorted(((str(folder).rstrip("/\\"), said)
+                             for folder, said in known.items()),
+                            key=lambda item: -len(item[0]))
+
+    @classmethod
+    def of(cls, folder, base, *settings):
+        """Those of a case in ``folder`` whose configuration is in ``base``.
+        ``settings`` are configurations as they were read: a folder that they
+        name can have a space in it, and is then no path that ANY finds."""
+        # "pnnl/dem.bin" as the source of a map is no path below "."
+        folder, base = Path(folder).absolute(), Path(base).absolute()
+        known = {Path.home(): "~"}
+        for value in _texts(settings):
+            if "/" in value or "\\" in value:
+                try:
+                    named = Path(base, Path(value).expanduser())
+                    forms = {named, named.resolve()}
+                except (OSError, RuntimeError, ValueError):
+                    continue            # no path after all
+                for form in forms:
+                    known[form.parent] = GONE.rstrip("/")
+        for path in (base, folder):
+            known |= {path: ".", path.resolve(): "."}
+        return cls(known)
+
+    def __call__(self, text):
+        text = str(text)
+        for folder, said in self.known:
+            if folder:                  # not the root of a disk
+                text = re.sub(re.escape(folder) + r"(?=[/\\]|$|[\s\"',;:)])",
+                              said, text)
+        return self.ANY.sub(GONE, text)
+
+
+def _texts(value):
+    """Every text in nested lists and mappings."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (list, tuple, dict)):
+        for item in value.values() if isinstance(value, dict) else value:
+            yield from _texts(item)
+
+
+def page(title, body):
+    """The whole file."""
+    return (
+        '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, '
+        'initial-scale=1">\n'
+        f"{tag('title', title)}\n<style>{CSS}</style>\n</head>\n<body>\n"
+        + "\n".join(body) + "\n</body>\n</html>\n")

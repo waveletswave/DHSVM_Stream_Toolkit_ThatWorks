@@ -5,6 +5,7 @@ A small program that prints EF5's lines stands in for it.
 """
 
 import sys
+from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
@@ -12,7 +13,8 @@ from test_routing import configuration
 
 from casewright.config import load_config
 from casewright.ef5.check import (EF5_STEPS, check_inputs, check_log,
-                                  forcing_names, read_control, run_ef5)
+                                  forcing_names, length, moment,
+                                  read_control, run_ef5)
 from casewright.ef5.terrain import (EF5Error, count_reaching, read_ascii,
                                     write_terrain)
 from casewright.ef5.uniform_rain import run_uniform_rain, write_uniform_rain
@@ -156,6 +158,17 @@ def test_files_carry_the_end_of_their_interval():
         forcing_names("YYYY", "1y", "2023", "2024")
 
 
+def test_times_and_steps_of_a_control_file():
+    assert length("h") == length("1H") == timedelta(hours=1)
+    assert length("30u") == timedelta(minutes=30)
+    assert moment("20161001") == datetime(2016, 10, 1)
+    assert moment("201610010630") == datetime(2016, 10, 1, 6, 30)
+    for read, text in ((length, "1 h"), (length, "1hour"), (length, ""),
+                       (moment, "2016-10-01"), (moment, "20161301")):
+        with pytest.raises(EF5Error, match=f"{text} is no time"):
+            read(text)
+
+
 def test_a_control_file_that_makes_no_sense(tmp_path):
     path = tmp_path / "control.txt"
     path.write_text("[Basic]\nDEM=a # a note\nnonsense\n")
@@ -174,7 +187,7 @@ def test_the_log_is_read():
     found = check_log(GOOD_LOG + " Missing precip file(a)... Assuming zeros."
                       * 2 + " Missing PET file(b)... Assuming zeros.")
     assert found == ["2 steps without a precip file, read as zeros",
-                     "1 steps without a PET file, read as zeros"]
+                     "1 step without a PET file, read as zeros"]
 
 
 def test_runs(case, tmp_path):

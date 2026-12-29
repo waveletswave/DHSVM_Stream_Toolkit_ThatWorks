@@ -1,0 +1,184 @@
+"""The pieces of HTML of a report (casewright/report/page.py)."""
+
+from pathlib import Path
+
+import pytest
+
+from casewright.report.page import (NOTHING, Html, Paths, count, join,
+                                    number, page, para, plain, share, signed,
+                                    table, tag)
+
+
+def test_what_comes_from_a_file_is_escaped():
+    assert tag("p", "a < b & <b>c</b>") == \
+        "<p>a &lt; b &amp; &lt;b&gt;c&lt;/b&gt;</p>"
+    assert tag("p", tag("b", "x"), " & y") == "<p><b>x</b> &amp; y</p>"
+    assert tag("a", "x", href='"><script>', class_=None) == \
+        '<a href="&quot;&gt;&lt;script&gt;">x</a>'
+    assert join("a", Html("<br>"), "b", by=" ") == "a <br> b"
+
+
+def test_a_table():
+    made = table("t", ("what", "how much", "why"), [
+        ("a<b", 1, "d"), (para("c"), 2, "e")], "said", numbers=(1,))
+    assert made.count("<tr>") == 3
+    assert '<table id="t">' in made and "<caption>said</caption>" in made
+    assert '<td>a&lt;b</td><td class="n">1</td>' in made
+    assert "<td><p>c</p></td>" in made
+    assert '<th class="n" scope="col">how much</th>' in made
+    # it is not as wide as the page if it has two columns
+    assert '<table id="t" class="slim">' in table("t", "ab", [(1, 2)])
+
+
+def test_a_heading_between_the_rows_of_a_table():
+    made = table("t", "abc", ["the <first>", (1, 2, 3), "the second"])
+    assert '<tr class="group"><th colspan="3" scope="rowgroup">' \
+        "the &lt;first&gt;</th></tr>" in made
+    assert made.count('class="group"') == 2
+
+
+def test_what_holds_for_several_rows_stands_there_once():
+    made = table("t", "abc", [(1, 2, "x"), (3, 4, "x"), "hex", (5, 6, "x"),
+                              (7, 8, "y"), (9, 0, "y"), (1, 1, "x")],
+                 once=2, widths={0: 27})
+    body = made.split("<tbody>")[1]
+    assert body.startswith(
+        '<tr><td>1</td><td>2</td><td rowspan="2">x</td></tr>'
+        '<tr><td>3</td><td>4</td></tr><tr class="group">')
+    assert '<tr><td>5</td><td>6</td><td>x</td></tr>' \
+        '<tr><td>7</td><td>8</td><td rowspan="2">y</td></tr>' \
+        '<tr><td>9</td><td>0</td></tr>' \
+        '<tr><td>1</td><td>1</td><td>x</td></tr>' in body
+    assert '<th scope="col" style="width:27%">a</th>' in made
+
+
+def test_a_long_word_may_break_in_a_table_and_a_short_one_not():
+    word = "x" * 33
+    made = table("t", "abc", [(word, "in routing.max_outlet_distance", 3)],
+                 numbers=(2,))
+    assert f'<td class="long">{word}</td>' in made
+    assert "<td>in routing.max_outlet_distance</td>" in made
+
+
+@pytest.mark.parametrize("value, decimals, said", [
+    (1234.567, 1, "1,234.6"), (-0.04, 1, "0.0"), (0, 2, "0.00"),
+    (None, 1, NOTHING), (float("nan"), 1, NOTHING), (-12, 0, "-12"),
+    (55056, 0, "55,056")])
+def test_numbers(value, decimals, said):
+    assert number(value, decimals) == said
+
+
+@pytest.mark.parametrize("part, said", [
+    (0, "0.0"), (1, "100.0"), (0.0142, "1.4"), (1 / 4276, "< 0.1"),
+    (0.0005, "0.1"), (0.00049, "< 0.1")])
+def test_a_share_that_is_not_nothing_does_not_look_so(part, said):
+    assert share(part) == said
+
+
+def test_differences_have_their_sign():
+    assert signed(4.4) == "+4.40"
+    assert signed(-4.4) == "-4.40"
+    assert signed(0.001) == "0.00" and signed(-0.001) == "0.00"
+    assert signed(None) == NOTHING
+
+
+def test_a_number_in_its_own_digits():
+    assert plain(0.0001848) == "0.0001848"
+    assert plain(0.00000523) == "0.00000523"
+    assert plain(3e-06) == "0.000003"
+    assert plain(5000.0) == "5000" and plain(1400000.0) == "1400000"
+    assert plain(True) == "True" and plain("FIXED") == "FIXED"
+    assert plain(-0.450848) == "-0.450848"
+    assert plain(1e20) == "1e+20"
+
+
+def test_one_and_many():
+    assert count(1, "cell") == "1 cell" and count(0, "cell") == "0 cells"
+    assert count(1234, "reach", "reaches") == "1,234 reaches"
+
+
+@pytest.mark.parametrize("text, said", [
+    ("wrote /data/my basins/cb/out/dhsvm", "wrote ./dhsvm"),
+    ("wrote /data/my basins/cb/out", "wrote ."),
+    ("reads /data/my basins/cb/dem.tif, twice", "reads ./dem.tif, twice"),
+    ("in /srv/anna/runs/first/out: 3 files",
+     "in \N{HORIZONTAL ELLIPSIS}/out: 3 files"),
+    ("'/srv/anna/x.csv' and (/srv/anna/y.csv)",
+     "'\N{HORIZONTAL ELLIPSIS}/x.csv' and (\N{HORIZONTAL ELLIPSIS}/y.csv)"),
+    (r"C:\Users\anna\case\dem.tif is missing",
+     "\N{HORIZONTAL ELLIPSIS}/dem.tif is missing"),
+    (r"\\server\anna\dem.tif", "\N{HORIZONTAL ELLIPSIS}/dem.tif"),
+    ("path=/srv/anna/x", "path=\N{HORIZONTAL ELLIPSIS}/x"),
+    # what is no path of a file
+    ("https://noaa-nws-aorc-v1-1-1km.s3.amazonaws.com/2016.zarr", None),
+    ("10/01/2016-00 and m/s, input/dem.bin, ../dem.tif", None),
+    ("USGS 3DEP 1/3 arc-second, L0/L1 and/or", None),
+    ("the coverage /vsicurl", None),
+    ("GetMetData.c:45-58; VarID.c:49-280", None)])
+def test_no_absolute_path_is_printed(text, said):
+    clean = Paths({Path("/data/my basins/cb/out"): ".",
+                   Path("/data/my basins/cb"): ".",
+                   Path("/home/anna"): "~"})
+    assert clean(text) == (text if said is None else said)
+
+
+def test_the_home_of_somebody_is_not_printed(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: Path("/home/anna"))
+    clean = Paths.of(tmp_path / "out", tmp_path)
+    assert clean("/home/anna/dem.tif") == "~/dem.tif"
+    assert clean(f"{tmp_path}/out/dhsvm") == "./dhsvm"
+    assert clean("/home/annabel/dem.tif") == \
+        "\N{HORIZONTAL ELLIPSIS}/dem.tif"
+
+
+def test_folders_of_the_configuration_with_a_space(tmp_path):
+    """Whatever the build says of them, the space in a name is no end."""
+    clean = Paths.of(tmp_path / "out", tmp_path, {
+        "start": {"folder": "/data/Anna Maria/runs/states"},
+        "stations": [{"path": "../Anna Maria/a.txt"}, {"path": "b.txt"}],
+        "source": "SOLUS100 / USDA", "number": 3})
+    gone = "\N{HORIZONTAL ELLIPSIS}"
+    assert clean("from /data/Anna Maria/runs/states, and") == \
+        f"from {gone}/states, and"
+    assert clean(f"{tmp_path.parent}/Anna Maria/a.txt has 3 lines") == \
+        f"{gone}/a.txt has 3 lines"
+    assert clean(f"{tmp_path}/b.txt") == "./b.txt"
+    assert clean("SOLUS100 / USDA") == "SOLUS100 / USDA"
+
+
+def test_a_source_that_looks_like_a_path_stays(tmp_path, monkeypatch):
+    """The command can be given in the folder of the case. The source of a
+    map is still no path below it."""
+    monkeypatch.chdir(tmp_path)
+    clean = Paths.of("out", ".", {"source": "pnnl/DHSVM, input/dem.bin",
+                                  "path": "../Anna Maria/dem.tif"})
+    assert clean("pnnl/DHSVM, input/dem.bin") == "pnnl/DHSVM, input/dem.bin"
+    assert clean(f"{tmp_path}/out/dhsvm and {tmp_path}/dem.tif") == \
+        "./dhsvm and ./dem.tif"
+    assert clean(f"{tmp_path.parent}/Anna Maria/dem.tif") == \
+        "\N{HORIZONTAL ELLIPSIS}/dem.tif"
+
+
+def test_a_folder_that_is_reached_by_a_link(tmp_path):
+    """Some files name the place behind it."""
+    real, link = tmp_path / "Anna Maria", tmp_path / "link"
+    real.mkdir()
+    link.symlink_to(real)
+    clean = Paths.of(link / "out", link)
+    for folder in (real, link):
+        assert clean(f"{folder}/out/dhsvm, {folder}/a.tif") == \
+            "./dhsvm, ./a.tif"
+
+
+def test_a_case_in_the_root_of_a_disk():
+    clean = Paths({Path("/"): "."})
+    assert clean("m s-1 or 3 / 4") == "m s-1 or 3 / 4"
+
+
+def test_the_page_stands_alone():
+    made = page("camp <b>", [para("x")])
+    assert made.startswith("<!DOCTYPE html>\n<html lang=\"en\">")
+    assert "<title>camp &lt;b&gt;</title>" in made
+    for word in ("<script", "http://", "https://", "url(", "@import",
+                 "<link"):
+        assert word not in made

@@ -1,0 +1,658 @@
+"""The parts of the report on cases that the small one of
+test_report_whole.py is not: more than one outlet or class, water that stays,
+a run that lacks something, weather of a grid or of years. Each test changes
+what was gathered of the small case and reads the part again."""
+
+import copy
+import re
+import shutil
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import rasterio
+from rasterio.crs import CRS
+from report_case import HOUR, WAVE, build, run_dhsvm, run_ef5
+from test_report_wader import CLOCK, FLATS
+from test_report_whole import Page
+
+from casewright.config import Expected, GivenStates, OtherFlow, Point
+from casewright.report import figures, land, origin, outcome, whole
+from casewright.report.checks import FAILED, OPEN, PASSED, Check
+from casewright.report.flow import Pair, Series
+from casewright.report.look import Compared, Place, _with_others, look
+from casewright.report.page import NOTHING
+from casewright.report.wader import Answer, Rule
+
+WEST = timedelta(hours=-5)
+
+
+@pytest.fixture(scope="module")
+def seen(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("camp_branch")
+    out, path = build(folder)
+    run_dhsvm(out / "dhsvm")
+    run_ef5(out / "ef5")
+    return look(path)
+
+
+@pytest.fixture
+def found(seen):
+    """What there is of the small case, for a test to change."""
+    return copy.deepcopy(seen)
+
+
+def read(made):
+    """A part as a reader sees it: its text, and its tables by their ids."""
+    page = Page('<h2 id="it"></h2>' + "".join(made))
+    return page.text("it"), page.tables
+
+
+def pictures(made):
+    return "".join(made).count("<figure")
+
+
+# ------------------------------- the basin -----------------------------
+def test_the_largest_outlet_comes_first(found):
+    network = found.case.network
+    small = network.outlets.assign(reach_id=2, drainage_area=5e5)
+    found.case.network = replace(network, outlets=pd.concat(
+        [small, network.outlets], ignore_index=True))
+    text, tables = read(land.basin(found))
+    assert [row[-1] for row in tables["outlets"][1:]] == ["3.390", "0.500"]
+    assert "no other place where water leaves" not in text
+
+
+def test_a_basin_at_the_edge_of_the_map(found):
+    said = "The basin touches the edge of the elevation map."
+    assert said not in read(land.basin(found))[0]
+    found.manifest["checks"]["basin.outline"]["found"][
+        "touches_the_edge_of_the_dem"] = True
+    assert said in read(land.basin(found))[0]
+
+
+def test_where_the_water_stays(found):
+    """The largest places first, and those of a size from west to east."""
+    places = [{"x": 100.0 * (n % 7), "y": float(n), "cells": 5 if n < 12
+               else n, "cells_in_the_loop": 2} for n in range(14)]
+    found.manifest["checks"]["dhsvm.stranded_water"]["found"] = {
+        "stranded_cells": 85, "basin_cells": 4276,
+        "stranded_share": 85 / 4276, "places": places}
+    text, tables = read(land.basin(found))
+    rows = [(int(row[2]), float(row[0]), float(row[1]))
+            for row in tables["stranded"][1:]]
+    assert rows == sorted(
+        ((p["cells"], p["x"], p["y"]) for p in places),
+        key=lambda row: (-row[0], *row[1:]))[:12]
+    assert [row[0] for row in rows[:3]] == [13, 12, 5]
+    assert "From 85 of 4,276 cells, 1.99% of the basin, it leads to no " \
+        "channel" in text
+    assert "the 12 largest of 14 places" in text
+    assert "It gives no reason" in text
+    found.config = replace(found.config, report=replace(
+        found.config.report, expected=(Expected(FLATS, 0, 2, "flat land"),)))
+    assert "The reason that it gives: flat land." in \
+        read(land.basin(found))[0]
+
+
+# ------------------------------ the channels ---------------------------
+def test_every_reach_is_in_one_class(found):
+    network = found.case.network
+    area = network.reaches.drainage_area.to_numpy().copy()
+    area[:2] = 1e5, 1e6             # the ends of the classes
+    found.case.network = replace(network, reaches=network.reaches.assign(
+        drainage_area=area))
+    rows = read(land.network(found))[1]["reaches"][1:]
+    assert sum(int(row[1]) for row in rows) == len(area)
+    assert int(rows[1][1]) == ((area >= 1e5) & (area < 1e6)).sum()
+
+
+def test_channels_that_do_not_descend(found):
+    network, least = found.case.network, found.config.channels.min_slope
+    slope = network.reaches.slope.to_numpy().copy()
+    slope[slope <= least] = 2 * least
+    said = "do not descend on the elevation map"
+
+    def text():
+        found.case.network = replace(network, reaches=network.reaches.assign(
+            slope=slope))
+        return read(land.network(found))[0]
+    assert said not in text()
+    slope[:2] = least
+    assert f"2 reaches {said} and got the smallest slope" in text()
+
+
+def test_how_far_the_curves_hold():
+    region = "appalachian_highlands"
+    low, high = land.REGIONS[region].areas
+    inside = pd.Series([low, (low + high) / 2, high])
+    assert "as all of the reaches here do." in land._region(region, inside)
+    beyond = pd.Series([low / 2, low, high, 2 * high])
+    assert "2 of the 4 reaches here drain less or more" in land._region(
+        region, beyond)
+    assert land._region("", inside).startswith("The user gave these")
+
+
+# ---------------------------- soil and plants --------------------------
+def classed(found, name, share=0.25):
+    """Give the basin three classes of soil or of vegetation, of which the
+    second has most cells and the third none."""
+    part = getattr(found.case, name)
+    item, = part.classes
+    field = found.case.fields[f"{name}_class"]
+    values = np.full_like(field.values, 2)
+    values[:, :int(values.shape[1] * share)] = 1
+    found.case.fields[f"{name}_class"] = replace(field, values=values)
+    setattr(found.case, name, replace(part, classes=tuple(
+        replace(item, name=f"{name}_{n}") for n in (1, 2, 3))))
+    inside = found.case.fields["basin_mask"].values == 1
+    return [int(((values == n) & inside).sum()) for n in (1, 2)]
+
+
+@pytest.mark.parametrize("name", ["soil", "vegetation"])
+def test_the_classes_of_the_basin(found, name):
+    """Those that are there, the largest first, with a map of each."""
+    before = pictures(land.ground(found))
+    first, second = classed(found, name)
+    assert 0 < first < second
+    made = list(land.ground(found))
+    rows = read(made)[1][f"{name}_classes"][1:]
+    assert [row[:3] for row in rows] == [
+        [f"{name}_{n}", f"{cells:,}", f"{100 * cells / 4276:.1f}"]
+        for n, cells in ((2, second), (1, first))]
+    assert pictures(made) == before + 1
+    # the numbers of all three are in the part on the parameters
+    text, tables = read(origin.parameters(found))
+    assert {f"{name}_{n}" for n in (1, 2, 3)} <= tables.keys()
+    assert text.count("is not in the basin, and the models get it all the "
+                      "same") == (1 if name == "soil" else 0)
+
+
+def test_cells_that_had_no_class(found):
+    said = "of the basin had no class there and took that of the nearest"
+    assert said not in read(land.ground(found))[0]
+    found.case.soil = replace(found.case.soil, filled=(9, 3))
+    found.case.vegetation = replace(found.case.vegetation, filled=(9, 4))
+    text = read(land.ground(found))[0]
+    assert f"3 cells {said}" in text and f"4 cells {said}" in text
+
+
+def test_where_the_numbers_of_a_class_come_from(found):
+    item, = found.case.soil.classes
+    default, user = "Table 1, not calibrated", "configuration"
+
+    def said(*texts):
+        return land._origin(replace(item, sources=dict(enumerate(texts))))
+    assert said(default, default) == "defaults of casewright, not calibrated"
+    assert said(user, user) == "the user's"
+    assert said(user, default, user) == (
+        "1 of 3 are defaults of casewright, not calibrated; the others are "
+        "the user's")
+    # the user may name where they have them from
+    assert said("a pit", "a pit") == "the user's, from a pit"
+    assert said("a pit", default, user, "a book") == (
+        "1 of 4 are defaults of casewright, not calibrated; the others are "
+        "the user's, from a pit; a book")
+    assert said("a", "b", "c") == "the user's, from a; b; c"
+    assert said("a", "b", "c", "d") == "the user's, from 4 sources: part 9"
+    assert said("burn class high: configuration", user) == (
+        "the user's, from burn class high")
+
+
+def test_the_source_of_a_class_has_no_folder(found):
+    where, short = "/home/me/pit.csv", "\N{HORIZONTAL ELLIPSIS}/pit.csv"
+    for name in ("soil", "vegetation"):
+        part = getattr(found.case, name)
+        setattr(found.case, name, replace(part, classes=[replace(
+            item, sources=dict.fromkeys(item.sources, where)
+            if name == "soil" else {layer: dict.fromkeys(own, where)
+                                    for layer, own in item.sources.items()})
+            for item in part.classes]))
+    tables = read(land.ground(found))[1]
+    for name in ("soil", "vegetation"):
+        for row in tables[f"{name}_classes"][1:]:
+            assert row[-1] == f"the user's, from {short}"
+
+
+def test_the_depth_of_the_soil(found):
+    """One number has no map. What was not measured is called so."""
+    soil, field = found.case.soil, found.case.fields["soil_depth"]
+    before = pictures(land.ground(found))
+    assert "Nobody measured the depth of the soil." in \
+        read(land.ground(found))[0]
+    found.case.soil = replace(soil, depth=replace(
+        soil.depth, map="file", filled=(5, 2)))
+    text = read(land.ground(found))[0]
+    assert "The depth of the soil comes from " in text
+    assert "2 cells of the basin had no depth there" in text
+    found.case.soil = replace(soil, depth=replace(soil.depth, map="uniform"))
+    found.case.fields["soil_depth"] = replace(
+        field, values=np.full_like(field.values, 1.5))
+    made = list(land.ground(found))
+    assert "The depth of the soil is 1.5 m in every cell" in read(made)[0]
+    assert pictures(made) == before - 1
+
+
+# -------------------------------- weather ------------------------------
+def test_the_months_of_more_than_a_year(found):
+    """Each has its own line and column: May of the next year is another
+    month."""
+    forcing, days = found.case.forcing, 400
+    values = {name: np.ones((days, *item.shape[1:]), "float32")
+              for name, item in forcing.values.items()}
+    found.case.forcing = replace(
+        forcing, start=datetime(2016, 5, 1, 5, tzinfo=timezone.utc),
+        step=timedelta(days=1), values=values)
+    rows = read(land.ground(found))[1]["months"][1:]
+    months = pd.date_range("2016-05-01", periods=14, freq="MS")
+    assert [row[0] for row in rows] == [
+        *(f"{month:%Y-%m}" for month in months), "All"]
+    lengths = [month.days_in_month for month in months[:-1]]
+    assert [float(row[1]) for row in rows] == [
+        *lengths, days - sum(lengths), days]
+    assert {row[2] for row in rows} == {"1.0"}
+
+
+def test_the_mean_temperature_is_that_of_all_steps(found):
+    """And not that of the months, which have 5 and 19 steps here."""
+    heat = np.zeros_like(found.case.forcing.values["air_temperature"])
+    heat[:5] = 12
+    found.case.forcing.values["air_temperature"] = heat
+    rows = read(land.ground(found))[1]["months"][1:]
+    assert [row[2] for row in rows] == ["12.0", "0.0", "2.5"]
+
+
+def test_the_weather_of_a_grid(found):
+    """Only the cells that serve the basin are in the table."""
+    case, forcing = found.case, found.case.forcing
+    points = forcing.points(case.grid.crs)
+    values = {name: np.stack([np.full(len(item), np.nan), item[:, 0]],
+                             axis=1)[:, None]
+              for name, item in forcing.values.items()}
+    case.forcing = replace(
+        forcing, form="grid", crs=case.grid.crs, names=(), values=values,
+        x=np.array([points.x[0] - 5000, points.x[0]]), y=points.y[:1],
+        elevation=np.array([[1.0, 700.0]]), needed=np.array([[False, True]]))
+    text, tables = read(land.ground(found))
+    (name, x, _, height, rain, _), = tables["weather"][1:]
+    assert (name, height) == ("cell_0_1", "700.0")
+    assert float(x.replace(",", "")) == pytest.approx(points.x[0], abs=0.1)
+    assert float(rain) == pytest.approx(
+        forcing.values["precipitation"][:, 0].sum(dtype="float64"), abs=0.05)
+    assert "The weather comes from 1 cell of the grid of" in text
+
+
+def test_what_is_odd_about_the_weather(found):
+    record = found.case.forcing.record
+    record["above_the_sky"] = {"a": 0.001, "b": 0.031, "c": None}
+    record["set_to_the_limit"] = {"a": {"relative_humidity": 2},
+                                  "b": {"relative_humidity": 1}}
+    record["filled"] = {"a": {"wind_speed": 1}}
+    record["unlikely"] = {"wind_speed": ["a", "b"]}
+    text = read(land.ground(found))[0]
+    assert "The sunlight does not fit the sun: up to 3.10% of its records" \
+        in text
+    assert "set to the limit of it: 3 records of the relative humidity, at " \
+        "2 places." in text
+    assert "because it was missing: 1 record of the wind speed, at 1 place." \
+        in text
+    assert "The mean of the wind speed is unlikely at 2 places: a, b." in text
+    # that was accepted, and somebody may say why
+    accepted = "The configuration lets the build go on with it " \
+        "(forcing.on_clock_problem). "
+    assert accepted + "It gives no reason (report.expected_findings, for " \
+        "the rule DHSVM-CFG-001 of wader)." in text
+    found.config = replace(found.config, report=replace(
+        found.config.report, expected=(
+            Expected(FLATS, 0, 2, "flat land"),
+            Expected(CLOCK, 1, 0, "as in /home/me/old.yaml."))))
+    text = read(land.ground(found))[0]
+    said = accepted + "The reason that it gives: as in " \
+        "\N{HORIZONTAL ELLIPSIS}/old.yaml."
+    assert said in text and said + "." not in text
+    record["above_the_sky"] = {"a": 0.02, "b": 0.0}         # what is allowed
+    text = read(land.ground(found))[0]
+    assert "The sunlight fits the sun: at most 2.00% of its records" in text
+    assert "on_clock_problem" not in text
+
+
+# --------------------------------- wader -------------------------------
+def test_an_answer_about_another_input(found):
+    found.answer = Answer("0.1.0", Path("INPUT"), {}, (
+        Rule(FLATS, "a title", "pass", "a summary", ()),), 0.0)
+    found.no_answer = "wader was asked about another folder"
+    text, tables = read(outcome.wader(found))
+    assert "This answer is not about the input that is there now: wader was " \
+        "asked about another folder." in text
+    assert "wader 0.1.0 looked at 1 rule." in text and "rules" in tables
+    found.no_answer = None
+    assert "This answer is not" not in read(outcome.wader(found))[0]
+
+
+# --------------------------------- runs --------------------------------
+def test_a_run_with_faults(found):
+    dhsvm, ef5 = found.runs["dhsvm"], found.runs["ef5"]
+    dhsvm.finished = False          # all steps are there, but no balance
+    dhsvm.wrong = ["the steps are others"]
+    dhsvm.newer = ["input/dem.bin", "INPUT"]
+    ef5.log = ["no PET file", "an error"]
+    text, tables = read(outcome.runs(found))
+    rows = {row[0]: row[1:] for row in tables["steps"][1:]}
+    assert rows["Steps of the output"] == ["24", "24"]
+    assert rows["Came to its end"] == ["no", "yes"]
+    assert rows["Input that is newer than the output"] == [
+        "input/dem.bin, INPUT", "none"]
+    assert "DHSVM: the steps are others." in text
+    assert "Its log complains: no PET file; an error." in text
+
+
+def test_the_flow_of_ef5_over_the_basin(found):
+    area = float(found.case.network.outlets.drainage_area.max())
+    assert f"The flow at the outlet is {1000 * WAVE.sum() / area:.1f} mm " \
+        "over the basin in the whole run." in read(outcome.runs(found))[0]
+    found.runs["ef5"].finished, found.runs["ef5"].done = False, 20
+    assert "over the basin in the 20 steps that are there." in \
+        read(outcome.runs(found))[0]
+    found.runs["ef5"].flow = None
+    assert "EF5 left no flow at the outlet." in read(outcome.runs(found))[0]
+
+
+@pytest.mark.parametrize("rain, error, part, said", [
+    (4.5, -0.5, "-11.11", "is 0.500 mm, 11.1111% of the precipitation."),
+    (0.0, 0.5, NOTHING, "is 0.500 mm. On the three basins")])
+def test_what_does_not_add_up(found, rain, error, part, said):
+    found.runs["dhsvm"].balance = [("Precip/Inflow", rain),
+                                   ("Mass Error (mm)", error)]
+    text, tables = read(outcome.runs(found))
+    assert tables["balance"][-1][-1] == part
+    assert f"What does not add up {said}" in text
+
+
+@pytest.mark.parametrize("model, stamp, hours, said", [
+    # as the models write their states: DHSVM on its clock, EF5 in UTC
+    ("dhsvm", "05.31.2016.19.00.00", 0, "the state of 2016-05-31 19:00"),
+    ("ef5", "20160601_0000", 0, "the state of 2016-05-31 19:00"),
+    ("dhsvm", "05.31.2016.20.00.00", 1, "the state of 2016-05-31 20:00, the "
+     "end of another run, although this one begins 2016-05-31 19:00"),
+    ("ef5", "20170601_0000", 365 * 24, "the state of 2017-05-31 19:00, the "
+     "end of another run, although this one begins 2016-05-31 19:00"),
+    ("ef5", None, 0, "the state of 2016-05-31 19:00")])
+def test_the_state_that_a_run_starts_from(found, model, stamp, hours, said):
+    options = replace(getattr(found.config, model),
+                      start=GivenStates(Path("states"), stamp))
+    found.config = replace(found.config, **{model: options})
+    run = found.runs[model]
+    assert outcome.start_of(found, run) == run.begin + hours * HOUR
+    assert outcome._start(found, run) == said
+    text = read(origin.limits(found))[0]
+    assert f"The first months of {run.model}." not in text
+    assert (f"What the real time before the start did to the flow of "
+            f"{run.model}." in text) == bool(hours)
+
+
+# --------------------------------- flow --------------------------------
+def test_the_curve_of_the_days_is_a_flow(found, monkeypatch):
+    """m3/s, the mean of each whole day; a flow beside it has the colour of
+    another one."""
+    steps = pd.date_range("2016-05-31T19:00", periods=60, freq=HOUR)
+    for name, own, height in (("dhsvm", "outlet_1", 2), ("ef5", "outlet",
+                                                         3)):
+        found.runs[name].flow = Series(pd.DataFrame(
+            {own: 3600.0 * height}, steps), HOUR)
+    drawn = []
+    monkeypatch.setattr(figures, "lines", lambda days, lines, *more:
+                        drawn.append((days, lines)) or "")
+    assert "The mean flow of each day at the outlet." in \
+        read(outcome.flow(found))[0]
+    (days, lines), = drawn
+    assert [name for name, *_ in lines] == ["DHSVM", "EF5"]
+    assert list(days) == list(pd.date_range("2016-05-31", periods=4))
+    for (_, _, values), height in zip(lines, (2, 3)):
+        assert values.fillna(-1).tolist() == [-1, height, height, -1]
+
+
+@pytest.mark.parametrize("clock, more", [
+    (WEST, ""), (timedelta(0), " The days of a gauge are those of its own "
+                 "clock, UTC.")])
+def test_the_days_of_a_flow_on_another_clock(found, monkeypatch, clock, more):
+    """They begin at another moment, and the figure says so. A day of which
+    nothing is there has no flow."""
+    steps = pd.date_range("2016-05-31T19:00", periods=100, freq=HOUR)
+    flow = pd.Series(3600.0, steps)
+    found.runs = {"dhsvm": found.runs["dhsvm"]}
+    found.runs["dhsvm"].flow = Series(pd.DataFrame({"outlet_1": flow}), HOUR)
+    drawn = []
+    monkeypatch.setattr(figures, "lines", lambda days, lines, *more:
+                        drawn.append([[name, *values.fillna(-1)]
+                                      for name, _, values in lines]) or "")
+
+    def beside(flow, step=HOUR):
+        found.flows = [Compared("DHSVM", "a gauge", "gauge", clock=clock,
+                                places=(Place("the outlet", 1.0, None, None,
+                                              Pair(flow, flow, 100, step), {},
+                                              {}, {}),))]
+        return read(outcome._chart(found))[0]
+    said = "The mean flow of each day at the outlet."
+    assert beside(flow[flow.index.day != 2]).endswith(said + more)
+    assert drawn.pop() == [["a gauge", -1, 1, -1, 1, -1],
+                           ["DHSVM", -1, 1, 1, 1, -1]]
+    # of what has no whole day there is no curve, and no word
+    assert beside(flow[:20]).endswith(said)
+    assert [name for name, *_ in drawn.pop()] == ["DHSVM"]
+    assert beside(6 * flow[5:77:6], 6 * HOUR).endswith(said + more)
+    assert drawn.pop()[0] == ["a gauge", -1, 1, 1, 1, -1]
+
+
+def test_a_flow_on_another_clock_for_a_part_of_the_time(found):
+    path = found.path.parent / "gauge.csv"
+    steps = pd.date_range("2016-06-01T00:00", periods=15, freq=HOUR)
+    path.write_text("time,flow\n" + "\n".join(
+        f"{moment:%Y-%m-%dT%H:%M},0.03" for moment in steps))
+    found.config = replace(found.config, report=replace(
+        found.config.report, leave_out=0, flows=(OtherFlow(
+            "a gauge", "gauge", "table", path, timedelta(0),
+            (Point(None, "flow"),)),)))
+    found.flows = _with_others(found)
+    text, tables = read(outcome.flow(found))
+    assert text.count("Not the whole time is compared: the outlet, 14 of 23 "
+                      "steps.") == 1            # of DHSVM
+    assert text.count("Not the whole time is compared: the outlet, 15 of 24 "
+                      "steps.") == 1            # of EF5
+    assert "The other flow, a gauge, is measured at a gauge. The " \
+        "configuration does not say where it comes from." in text
+    # its months, where the case has five steps of May
+    assert "The same by month, on a clock of UTC." in text
+    assert [row[0] for row in tables["flow_1_months"][1:]] == ["2016-06"]
+    assert "The whole time counts." in text
+    found.config = replace(found.config, report=replace(
+        found.config.report, leave_out=5))
+    assert "The first 5 days of a run are left out" in \
+        read(outcome.flow(found))[0]
+
+
+# ------------------------------- the origin ----------------------------
+def test_what_is_said_of_a_source(found):
+    item = {"title": "a map", "version": "", "licence": "", "url": "",
+            "retrieved": "", "sha256": "", "files": {}}
+    known = {**item, "version": "1", "licence": "CC0"}
+    found.manifest["sources"] = {
+        "configuration": item,
+        "a": {**known, "url": "s3://bucket/a.zarr"},
+        "b": {**known, "url": "https://example.org/b", "retrieved":
+              "2026-12-28", "sha256": "abc", "files": {"x": "1", "y": "2"}},
+        "c": {**known, "licence": "not stated"},
+        "d": {**item, "version": "2"}}
+    made = "".join(origin.sources(found))
+    text, tables = read([made])
+    assert tables["data"][1:] == [
+        ["configuration", "a map", NOTHING, NOTHING],
+        ["a", "a maps3://bucket/a.zarr", "1", "CC0"],
+        ["b", "a maphttps://example.org/bFetched on 2026-12-28, from 2 files "
+         "of the server; manifest.json has the checksum of each.abc", "1",
+         "CC0"],
+        ["c", "a map", "1", "not stated"], ["d", "a map", "2", "not stated"]]
+    assert "Terms that nobody stated: c, d." in text
+    assert 'href="https://example.org/b"' in made and 'href="s3' not in made
+
+
+def test_a_long_list_is_cut_short():
+    assert origin._shortened(list("abcde")) == "a, b, c, d, e"
+    assert origin._shortened(list("abcdef")) == "a, b, c, d and 2 more"
+
+
+def test_what_the_user_gave_and_what_is_a_default(found):
+    found.read = "routing:\n  engine: pyflwdir\n"
+    rows = {row[0]: row[3] for row in read(origin.parameters(found))[1][
+        "settings"][1:]}
+    assert rows["routing.engine"] == "the user"
+    assert rows["routing.max_stranded_share"] == "a default of casewright"
+    options = {row[0]: row[3] for row in read(origin.parameters(found))[1][
+        "options"][1:]}
+    assert options["Gradient"] == \
+        "a default of casewright, models.dhsvm.gradient"
+    assert options["Shading"] == "set by casewright"
+
+
+def test_a_parameter_of_ef5_is_the_number_times_the_grid(found, tmp_path):
+    """EF5 takes the product, and ALPHA in the channels alone."""
+    shutil.copytree(found.folder / "ef5", tmp_path / "ef5")
+    path = tmp_path / "ef5" / "control.txt"
+    path.write_text(re.sub(r"(?m)^(LEAKI|ALPHA)=1 ", r"\1=2 ",
+                           path.read_text()))
+    cells, there = found.case.network.channel_cells, {}
+    for name in "leaki", "alpha":
+        with rasterio.open(tmp_path / "ef5" / "parameters"
+                           / f"{name}.tif") as src:
+            there[name] = src.read(1).astype("float64")
+    there = {
+        "LEAKI": there["leaki"][found.case.fields["basin_mask"].values == 1],
+        "ALPHA": there["alpha"][cells.row, cells.col]}
+    found.config = replace(found.config, output_dir=tmp_path)
+    rows = {row[0]: row[1] for row in read(origin.parameters(found))[1][
+        "ef5"][1:]}
+    for name, values in there.items():
+        assert rows[name] == " / ".join(f"{2 * v:.4g}" for v in (
+            values.min(), np.median(values), values.max()))
+
+
+def test_the_parameters_in_a_control_file(tmp_path):
+    path = tmp_path / "control.txt"
+    path.write_text("[CrestParamSet a]\nGAUGE=outlet\nWM=2 # mm; x\n"
+                    "WM_GRID=wm.tif # of the soil\nB=0.5\n[Task b]\nC=1\n")
+    assert origin.ef5_parameters(path) == [
+        ("CrestParamSet", "WM", "2", "mm; x", "wm.tif", "of the soil"),
+        ("CrestParamSet", "B", "0.5", "", None, "")]
+    assert origin._three(np.array([4.0, 1, 2, 9])) == "1 / 3 / 9"
+    assert origin._three(np.array([4.0, 1, 4])) == "1 in 1 cell, 4 in 2 cells"
+    assert origin._three(np.array([4.0, 4])) == "4"
+
+
+def test_a_case_beside_its_configuration_and_elsewhere(found, tmp_path):
+    assert "cd out/dhsvm" in "".join(origin.again(found))
+    found.path = tmp_path / "configurations" / "case.yaml"
+    text = "".join(origin.again(found))
+    assert "cd \N{HORIZONTAL ELLIPSIS}/out/dhsvm" in text
+    assert "cd out" not in text and str(tmp_path) not in text
+
+
+def test_the_configuration_that_is_shown_is_the_one_of_the_build(found):
+    found.now = found.read.replace("camp_branch", "another_name")
+    text = "".join(origin.again(found))
+    assert "camp_branch" in text and "another_name" not in text
+    assert "The configuration was changed since" not in text
+    found.read = None
+    assert "The configuration that the build read was not kept." in \
+        "".join(origin.again(found))
+
+
+def test_what_holds_for_this_case_alone_is_said_of_it(found):
+    """Shadows, snow, more than one model, warnings of the build."""
+    text = read(origin.limits(found))[0]
+    said = ("What the shadow of the mountains does.",
+            "What snow does to the flow of EF5.",
+            "Which of the models is right.")
+    assert all(line in text for line in said)
+    config = found.config
+    found.config = replace(config, ef5=replace(config.ef5, snow="a model"))
+    text = read(origin.limits(found))[0]
+    assert [line for line in said if line not in text] == [said[1]]
+    found.config = config
+    found.entries = [replace(item, value="TRUE") if item.key == "Shading"
+                     else item for item in found.entries]
+    del found.runs["ef5"]
+    text = read(origin.limits(found))[0]
+    assert not [line for line in said if line in text]
+    found.said = ["wrote a note: that is none", "note: the soil is thin"]
+    text = read(origin.limits(found))[0]
+    assert "What the build warned of The soil is thin" in text
+    assert "that is none" not in text
+    found.said = ["wrote it"]
+    assert read(origin.limits(found))[0].endswith("warned of Nothing.")
+    found.said = None
+    assert "That was not kept, build.txt is missing." in \
+        read(origin.limits(found))[0]
+
+
+# ---------------------------- the first page ---------------------------
+def test_how_many_warnings_the_first_page_tells(found):
+    for said, line in (
+            (None, "What the build warned of was not kept, build.txt is "
+             "missing."),
+            (["wrote it"], "The build warned of nothing."),
+            (["note: a", "note: b"],
+             "The build warned of 2 things: part 11.")):
+        found.said = said
+        assert line in read(whole.short(found, []))[0]
+
+
+def test_the_flow_of_a_run_that_ended_early_is_no_sum(found):
+    area = float(found.case.network.outlets.drainage_area.max())
+    millimetres = f"{1000 * WAVE.sum() / area:,.0f} mm"
+    assert f"The flow at the outlet is {millimetres} with DHSVM and " \
+        f"{millimetres} with EF5." in whole._result(found)
+    found.runs["dhsvm"].finished = False
+    assert whole._result(found).endswith(
+        f"The flow at the outlet is {millimetres} with EF5.")
+
+
+def test_the_time_of_a_case_is_on_the_clock_of_the_report(found):
+    said = "It covers the time from 2016-05-31 19:00 to 2016-06-01 19:00 in " \
+        "steps of 1 h."
+    assert whole._what(found).endswith(said)
+    del found.runs["dhsvm"]                 # then it is that of the weather
+    assert "from 2016-06-01 00:00 to 2016-06-02 00:00" in whole._what(found)
+
+
+@pytest.mark.parametrize("zone, north, latitude, longitude, ends", [
+    # the middle meridian of a zone of UTM is at 500 km
+    (32617, 3900000, 35.2, 81, "NW"), (32719, 6300000, 33.4, 69, "SW"),
+    (32633, 6300000, 56.8, 15, "NE")])
+def test_where_the_basin_lies(found, zone, north, latitude, longitude, ends):
+    grid = found.case.grid
+    found.case.grid = replace(grid, crs=CRS.from_epsg(zone), north=north,
+                              west=500000 - grid.cols * grid.dx / 2)
+    said = whole._where(found.case).split(", ")
+    for text, degrees, end in zip(said, (latitude, longitude), ends):
+        value, there = text.split("\N{DEGREE SIGN} ")
+        assert float(value) == pytest.approx(degrees, abs=0.1)
+        assert there == end
+
+
+@pytest.mark.parametrize("words, said", [
+    ([PASSED] * 3, "Nothing that was looked at is out of order: 3 checks "
+     "passed."),
+    ([PASSED, OPEN], "Nothing that was looked at is out of order: 1 check "
+     "passed. 1 check was not done."),
+    ([OPEN, FAILED, OPEN, PASSED], "1 of 4 checks is not passed. 2 checks "
+     "were not done."),
+    ([FAILED, FAILED], "2 of 2 checks are not passed.")])
+def test_what_the_checks_come_to(found, words, said):
+    made = [Check(f"what {n}", "", "", word, "runs")
+            for n, word in enumerate(words)]
+    assert whole.verdict(made) == said
+    rows = read(whole.short(found, made))[1]["checks"][1:]
+    order = [FAILED, OPEN, PASSED]
+    assert [row[3] for row in rows] == sorted(words, key=order.index)

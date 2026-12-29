@@ -1,0 +1,383 @@
+"""The parts of the report on what became of the case: what wader found in
+the input of DHSVM, how far the models came, and their flow."""
+
+from datetime import datetime, timedelta
+
+import pandas as pd
+
+from casewright.forcing import clock_name
+from casewright.report import figures
+from casewright.report import wader as rules
+from casewright.report.look import MEASURED, MODEL, MODELS, names_of
+from casewright.report.page import (NOTHING, count, items, number, para,
+                                    plain, signed, table, tag)
+from casewright.report.runs import BALANCE, ERROR, RAIN
+
+ASK = "wader check dhsvm INPUT --json > {}"
+ANSWER = "../wader.json"        # if the configuration names no file
+OUTCOMES = {rules.PASSED: "in order", rules.IDLE: "does not apply"}
+SHOWN = 5                       # messages of a rule that nobody expected
+SQUARE = "km\N{SUPERSCRIPT TWO}"
+# What DHSVM means by the lines of its balance (source: FinalMassBalance.c).
+TERMS = {
+    "Total Inflow": "what comes in",
+    RAIN: "precipitation",
+    "SnowVaporFlux": "from the air to the snow; below 0 from the snow to the "
+                     "air",
+    "Total Outflow": "what leaves",
+    "ET": "evapotranspiration",
+    "ChannelInt": "flow into the channels",
+    "RoadInt": "flow into the ditches of roads",
+    "Storage Change": "how much more water the basin holds at the end",
+    "Initial Storage": "in the basin at the start",
+    "Final Storage": "in the basin at the end",
+    "Final SWQ": "of it in the snow",
+    "Final Soil Moisture": "of it in the soil",
+    "Final Surface": "of it on the ground",
+    "Final Road Surface": "of it on roads",
+    "Mass added to glacier": "snow that became ice",
+    ERROR: "what does not add up"}
+
+
+# --------------------------------- wader -------------------------------
+def wader(found):
+    """What wader found."""
+    yield para(
+        "wader looks through the finished input of DHSVM before a run. It "
+        "knows mistakes that DHSVM does not report: files that do not fit "
+        "together, numbers in another unit, water that finds no way out. It "
+        "is a program of its own. casewright neither holds nor starts it; "
+        "somebody asked it and kept its answer in a file.")
+    answer = found.answer
+    if answer is None:
+        yield para(tag("strong", "wader was not asked, or its answer is not "
+                       "here: "), found.clean(found.no_answer), ". Ask it in "
+                   "the folder dhsvm before the run, ",
+                   tag("code", ASK.format(ANSWER)),
+                   ", and name the file under report.wader.")
+        return
+    if found.no_answer:
+        yield para(tag("strong", "This answer is not about the input that is "
+                       "there now: "), found.clean(found.no_answer), ".")
+    judged = found.judged
+    yield para(
+        f"wader {answer.version} looked at {count(len(answer.rules), 'rule')}"
+        + (" (" + "; ".join(f"{key}: {value}" for key, value
+                            in answer.context.items()) + ")"
+           if answer.context else "") + ".")
+    yield tag("h3", "Findings that nobody expected")
+    if judged.unknown:
+        yield table(
+            "unexpected", ["Rule", "What it looks at", "Beyond the expected",
+                           "What it says"],
+            [[_id(rule.id), rule.title, _severities(errors, warnings),
+              _messages(found, rule)]
+             for rule, errors, warnings in judged.unknown])
+    else:
+        yield para("None.")
+    if judged.missing:
+        yield tag("h3", "Findings that were expected and did not come")
+        yield table(
+            "lost", ["Rule", "Fewer than expected", "Why it was expected"],
+            [[_id(item.rule), _severities(errors, warnings),
+              found.clean(item.reason)]
+             for item, errors, warnings in judged.missing])
+    if judged.known:
+        yield tag("h3", "Findings that were expected")
+        yield table(
+            "expected", ["Rule", "What it looks at", "What it found",
+                         "Why that is so"],
+            [[_id(rule.id), rule.title, _severities(
+                rule.count(rules.ERROR), rule.count(rules.WARNING)) + ": "
+              + found.clean(rule.summary), found.clean(item.reason)]
+             for rule, item in judged.known])
+    yield tag("h3", "Every rule")
+    yield table(
+        "rules", ["Rule", "What it looks at", "Outcome", "What it saw"],
+        [[_id(rule.id), rule.title, tag("span", _outcome(rule),
+                                        class_="fix"),
+          found.clean(rule.summary)] for rule in answer.rules],
+        widths={1: 34})
+
+
+def _id(rule):
+    return tag("span", rule, class_="fix")
+
+
+def _outcome(rule):
+    said = _severities(rule.count(rules.ERROR), rule.count(rules.WARNING))
+    if rule.outcome == rules.FOUND or said:
+        return said
+    return OUTCOMES.get(rule.outcome, "not evaluated")
+
+
+def _severities(errors, warnings):
+    return " and ".join(count(n, what) for n, what in (
+        (errors, "error"), (warnings, "warning")) if n)
+
+
+def _messages(found, rule):
+    """The first of its errors and warnings, the errors before."""
+    said = [message for severity in (rules.ERROR, rules.WARNING)
+            for kind, message in rule.findings if kind == severity]
+    more = len(said) - SHOWN
+    return items([found.clean(text) for text in said[:SHOWN]]
+                 + ([f"and {more} more"] if more > 0 else []))
+
+
+# --------------------------------- runs --------------------------------
+def runs(found):
+    """How far the models came."""
+    there = {name: found.runs.get(key) for key, name in MODELS.items()}
+    ran = {name: run for name, run in there.items() if run}
+    for name, run in there.items():
+        if run is None:
+            yield para(f"The case has no input of {name}.")
+    if not ran:
+        return
+    rows = [("The first step begins", lambda run: time(run.begin)),
+            ("The last step ends", lambda run: time(run.end)),
+            ("Length of a step", lambda run: step(run.step)),
+            ("Steps of the input", lambda run: number(run.steps)),
+            ("Steps of the output", lambda run: number(run.done)
+             if run.written else "it has not run"),
+            ("Came to its end", lambda run: "yes" if run.finished else "no"),
+            ("Output written", lambda run: time(run.written) + " UTC"
+             if run.written else NOTHING),
+            ("Input that is newer than the output", lambda run:
+             ", ".join(run.newer) if run.newer else "none"
+             if run.written else NOTHING),
+            ("Starts from", lambda run: _start(found, run))]
+    yield table("steps", ["", *ran], [
+        [what, *(of(run) for run in ran.values())] for what, of in rows],
+        "The clock is that of the report, "
+        f"{clock_name(found.clock)}; only the time of the output is in UTC.")
+    for name, run in ran.items():
+        for text in run.wrong:
+            yield para(tag("strong", f"{name}: "), found.clean(text), ".")
+    if "DHSVM" in ran:
+        yield from _balance(found, ran["DHSVM"])
+    if "EF5" in ran:
+        yield from _of_ef5(found, ran["EF5"])
+
+
+def start_of(found, run):
+    """The time of the state that a run starts from, on the clock of the
+    report; None for a cold start."""
+    options = getattr(found.config, "dhsvm" if run.model == "DHSVM"
+                      else "ef5", None)
+    if options is None or options.start is None:
+        return None
+    stamp = options.start.stamp
+    if stamp is None:
+        return run.begin
+    if run.model == "DHSVM":
+        return datetime.strptime(stamp, "%m.%d.%Y.%H.%M.%S")
+    return datetime.strptime(stamp, "%Y%m%d_%H%M") + run.clock
+
+
+def _start(found, run):
+    state = start_of(found, run)
+    if state is None:
+        return ("a cold start: no snow, and the soil at its field capacity"
+                if run.model == "DHSVM" else
+                "a cold start: no snow and empty channels")
+    text = f"the state of {time(state)}"
+    if state != run.begin:
+        text += (", the end of another run, although this one begins "
+                 f"{time(run.begin)}")
+    return text
+
+
+def _balance(found, run):
+    yield tag("h3", "The water of DHSVM")
+    if not run.balance:
+        yield para(f"DHSVM wrote no {BALANCE}. It does so when it comes to "
+                   "its end.")
+        return
+    rain = run.of_balance(RAIN)
+    yield table(
+        "balance", ["Line of DHSVM", "What it is", "mm",
+                    "% of the precipitation"],
+        [[name, TERMS.get(name, ""), number(value, 3),
+          number(100 * value / rain, 2) if rain else NOTHING]
+         for name, value in run.balance],
+        f"The water of the whole run over the basin, from {BALANCE}.",
+        (2, 3))
+    error = run.of_balance(ERROR)
+    if error is not None:
+        part = f", {number(100 * abs(error) / rain, 4)}% of the " \
+            "precipitation" if rain else ""
+        yield para(
+            f"What does not add up is {number(abs(error), 3)} mm{part}. On "
+            "the three basins on which it was looked into, it was the "
+            "rounding of a program that calculates with seven digits.")
+
+
+def _of_ef5(found, run):
+    yield tag("h3", "The water of EF5")
+    if run.log:
+        yield para("Its log complains: "
+                   + "; ".join(found.clean(text) for text in run.log) + ".")
+    if run.flow is None:
+        yield para("EF5 left no flow at the outlet.")
+        return
+    volume = float(run.flow.values.outlet.sum())
+    area = float(found.case.network.outlets.drainage_area.max())
+    yield para(
+        "EF5 writes no balance. The flow at the outlet is "
+        f"{number(1000 * volume / area, 1)} mm over the basin in the "
+        + ("whole run." if run.finished else
+           f"{count(run.done, 'step')} that are there."))
+
+
+# --------------------------------- flow --------------------------------
+def flow(found):
+    """The flow, beside others."""
+    if not any(run.flow is not None for run in found.runs.values()):
+        yield para("No model has left a flow.")
+        return
+    yield from _chart(found)
+    named = {item.name for item in found.config.report.flows}
+    if not named:
+        yield para("The configuration names no other run and no gauge to "
+                   "compare the flow with (report.flows).")
+    if not any(item.kind == MEASURED for item in found.flows):
+        yield para(tag("strong", "No flow in this report was measured. "),
+                   "It shows how far results of models lie apart, and not "
+                   "which of them is right.")
+    if any(item.places for item in found.flows):
+        yield _measures(found.config.report.leave_out)
+    for number_, item in enumerate(found.flows, start=1):
+        yield from _beside(found, item, number_)
+
+
+def _chart(found):
+    """The daily flow at the outlet: of the models, and of the first flow
+    that they are compared with there."""
+    lines, other = [], None
+    for item in found.flows:
+        for place in item.places:
+            if place.name == "the outlet" and item.name not in \
+                    figures.SERIES and not lines:
+                lines.append((item.name, figures.OTHERS, figures.daily(
+                    place.found.other, place.found.step)))
+                other = item
+    for key, run in found.runs.items():
+        series = at_the_outlet(found, key)
+        if series is not None:
+            name = MODELS[key]
+            lines.append((name, figures.SERIES[name],
+                          figures.daily(series, run.flow.step)))
+    lines = [line for line in lines if line[2].notna().any()]
+    if not lines:
+        yield para("No day is there as a whole, so the days have no curve.")
+        return
+    days = pd.date_range(min(line[2].index[0] for line in lines),
+                         max(line[2].index[-1] for line in lines))
+    said = "The mean flow of each day at the outlet."
+    if other and other.name == lines[0][0] and other.clock != found.clock:
+        said += (f" The days of {other.name} are those of its own clock, "
+                 f"{clock_name(other.clock)}.")
+    yield figures.figure(
+        figures.lines(days, [(name, color, values.reindex(days) / 86400)
+                             for name, color, values in lines],
+                      "m\N{SUPERSCRIPT THREE}/s", "Daily flow at the outlet"),
+        said)
+
+
+def at_the_outlet(found, key):
+    """The flow of a model at the largest outlet, m3 in each step; None if
+    there is none. Every run is on the clock of the report."""
+    run = found.runs[key]
+    name = names_of(found.case, None)[key]
+    if run.flow is None or name not in run.flow.values:
+        return None
+    return run.flow.values[name]
+
+
+def _measures(days):
+    """What the measures are."""
+    return tag(
+        "div", para("What the numbers mean:"), items([
+            "All, a year, November to March: how much more water runs off in "
+            "that time than in the other flow, in % of the other.",
+            "Low flow: the same for the volume of a day that only 5% of the "
+            "days stay below.",
+            "High flow: the same for the highest 1% of the steps of each "
+            "flow.",
+            "Daily NSE, the efficiency of Nash and Sutcliffe: 1 where the "
+            "flows of all days are the same, below 0 where the mean of the "
+            "other flow would be the better guess.",
+            f"The first {count(days, 'day')} of a run are left out "
+            "(report.leave_out_days)." if days else
+            "The whole time counts."]))
+
+
+def _beside(found, item, number_):
+    """The flow of a model beside another one."""
+    yield tag("h3", f"{item.model or 'A model'} beside {item.name}")
+    title, version, licence = item.described
+    what = {MODEL: "the result of a model and was not measured",
+            MEASURED: "measured at a gauge"}[item.kind]
+    if item.name in MODELS.values():
+        yield para(f"Both are results of models of this case. No limit is "
+                   "set, for neither is the truth.")
+    else:
+        yield para(f"The other flow, {item.name}, is {what}. " + (
+            f"It comes from {found.clean(title)}" if title else
+            "The configuration does not say where it comes from")
+            + (f", {found.clean(version)}" if version else "")
+            + (f"; its terms: {found.clean(licence)}" if licence else "")
+            + ".")
+    if item.problem:
+        yield para(tag("strong", "Not compared: "), found.clean(item.problem),
+                   ".")
+        return
+    years = list(dict.fromkeys(name for place in item.places
+                               for name in place.years))
+    limited = any(place.limit is not None for place in item.places)
+    several = len(years) > 1
+    yield table(
+        f"flow_{number_}",
+        ["Place", f"Drains here, {SQUARE}", f"Drains there, {SQUARE}",
+         *(["Limit, %"] if limited else []), "All, %",
+         *([f"{name}, %" for name in years] if several else []),
+         "Nov to Mar, %", "Low flow, %", "High flow, %", "Daily NSE"],
+        [[place.name, number(place.area, 3), number(place.theirs, 3),
+          *([plain(place.limit) if place.limit is not None else NOTHING]
+            if limited else []),
+          signed(place.measures["volume"]),
+          *([signed(place.years.get(name)) for name in years] if several
+            else []),
+          *(signed(place.measures[key]) for key in ("winter", "low",
+                                                    "high")),
+          number(place.measures["nse"], 4)] for place in item.places],
+        f"How the flow of {item.model} differs from that of {item.name}.",
+        range(1, 9 + limited + several * len(years)), wide=True)
+    short = [place for place in item.places
+             if place.found.shared < place.found.asked]
+    if short:
+        yield para("Not the whole time is compared: " + "; ".join(
+            f"{place.name}, {place.found.shared:,} of "
+            f"{count(place.found.asked, 'step')}" for place in short) + ".")
+    months = list(dict.fromkeys(month for place in item.places
+                                for month in place.months))
+    yield table(
+        f"flow_{number_}_months",
+        ["Month", *(f"{place.name}, %" for place in item.places)],
+        [[month, *(signed(place.months.get(month))
+                   for place in item.places)] for month in months],
+        f"The same by month, on a clock of {clock_name(item.clock)}.",
+        range(1, 1 + len(item.places)), wide=True)
+
+
+# --------------------------------- words -------------------------------
+def time(moment):
+    return f"{moment:%Y-%m-%d %H:%M}"
+
+
+def step(length):
+    hours = length / timedelta(hours=1)
+    return f"{plain(hours)} h" if hours >= 1 \
+        else f"{length // timedelta(minutes=1)} min"

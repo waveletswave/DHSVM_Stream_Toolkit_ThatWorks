@@ -10,8 +10,8 @@ from rasterio.transform import Affine, array_bounds, from_origin
 from rasterio.warp import Resampling, transform_bounds
 
 from casewright.basin import (OutletError, derive_basin, describe_outlets,
-                              distance_problems, outlet_problems,
-                              polygon_cells)
+                              distance_problems, looked_at,
+                              outlet_problems, polygon_cells)
 from casewright.channels import reach_slopes
 from casewright.grid import RegularGrid, warped
 from casewright.network import build_network
@@ -170,7 +170,8 @@ def terrain_case(config, crop=True, grass="grass"):
                  "basin": file_source(config.basin_polygon,
                                       config.basin_source)},
         parameters=_parameters(options, config.channels),
-        software={"routing": flow.engine})
+        software={"routing": flow.engine},
+        checks=looked_at(basin, network.outlets, inside, flow.filled))
     return (_crop(case) if crop else case), notes
 
 

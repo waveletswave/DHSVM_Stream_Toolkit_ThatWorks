@@ -140,7 +140,8 @@ therefore has no checker of its own, only tests of its generation steps
 cited by full name, such as `DHSVM-NET-006`. Where a case keeps something on
 purpose that a rule calls an error, as the comparison with PNNL's Chiwawa run
 does, the error is listed beforehand with its reason, and there is no other
-(decided by the maintainer on 2026-12-27; the list is in TASKS.md, T18).
+(decided by the maintainer on 2026-12-27; the list is in TASKS.md, T18). The
+report of a case holds what wader found against such a list (section 2.12).
 
 ### 2.5 Forcing: point stations and grids
 
@@ -678,7 +679,8 @@ None of the constants has a default. They depend on the basin or on the
 forcing, and PNNL's examples hold some that were fitted. The example of
 `casewright init` has 13 of PNNL's Chiwawa case, DHSVM's own numbers for two
 that this case lacks, and a `Reference Height` of 36 m, as the case of Camp
-Branch, where PNNL's has 75 m. They are not calibrated for another basin.
+Branch, where PNNL's has 75 m. They are not calibrated for another basin. The
+build says so and names those that are PNNL's.
 
 **The options that are the same for every case** are those for which the
 other files are made: eight neighbours and 0 outside the basin (2.3),
@@ -875,6 +877,76 @@ weather of AORC, with both engines:
 - A cold start with soil half full is seen for 3 months in EF5 with pyflwdir
   and for 4 with GRASS, where DHSVM needs 5: so long until the flow of every
   later month is within 5% of the run from the state at the end.
+
+### 2.12 The check report
+
+Issue #76. Record: `docs/audit/check_report_2026_12_29.md`. The reports of two
+cases are in `docs/reports/`.
+
+`casewright report` writes `report.html` into the folder of the case: one file
+with its maps and charts inside, for any browser and for paper. It is made for
+someone who has not seen the work. Its first page says what the case is, what
+of it is in order, what is not, and what nobody has looked at. Ten parts
+follow: the basin and its outlet; the channels; soil, vegetation and weather;
+what wader found; the runs; the flow; where the data come from; the
+parameters; how to make it again; what this does not show. A part that cannot
+be filled says what is missing.
+
+**What it reads.** The files that the models read, not the settings that they
+were made from: `INPUT` with its maps, `control.txt` with its grids, and what
+both models wrote. The manifest of the case says where a value comes from. For
+the report the build leaves two more files: `build.txt`, what it said, and
+`build.yaml`, the configuration as it read it. With that one the report can
+tell which key was changed since.
+
+| `report`, which may be left out | what it says |
+|---|---|
+| `wader` | the file with the answer of `wader check dhsvm INPUT --json`. The package neither imports nor starts wader (section 2.4) |
+| `expected_findings` | what wader is known to find: the rule, how many errors and warnings, and why that is accepted |
+| `leave_out_days` | the days at the start of a run that no comparison of flows counts, 5 if nothing is said |
+| `flows` | flows to set beside that of the case, each of another run or of a gauge: the file, its clock, the points, and a limit for a point that has one |
+
+**The checks** on the first page have one of three words: passed, not passed,
+not done. The third is for what nobody knows, such as a model that has not run
+or a flow that covers a part of the time. The report has no check of its own
+for the input. It repeats those of the build and of wader, and it looks at
+whether a key was changed since the build and at the runs: whether each came to
+its last step, whether a file of its input is newer than its output, whether
+the output has the steps of the input, the mass error of DHSVM, and what EF5
+did not find.
+
+wader has to be asked after the build and before the run, because a run leaves
+output that `DHSVM-RUN-003` warns of. Its answer counts if it is about this
+folder and no file of the input is newer. An error that is not listed is not
+passed, and a warning that is not listed is told. A listed finding that does
+not come is not passed either: then the list is wrong.
+
+**The mass error of DHSVM** may be 0.1% of the precipitation, or 1 mm. T18 had
+0.2 mm, which fits runs of one to three years on its basins. The 1 mm is not
+in issue #76. It was added when a run of ten days showed that the share alone
+does not hold for a short or a dry one: the error comes from DHSVM's rounding
+(`docs/audit/end_to_end_2026_12_28.md`) and is there without rain as well.
+Chiwawa has up to 0.26 mm of it in ten days of August without any.
+
+**Flow.** At each point the report gives the volume of the whole time, of each
+year, of November to March and of each month, the low and the high flow, and
+the efficiency of the daily flow, as T18 has them. Both series are set on the
+clock of the other flow and in the longer of the two steps. A limit holds for
+the volumes. The flow of another run stands beside DHSVM, or beside EF5 where
+the case has no DHSVM; a gauge stands beside each. EF5 beside DHSVM has no
+limit, because neither is the truth.
+
+**What it leaves out.** No path from the root of a disk, because it can hold
+the name of a person or a machine. No time of writing, so that a second call
+writes the same bytes. No script.
+
+**Measured** on four cases, each with both engines: a page has 117 to 303 kB
+and prints on 17 to 20 sheets of A4. A second program reads the files of the
+models itself and computed each of the 998 to 1,443 numbers in the tables of a
+page again; none is another. The differences of flow are those of T18. Fourteen
+mistakes were made on purpose, such as a run that is stopped, a grid that EF5
+does not find, or a constant that is changed after the run, and the first page
+tells each of them.
 
 ## 3. Measurements behind the plan
 
@@ -1116,14 +1188,12 @@ measured in it and not repeated here.
 | The first state of PNNL's Chiwawa example has 57.9 mm of water on the ground, 25.8 million m3, of which 99.9% is in 34 cells, up to 433 m deep. They are the cells that have no way out with four neighbours, so the state was probably made with four; the example runs with eight, and 53 mm leave in the first five days, most of the flow of the first month (review). In 3,130 of the 55,046 cells of the basin the same state has less than no water in the layer under the root zones, down to -548 m3 for each m3 of soil. DHSVM takes that for 0 without a word. In these and in 8,980 more the layer has to fill up to field capacity before the cell gives water to the next one. Were it full from the start, the outlet would have 1.6% more in the year and 6.0% more from November to March; after the year it is full in all but 5 cells (`docs/audit/soil_state_2026_12_28.md`). So T18 compares runs from their own states after a full year | T18 |
 | A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point | T24; any use of the default values |
 | A gap in the rain is filled by a straight line, as one in the temperature is, and that adds rain. After an hour of 5 mm and before a dry one, a gap of 25 hours gets 62.5 mm. The build says how many hours it filled, and should say how many mm | the first use of `fill_gaps_up_to` with rain |
-| The notes of a build are on the screen alone. A text file beside the case would keep them | T19 |
 
 **From the second review**, of the same evening. It found nothing left to
 change before the merge, and these points for later:
 
 | point | needed for |
 |---|---|
-| The sixteen constants of DHSVM (section 2.9) stand in `INPUT` alone. The manifest does not name them, and no build says that those of the example are not calibrated for another basin, and that 13 of them are the ones of PNNL's Chiwawa case. Only the comments of the example configuration do | T19 |
 | `tierE_compare_CA.py` and `tierE_compare_AR.py` in `scripts/diagnostics/tierE_dhsvm/` give the columns of `Aggregated.Values` the names of its first line, so what they name after `NetShort.Story2` is one or two columns off (section 4). No record has a number from such a column | the next use of these two scripts |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.

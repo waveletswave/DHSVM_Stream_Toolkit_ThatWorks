@@ -22,6 +22,8 @@ casewright validate my_basin.yaml   # check it, and the files it names
 casewright build my_basin.yaml      # write output/standard_case and output/dhsvm
 cd output/dhsvm                     # DHSVM is started in the folder of its input file
 /path/to/DHSVM INPUT
+cd -
+casewright report my_basin.yaml     # write output/report.html, one page on the case
 ```
 
 In the conterminous United States the example needs two files of your own: the boundary of the basin and a DEM. Set the coordinate system (`grid.crs`), the clock (`time_zone_meridian`) and the period to those of your basin. The first build downloads the rest, about 1 GB of weather for each year of the period. Without the settings of a model `build` writes no input for it, and says so.
@@ -30,10 +32,19 @@ The settings of EF5 stand in the example as comments under `models.ef5`. With th
 
 ```bash
 cd output/ef5
-/path/to/ef5 control.txt            # EF5 built from github.com/chrimerss/EF5 at ac5b513
+/path/to/ef5 control.txt > ef5.log  # EF5 built from github.com/chrimerss/EF5 at ac5b513
 ```
 
 Take that version: the one of HyDROSLab loses or makes water on its way through the channels.
+
+`report` writes one page for somebody who has not seen how the case was made: where the basin is and how its channels run, its soil, vegetation and weather, how the runs ended, the flow, where every data set and every number comes from, and what the case does not show. The first page has a table of what was looked at. It keeps apart what is in order, what is not, and what nobody has looked at. The page can be made at any time after `build` and holds its maps and charts in one file, `output/report.html`. For DHSVM it repeats what [wader](https://github.com/waveletswave/wader) found, a checker of its own that is asked after the build and before the run:
+
+```bash
+cd output/dhsvm
+wader check dhsvm INPUT --json > ../../wader.json
+```
+
+The section `report` of the configuration names that file, the findings that are accepted and why, and flows to compare with, of another run or of a gauge. The reports of two test cases are in [`docs/reports/`](./docs/reports/).
 
 What to know before the first run:
 
@@ -57,6 +68,7 @@ The scripts below stay where they are and keep working until the package replace
 - `qgis_CA/`: the original QGIS Python Console scripts and its own `README.md`.
 - `scripts/`: archived material. `legacy/` holds earlier QGIS and standalone versions of the scripts, and `diagnostics/` holds one-off analysis utilities. `README_legacy_v0.md` documents the older layout.
 - `docs/audit/`: the audit trail. The standalone rebuild inventory and the per-stage audits (slope conditioning, soil-depth sensitivity, the Tier B unit fix, the Tier E network orientation fix, the drop-analysis Strahler cache, the cross-engine comparison with WW-DHSVM).
+- `docs/reports/`: what `casewright report` writes, for Camp Branch and for Chiwawa.
 - `docs/plan/`: the plan and the task list for the next version, `casewright`. Read [`AGENTS.md`](./AGENTS.md) before changing anything.
 - `example_outputs/`: a sample stream-profile figure and its data.
 - `DHSVM_Workflow_merged.tex` and `Workflow_for_Preparing_DHSVM_Input_Files_...pdf`: the written narrative of the full workflow.

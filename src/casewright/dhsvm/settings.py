@@ -201,6 +201,18 @@ CONSTANTS = {
 }
 
 
+# Those of PNNL's Chiwawa example, TestCase/Chiwawa/INPUT.Chiwawa.Baseline at
+# e6f333d. It has none for the two that are not here.
+CHIWAWA = {
+    "reference_height": 75, "ground_roughness": 0.01, "snow_roughness": 0.03,
+    "rain_threshold": -0.450848, "snow_threshold": 0.455319,
+    "temperature_lapse_rate": -0.0065, "precipitation_lapse_rate": 3e-6,
+    "rain_lai_multiplier": 0.0001, "min_intercepted_snow": 0.005,
+    "snow_water_capacity": 0.06, "albedo_accumulation_lambda": 0.95,
+    "albedo_melting_lambda": 0.7, "albedo_accumulation_min": 0.4,
+    "albedo_melting_min": 0.3}
+
+
 @dataclass(frozen=True)
 class MapVariable:
     """Something of which DHSVM can write maps (VarID.c:49-281)."""
@@ -254,6 +266,13 @@ def canopy_layers(classes):
     """The most canopy layers that one of the vegetation ``classes`` has;
     DHSVM keeps as many for every cell (InitTables.c:374-375)."""
     return max(len(item.canopy) for item in classes)
+
+
+def of_chiwawa(constants):
+    """The names of the ``constants`` that PNNL's Chiwawa example has with the
+    same number."""
+    return [name for name, value in constants.items()
+            if CHIWAWA.get(name) == value]
 
 
 def constant_problems(constants):

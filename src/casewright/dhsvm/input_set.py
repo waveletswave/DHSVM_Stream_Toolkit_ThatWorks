@@ -59,7 +59,8 @@ from casewright.dhsvm.settings import (CONSTANTS, GRADIENTS, INTERPOLATIONS,
                                        MAP_VARIABLES, OPTIONS, OUTSIDE_BASIN,
                                        PROFILE_TOP, SNOW_LAI_MULTIPLIER,
                                        canopy_problems, constant_problems,
-                                       layer_count, tallest, time_step_hours)
+                                       layer_count, of_chiwawa, tallest,
+                                       time_step_hours)
 from casewright.dhsvm.states import (copy_states, state_stamp,
                                      write_cold_start)
 from casewright.dhsvm.streams import write_streams
@@ -156,7 +157,7 @@ def write_input_set(case, options, period, folder):
         f"End {_date(period.end + clock - period.timestep)}, where the last "
         "step begins",
         *notes, *stations.notes(case), *plants.notes(case.vegetation),
-        *_height_notes(case, options)]
+        *_height_notes(case, options), _constants_note(options.constants)]
     if options.start is None:
         write_cold_start(case, state, start)
         notes.append(
@@ -348,6 +349,17 @@ def _write_terrain(case, folder):
     np.where(empty, np.float32(NO_ELEVATION), height).astype("<f4").tofile(
         folder / DEM)
     np.where(inside, 1, OUTSIDE_BASIN).astype("uint8").tofile(folder / MASK)
+
+
+def _constants_note(constants):
+    """That nobody has calibrated the constants for this basin."""
+    there = of_chiwawa(constants)
+    return (f"note: DHSVM gets the {len(constants)} numbers of "
+            "models.dhsvm.constants for the whole basin, and this package "
+            "calibrates none of them. " + (
+                f"{len(there)} are those of PNNL's Chiwawa example: "
+                + ", ".join(there) if there else
+                "None is that of PNNL's Chiwawa example"))
 
 
 def _height_notes(case, options):
