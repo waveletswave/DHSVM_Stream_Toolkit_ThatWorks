@@ -45,7 +45,7 @@ that its notice stays with full or partial copies; it is in
 | `src/casewright/soil.py` | `run/SOILPARM.TBL` at `e209f84` (v4.8.1), section `STAS`, rows 1 to 12 | four of its columns for the twelve USDA texture classes: BB, MAXSMC, SATPSI and SATDK (`COSBY`). Field capacity and wilting point are computed here and are not WRF's REFSMC and WLTSMC |
 | `tests/fixtures/wrf/SOILPARM_STAS_1_12.TBL` | the same file, lines 2 to 15 | copied unchanged: the head of section `STAS` and its rows 1 to 12. A test compares `COSBY` with them |
 | `src/casewright/nlcd.py` | `run/VEGPARM.TBL` at `e209f84`, section `NLCD40`, eleven of its rows 21 to 40 | six of its columns for classes of Annual NLCD: SHDFAC, RS, ALBEDOMIN, ALBEDOMAX, ZTOPV and ZBOTV (`NOAH`). RS is not used for grassland, pasture, herbaceous wetland and crops |
-| `src/casewright/nlcd.py` | `run/MPTABLE.TBL` at `v4.3`, the last version of WRF that has the file, `noahmp_modis_parameters` | the leaf and stem area index of each month for seven of its classes (`LEAVES`) |
+| `src/casewright/nlcd.py` | `run/MPTABLE.TBL` at `v4.3`, the last version of WRF that has the file, `noahmp_modis_parameters` | the leaf and stem area index of each month for seven of its classes (`LEAVES`). Of the leaves of deciduous forest and of woody wetland only the largest month is used, and of those of mixed forest none (`SEASON`) |
 | `tests/fixtures/wrf/VEGPARM_NLCD40.TBL`, `tests/fixtures/wrf/MPTABLE_MODIS_LAI.TBL` | the same two files, lines 126 to 168, and lines 169 to 190 and 282 to 307 | copied unchanged. A test compares `NOAH` and `LEAVES` with them |
 
 ## Values from a publication
@@ -54,6 +54,7 @@ that its notice stays with full or partial copies; it is in
 |---|---|---|
 | `src/casewright/nlcd.py` | Jackson et al. (1996), Oecologia 108, 389-411, doi:10.1007/BF00333714, Table 1 | the number that says how fast the roots thin out with depth, for five of its vegetation types (`BETA`) |
 | `src/casewright/nlcd.py` | Kelliher et al. (1995), Agricultural and Forest Meteorology 73, 1-16, doi:10.1016/0168-1923(94)02178-M, Table 1 and page 8 | the mean of the largest conductance of a leaf in temperate grassland and in crops, 8 and 12 mm/s, for the least resistance of grassland, pasture, herbaceous wetland and crops (`LEAF`) |
+| `src/casewright/nlcd.py` | Brown et al. (2025), Remote Sensing of Environment 326, 114797, doi:10.1016/j.rse.2025.114797, and its data: Brown, L.A. (2025), The GROUNDED EO database, Zenodo, doi:10.5281/zenodo.14293472, CC BY 4.0 | the season of the leaves in deciduous forest, computed here from the plant area and the wood area that they give for plots of the National Ecological Observatory Network at 14 sites (`SEASON`) |
 | `src/casewright/sun.py` | U.S. Naval Observatory, Computing Approximate Solar Coordinates, https://aa.usno.navy.mil/faq/sun_approx | the formulas for the place of the sun |
 | `src/casewright/aorc.py` | WMO-No. 8 (2018), Guide to Instruments and Methods of Observation, annex 4.B | the formula for the pressure of water vapour at saturation, over liquid water, and that for its pressure from specific humidity |
 | `src/casewright/evapotranspiration.py` | ASCE-EWRI (2005), The ASCE Standardized Reference Evapotranspiration Equation, ISBN 0-7844-0805-X, Eqs. 1, 34 to 37, 65 and 67, and Table 1 | the equation for a short crop and hours, with its constants |
@@ -88,6 +89,17 @@ USGS 3DEP elevation model, and this pipeline's own output. PNNL's Chiwawa case
 is not distributed here; scripts fetch it from upstream.
 `tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
 any part of the map.
+`tests/fixtures/leaf_area/`: small tables made from three published sets of
+measured leaf area. The README there says how each was made and has the
+checksums.
+- `neon_ten_days.csv`, `neon_sites.csv`: from the data of Brown et al. (2025),
+  above; CC BY 4.0.
+- `harvard_forest.csv`: from Matthes, J., Munger, W., Wofsy, S. (2026), Biomass
+  Inventories at Harvard Forest EMS Tower since 1993, HF069 (v.47),
+  doi:10.6073/pasta/83d7c9df96f1a151b5375662d81784ad; CC0 1.0.
+- `missouri_ozark.csv`: from Wood et al. (2022), Leaf-area index of Oak-Hickory
+  Forest at Missouri Ozark (MOFLUX) site: 2007-2022,
+  doi:10.25581/ornlsfa.028/1906782; CC BY 4.0.
 
 ## Ideas
 

@@ -192,8 +192,15 @@ table. Burn severity classes follow the existing RdNBR scripts in `qgis_CA/`.
   land cover and the table of Annual NLCD. Without any canopy the flow from
   November to March is 24 to 40% higher on Chiwawa, and the low flow 86%
   higher on Camp Branch.
+- Changed on 2026-12-29 (issue #80): the overstory of deciduous forest, mixed
+  forest and woody wetland has the season that was measured in 14 deciduous
+  forests, in the place of Noah-MP's. Accepted when: two programs that share
+  no code compute the twelve months from the measurements; nothing else in
+  the table changes; a case with vegetation values of its own is the same,
+  byte for byte; and DHSVM runs to the end on both basins again.
 - Status: done (PR #62, `docs/audit/vegetation_2026_12_27.md`; PR #66 for the
-  download, `docs/audit/nlcd_2026_12_27.md`).
+  download, `docs/audit/nlcd_2026_12_27.md`; the season of the leaves,
+  `docs/audit/leaf_area_2026_12_29.md`).
 
 **T15 Forcing: point stations and grids; local files first, then AORC.**
 PLAN.md 2.5; issue #55. Two pull requests: stations and grids from local

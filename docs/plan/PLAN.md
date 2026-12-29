@@ -566,12 +566,15 @@ land an understory; the other five no canopy.
 | cover of a forest, height, trunk space, albedo, least resistance | the rows for NLCD in the table of the Noah land surface model, as WRF distributes it (`run/VEGPARM.TBL` at `e209f84`) |
 | least resistance of grassland, pasture and herbaceous wetland, 125 s/m, and of crops, 85 s/m | the mean of the largest conductance that was measured on leaves, 8 mm/s in temperate grassland and 12 mm/s in crops (Kelliher et al. 1995, Table 1 and page 8). Noah's table has 40 s/m for all four. The maintainer chose this on 2026-12-27 and left the forests with Noah's numbers |
 | leaf area of each month | the table of Noah-MP in WRF (`run/MPTABLE.TBL` at v4.3), by way of its own classes |
+| season of the leaves in deciduous forest, mixed forest and woody wetland | measured in deciduous forest at 14 sites of the National Ecological Observatory Network (Brown et al. 2025), with the largest month of Noah-MP. Mixed forest is the mean of evergreen and deciduous forest, as it is there. The maintainer chose this on 2026-12-29 (issue #80, `docs/audit/leaf_area_2026_12_29.md`) |
 | roots | Jackson et al. (1996), Table 1, scaled to the depth of the soil layers |
 | understory of a forest | PNNL's Chiwawa example, the same under every forest; the two tables of WRF have one canopy layer |
 
 - Where the stems have a larger area in a month than the leaves, theirs is
   taken. DHSVM stops at an overstory without leaf area, and a leafless forest
-  still holds some rain and light back.
+  still holds some rain and light back. The wood of the 14 sites is larger
+  than these stems, 1.0 against 0.4. It is not taken, because DHSVM lets the
+  same number transpire.
 - The leaf area is that of the ground under the canopy, in Noah-MP and in
   DHSVM. In DHSVM an understory covers the whole cell (section 4), so Noah's
   cover of 0.27 to 0.80 for the classes without trees is not used.
@@ -585,9 +588,10 @@ land an understory; the other five no canopy.
   fraction above 0 needs more files than v0.1 writes. Their share of the
   basin is printed.
 - One table for the whole country knows neither latitude nor the age of a
-  stand. Its deciduous forest has a shorter season than the calibrated input
-  of Camp Branch, 1.6 against 3.5 of leaf area in September. So each value
-  that the user gives takes the place of the one here, by itself.
+  stand. The 14 sites lie from 32 to 46 degrees north. In April they have
+  between none and 76% of their summer's leaves, in October between 11 and
+  82%. So each value that the user gives takes the place of the one here, by
+  itself.
 
 The default moisture thresholds are one number for every soil. That of the
 understory, 0.1, is not above the wilting point of nine of the twelve texture
@@ -1090,7 +1094,7 @@ public descriptions, not on a systematic review.
 |---|---|
 | Forcing and DHSVM input file of Camp Branch and Arrowwood: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
-| The table for the classes of Annual NLCD is put together from the tables of two other models, two papers and one example case. It was not compared with measurements, and a class has the same leaf season everywhere | any use of the default values beyond a first run; T23 |
+| The table for the classes of Annual NLCD is put together from the tables of two other models, three papers and one example case. Only the season of three forests was compared with measurements, and it was changed for that; a class has the same season everywhere. The leaf area of shrub, grass, pasture, crops and wetlands without trees was not compared, nor the largest month of any class changed. The understory of a forest has 3.0 all year, where the photographs of 14 sites have 1.3 in summer and 0.1 in winter; to lower it alone would leave the forest floor without its evaporation (`docs/audit/leaf_area_2026_12_29.md`) | any use of the default values beyond a first run; T23 |
 | The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run; T23 |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets. EF5-US-Parameters v1.0.0 states none (its page, read on 2026-12-28). It is not used here; its authors could be asked | a comparison with published parameters |

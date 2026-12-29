@@ -39,7 +39,12 @@ them. Each plot has the class of NLCD that it lies in. Taken are the rows of
   BONA in Alaska; RMNP and SJER with one plot each; KONZ with two plots on 4
   days; and HARV, JERC, OSBS and TALL, where the class was visited on 3 to 9
   days.
-- `mixedForest`, `woodyWetlands`: the sites chosen by the same rule.
+- `mixedForest`, `woodyWetlands`: the sites chosen by the same rule. With four
+  plots or more, but left out: of mixed forest JERC, OSBS and TALL, where the
+  class was visited on 4 to 7 days; of woody wetland DELA, visited in April
+  and May alone, TREE, on 4 days from July to September, OSBS, with no visit
+  between the end of May and the end of August, and DSNY, which but for one
+  plot on one day in May was visited from September to November alone.
 
 `neon_ten_days.csv` has the mean plant area, leaves and wood together, of
 every ten days of the year with a visit in any year from 2014 to 2022.
@@ -55,7 +60,8 @@ SERC has none.
 The first table was computed twice, with programs that share no code, and the
 second one was written by a program from the published file.
 `scripts/acceptance/measured_leaf_area.py --published FILE` makes the first
-one from that file once more.
+one from that file once more: every number of days is the same, and one of the
+451 means is 0.01 off, where a half was rounded the other way.
 
 ## `harvard_forest.csv`
 
