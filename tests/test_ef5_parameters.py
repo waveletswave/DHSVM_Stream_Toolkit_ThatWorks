@@ -228,13 +228,26 @@ def test_the_slope_on_a_flat_and_in_a_pit(heights, drops, cells):
     assert found == pytest.approx(np.divide(drops, cells) / 10, rel=1e-4)
 
 
-def test_the_slope_down_to_a_channel_without_a_bed():
+def test_the_way_across_a_corner_is_longer():
+    """Each step on the way down has its own length."""
+    elevation, codes = ELEVATION.copy(), DIRECTION.copy()
+    elevation[0] = 121.0
+    codes[0, :2] = 1            # east, and from there south-west
+    slope = cell_slopes(hollow(elevation=elevation, flow_direction=codes))
+    fall = 121.0 - (110.5 - 1.4)
+    assert slope[AT[0, 0]] == pytest.approx(fall / (20 + DIAGONAL), rel=1e-4)
+    assert slope[AT[0, 1]] == pytest.approx(fall / (10 + DIAGONAL), rel=1e-4)
+
+
+@pytest.mark.parametrize("level, cells", [(1, "1 level cell "),
+                                          (2, "2 level cells ")])
+def test_the_slope_down_to_a_channel_without_a_bed(level, cells):
     """Only where the way of a cell ends there does the bed matter."""
     falls = [20, 19, 18, 17, 16, 15, 14, 13]
     assert cell_slopes(one_way(falls)) == pytest.approx(0.1)
     with pytest.raises(EF5Error) as exc:
-        cell_slopes(one_way([*falls[:5], 13, 13, 13]))
-    assert "from 2 level cells" in str(exc.value)
+        cell_slopes(one_way(falls[:7 - level] + [13] * (level + 1)))
+    assert f"from {cells}" in str(exc.value)
     assert "Give soil.depth" in str(exc.value)
 
 
