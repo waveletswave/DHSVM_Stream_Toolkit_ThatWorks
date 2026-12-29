@@ -17,6 +17,8 @@ EF5 and WORK are those of t20_ef5.py, which fetches the data. The cases:
   t18_end_to_end.py, beside the present case.
 
 Without a CASE it takes them all. arrowwood alone needs what begins with AR.
+chiwawa alone needs GRASS and nothing that is not public, and it starts no
+EF5: EF5, CB_MET and CB_GDAL_PYTHON can then be any word (10 minutes).
 
 Each case is made as somebody makes it who has the README: its files lie in
 its folder, `casewright build` runs there, wader is asked and its answer is
@@ -861,6 +863,7 @@ def short_runs(work, ef5, settings, look):
             f"{name}_{kind}_{days}_{'state' if warm else 'cold'}")
         if not look:
             make(folder, name, kind, days, warm)
+        configured(folder, {"wader": "wader.json"})
         told(folder, "report", "case.yaml")
         found = words(Page((folder / "out" / "report.html").read_text(
             encoding="utf-8")))
@@ -900,7 +903,7 @@ def short_runs(work, ef5, settings, look):
             "folder": str(year / "output"),
             "stamp": state.name[len("Soil.State."):-4]} if warm else "cold"
         data["case"]["output_dir"] = "out"
-        configured(made(folder, data, ef5), {"wader": "wader.json"})
+        made(folder, data, ef5)
     with ThreadPoolExecutor(4) as pool:
         rows = list(pool.map(lambda job: one(*job), (
             (name, *run_) for name in settings for run_ in RUNS)))
