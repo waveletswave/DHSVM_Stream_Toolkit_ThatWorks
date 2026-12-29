@@ -1,0 +1,17 @@
+basin,run,against,pass,point,limit_pct,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily,evapotranspiration_pct,2016_pct,2017_pct,2018_pct
+chiwawa,pyflwdir_tables,pyflwdir_values,second,outlet,,-26.33,13.82,33.29,-55.78,0.6765,145.93,,,
+chiwawa,pyflwdir_tables,pyflwdir_values,second,259 km2,,-22.25,14.8,39.25,-46.92,0.7354,,,,
+chiwawa,pyflwdir_tables,pyflwdir_values,second,113 km2,,-16.27,31.74,67.89,-34.81,0.8327,,,,
+chiwawa,pyflwdir_tables,pyflwdir_values,second,30 km2,,-24.38,-26.7,-52.58,-47.02,0.6357,,,,
+chiwawa,grass_tables,grass_values,second,outlet,,-26.35,13.78,32.92,-55.63,0.6754,145.3,,,
+chiwawa,grass_tables,grass_values,second,259 km2,,-22.27,15.24,39.01,-47.19,0.7342,,,,
+chiwawa,grass_tables,grass_values,second,113 km2,,-16.32,32.22,66.04,-34.98,0.8321,,,,
+chiwawa,grass_tables,grass_values,second,30 km2,,-24.9,-26.32,-51.64,-48.24,0.6293,,,,
+camp_branch,pyflwdir_tables,pyflwdir_values,second,outlet,,7.19,16.98,-3.12,-29.24,0.6622,-10.11,-2.89,20.73,5.92
+camp_branch,pyflwdir_tables,pyflwdir_values,second,2.90 km2,,6.96,16.22,-3.27,-29.83,0.6704,,-2.85,20.19,5.69
+camp_branch,pyflwdir_tables,pyflwdir_values,second,1.22 km2,,5.91,14.72,-10.99,-30.4,0.6844,,-3.91,18.63,4.79
+camp_branch,pyflwdir_tables,pyflwdir_values,second,0.28 km2,,7.48,19.75,11.25,-22.46,0.5481,,-4.07,20.91,6.95
+camp_branch,grass_tables,grass_values,second,outlet,,7.17,16.96,-1.74,-28.74,0.6653,-10.09,-2.93,20.75,5.9
+camp_branch,grass_tables,grass_values,second,2.90 km2,,6.94,16.14,-2.31,-29.36,0.6739,,-2.84,20.18,5.65
+camp_branch,grass_tables,grass_values,second,1.22 km2,,5.89,14.55,-10.5,-30.47,0.6835,,-3.75,18.56,4.69
+camp_branch,grass_tables,grass_values,second,0.28 km2,,7.48,19.75,11.2,-22.68,0.548,,-4.07,20.91,6.95

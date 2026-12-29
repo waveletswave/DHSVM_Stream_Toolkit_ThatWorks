@@ -42,11 +42,21 @@ goes with it into the case:
                                     a larger area than the leaves, theirs:
                                     DHSVM stops at an overstory without leaf
                                     area in any month (CheckOut.c:101-107)
+    the leaves of deciduous and     the largest leaf area of Noah-MP with the
+    mixed forest and of woody       season that was measured in deciduous
+    wetland                         forest (SEASON)
     roots                           Jackson et al. (1996), Table 1 (BETA)
     the understory of a forest      PNNL's Chiwawa example (UNDER_A_FOREST);
                                     the tables above have one canopy layer
 
 Every other value is the default that vegetation.py has for every class.
+
+    Brown, L.A., Fernandes, R., Verrelst, J., Morris, H., Djamai, N.,
+    Reyes-Munoz, P., Kovacs, D.D., Meier, C. (2025): GROUNDED EO: Data-driven
+    Sentinel-2 LAI and FAPAR retrieval using Gaussian processes trained with
+    extensive fiducial reference measurements. Remote Sensing of Environment
+    326, 114797, doi:10.1016/j.rse.2025.114797. The measurements:
+    doi:10.5281/zenodo.14293472, CC BY 4.0.
 
     Jackson, R.B., Canadell, J., Ehleringer, J.R., Mooney, H.A., Sala, O.E.,
     Schulze, E.D. (1996): A global analysis of root distributions for
@@ -68,6 +78,20 @@ have that of grassland. The forests keep the numbers of Noah, 100 to 140
 s/m, where the same paper has 217 for deciduous and 175 for conifer forest.
 What other papers and models have for grass, and what other numbers do to the
 flow, is in docs/audit/nlcd_2026_12_27.md.
+
+Noah-MP's leaf area of a deciduous forest was put together for a climate model
+in 1996 and not measured in a forest. In September it has 34% of the leaves of
+June, where 85% were measured. So three classes have the season of 14 sites of
+the National Ecological Observatory Network (NEON), whose plots NLCD calls
+deciduous forest: that forest, woody wetland, and mixed forest as the mean of
+deciduous and evergreen forest, which it is in Noah-MP too. The largest leaf
+area of deciduous forest and of woody wetland is still that of Noah-MP, and so
+is the area of the stems, 0.4 in winter. The wood of these sites has more, 1.0.
+But DHSVM has one number for the rain that a canopy holds back and for what it
+transpires, and wood does not transpire: from November to March a canopy of 1.0
+that only holds rain back gives off as much water as one of 0.13 to 0.65 that
+does both, as the weather and the understory are. The data, the numbers and
+what they do to the flow are in docs/audit/leaf_area_2026_12_29.md.
 
 The leaf area is that of the ground under the canopy, in both models. DHSVM
 multiplies it by the cover (InitNewMonth.c:124 at e6f333d), and so does
@@ -161,6 +185,24 @@ LEAVES = {
         (0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.4, 0.5, 0.4, 0.3, 0.3, 0.3)),
 }
 LEAF_TABLE = "WRF run/MPTABLE.TBL (v4.3, MODIS classes)"
+# The leaves of three classes from January to December in the place of those
+# of LEAVES, and where they come from, for the source of the value. The months
+# are computed from what was measured by tests/test_measured_leaf_area.py and
+# scripts/acceptance/measured_leaf_area.py.
+MEASURED = ("the season measured in deciduous forest at 14 sites of NEON, "
+            "Brown et al. (2025)")
+SEASON = {
+    "deciduous_forest": (
+        (0.0, 0.0, 0.0, 1.0, 3.1, 4.7, 4.6, 4.5, 4.0, 2.5, 0.8, 0.1),
+        f"from its largest month there and {MEASURED}"),
+    "mixed_forest": (
+        (2.0, 2.0, 2.0, 2.5, 3.6, 4.4, 4.3, 4.3, 4.0, 3.3, 2.4, 2.1),
+        "as the mean of evergreen_forest and deciduous_forest, the second "
+        f"with {MEASURED}"),
+    "woody_wetland": (
+        (0.0, 0.0, 0.0, 0.7, 2.3, 3.5, 3.4, 3.4, 3.0, 1.9, 0.6, 0.1),
+        f"from its largest month there and {MEASURED}"),
+}
 # The largest conductance of a single leaf in mm/s, the mean of what was
 # measured on leaves that had water and light enough; with it the least
 # resistance of the stomata in s/m, 1000 divided by it; and what the mean is
@@ -250,12 +292,13 @@ def table(layers):
     """What the tables above give for each class of the map on a soil whose
     ``layers`` have these thicknesses in m: {class: {canopy layer: {value:
     (number or numbers, source)}}}. A class without canopy has no layer."""
-    return {name: _canopy(COVERS[name], layers) if name in COVERS else {}
-            for name in CLASSES.values()}
+    return {name: _canopy(COVERS[name], layers, SEASON.get(name))
+            if name in COVERS else {} for name in CLASSES.values()}
 
 
-def _canopy(item, layers):
-    """The canopy layers of a class with their values."""
+def _canopy(item, layers, season):
+    """The canopy layers of a class with their values. ``season`` is its row
+    of SEASON, if it has one."""
     share, resistance, darkest, brightest, top, bottom = NOAH[item.noah]
     row = f"{item.noah!r} in {NOAH_TABLE}"
     stomata = resistance, f"RS, {row}"
@@ -266,6 +309,12 @@ def _canopy(item, layers):
             f"1000 / {conductance}{rounded}: {conductance} mm/s is the mean "
             f"of the largest conductance of a leaf in {measured}")
     leaves, stems = LEAVES[item.leaves]
+    area = (f"the larger of LAI and SAI in each month, {item.leaves!r} in "
+            f"{LEAF_TABLE}")
+    if season:
+        leaves, origin = season
+        area = ("the larger of LAI and SAI in each month: SAI from "
+                f"{item.leaves!r} in {LEAF_TABLE}, LAI {origin}")
     lai = [max(pair) for pair in zip(leaves, stems)]
     height = top, f"ZTOPV, {row}"
     if not top:
@@ -273,8 +322,7 @@ def _canopy(item, layers):
                                   f"has none for {item.noah!r}")
     values = {
         "height": height,
-        "lai": (lai, "the larger of LAI and SAI in each month, "
-                f"{item.leaves!r} in {LEAF_TABLE}"),
+        "lai": (lai, area),
         "albedo": (_albedo(lai, darkest, brightest),
                    "ALBEDOMAX with the least leaf area of the year, "
                    "ALBEDOMIN with the most, in a straight line between "

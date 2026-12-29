@@ -1,0 +1,8 @@
+basin,vegetation,class,canopy_layer,minimum_resistance_s_per_m,of_the_table,against,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily,evapotranspiration_pct
+chiwawa,nlcd_2025,evergreen_forest,overstory,140.0,yes,present,-25.13,27.03,31.94,-57.85,0.6996,161.78
+chiwawa,nlcd_2025,evergreen_forest,overstory,666,no,present,-13.42,40.82,40.74,-50.56,0.7686,72.37
+camp_branch,nlcd_2017,grassland,understory,125.0,yes,nlcd_2015,-0.22,-0.08,-4.53,-1.13,0.998,0.05
+camp_branch,nlcd_2017,grassland,understory,40,no,nlcd_2015,-5.2,-5.41,-11.91,-5.09,0.9934,7.27
+camp_branch,nlcd_2017,grassland,understory,96,no,nlcd_2015,-1.48,-1.4,-6.65,-2.13,0.9977,1.87
+camp_branch,nlcd_2017,grassland,understory,170,no,nlcd_2015,1.31,1.47,-2.07,0.06,0.9976,-2.17
+camp_branch,nlcd_2017,grassland,understory,200,no,nlcd_2015,2.14,2.3,-0.44,0.7,0.9971,-3.38

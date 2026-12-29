@@ -1,0 +1,13 @@
+basin,what,table,mass_error_mm,largest_snow_pct,flow_all_pct,flow_nov_mar_pct,flow_highest_1pct_steps_pct,flow_nse_daily,flow_of_their_middle_80pct,largest_snow_pct_of_the_record,flow_all_pct_of_the_record,flow_nov_mar_pct_of_the_record,flow_highest_1pct_steps_pct_of_the_record,flow_nse_daily_of_the_record,flow_of_their_middle_80pct_of_the_record
+chiwawa,the case,now,0.35,,,,,,,,,,,,
+chiwawa,AORC's terrain,now,0.355,-4.18,-0.83,7.18,25.75,0.7851,-4.0 to +0.7%,-4.18,-0.84,7.22,25.72,0.7852,-4.0 to +0.7%
+chiwawa,humidity over ice,now,0.354,2.67,1.73,0.19,3.88,0.9983,+1.5 to +2.3%,2.67,1.73,0.19,3.88,0.9983,+1.5 to +2.2%
+chiwawa,wind at 36 m,now,0.334,-3.22,-2.52,0.06,-7.39,0.9918,-3.0 to -2.2%,-3.22,-2.52,0.06,-7.39,0.9918,-3.0 to -2.2%
+camp_branch,the case,before,-0.047,,,,,,,,,,,,
+camp_branch,AORC's terrain,before,-0.035,-7.35,-2.43,-2.78,-2.17,0.9984,-4.6 to +0.9%,-7.35,-2.43,-2.78,-2.17,0.9984,-4.6 to +0.9%
+camp_branch,humidity over ice,before,-0.047,3.54,0.14,0.3,0.14,1.0,+0.1 to +0.2%,3.54,0.14,0.3,0.14,1.0,+0.1 to +0.2%
+camp_branch,wind at 36 m,before,-0.046,0.93,-2.13,-2.43,-2.15,0.9987,-2.3 to -1.9%,0.93,-2.13,-2.43,-2.15,0.9987,-2.3 to -1.9%
+camp_branch,the case,now,-0.046,0.0,-2.1,-4.09,0.57,0.9962,-2.3 to -1.8%,,,,,,
+camp_branch,AORC's terrain,now,-0.045,-7.35,-2.5,-3.05,-2.1,0.9984,-4.8 to +1.0%,-7.35,-2.43,-2.78,-2.17,0.9984,-4.6 to +0.9%
+camp_branch,humidity over ice,now,-0.046,3.54,0.14,0.31,0.14,1.0,+0.1 to +0.2%,3.54,0.14,0.3,0.14,1.0,+0.1 to +0.2%
+camp_branch,wind at 36 m,now,-0.046,0.93,-2.18,-2.56,-2.07,0.9987,-2.3 to -1.9%,0.93,-2.13,-2.43,-2.15,0.9987,-2.3 to -1.9%

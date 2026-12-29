@@ -1,0 +1,14 @@
+basin,set,deciduous_forest_s_per_m,evergreen_forest_s_per_m,mixed_forest_s_per_m,grassland_s_per_m,threshold_of_the_forests,vegetation,against,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily,evapotranspiration_pct
+chiwawa,table,125.0,140.0,125.0,125.0,0.3,nlcd_2025,present,-25.13,27.03,31.94,-57.85,0.6996,161.78
+chiwawa,one_mean,170,170,170,170,0.3,nlcd_2025,present,-23.41,29.47,33.55,-56.81,0.7118,148.76
+chiwawa,by_type,217,175,194,125.0,0.3,nlcd_2025,present,-23.16,29.71,33.75,-56.66,0.7137,146.9
+chiwawa,zhou,150,150,150,115,0.3,nlcd_2025,present,-24.67,27.72,32.36,-57.54,0.7029,158.36
+camp_branch,table,125.0,140.0,125.0,125.0,0.3,nlcd_2017,nlcd_2015 with the same values,-0.22,-0.08,-4.53,-1.13,0.998,0.05
+camp_branch,one_mean,170,170,170,170,0.3,nlcd_2017,nlcd_2015 with the same values,-0.63,-0.35,-5.64,-1.32,0.9973,0.75
+camp_branch,by_type,217,175,194,125.0,0.3,nlcd_2017,nlcd_2015 with the same values,-2.88,-2.53,-8.9,-3.07,0.9955,5.03
+camp_branch,zhou,150,150,150,115,0.3,nlcd_2017,nlcd_2015 with the same values,-1.76,-1.57,-8.1,-2.26,0.9972,2.51
+camp_branch,threshold,125.0,140.0,125.0,125.0,0.15,nlcd_2017,nlcd_2015 with the same values,2.27,3.07,3.71,0.45,0.9975,-3.03
+camp_branch,one_mean,170,170,170,170,0.3,nlcd_2015,nlcd_2015 with the table,6.28,5.35,15.19,4.0,0.993,-9.07
+camp_branch,by_type,217,175,194,125.0,0.3,nlcd_2015,nlcd_2015 with the table,10.01,8.25,23.94,6.28,0.9821,-14.43
+camp_branch,zhou,150,150,150,115,0.3,nlcd_2015,nlcd_2015 with the table,3.81,3.3,9.82,2.44,0.9974,-5.5
+camp_branch,threshold,125.0,140.0,125.0,125.0,0.15,nlcd_2015,nlcd_2015 with the table,-6.95,-8.49,-20.65,-4.6,0.9902,10.05

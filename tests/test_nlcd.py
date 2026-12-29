@@ -110,13 +110,14 @@ def test_the_values_of_a_deciduous_forest():
     assert (over["cover"], over["height"], over["minimum_resistance"]) == (
         0.8, 20.0, 125.0)
     assert over["trunk_space"] == 0.575             # 11.5 m of 20 m
-    # without leaves the stems count, which are more from September on
-    assert over["lai"] == [0.4, 0.4, 0.4, 1.2, 3.0, 4.7, 4.5, 3.4, 1.6, 1.4,
-                           0.6, 0.4]
+    # without leaves the stems count; how the leaves come and go was
+    # measured (test_measured_leaf_area.py)
+    assert over["lai"] == [0.4, 0.4, 0.4, 1.0, 3.1, 4.7, 4.6, 4.5, 4.0, 2.5,
+                           0.8, 0.4]
     # brightest with the least leaf area, darkest with the most, and
-    # between them in a straight line: 0.17 - 0.03 x 2.6 / 4.3 in May
+    # between them in a straight line: 0.17 - 0.03 x 2.7 / 4.3 in May
     assert over["albedo"][:3] == [0.17] * 3 and over["albedo"][5] == 0.14
-    assert over["albedo"][4] == 0.152
+    assert over["albedo"][4] == 0.151
     # below it the understory of PNNL's Chiwawa example, value for value
     written = as_configured(CHIWAWA)["understory"]
     under = values("deciduous_forest", "understory")
@@ -134,13 +135,13 @@ def test_the_values_of_the_other_classes():
     assert evergreen["albedo"] == [0.12] * 12
     assert (evergreen["cover"], evergreen["trunk_space"]) == (0.95, 0.5)
     mixed = values("mixed_forest", "overstory")
-    assert mixed["lai"] == [2.0, 2.0, 2.2, 2.6, 3.5, 4.3, 4.3, 3.7, 2.6, 2.2,
-                            2.0, 2.0]
+    assert mixed["lai"] == [2.0, 2.0, 2.0, 2.5, 3.6, 4.4, 4.3, 4.3, 4.0, 3.3,
+                            2.4, 2.1]
     assert (max(mixed["albedo"]), min(mixed["albedo"])) == (0.25, 0.17)
     assert mixed["trunk_space"] == 0.556            # 10 m of 18 m
     wetland = values("woody_wetland", "overstory")
-    assert wetland["lai"] == [0.3, 0.3, 0.3, 0.5, 1.5, 2.9, 3.5, 2.7, 1.2,
-                              0.6, 0.4, 0.3]
+    assert wetland["lai"] == [0.3, 0.3, 0.3, 0.7, 2.3, 3.5, 3.4, 3.4, 3.0,
+                              1.9, 0.6, 0.3]
     assert values("woody_wetland", "understory") == values(
         "deciduous_forest", "understory")
     shrub = values("shrub", "understory")
@@ -265,8 +266,20 @@ def test_every_value_of_a_class_has_its_source():
     over = "deciduous_forest", "overstory"
     assert said[*over, "cover"].startswith("SHDFAC, 'Deciduous Forest' in ")
     assert "run/VEGPARM.TBL" in said[*over, "height"]
-    assert "'Deciduous Broadleaf Forest' in " in said[*over, "lai"]
-    assert "run/MPTABLE.TBL" in said[*over, "lai"]
+    assert said[*over, "lai"] == (
+        "the larger of LAI and SAI in each month: SAI from 'Deciduous "
+        "Broadleaf Forest' in WRF run/MPTABLE.TBL (v4.3, MODIS classes), LAI "
+        "from its largest month there and the season measured in deciduous "
+        "forest at 14 sites of NEON, Brown et al. (2025); not calibrated")
+    assert said["mixed_forest", "overstory", "lai"] == (
+        "the larger of LAI and SAI in each month: SAI from 'Mixed Forests' in "
+        "WRF run/MPTABLE.TBL (v4.3, MODIS classes), LAI as the mean of "
+        "evergreen_forest and deciduous_forest, the second with the season "
+        "measured in deciduous forest at 14 sites of NEON, Brown et al. "
+        "(2025); not calibrated")
+    assert said["shrub", "understory", "lai"] == (
+        "the larger of LAI and SAI in each month, 'Open Shrublands' in WRF "
+        "run/MPTABLE.TBL (v4.3, MODIS classes); not calibrated")
     assert "Jackson et al. (1996)" in said[*over, "root_fraction"]
     assert "0.966^d" in said[*over, "root_fraction"]
     assert "PNNL's Chiwawa example" in said[*over, "rpc"]
