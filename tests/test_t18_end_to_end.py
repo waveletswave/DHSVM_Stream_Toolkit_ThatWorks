@@ -3,7 +3,10 @@ were recorded meet them, and a number that breaks one is named. DHSVM is not
 run here."""
 
 import importlib
+import re
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -174,3 +177,143 @@ def line(*cols, row=0):
     ({1: line(*range(20))}, (1, 4, False))])
 def test_the_reach_that_runs_along_another(t18, cells, expected):
     assert t18.along(line(0, 1, 2, 3), cells) == expected
+
+
+@pytest.mark.parametrize("cells, expected", [
+    # a small branch, which ends where it meets the larger one
+    ("a", [1]),
+    # the larger one of the two goes on in 3, up to the stream of 4. With the
+    # land between, 3 has more of it than 2, but 2 has less besides
+    ("b", [2, 3]), ("bc", [2, 3]), ("abc", [3, 2]),
+    # above 3 the stream is where the most of the land is, although the
+    # whole land of 2 is larger than that of 1
+    ("aBc", [3, 1]),
+    ("d", [4, 5]), ("abcde", [5, 4])])
+def test_the_stream_that_has_a_land(t18, cells, expected):
+    """1 and 2 meet above 3, and 3 and 4 above 5. A capital letter stands for
+    one cell of those that have it."""
+    own = np.array(list("aabbbcdddddddde"))
+    above = {1: "a", 2: "b", 3: "abc", 4: "d", 5: "abcde"}
+    land = t18.Land(np.arange(own.size)[None], {
+        reach: np.isin(own, list(letters)).astype(float)
+        for reach, letters in above.items()}, {1: 3, 2: 3, 3: 5, 4: 5, 5: 0})
+    wanted = np.isin(own, list(cells)).astype(float)
+    for letter in filter(str.isupper, cells):
+        wanted[np.flatnonzero(own == letter.lower())[0]] = 1
+    assert land.stream(wanted[None]) == expected
+
+
+@pytest.fixture
+def small(t18, monkeypatch, tmp_path):
+    """A basin of three slopes that fall to the east, into the channel at
+    their foot: a small one with reach 1, a larger one next to it with 2 and
+    one further south with 4. All go on in 3. The new network has a reach on
+    the second slope and the one at the foot. Its grid begins one row and one
+    column before that of the present case."""
+    mask = np.zeros((5, 7), bool)
+    mask[1, 3:6] = mask[2, :6] = mask[4, 3:6] = mask[1:, 6] = True
+    dem = np.tile(np.arange(7.0, 0, -1), (5, 1))
+    cells = {1: [(1, 4), (1, 5)], 2: [(2, 4), (2, 5)],
+             3: [(1, 6), (2, 6), (3, 6), (4, 6)],
+             4: [(4, 3), (4, 4), (4, 5)]}
+    streams = tmp_path / "streams"
+    streams.mkdir()
+    (streams / "stream.map.dat").write_text("".join(
+        f"{col} {row} {reach} 30.0 0.1 1.0\n"
+        for reach, own in cells.items() for row, col in own))
+    (streams / "stream.network.dat").write_text("".join(
+        f"{reach} 1 0.1 60.0 1 {to}\n"
+        for reach, to in {1: 3, 2: 3, 4: 3, 3: 0}.items()))
+    basin = SimpleNamespace(
+        name="small", mask=mask.astype(int), dem=dem, streams=streams,
+        grid=SimpleNamespace(dx=30.0, north=150.0, west=0.0),
+        start=datetime(2016, 10, 1), years=("2016", "2017"),
+        at_every_reach=("present", "other"))
+    new = [(2, 4, 1), (2, 5, 1), *((row, 6, 2) for row in (1, 2, 3, 4))]
+    monkeypatch.setattr(t18, "read_case", lambda folder: SimpleNamespace(
+        fields={name: pd.DataFrame(np.pad(field, ((1, 0), (1, 0)), "edge"
+                                          if name == "elevation" else
+                                          "constant"))
+                for name, field in (("elevation", dem),
+                                    ("basin_mask", basin.mask))},
+        grid=SimpleNamespace(dx=30.0, dy=30.0, north=180.0, west=-30.0,
+                             shape=(6, 8)),
+        network=SimpleNamespace(
+            channel_cells=pd.DataFrame(
+                [(row + 1, col + 1, reach, 30.0) for row, col, reach in new],
+                columns=["row", "col", "reach_id", "length"]),
+            reaches=pd.DataFrame({"reach_id": [1, 2],
+                                  "downstream_id": [2, 0]}),
+            outlets=pd.DataFrame({"reach_id": [2]}))))
+
+    def folder(name, **flows):
+        """A run with these flows on the first of six months; the first
+        lies in the days that are left out."""
+        (tmp_path / name / "output").mkdir(parents=True)
+        (tmp_path / name / "output" / "Streamflow.Only").write_text(
+            "Date " + " ".join(f'"{key}"' for key in flows) + "\n" + "".join(
+                f"{month:02}.01.{year}-00:00:00 "
+                + " ".join(str(flow[i]) for flow in flows.values()) + "\n"
+                for i, (month, year) in enumerate((
+                    (10, 2016), (11, 2016), (12, 2016), (1, 2017), (5, 2017),
+                    (9, 2017)))))
+        return tmp_path / name
+    names = "r1", "r2", "r3", "r4"
+    old = folder("present", **dict.fromkeys(names, (99, 1, 1, 1, 1, 1)))
+    other = folder("other", **dict.fromkeys(names, (99, 2, 2, 2, 2, 2)))
+    made = folder("made", reach_1=(5, 1, 1, 1, 1, 2),
+                  outlet_1=(5, 2, 2, 2, 1, 1))
+    return basin, {("present", "second"): old, ("other", "second"): other,
+                   **{(f"{engine}_values", number): made
+                      for engine in t18.ENGINES
+                      for number in ("first", "second")}}
+
+
+def test_every_reach_has_a_row(t18, small):
+    basin, folders = small
+    rows = pd.DataFrame(t18.reach_rows(basin, folders))
+    assert rows.engine.tolist() == ["pyflwdir"] * 4 + ["grass"] * 4
+    half = [part.drop(columns="engine").reset_index(drop=True)
+            for _, part in rows.groupby("engine")]
+    pd.testing.assert_frame_equal(*half)
+    rows = half[0].set_index("reach")
+    assert rows.cells.to_dict() == {1: 2, 2: 2, 3: 4, 4: 3}
+    # 3, 6, 16 and 3 cells of 900 m2
+    assert rows.km2.tolist() == [0.003, 0.005, 0.014, 0.003]
+    # 1 lies beside the new reach of 2, and 4 has none along it
+    assert rows.new_reach.to_dict() == {1: 1, 2: 1, 3: 2, 4: ""}
+    assert rows.another_stream.dropna().to_dict() == {1: 2, 2: "", 3: ""}
+    assert rows.same_land_pct.dropna().to_dict() == {1: 0, 2: 100, 3: 100}
+    assert rows.area_pct.dropna().to_dict() == {1: 100, 2: 0, 3: 0}
+    # by the land 1 and 4 are nearest to the reach at the foot of the slopes
+    assert rows.new_reach_by_land.to_dict() == {1: 2, 2: 1, 3: 2, 4: 2}
+    assert rows.by_land_pct.to_dict() == {1: 18.75, 2: 100, 3: 100, 4: 18.75}
+
+
+def test_the_flow_of_a_reach_is_that_of_the_period_and_its_parts(t18, small):
+    """Without the first five days."""
+    basin, folders = small
+    rows = pd.DataFrame(t18.reach_rows(basin, folders)[:4]).set_index("reach")
+    flows = [key for key in rows if re.fullmatch(
+        r"(other_)?(all|nov_mar|\d{4})_pct", key)]
+    assert flows == ["all_pct", "nov_mar_pct", "2016_pct", "2017_pct",
+                     "other_all_pct", "other_nov_mar_pct"]
+    assert rows.loc[2, flows].tolist() == [20, 0, 0, 33.33, -40, -50]
+    assert rows.loc[3, flows].tolist() == [60, 100, 100, 33.33, -20, 0]
+    assert rows.loc[4, flows].isna().all()
+
+
+@pytest.fixture(scope="module")
+def reaches():
+    """The recorded table of every reach. What a row lacks is empty in the
+    file, and "" in the two columns in which the script says so."""
+    return pd.read_csv(RECORD / "reaches.csv").fillna(
+        {"new_reach": "", "another_stream": ""})
+
+
+def test_the_short_table_is_made_of_that_of_every_reach(t18, reaches):
+    rows = []
+    for basin in (t18.Chiwawa, t18.CampBranch, t18.Arrowwood):
+        rows += t18.short_rows(basin, reaches[reaches.basin == basin.name])
+    assert pd.DataFrame(rows).to_csv(index=False, lineterminator="\n") == (
+        RECORD / "reaches_in_short.csv").read_text()

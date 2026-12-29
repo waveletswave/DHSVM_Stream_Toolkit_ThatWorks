@@ -66,13 +66,13 @@ Criteria:
 
 The other comparisons have no limit. One table has every reach of the present
 network, not only these places: how the area and the flow of the reach that
-runs along it in the new network differ, and how much of the land above the two
-is the same. For Chiwawa a table says how much of the difference is snow that
-PNNL's state files hold, and how much is water that stays on the ground;
-another one follows that snow from month to month. Of Camp Branch and
-Arrowwood, whose station files are not in this repository, the tables have
-differences in percent only, and nothing of what wader says of those files but
-errors.
+runs along it in the new network differ, how much of the land above the two is
+the same, and whether the new one is of another stream. For Chiwawa a table
+says how much of the difference is snow that PNNL's state files hold, and how much is water that
+stays on the ground; another one follows that snow from month to month. Of
+Camp Branch and Arrowwood, whose station files are not in this repository, the
+tables have differences in percent only, and nothing of what wader says of
+those files but errors.
 
 43 runs of DHSVM of one to three years, four at a time, in about half an hour.
 No other script may use CB_WORK, CHI_WORK or AR_WORK meanwhile: each of them
@@ -92,6 +92,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -461,13 +462,55 @@ def cells_above(dem, mask, spacing, cells, below, reaches):
     return found
 
 
+class Land(NamedTuple):
+    """The land of the reaches of a network. ``ends`` has for each cell of the
+    map the number of the channel cell that gets its water, ``share`` for each
+    reach its part of the water of each channel cell, and ``below`` the reach
+    below it."""
+
+    ends: np.ndarray
+    share: dict
+    below: dict
+
+    def __call__(self, reach):
+        """The part of the water of each cell that comes to a reach."""
+        return self.share[reach][self.ends]
+
+    def parts(self, land):
+        """How much of a land comes to each reach, in cells."""
+        water = np.bincount(self.ends.ravel(), land.ravel(),
+                            len(next(iter(self.share.values()))))
+        return {reach: own @ water for reach, own in self.share.items()}
+
+    def stream(self, land):
+        """The reaches of the stream that has this land. The first of them has
+        the most in common with it, as a part of the larger of the two lands.
+        Below that one the stream ends where it meets a larger one. Above, it
+        follows, where reaches meet, the one that gets the most of the land."""
+        parts, whole = self.parts(land), self.parts(np.ones(land.shape))
+        above = {}
+        for reach, to in self.below.items():
+            above.setdefault(to, []).append(reach)
+        reach = max(parts, key=lambda own: parts[own]
+                    / max(whole[own], land.sum()))
+        found = [reach]
+        while self.below[reach] in self.below and reach == max(
+                above[self.below[reach]], key=whole.get):
+            reach = self.below[reach]
+            found.append(reach)
+        reach = found[0]
+        while any(parts[own] for own in above.get(reach, ())):
+            reach = max(above[reach], key=parts.get)
+            found.append(reach)
+        return found
+
+
 def land_of(dem, mask, spacing, channels, below):
-    """The land of each reach, as a function of its number: the share of the
-    water of each cell that comes to it or to one above it, by DHSVM's own
-    directions. ``channels`` has the number of the cell, the reach and the
-    length of each piece of channel. Where a cell has more than one, DHSVM
-    divides its water among them by their length (source:
-    channel_grid.c:498-516), and so does this."""
+    """The land of each reach: the share of the water of each cell that comes
+    to it or to one above it, by DHSVM's own directions. ``channels`` has the
+    number of the cell, the reach and the length of each piece of channel.
+    Where a cell has more than one, DHSVM divides its water among them by
+    their length (source: channel_grid.c:498-516), and so does this."""
     length = {}
     for cell, _, own in channels:
         length[cell] = length.get(cell, 0) + own
@@ -480,19 +523,25 @@ def land_of(dem, mask, spacing, channels, below):
         while reach in below:
             share[reach][number[cell]] += own / length[cell]
             reach = below[reach]
-    return lambda reach: share[reach][ends]
+    return Land(ends, share, below)
+
+
+def moved(land, by, shape):
+    """A map in the grid of another one, which has this shape. ``by`` is what
+    the row and the column of a cell lack to those that it has there."""
+    cells = np.array(land.nonzero())
+    places = cells + np.array(by)[:, None]
+    inside = ((places >= 0) & (places < np.array(shape)[:, None])).all(0)
+    found = np.zeros(shape)
+    found[tuple(places[:, inside])] = land[tuple(cells[:, inside])]
+    return found
 
 
 def same_land(one, other, by):
     """The land that two reaches both have, % of that of the larger one.
     ``by`` is what the row and the column of a cell in the grid of the other
     lack to those in the grid of the first."""
-    cells = np.array(other.nonzero())
-    places = cells + np.array(by)[:, None]
-    inside = ((places >= 0)
-              & (places < np.array(one.shape)[:, None])).all(0)
-    both = np.minimum(one[tuple(places[:, inside])],
-                      other[tuple(cells[:, inside])]).sum()
+    both = np.minimum(one, moved(other, by, one.shape)).sum()
     return round(100 * both / max(one.sum(), other.sum()), 2)
 
 
@@ -719,8 +768,13 @@ def reach_rows(basin, folders):
     it, and in the flow of `values` in the second pass. That is compared with
     the case that has the limits, and for November to March and the whole
     period with the others of ``at_every_reach``. A reach without a new one
-    has a row, but none of these numbers. How much of their land is the same
-    tells whether the two are one stream."""
+    has a row, but none of these numbers.
+
+    The rule for the new one looks at the channels alone, so it can take one
+    of another stream, which runs beside the present reach or meets it. Then
+    ``another_stream`` is the present reach with which the new one has the
+    most land in common. ``new_reach_by_land`` is the new one with which the
+    present reach has the most, whether it runs along it or not."""
     present, below = present_network(basin)
     cols, size = basin.mask.shape[1], basin.grid.dx**2 / 1e6
     land = land_of(basin.dem, basin.mask > 0, basin.grid.dx, [
@@ -742,21 +796,26 @@ def reach_rows(basin, folders):
             network.reaches.set_index("reach_id").downstream_id.to_dict())
         new = volumes(basin, folders[f"{engine}_values", SECOND])
         outlet, = network.outlets.reach_id
+        by = shift(basin, case.grid)
         for reach, places in present.items():
             here = land(reach)
+            by_land = new_land.stream(moved(here, -by, case.grid.shape))[0]
             row = {"basin": basin.name, "engine": engine, "reach": reach,
                    "cells": len(places), "km2": round(here.sum() * size, 3),
-                   "new_reach": "", "cells_along_the_new_one": ""}
+                   "new_reach": "", "cells_along_the_new_one": "",
+                   "new_reach_by_land": by_land,
+                   "by_land_pct": same_land(here, new_land(by_land), by)}
             own, near, beside = along(places, cells)
             if beside:
                 there = new_land(own)
+                stream = land.stream(moved(there, by, here.shape))
                 flow = new.loc["outlet_1" if own == outlet
                                else f"reach_{own}"]
                 row |= {
                     "new_reach": own, "cells_along_the_new_one": near,
                     "area_pct": t12.percent(there.sum(), here.sum()),
-                    "same_land_pct": same_land(here, there,
-                                               shift(basin, case.grid)),
+                    "same_land_pct": same_land(here, there, by),
+                    "another_stream": "" if reach in stream else stream[0],
                     **{f"{key}_pct": t12.percent(
                         flow[key], old[first][key][f"r{reach}"])
                        for key in new},
