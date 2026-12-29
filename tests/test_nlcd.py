@@ -271,6 +271,12 @@ def test_every_value_of_a_class_has_its_source():
         "Broadleaf Forest' in WRF run/MPTABLE.TBL (v4.3, MODIS classes), LAI "
         "from its largest month there and the season measured in deciduous "
         "forest at 14 sites of NEON, Brown et al. (2025); not calibrated")
+    assert said["mixed_forest", "overstory", "lai"] == (
+        "the larger of LAI and SAI in each month: SAI from 'Mixed Forests' in "
+        "WRF run/MPTABLE.TBL (v4.3, MODIS classes), LAI as the mean of "
+        "evergreen_forest and deciduous_forest, the second with the season "
+        "measured in deciduous forest at 14 sites of NEON, Brown et al. "
+        "(2025); not calibrated")
     assert said["shrub", "understory", "lai"] == (
         "the larger of LAI and SAI in each month, 'Open Shrublands' in WRF "
         "run/MPTABLE.TBL (v4.3, MODIS classes); not calibrated")

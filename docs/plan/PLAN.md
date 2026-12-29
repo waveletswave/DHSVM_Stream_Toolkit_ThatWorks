@@ -516,7 +516,9 @@ and 6 m of the earlier pipeline:
 The maintainer chose Annual NLCD and a table of values for each class on
 2026-12-26, and confirmed the design with issue #54. Records:
 `docs/audit/vegetation_2026_12_27.md` for the user's own classes and the burn
-classes, `docs/audit/nlcd_2026_12_27.md` for Annual NLCD.
+classes, `docs/audit/nlcd_2026_12_27.md` for Annual NLCD, and
+`docs/audit/leaf_area_2026_12_29.md` for the leaves of its forests, which
+changed after that and has the flows with the table as it is now.
 
 **The class of a cell**, `vegetation.map` in the configuration:
 
@@ -646,13 +648,13 @@ input:
 - The table for those classes changes the flow. Against the present
   vegetation, with the land cover of 2025, the year is 24% lower on Chiwawa
   and November to March 17% higher; with that of 2015 the volume of Camp
-  Branch is 15% higher.
+  Branch is 11% higher. With the season of the leaves of Noah-MP it was 15%.
 - **What another map of the land cover does to the flow rests on a few
   numbers of that table.** With the map of 2017 in the place of that of 2015,
   30% of Camp Branch is grassland where forest was, and the volume is
-  1.2% lower. With other published resistances for grass and forests, or
+  0.1% lower. With other published resistances for grass and forests, or
   the moisture threshold that the case has for its trees, it changes by
-  -6.0 to +1.1%.
+  -5.2 to +2.3%.
 - **That is not what the fire of 2016 did.** Annual NLCD has no class for
   burned ground, so its grassland can be bare soil, trees that live on, or
   sprouts. The years before and after a fire are compared with the burn
@@ -866,15 +868,17 @@ weather of AORC, with both engines:
   its last digit, and in every cell the same interflow at the end within 0.3%.
   No water is lost: 0.0006% of the runoff at most.
 - Beside DHSVM, both from one standard case and each from its own state after
-  the year, EF5 has 10% more flow at the outlet: 534 mm go into the air where
-  DHSVM has 595. From November to March it is 2% more. The highest 1% of the
-  hours are 47% higher with pyflwdir and 30% with GRASS, and the daily flow has
-  a Nash-Sutcliffe efficiency of 0.61 and 0.64 against that of DHSVM. With the
+  the year, EF5 has 16% more flow at the outlet: 534 mm go into the air where
+  DHSVM has 625. From November to March it is 14% more. The highest 1% of the
+  hours are 46% higher with pyflwdir and 29% with GRASS, and the daily flow has
+  a Nash-Sutcliffe efficiency of 0.62 and 0.63 against that of DHSVM. With the
   station file and the calibrated soil of the present case, 2016 to 2018, the
   numbers are +17%, 0 to -1%, -42% and -47%, 0.51 and 0.48. Nothing was fitted,
-  and no gauge says which of the two is nearer to the stream.
+  and no gauge says which of the two is nearer to the stream. (The first of
+  these with the leaves of the forests as they are now:
+  `docs/audit/leaf_area_2026_12_29.md`.)
 - The change of `leaki` brought the models closer to each other in the first
-  of these (0.28 and -0.01 before) and further apart in the second (0.69 and
+  of these (0.35 and 0.09 before) and further apart in the second (0.69 and
   0.68 before). So the flow of DHSVM is no reason for it, and none against it.
 - A cold start with soil half full is seen for 3 months in EF5 with pyflwdir
   and for 4 with GRASS, where DHSVM needs 5: so long until the flow of every

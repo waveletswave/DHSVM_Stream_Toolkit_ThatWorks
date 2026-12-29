@@ -329,7 +329,7 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   tables is reported next to it, without a limit: the default soil table alone
   moves the November to March flow on Chiwawa by 21 to 30%
   (`docs/audit/soil_2026_12_27.md`), and that threshold alone the flow of Camp
-  Branch by 6% (`docs/audit/nlcd_2026_12_27.md`).
+  Branch by 7% (`docs/audit/leaf_area_2026_12_29.md`).
 - On PNNL's Chiwawa DEM the build stops for water that reaches no channel in
   DHSVM: 234 cells with pyflwdir and 997 with GRASS; PNNL's own case has 147.
   A benchmark that keeps this DEM sets `routing.max_stranded_share` and gives
