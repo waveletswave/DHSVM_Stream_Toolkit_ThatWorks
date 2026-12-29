@@ -1,4 +1,4 @@
-case,precipitation_mm,evapotranspiration_of_grass_mm,fast_flow_mm,slow_flow_mm,outflow_mm,on_the_ground_mm,interflow_mm,in_channels_mm,interflow_again_mm,interflow_most_mm,cells_with_more_than_the_soil_holds,interflow_above_that_mm,balance_off_pct,evapotranspiration_again_off_mm,hours_at_the_turn_of_day
-pyflwdir,1187.42,863.07,0.0,653.9,614.04,0.017,39.794,0.051,39.807,1972.8,42,3.315,0.00014,0.0002,6.3
-grass,1187.42,863.14,0.0,653.87,597.32,0.016,56.473,0.053,56.494,4225.7,109,14.191,0.00015,0.0002,6.3
-given,1187.42,863.07,251.6,292.56,544.01,0.063,0.074,0.019,0.074,1.5,0,0.0,0.00057,0.0002,6.3
+case,precipitation_mm,evapotranspiration_of_grass_mm,fast_flow_mm,slow_flow_mm,outflow_mm,on_the_ground_mm,interflow_mm,in_channels_mm,interflow_again_mm,interflow_most_mm,cells_with_more_than_the_soil_holds,the_build_says,interflow_above_that_mm,balance_off_pct,evapotranspiration_again_off_mm,hours_at_the_turn_of_day
+pyflwdir,1187.42,863.07,0.0,653.9,614.04,0.017,39.794,0.051,39.807,1972.8,42,171,3.315,0.00014,0.0002,6.3
+grass,1187.42,863.14,0.0,653.87,597.32,0.016,56.473,0.053,56.494,4225.7,109,220,14.191,0.00015,0.0002,6.3
+given,1187.42,863.07,251.6,292.56,544.01,0.063,0.074,0.019,0.074,1.5,0,0,0.0,0.00057,0.0002,6.3

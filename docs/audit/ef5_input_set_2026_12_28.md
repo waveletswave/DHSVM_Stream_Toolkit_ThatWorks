@@ -144,7 +144,10 @@ needs the low flow of EF5 has to calibrate `under` and `leaki`.
 **The interflow store has no upper limit.** At the end of the year 42 cells
 with pyflwdir and 109 with GRASS have more in it than their soil could hold, by
 3.3 and 14.2 mm over the basin, of 39.8 and 56.5 mm. In DHSVM such water comes
-to the surface (source: `UnsaturatedFlow.c:222-241`).
+to the surface (source: `UnsaturatedFlow.c:222-241`). `casewright build` now
+counts beforehand where that may come to pass, here in 171 and 220 cells
+(`the_build_says` in `balance.csv`). On Chiwawa it is 23% of the basin
+(`ef5_snow_2026_12_29.md`).
 
 ## What EF5 does with its parameters
 

@@ -367,7 +367,8 @@ comparison, sources and parameters.
 **T20 EF5 adapter: precipitation, PET, parameters, control file.** Camp Branch
 first, because it is rain-dominated; Chiwawa needs EF5's Snow-17. Issue #74,
 confirmed by the maintainer on 2026-12-28; the design is in PLAN.md 2.11. Two
-pull requests: rain, then snow.
+pull requests: rain, then snow. The limits for snow are a comment on the issue,
+written before the first run on Chiwawa.
 - Accepted when a period with real forcing runs on Camp Branch, and:
   `missingQPE` in `results.json` is 0; the log walks every basin cell; the
   precipitation and the PET total EF5 read equal the input (columns of
@@ -392,8 +393,20 @@ pull requests: rain, then snow.
 - Result for Camp Branch: all ten are met. From the same case EF5 has 10% more
   flow than DHSVM in the water year 2017, and 17% more in 2016 to 2018 with the
   station file and the soil of the present case.
-- Status: rain done, `docs/audit/ef5_input_set_2026_12_28.md`. Snow and Chiwawa
-  are open.
+- Ten more limits for snow, on Chiwawa with both engines and on Camp Branch
+  with the weather made 10 degC colder, are in the comment on the issue: as for
+  rain, and in every cell and step the water in the snow is that of a second
+  program. The first run on Chiwawa missed three of them, for the second
+  program took the nearest place of the weather where the case weighs all 13.
+  It was mended. The package and the limits stayed as they were.
+- Result with snow: all ten are met. **The flow of EF5 with the derived
+  parameters is no use on Chiwawa**: 41 to 43% less than DHSVM's, and months
+  late. EF5's Snow-17 has another season of the melt than the published one,
+  and its store of the interflow has no upper limit. `casewright build` says
+  both, with the numbers of the case. A calibration is open (PLAN.md, section
+  7).
+- Status: done. `docs/audit/ef5_input_set_2026_12_28.md` for rain,
+  `docs/audit/ef5_snow_2026_12_29.md` for snow.
 
 **T21 wader: first EF5 rules.**
 - Accepted when: the three silent mistakes of section 3.4 are found.

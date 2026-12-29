@@ -777,22 +777,24 @@ runs from such a cell to the next one until it has filled up.
 
 ### 2.11 Input of EF5/CREST
 
-Issue #74. Record: `docs/audit/ef5_input_set_2026_12_28.md`. So far for rain
-only; snow is the second part of T20.
+Issue #74. Records: `docs/audit/ef5_input_set_2026_12_28.md`, and for snow
+`docs/audit/ef5_snow_2026_12_29.md`.
 
 With the section `models.ef5` in the configuration, `casewright build` writes
 a folder `ef5` beside the standard case, and EF5 is started in it: `ef5
-control.txt`. It holds the terrain (T10), a grid of precipitation and one of
-evapotranspiration for every step, the parameters that differ from cell to
-cell, and the state at the start if one is given. The folder that EF5 writes
+control.txt`. It holds the terrain (T10), a grid of precipitation, one of
+evapotranspiration and with snow one of the temperature for every step, the
+parameters that differ from cell to cell, and the state at the start if one is
+given. The folder that EF5 writes
 to is there as well, because EF5 does not make it. All paths are relative.
 EF5 reads a path up to its first space (`Config.cpp:252-262`), so in this way
 alone can the folder stand where another one has a space in its name (run).
 
 | `models.ef5` | what it says |
 |---|---|
-| `snow` | `none`, the only choice yet: all precipitation is rain, and the build says what share of it falls at 1 degC or below |
-| `parameters` | the eleven parameters of CREST and of the routing, each a number, a raster or `derived` |
+| `snow` | `none`: all precipitation is rain, and the build says what share of it falls at 1 degC or below. `snow17`: EF5's own Snow-17 |
+| `temperature_lapse_rate` | with snow: how the temperature changes with the height, degC/m |
+| `parameters` | the eleven parameters of CREST and of the routing, each a number, a raster or `derived`; with snow the eight of Snow-17 too, each a number or a raster |
 | `overland_manning_n` | roughness of the ground for a derived `alpha0`: one number, or one for each vegetation class |
 | `start` | `cold`, or the folder with the state files of an earlier run |
 | `output` | the discharge of the outlet or of every reach, and whether the state at the end. May be left out |
@@ -845,12 +847,37 @@ at all, and the highest flows depended on how many of them a routing engine
 makes. That was noticed after the first comparison with DHSVM had been seen;
 no flow went into the new values.
 
+EF5's store of the interflow has no upper limit (section 3.4). Where much land
+drains through a cell with a gentle slope, it comes to hold more water than the
+soil has room for, which in DHSVM comes to the surface. The build counts the
+cells where that would be so if all precipitation of the period became
+interflow at its mean rate, and says so: 4 to 5% of the cells of Camp Branch
+and 25% of those of Chiwawa. After a year EF5 has 1 to 3% and 22 to 23%. The
+build changes nothing, for one number in a cell cannot do both, take in a storm
+and let go what a full slope cannot carry (tried by hand, see the record of
+snow). The flow needs a calibration of `fc`, `under` and `leaki`.
+
+**Snow.** The temperature of a step is the mean over it, at the height of the
+cell: that of the weather, and from there with `temperature_lapse_rate`, as
+DHSVM does it (`LapseT.c:42-49`). EF5 has a lapse rate of its own, -0.0065
+degC/m, but only for a grid on other cells than the DEM's
+(`TempReader.cpp:83-103`). None of the eight parameters can be derived,
+because nothing in the case gives them. The example has numbers from the table
+of the National Weather Service for its forest (NWSRFS User Manual
+IV.2.2-SNOW-17, 2004).
+
+EF5's Snow-17 is not the published one (section 3.4), and the package does not
+hide that: it writes the numbers of the user as they are, and the build says
+what EF5 makes of them, with the numbers of the case. No two numbers make the
+one season of the melt into the other, and a set that was calibrated with EF5
+has the difference in it.
+
 **Before EF5 starts**, `casewright build` and `run_ef5` read every file that
 the control file names. They stop where one is missing, lies elsewhere than
 the DEM, has a cell of the basin without a value or is no GeoTIFF of the one
-kind that EF5 reads (section 3.4). A state is refused if it was made with
-another time step: EF5 keeps the interflow in mm divided by the seconds of a
-step.
+kind that EF5 reads (section 3.4), or where a temperature is above 70 degC,
+which is one in kelvin. A state is refused if it was made with another time
+step: EF5 keeps the interflow in mm divided by the seconds of a step.
 
 **Measured** on Camp Branch, water year 2017, 8,760 steps of an hour with the
 weather of AORC, with both engines:
@@ -875,6 +902,23 @@ weather of AORC, with both engines:
 - A cold start with soil half full is seen for 3 months in EF5 with pyflwdir
   and for 4 with GRASS, where DHSVM needs 5: so long until the flow of every
   later month is within 5% of the run from the state at the end.
+
+**Measured with snow** on Chiwawa, the year of PNNL's example, 2,920 steps of 3
+h with both engines, and on Camp Branch with the weather made 10 degC colder:
+
+- What EF5 reads is what the case says. The water in the snow is that of a
+  second program in every cell and step, within 0.02% of the most that the cell
+  has in the year, and no water is lost but what EF5 itself loses when snow
+  gets ripe, 0.4 mm of 1,576.
+- Beside DHSVM, from one standard case and each from its own state after the
+  year, EF5 has 41 to 43% less flow, and it comes months late: 50 mm in May
+  where DHSVM has 725. The daily flows have nothing in common, with a
+  correlation of -0.1. Two runs say why. With the snow melted as Snow-17 is
+  published the correlation is 0.33, and with all interflow in a channel at
+  once as well it is 0.84. The volume stays 18% lower, for EF5 evaporates 625
+  mm in this year where DHSVM has 223.
+- So the input is right, and the flow is no use before a calibration (section
+  7).
 
 ## 3. Measurements behind the plan
 
@@ -990,9 +1034,21 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 - **Interflow beside a channel**: a cell that drains into a channel gives it
   the share `LEAKI` of its interflow in every step, however small `UNDER` is
   (source: `KinematicRoute.cpp:310-341`, `541-592`; run). Its store has no
-  upper limit, so in a hollow it can hold more than the soil could. Where the
+  upper limit, so in a hollow it can hold more than the soil could: on Chiwawa
+  in 23% of the cells after a year, and up to 23 m of water. Where the
   way leads to no channel cell the interflow is lost at the outlet, without a
   message (run).
+- **Snow-17 in EF5 is not the published one** (source and run, each with a
+  short run on a valley, `docs/audit/ef5_snow_2026_12_29/snow_rules.csv`):
+
+  | what EF5 does | source |
+  |---|---|
+  | The season of the melt factor has a parenthesis in the wrong place. The share of the way from `MFMIN` to `MFMAX` is 0.05 on April 1 and 0.10 on June 21, where Snow-17 has 0.59 and 1, and 0.31 on December 31, where it has 0.01. So `MFMIN` melts the snow | `Snow17Model.cpp:143-148` |
+  | How fast snow gets colder depends on the length of a step: in steps of 3 h half as fast as in steps of 6 h, in steps of 1 h a sixth. `NMF` times 6 h / step undoes it | `Snow17Model.cpp:145-148`, `204-208` |
+  | Where snow gets ripe that had to freeze some water first, `PLWHC` times what freezes is lost | `Snow17Model.cpp:276-286` |
+  | It snows where the temperature is below 1 degC and nowhere else. No parameter says so | `Snow17Model.cpp:137`, `156-159` |
+  | No melt from the ground, no patchy snow, no water on its way through the snow; and the evapotranspiration is taken from the soil as if no snow lay on it | `Snow17Model.cpp:132-336`, `Simulator.cpp:1381-1405` |
+  | A missing file of the temperature, and a cell without a value, have 0 degC, and it snows there. The log names the file; nothing names the cell, and `missingQPE` stays 0 | `Simulator.cpp:867-917`, `TempReader.cpp:72-103` |
 
 ## 4. Rules for writing DHSVM files
 
@@ -1096,6 +1152,7 @@ public descriptions, not on a systematic review.
 | Terms of the EF5 parameter data sets. EF5-US-Parameters v1.0.0 states none (its page, read on 2026-12-28). It is not used here; its authors could be asked | a comparison with published parameters |
 | `ke`, `im` and the overland roughness of EF5 have no data behind them in this package | any use of EF5 beyond a first run |
 | EF5 has one speed for the interflow of a cell, and the derived one is that of a soil full of water. DHSVM's is 0.2 to 0.5 times as fast while the water table is deeper than 0.5 m. With the slower one the flow of the whole time was 0.4 to 2.2% lower, and that of days of low flow 63 to 174% higher (`docs/audit/ef5_input_set_2026_12_28.md`) | the low flow of EF5; a calibration of `under` and `leaki` |
+| EF5's store of the interflow has no upper limit. With the derived `fc`, `under` and `leaki` it holds back about half of Chiwawa's runoff of a first year, and the flow of the melt comes months late (`docs/audit/ef5_snow_2026_12_29.md`). An `fc` that is no more than what the slope below can carry with a full soil keeps every cell within its soil and helps on Chiwawa, but on Camp Branch a storm then runs off at once | any use of EF5's flow where it rains or thaws for long; T23 with EF5; a calibration of `fc`, `under` and `leaki` |
 | The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.4% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two | a comparison of years before and after 2016; any snow basin after 2015, T23 |
 | Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
 | The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.1% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`) | use of AORC with DHSVM, T23 |

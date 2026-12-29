@@ -1,0 +1,5 @@
+engine,model,precipitation_mm,evapotranspiration_mm,outflow_mm,more_snow_at_the_end_mm,lost_in_the_snow_mm,stays_in_soil_and_channels_mm,interflow_at_the_start_mm,interflow_at_the_end_mm
+pyflwdir,dhsvm,1575.8,222.8,1348.0,0.0,0.0,5.0,,
+pyflwdir,ef5,1576.1,625.4,802.7,72.2,0.4,75.3,403.8,479.0
+grass,dhsvm,1575.7,223.9,1331.2,0.0,0.0,20.6,,
+grass,ef5,1575.9,625.5,768.9,72.0,0.4,109.1,455.6,564.6
