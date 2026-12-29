@@ -1,0 +1,29 @@
+basin,vegetation,against,started_from,point,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily,evapotranspiration_pct
+chiwawa,nlcd_1985,present,the state of the case,outlet,-26.6,25.76,30.62,-58.63,0.6487,170.58
+chiwawa,nlcd_1985,present,the state of the case,p250,-22.29,22.71,37.65,-49.6,0.6921,
+chiwawa,nlcd_1985,present,the state of the case,p110,-15.51,32.03,43.5,-37.74,0.7793,
+chiwawa,nlcd_1985,present,the state of the case,p30,-25.32,-0.9,-10.58,-55.78,0.6041,
+chiwawa,nlcd_1985,present,its own state after a year,outlet,-25.56,17.24,29.62,-58.64,0.6413,166.29
+chiwawa,nlcd_1985,present,its own state after a year,p250,-21.28,15.87,30.76,-49.5,0.6905,
+chiwawa,nlcd_1985,present,its own state after a year,p110,-14.76,22.54,48.14,-37.72,0.7839,
+chiwawa,nlcd_1985,present,its own state after a year,p30,-23.26,5.54,-9.83,-55.1,0.6079,
+chiwawa,nlcd_2025,present,the state of the case,outlet,-25.13,27.03,31.94,-57.85,0.6996,161.78
+chiwawa,nlcd_2025,present,the state of the case,p250,-21.26,23.09,38.2,-49.29,0.7172,
+chiwawa,nlcd_2025,present,the state of the case,p110,-13.74,33.01,45.04,-38.48,0.8232,
+chiwawa,nlcd_2025,present,the state of the case,p30,-25.5,-0.99,-10.69,-55.83,0.6009,
+chiwawa,nlcd_2025,present,its own state after a year,outlet,-24.27,17.2,29.2,-57.84,0.6923,157.74
+chiwawa,nlcd_2025,present,its own state after a year,p250,-20.32,16.29,29.3,-49.16,0.7159,
+chiwawa,nlcd_2025,present,its own state after a year,p110,-13.1,23.46,47.61,-38.43,0.8276,
+chiwawa,nlcd_2025,present,its own state after a year,p30,-23.44,5.69,-8.83,-55.17,0.6067,
+chiwawa,nlcd_2025,nlcd_1985,the state of the case,outlet,2.0,1.01,1.0,1.88,0.9939,-3.25
+chiwawa,nlcd_2025,nlcd_1985,the state of the case,p250,1.31,0.31,0.4,0.62,0.9985,
+chiwawa,nlcd_2025,nlcd_1985,the state of the case,p110,2.09,0.74,1.07,-1.19,0.9942,
+chiwawa,nlcd_2025,nlcd_1985,its own state after a year,outlet,1.73,-0.04,-0.32,1.93,0.9939,-3.21
+chiwawa,nlcd_2025,nlcd_1985,its own state after a year,p110,1.94,0.75,-0.36,-1.14,0.9942,
+chiwawa,nlcd_2025,nlcd_1985,its own state after a year,p30,-0.22,0.14,1.1,-0.15,0.9995,
+camp_branch,nlcd_2015,present,the state of the case,outlet,9.27,8.45,44.86,4.1,0.9845,-10.86
+camp_branch,nlcd_2015,present,its own state after a year,outlet,10.52,10.99,36.65,4.62,0.9789,-10.81
+camp_branch,nlcd_2017,present,the state of the case,outlet,9.02,8.36,38.3,2.92,0.9799,-10.81
+camp_branch,nlcd_2017,present,its own state after a year,outlet,10.39,11.16,30.44,3.63,0.9725,-10.78
+camp_branch,nlcd_2017,nlcd_2015,the state of the case,outlet,-0.22,-0.08,-4.53,-1.13,0.998,0.05
+camp_branch,nlcd_2017,nlcd_2015,its own state after a year,outlet,-0.12,0.15,-4.55,-0.94,0.9978,0.03

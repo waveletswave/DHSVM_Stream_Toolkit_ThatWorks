@@ -192,8 +192,15 @@ table. Burn severity classes follow the existing RdNBR scripts in `qgis_CA/`.
   land cover and the table of Annual NLCD. Without any canopy the flow from
   November to March is 24 to 40% higher on Chiwawa, and the low flow 86%
   higher on Camp Branch.
+- Changed on 2026-12-29 (issue #80): the overstory of deciduous forest, mixed
+  forest and woody wetland has the season that was measured in 14 deciduous
+  forests, in the place of Noah-MP's. Accepted when: two programs that share
+  no code compute the twelve months from the measurements; nothing else in
+  the table changes; a case with vegetation values of its own is the same,
+  byte for byte; and DHSVM runs to the end on both basins again.
 - Status: done (PR #62, `docs/audit/vegetation_2026_12_27.md`; PR #66 for the
-  download, `docs/audit/nlcd_2026_12_27.md`).
+  download, `docs/audit/nlcd_2026_12_27.md`; the season of the leaves,
+  `docs/audit/leaf_area_2026_12_29.md`).
 
 **T15 Forcing: point stations and grids; local files first, then AORC.**
 PLAN.md 2.5; issue #55. Two pull requests: stations and grids from local
@@ -334,7 +341,7 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   tables is reported next to it, without a limit: the default soil table alone
   moves the November to March flow on Chiwawa by 21 to 30%
   (`docs/audit/soil_2026_12_27.md`), and that threshold alone the flow of Camp
-  Branch by 6% (`docs/audit/nlcd_2026_12_27.md`).
+  Branch by 7% (`docs/audit/leaf_area_2026_12_29.md`).
 - On PNNL's Chiwawa DEM the build stops for water that reaches no channel in
   DHSVM: 234 cells with pyflwdir and 997 with GRASS; PNNL's own case has 147.
   A benchmark that keeps this DEM sets `routing.max_stranded_share` and gives
@@ -410,7 +417,7 @@ pull requests: rain, then snow.
   Darcy's law; no flow went into them (issue #74 and the record).
 - Flow beside that of DHSVM has no limit: neither model is the truth, and no
   parameter of EF5 is calibrated.
-- Result for Camp Branch: all ten are met. From the same case EF5 has 10% more
+- Result for Camp Branch: all ten are met. From the same case EF5 has 16% more
   flow than DHSVM in the water year 2017, and 17% more in 2016 to 2018 with the
   station file and the soil of the present case.
 - Status: rain done, `docs/audit/ef5_input_set_2026_12_28.md`. Snow and Chiwawa

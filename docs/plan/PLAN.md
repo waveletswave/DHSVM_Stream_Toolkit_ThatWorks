@@ -516,7 +516,9 @@ and 6 m of the earlier pipeline:
 The maintainer chose Annual NLCD and a table of values for each class on
 2026-12-26, and confirmed the design with issue #54. Records:
 `docs/audit/vegetation_2026_12_27.md` for the user's own classes and the burn
-classes, `docs/audit/nlcd_2026_12_27.md` for Annual NLCD.
+classes, `docs/audit/nlcd_2026_12_27.md` for Annual NLCD, and
+`docs/audit/leaf_area_2026_12_29.md` for the leaves of its forests, which
+changed after that and has the flows with the table as it is now.
 
 **The class of a cell**, `vegetation.map` in the configuration:
 
@@ -566,12 +568,15 @@ land an understory; the other five no canopy.
 | cover of a forest, height, trunk space, albedo, least resistance | the rows for NLCD in the table of the Noah land surface model, as WRF distributes it (`run/VEGPARM.TBL` at `e209f84`) |
 | least resistance of grassland, pasture and herbaceous wetland, 125 s/m, and of crops, 85 s/m | the mean of the largest conductance that was measured on leaves, 8 mm/s in temperate grassland and 12 mm/s in crops (Kelliher et al. 1995, Table 1 and page 8). Noah's table has 40 s/m for all four. The maintainer chose this on 2026-12-27 and left the forests with Noah's numbers |
 | leaf area of each month | the table of Noah-MP in WRF (`run/MPTABLE.TBL` at v4.3), by way of its own classes |
+| season of the leaves in deciduous forest, mixed forest and woody wetland | measured in deciduous forest at 14 sites of the National Ecological Observatory Network (Brown et al. 2025), with the largest month of Noah-MP. Mixed forest is the mean of evergreen and deciduous forest, as it is there. The maintainer chose this on 2026-12-29 (issue #80, `docs/audit/leaf_area_2026_12_29.md`) |
 | roots | Jackson et al. (1996), Table 1, scaled to the depth of the soil layers |
 | understory of a forest | PNNL's Chiwawa example, the same under every forest; the two tables of WRF have one canopy layer |
 
 - Where the stems have a larger area in a month than the leaves, theirs is
   taken. DHSVM stops at an overstory without leaf area, and a leafless forest
-  still holds some rain and light back.
+  still holds some rain and light back. The wood of the 14 sites is larger
+  than these stems, 1.0 against 0.4. It is not taken, because DHSVM lets the
+  same number transpire.
 - The leaf area is that of the ground under the canopy, in Noah-MP and in
   DHSVM. In DHSVM an understory covers the whole cell (section 4), so Noah's
   cover of 0.27 to 0.80 for the classes without trees is not used.
@@ -584,10 +589,11 @@ land an understory; the other five no canopy.
 - The case does not hold the sealed surfaces of developed land: an impervious
   fraction above 0 needs more files than v0.1 writes. Their share of the
   basin is printed.
-- One table for the whole country knows neither latitude nor the age of a
-  stand. Its deciduous forest has a shorter season than the calibrated input
-  of Camp Branch, 1.6 against 3.5 of leaf area in September. So each value
-  that the user gives takes the place of the one here, by itself.
+- One table for the whole country knows neither the latitude nor the height of
+  a place, nor the age of a stand. The 14 sites lie from 32 to 46 degrees
+  north. In April they have between none and 76% of their summer's leaves, in
+  October between 11 and 82%. So each value that the user gives takes the place
+  of the one here, by itself.
 
 The default moisture thresholds are one number for every soil. That of the
 understory, 0.1, is not above the wilting point of nine of the twelve texture
@@ -642,13 +648,13 @@ input:
 - The table for those classes changes the flow. Against the present
   vegetation, with the land cover of 2025, the year is 24% lower on Chiwawa
   and November to March 17% higher; with that of 2015 the volume of Camp
-  Branch is 15% higher.
+  Branch is 11% higher. With the season of the leaves of Noah-MP it was 15%.
 - **What another map of the land cover does to the flow rests on a few
   numbers of that table.** With the map of 2017 in the place of that of 2015,
   30% of Camp Branch is grassland where forest was, and the volume is
-  1.2% lower. With other published resistances for grass and forests, or
+  0.1% lower. With other published resistances for grass and forests, or
   the moisture threshold that the case has for its trees, it changes by
-  -6.0 to +1.1%.
+  -5.2 to +2.3%.
 - **That is not what the fire of 2016 did.** Annual NLCD has no class for
   burned ground, so its grassland can be bare soil, trees that live on, or
   sprouts. The years before and after a fire are compared with the burn
@@ -863,15 +869,17 @@ weather of AORC, with both engines:
   its last digit, and in every cell the same interflow at the end within 0.3%.
   No water is lost: 0.0006% of the runoff at most.
 - Beside DHSVM, both from one standard case and each from its own state after
-  the year, EF5 has 10% more flow at the outlet: 534 mm go into the air where
-  DHSVM has 595. From November to March it is 2% more. The highest 1% of the
-  hours are 47% higher with pyflwdir and 30% with GRASS, and the daily flow has
-  a Nash-Sutcliffe efficiency of 0.61 and 0.64 against that of DHSVM. With the
+  the year, EF5 has 16% more flow at the outlet: 534 mm go into the air where
+  DHSVM has 625. From November to March it is 14% more. The highest 1% of the
+  hours are 46% higher with pyflwdir and 29% with GRASS, and the daily flow has
+  a Nash-Sutcliffe efficiency of 0.62 and 0.63 against that of DHSVM. With the
   station file and the calibrated soil of the present case, 2016 to 2018, the
   numbers are +17%, 0 to -1%, -42% and -47%, 0.51 and 0.48. Nothing was fitted,
-  and no gauge says which of the two is nearer to the stream.
+  and no gauge says which of the two is nearer to the stream. (The first of
+  these with the leaves of the forests as they are now:
+  `docs/audit/leaf_area_2026_12_29.md`.)
 - The change of `leaki` brought the models closer to each other in the first
-  of these (0.28 and -0.01 before) and further apart in the second (0.69 and
+  of these (0.35 and 0.09 before) and further apart in the second (0.69 and
   0.68 before). So the flow of DHSVM is no reason for it, and none against it.
 - A cold start with soil half full is seen for 3 months in EF5 with pyflwdir
   and for 4 with GRASS, where DHSVM needs 5: so long until the flow of every
@@ -1092,15 +1100,17 @@ public descriptions, not on a systematic review.
 |---|---|
 | Forcing and DHSVM input file of Camp Branch and Arrowwood: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
-| The table for the classes of Annual NLCD is put together from the tables of two other models, two papers and one example case. It was not compared with measurements, and a class has the same leaf season everywhere | any use of the default values beyond a first run; T23 |
+| The table for the classes of Annual NLCD is put together from the tables of two other models, three papers and one example case. Only the season of three forests was compared with measurements, and it was changed for that; a class has the same season everywhere. The leaf area of shrub, grass, pasture, crops and wetlands without trees was not compared. The largest month of deciduous forest, 4.7, and of woody wetland, 3.5, is still that of Noah-MP and was not chosen again; mixed forest is the mean of evergreen and deciduous forest and went from 4.3 to 4.4. The understory of a forest has 3.0 all year, where the photographs of 14 sites have 1.0 to 1.3 in summer and about 0.1 in November and March, with next to none taken between; to lower it alone would leave the forest floor without its evaporation. The light under the trees does not follow the leaves, because `light_extinction` has the same number in every month; with `variable_light_transmittance: false` it does, and then, over that understory of 3.0, the leafless months need the area of the wood, 1.0, and not 0.4 (`docs/audit/leaf_area_2026_12_29.md`) | any use of the default values beyond a first run; T23 |
+| October of deciduous forest, 2.5, is an upper limit. The photographs count leaves that have turned, and DHSVM lets every leaf transpire. The leafless months were chosen by the water that they give off, and October by the area that was measured, because no data here say how many of its leaves still transpire. With October as it was before, 1.4 and in mixed forest 2.2, Camp Branch with the weather of AORC has 0.8% more flow in the water year 2017 and 3.4% more from November to March (`docs/audit/leaf_area_2026_12_29.md`) | the flow of the fall in deciduous forest |
+| The leaf area of mixed forest in winter, 45% of that in summer, follows from taking half of it for evergreen forest with 4.0 all year. It was not measured: the four mixed forests of the data have 10 to 45%, 30% in the mean, and that in April, before the other trees have leaves. None was visited in winter. With a third of conifers, which gives 30%, the same case has 1.3% more flow; with a sixth 2.6%, and 5.4% more from November to March. What is needed is the share of conifers in the basin (`docs/audit/leaf_area_2026_12_29.md`) | a basin with much mixed forest |
 | The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run; T23 |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets. EF5-US-Parameters v1.0.0 states none (its page, read on 2026-12-28). It is not used here; its authors could be asked | a comparison with published parameters |
 | `ke`, `im` and the overland roughness of EF5 have no data behind them in this package | any use of EF5 beyond a first run |
 | EF5 has one speed for the interflow of a cell, and the derived one is that of a soil full of water. DHSVM's is 0.2 to 0.5 times as fast while the water table is deeper than 0.5 m. With the slower one the flow of the whole time was 0.4 to 2.2% lower, and that of days of low flow 63 to 174% higher (`docs/audit/ef5_input_set_2026_12_28.md`) | the low flow of EF5; a calibration of `under` and `leaki` |
-| The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.4% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two | a comparison of years before and after 2016; any snow basin after 2015, T23 |
+| The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.5% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two (`docs/audit/aorc_2026_12_27.md`, and with the leaves of the forests as they are now `docs/audit/leaf_area_2026_12_29.md`) | a comparison of years before and after 2016; any snow basin after 2015, T23 |
 | Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
-| The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.1% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`) | use of AORC with DHSVM, T23 |
+| The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.2% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`, and `docs/audit/leaf_area_2026_12_29.md` for the numbers) | use of AORC with DHSVM, T23 |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
 | How a user repairs a DEM that stops the build for water that reaches no channel. A fill alone does not: it leaves flats | the user guide, T24 |
 | Shading. DHSVM reads maps of the shadows for each month and hour and one of the visible sky; its repository has programs that make them (`DHSVM/program/make_shade_maps_bin.c`). v0.1 leaves them out, and on Chiwawa that is worth 7% of the flow of the year and 27% of its highest flows (section 2.9) | a basin with deep valleys, after v0.1 |
