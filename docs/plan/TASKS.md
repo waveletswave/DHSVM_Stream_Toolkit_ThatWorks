@@ -391,6 +391,13 @@ written before the first run on Chiwawa.
 - **Changed after the review of the first part**, in the second pull request:
   the slope in that law is the one of the DEM. It was EF5's own, with a drop of
   1 m at least from cell to cell, and made gentle hillsides too fast.
+- **Changed after the review of the second part**, in the same pull request:
+  where a cell does not fall, the way down ends in the first channel cell, at
+  its bed. It went on along the river, and the cells beside it were too slow.
+  The third limit for snow is asked in two ways now: a second program with
+  numbers of 4 bytes, as EF5 has them, gets the same snow to the last digit,
+  and with 8 bytes it is within the limit of before. That one alone can be
+  missed by rounding, and then nothing is wrong.
 - Flow beside that of DHSVM has no limit: neither model is the truth, and no
   parameter of EF5 is calibrated.
 - Result for Camp Branch: all ten are met. From the same case EF5 has 10% more
@@ -405,8 +412,10 @@ written before the first run on Chiwawa.
 - Result with snow: all ten are met. **The flow of EF5 with the derived
   parameters is no use on Chiwawa**: 42 to 43% less than DHSVM's, and months
   late. EF5's Snow-17 has another season of the melt than the published one,
-  and its store of the interflow has no upper limit. `casewright build` says
-  both, with the numbers of the case. A calibration is open (PLAN.md, section
+  and its interflow stays on the hillsides too long, for it is slow and its
+  store has no upper limit. `casewright build` says the first and the last,
+  with the numbers of the case. Even with the published season the snow melts
+  later than DHSVM's. A calibration of all of these is open (PLAN.md, section
   7).
 - Status: done. `docs/audit/ef5_input_set_2026_12_28.md` for rain,
   `docs/audit/ef5_snow_2026_12_29.md` for snow.

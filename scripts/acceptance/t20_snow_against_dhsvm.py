@@ -18,9 +18,9 @@ T18, without the first five days, and the water in the snow at the end of every
 month. The snow of EF5 here is that of crest_again.py, which has EF5's in every
 cell (t20_snow.py) and is held against the mean that EF5 writes out.
 
-EF5's snow is not Snow-17 as published, and its interflow store has no upper
-limit. More runs of EF5 alone, with the network of pyflwdir, say what that is
-worth:
+EF5's snow is not Snow-17 as published, and its interflow is slow and has a
+store without an upper limit. More runs of EF5 alone, with the network of
+pyflwdir, say what that is worth:
 
 - `published`: EF5 without its snow model gets the rain and the melt that the
   second program makes with none of the three faults (FAULTS there).
@@ -31,6 +31,15 @@ worth:
   the step in which it forms.
 - `published_at_once`: both.
 
+`at_once` takes two things away, how slow the interflow is and that its store
+has no upper limit. EF5 cannot do the one without the other. The second
+program can, so that has the two years again, with one thing changed at a time
+(CAUSES): a cell holds no more than its soil has room for and the rest is in a
+channel; the interflow is ten times as fast and no cell has a limit; the melt
+factors are the highest of the table; the evapotranspiration is as small as
+DHSVM's. It leaves out the way through the channels, which takes hours, and
+the runs that EF5 has too show how close it is.
+
 There is no limit. The parameters of EF5 are those of tables and equations and
 calibrated for no basin, DHSVM has a canopy that holds snow and an energy
 balance, and nothing says that it is right.
@@ -39,9 +48,10 @@ snow_against_dhsvm.csv      the flow at the four places
 snow_against_months.csv     flow and snow in every month, network of pyflwdir
 snow_against_heights.csv    the snow by height on three days
 snow_against_balance.csv    where the water of the second year went
+snow_against_causes.csv     what makes the flow late, network of pyflwdir
 snow_faults.csv             the snow without each of the faults alone
 
-About 13 minutes on 4 cores. No other script may use CHI_WORK meanwhile.
+About 16 minutes on 4 cores. No other script may use CHI_WORK meanwhile.
 """
 
 import argparse
@@ -65,7 +75,8 @@ import t18_end_to_end as t18  # noqa: E402
 import t20_against_dhsvm as pair  # noqa: E402
 import t20_ef5 as t20  # noqa: E402
 import t20_snow  # noqa: E402
-from crest_again import FAULTS, Case, Snow, under_snow  # noqa: E402
+from crest_again import (FAULTS, Case, Rows, Snow, under_snow,  # noqa: E402
+                         water_balance)
 
 from casewright.ef5.check import run_ef5  # noqa: E402
 from casewright.standard_case import read_case  # noqa: E402
@@ -82,6 +93,19 @@ ALONE = {(): "as EF5 has it", **{(name,): f"without `{name}`"
                                  for name in FAULTS},
          FAULTS: "without the three"}
 PASSES = "first", "second"
+# Runs of the second program: the snow without these faults, and what else is
+# not as in EF5. 0.36 is DHSVM's evapotranspiration over that of EF5.
+HIGH = {**t20_snow.CONIFERS, "mfmax": 0.8, "mfmin": 0.3}
+CAUSES = {
+    "ef5": {}, "published": {"mended": FAULTS},
+    "limited": {"limited": True},
+    "published_limited": {"mended": FAULTS, "limited": True},
+    "published_ten_times_as_fast": {"mended": FAULTS, "faster": 10},
+    "at_once": {"at_once": True},
+    "published_at_once": {"mended": FAULTS, "at_once": True},
+    "high_factors_at_once": {"mended": FAULTS, "at_once": True, "snow": HIGH},
+    "high_factors_limited": {"mended": FAULTS, "limited": True, "snow": HIGH},
+    "published_less_evaporation": {"mended": FAULTS, "ke": 0.36}}
 
 
 # ----------------------------- the runs --------------------------------
@@ -101,7 +125,7 @@ def published_factor(time):
     mm/degC in 6 h."""
     known = t20_snow.CONIFERS
     snow = Snow(np.zeros(1), HOURS, ("season",), **known)
-    return float(snow.factor(np.datetime64(time, "s")))
+    return snow.factor(np.datetime64(time, "s")).item()
 
 
 def one_factor():
@@ -187,6 +211,40 @@ def on_the_ground(folder, snow, mended):
         "most_on": ends[top], "half_gone_on": ends[half]}
 
 
+def cause(folder, mended=(), snow=t20_snow.CONIFERS, faster=1, limited=False,
+          at_once=False, ke=1):
+    """Two years of the second program with one of CAUSES. Returns what comes
+    into the channels in every step of the second, mm over the basin, on
+    DHSVM's clock with the time where the step begins; and what is left as
+    interflow after each year."""
+    case = Case(folder / "standard_case")
+    ends, room = case.ends(), 1000 * case.hillside()[1]
+    pack = Snow(case.maps["elevation"], HOURS, mended, **snow)
+
+    def twice(rows):
+        return Rows(2 * len(ends), rows.shape[1],
+                    lambda step: rows.row(step % len(ends)))
+    share, after = case.interflow(HOURS, "derived", "derived")
+    if at_once:
+        share, after = np.ones(len(share)), np.full(len(after), -1)
+    table, _, store = water_balance(
+        under_snow(twice(case.rows("precipitation")),
+                   twice(case.temperature(t20_snow.LAPSE)),
+                   np.tile(ends, 2), pack),
+        twice(case.rows("reference_evapotranspiration")), HOURS,
+        (np.minimum(faster * share, 1), after), **case.soil(),
+        im=t20.DERIVED["im"], ke=ke, iwu=t20.DERIVED["iwu"],
+        room=room if limited else np.inf)
+    _, fast, slow, *_, comes = table
+    left = np.cumsum(slow - comes)[[len(ends) - 1, -1]]
+    return pd.Series((fast + comes)[len(ends):], pd.DatetimeIndex(ends)
+                     - timedelta(hours=HOURS) + CLOCK), {
+        "interflow_after_one_year_mm": round(float(left[0]), 1),
+        "interflow_after_two_years_mm": round(float(left[1]), 1),
+        "cells_above_their_room": int((store > 1.001 * room).sum()),
+        "most_in_a_cell_m": round(float(store.max()) / 1000, 1)}
+
+
 # ----------------------------- the results -----------------------------
 def flow(folder, model, places):
     """The flow of a model at these places, m3 in each step, on DHSVM's clock
@@ -251,6 +309,35 @@ def month_rows(case, runs, places, areas, snow):
              **{f"snow_{name}_mm": round(float(maps[i].mean()), 1)
                 for name, maps in snow.items()}}
             for i, (month, row) in enumerate(months.iterrows())]
+
+
+def cause_rows(runs, places, areas, made):
+    """The flow at the outlet with one thing changed at a time: first as EF5
+    has it, for the runs that it can do, and then as the second program."""
+    def outlet(folder, model):
+        return flow(folder, model, places).outlet / areas["outlet"] / 1000
+    old, rows = outlet(runs["ef5"], "dhsvm"), []
+    for program, tables in (
+            ("EF5", {name: (outlet(folder, "ef5"), {})
+                     for name, folder in runs.items() if name in CAUSES}),
+            ("second program", made)):
+        for name, (new, left) in tables.items():
+            new = new.loc[old.index[0]:]
+            assert new.index.equals(old.index)
+            days = [table.resample("D").sum() for table in (new, old)]
+            months = [table.groupby(table.index.month).sum()
+                      for table in (new, old)]
+            rows.append({
+                "program": program, "run": name,
+                **{key: value for key, value in t12.change(new, old).items()
+                   if key in ("all_pct", "nse_daily")},
+                "correlation_daily": round(float(
+                    np.corrcoef(*days)[0, 1]), 4),
+                **{f"{month}_{model}_mm": round(float(table[number]), 1)
+                   for month, number in (("may", 5), ("june", 6))
+                   for model, table in zip(("ef5", "dhsvm"), months)},
+                **left})
+    return rows
 
 
 def height_rows(case, snow):
@@ -369,8 +456,11 @@ def main():
         made = {mended: pool.submit(on_the_ground, both["pyflwdir"], given,
                                     mended) for mended in ALONE}
         made["user"] = pool.submit(on_the_ground, both["pyflwdir"], user, ())
+        causes = {name: pool.submit(cause, both["pyflwdir"], **how)
+                  for name, how in CAUSES.items()}
         more = {name: job.result().parent for name, job in more.items()}
         made = {name: job.result() for name, job in made.items()}
+        causes = {name: job.result() for name, job in causes.items()}
     tables = {f"snow_against_{name}": []
               for name in ("dhsvm", "months", "heights", "balance")}
     for engine, folder in both.items():
@@ -389,6 +479,8 @@ def main():
             tables["snow_against_months"] = month_rows(case, runs, places,
                                                        areas, snow)
             tables["snow_against_heights"] = height_rows(case, snow)
+            tables["snow_against_causes"] = cause_rows(runs, places, areas,
+                                                       causes)
             # the second program has the snow of EF5, in the second year too
             for name in ("ef5", "one_factor"):
                 table = t20.table(runs[name] / "ef5").swe

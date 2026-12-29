@@ -467,10 +467,12 @@ def under_snow(rain, temperature, ends, snow, look=None):
 
 
 def water_balance(rain, evaporation, hours, moves, *, wm, b, im, ke, fc,
-                  iwu):
+                  iwu, room=np.inf):
     """CREST over the basin. ``rain`` and ``evaporation`` are mm/h, as (step,
     cell), and ``moves`` is Case.interflow(); a parameter is a number or one
-    for each cell, in the units of the configuration. Returns, for every
+    for each cell, in the units of the configuration. EF5 has no ``room``: the
+    most interflow that a cell can hold, mm, and what is above that at the end
+    of a step is in a channel. Returns, for every
     step, the means over the basin of the soil water in % of ``wm``, of the
     fast and the slow flow in mm, of ``rain`` and ``evaporation`` as they
     came, and of the interflow that comes into the channels, from the channel
@@ -510,9 +512,11 @@ def water_balance(rain, evaporation, hours, moves, *, wm, b, im, ke, fc,
         # what comes to a cell moves on in the next step
         store += slow
         gone = store * share
-        table[5:, step] = (gone[after == -2].sum() / cells,
-                           gone[~on_land].sum() / cells)
         store += np.bincount(after[on_land], gone[on_land], cells) - gone
+        above = np.maximum(store - room, 0)
+        store -= above
+        table[5:, step] = (gone[after == -2].sum() / cells, (
+            gone[~on_land].sum() + above.sum()) / cells)
     return table, totals, store
 
 

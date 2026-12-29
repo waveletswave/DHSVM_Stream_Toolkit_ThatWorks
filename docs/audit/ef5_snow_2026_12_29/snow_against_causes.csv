@@ -1,0 +1,15 @@
+program,run,all_pct,nse_daily,correlation_daily,may_ef5_mm,may_dhsvm_mm,june_ef5_mm,june_dhsvm_mm,interflow_after_one_year_mm,interflow_after_two_years_mm,cells_above_their_room,most_in_a_cell_m
+EF5,ef5,-41.62,-0.0901,-0.1112,49.9,725.2,72.4,324.0,,,,
+EF5,published,-25.37,0.0731,0.3285,105.5,725.2,138.7,324.0,,,,
+EF5,at_once,-35.24,0.1468,0.4247,149.5,725.2,172.8,324.0,,,,
+EF5,published_at_once,-17.84,0.6466,0.8423,396.0,725.2,275.8,324.0,,,,
+second program,ef5,-41.62,-0.089,-0.1062,50.4,725.2,72.6,324.0,404.2,481.5,12922.0,38.7
+second program,published,-25.37,0.0745,0.3317,106.1,725.2,138.9,324.0,416.3,504.8,10500.0,62.9
+second program,limited,-35.57,-0.0249,0.1521,74.6,725.2,126.2,324.0,129.2,129.3,0.0,0.5
+second program,published_limited,-17.98,0.4056,0.6822,240.5,725.2,290.9,324.0,86.0,86.0,0.0,0.5
+second program,published_ten_times_as_fast,-18.63,0.4778,0.7352,277.6,725.2,320.5,324.0,39.8,50.9,802.0,65.3
+second program,at_once,-35.28,0.1405,0.4162,151.0,725.2,172.8,324.0,0.0,0.0,0.0,0.0
+second program,published_at_once,-17.85,0.6345,0.8296,396.7,725.2,275.4,324.0,0.0,0.0,0.0,0.0
+second program,high_factors_at_once,-15.13,0.7032,0.8608,458.5,725.2,277.0,324.0,0.0,0.0,0.0,0.0
+second program,high_factors_limited,-15.19,0.5372,0.7905,305.2,725.2,315.5,324.0,78.2,78.2,0.0,0.5
+second program,published_less_evaporation,-8.64,0.1,0.3364,130.0,725.2,167.5,324.0,505.5,613.6,11252.0,75.7
