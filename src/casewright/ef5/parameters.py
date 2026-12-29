@@ -25,10 +25,19 @@ leaki   is the lateral conductivity, the mean over the depth of the soil as it
         The two belong together, and to the time step of the run
 
 The slope of a cell is the drop to the cell that it drains to over the
-distance, from the original DEM, and at least 1 m for a cell. That is the
-least drop of EF5, which cuts the elevations to whole metres before that
-(BasicGrids.cpp:940-1076 at ac5b513). ``under`` takes this into account, for
-EF5 multiplies it with the root of its own slope (KinematicRoute.cpp:518-526).
+distance, from the original DEM. Where that one is not lower, on a flat or in
+a pit, it is the drop to the first cell on the way of the water that is, over
+the length of that way. On gentle hillsides of a known shape this was better
+than one least slope for all such cells (Pan et al., 2004,
+doi:10.1029/2004WR003069), and it needs no number. Where the water leaves the
+basin before, it is 1 m over that way, for EF5 takes 1 m where it knows no
+more.
+
+EF5 has a slope of its own. It cuts the elevations to whole metres and takes
+1 m for each drop that is less (BasicGrids.cpp:940-1076 at ac5b513). That
+would make the interflow of a gentle hillside too fast. But EF5 only multiplies
+``under`` with the root of it (KinematicRoute.cpp:518-526), and ``under`` is
+divided by the same here.
 
 In every step EF5 lets the share ``leaki`` of the interflow leave a cell and
 follows it at the speed of ``under`` until the step is over. What has not come
@@ -65,7 +74,7 @@ from casewright.soil import read_numbers
 from casewright.standard_case import ESRI_STEPS
 
 NOUGHT = 1e-9
-LEAST_DROP = 1.0                # m, between two cells
+LEAST_DROP = 1.0                # m, of EF5 between two cells
 # So many steps the interflow takes to the next cell. With less than one, EF5
 # goes on from there for the rest of the step and, where the cell after that
 # is a channel, puts all of it there. The difference is above that of its
@@ -119,29 +128,27 @@ def make_parameters(case, options, step):
 
 
 def cell_slopes(case):
-    """The slope of every cell of the basin."""
-    drop, length = _ways(case, _elevation(case))
-    return drop / length
+    """The slope of every cell of the basin, down to the first cell on the
+    way of its water that is lower."""
+    after, length = _next_cells(case)
+    height = _elevation(case)
+    lower, way = after.copy(), length.copy()
+    while (on := (lower >= 0) & (height[lower] >= height)).any():
+        way[on] += length[lower[on]]
+        lower[on] = after[lower[on]]
+    return np.where(lower < 0, LEAST_DROP, height - height[lower]) / way
 
 
 def ef5_slopes(case):
     """The slope that EF5 will take for every cell of the basin."""
-    drop, length = _ways(case, np.trunc(np.round(_elevation(case), 3)))
-    return drop / length
+    after, length = _next_cells(case)
+    height = np.trunc(np.round(_elevation(case), 3))
+    drop = np.where(after < 0, LEAST_DROP, height - height[after])
+    return np.maximum(drop, LEAST_DROP) / length
 
 
 def _elevation(case):
-    return case.fields["elevation"].values.astype("float64")
-
-
-def _ways(case, elevation):
-    """From every cell of the basin to the one that it drains to: the drop
-    and the distance, m. Water that leaves the basin falls by the least drop
-    over the side of a cell."""
-    after, length = _next_cells(case)
-    height = elevation[_mask(case)]
-    drop = np.where(after < 0, LEAST_DROP, height - height[after])
-    return np.maximum(drop, LEAST_DROP), length
+    return case.fields["elevation"].values[_mask(case)].astype("float64")
 
 
 def _next_cells(case):
@@ -225,7 +232,7 @@ def _interflow(case, step):
     """What makes the interflow move as Darcy's equation says, {parameter:
     (value of every cell, how)}."""
     speed = _darcy(case)
-    _, length = _ways(case, _elevation(case))
+    _, length = _next_cells(case)
     quick = length / (CROSSING * step.total_seconds())      # a cell in a step
     slowest, fastest = (f"{86400 * v:.3g}" for v in (speed.min(),
                                                      speed.max()))

@@ -679,6 +679,17 @@ def test_snow_that_a_run_without_it_leaves_out(built, tmp_path):
     assert len(list((folder / STATES).iterdir())) == 4
 
 
+def test_directions_that_run_in_a_circle(built, tmp_path):
+    """They are found first. The slope of a cell goes down the way of its
+    water to a lower one, and in a circle that would never end."""
+    def turned(case):
+        codes = case.fields["flow_direction"].values
+        row, col = np.argwhere(codes == 4)[0]           # it drains south
+        codes[row + 1, col] = 64                        # and back again
+    with pytest.raises(EF5Error, match="basin cells do not drain to"):
+        again(built, tmp_path, change=turned)
+
+
 def test_a_build_looks_at_what_it_wrote(built, tmp_path, monkeypatch):
     def all_but_one(case, period, folder, lapse_rate):
         write_forcing(case, period, folder, lapse_rate)

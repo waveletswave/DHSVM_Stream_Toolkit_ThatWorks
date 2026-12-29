@@ -49,6 +49,7 @@ AT = {(row, col): i for i, (row, col) in enumerate(
     (row, col) for row in range(3) for col in range(3)
     if (row, col) != (2, 2))}
 HOUR = timedelta(hours=1)
+DIAGONAL = 10 * 2 ** 0.5        # m, from one cell to the next
 
 
 def hollow(**fields):
@@ -161,29 +162,64 @@ def test_what_the_channels_give():
 
 
 def test_the_slope_of_a_cell():
-    """The drop to the next cell, at least 1 m, which is EF5's own least."""
+    """The drop to the next cell over the distance, however small it is."""
     case = hollow()
-    diagonal = 10 * 2 ** 0.5
     slope = cell_slopes(case)
-    assert slope[AT[0, 0]] == pytest.approx(20.4 / diagonal)
+    assert slope[AT[0, 0]] == pytest.approx(20.4 / DIAGONAL)
     assert slope[AT[0, 1]] == pytest.approx(10.7 / 10)
+    assert slope[AT[1, 1]] == pytest.approx(0.4 / 10, rel=1e-5)
+    assert slope[AT[2, 1]] == pytest.approx(1 / 10)         # the outlet
+
+
+def test_the_slope_that_ef5_takes():
+    """EF5 cuts the elevations to whole metres before it takes the
+    difference, and takes 1 m where that is less."""
+    slope = ef5_slopes(hollow())
+    assert slope[AT[0, 0]] == pytest.approx(20 / DIAGONAL)
+    assert slope[AT[0, 1]] == pytest.approx(11 / 10)
+    assert slope[AT[1, 0]] == pytest.approx(8 / 10)
     assert slope[AT[1, 1]] == pytest.approx(1 / 10)         # 0.4 m
     assert slope[AT[2, 0]] == pytest.approx(1 / 10)         # up by 0.2 m
     assert slope[AT[2, 1]] == pytest.approx(1 / 10)         # the outlet
-    # EF5 cuts the elevations to whole metres before it takes the difference
-    slope = ef5_slopes(case)
-    assert slope[AT[0, 0]] == pytest.approx(20 / diagonal)
-    assert slope[AT[0, 1]] == pytest.approx(11 / 10)
-    assert slope[AT[1, 0]] == pytest.approx(8 / 10)
-    assert slope[AT[2, 0]] == pytest.approx(1 / 10)
+
+
+@pytest.mark.parametrize("middle, corner, side", [
+    # both are as high as the middle, 0.4 m above the last cell
+    (110.5, 0.4 / (DIAGONAL + 10), 0.4 / 20),
+    # both lie in a pit behind the middle, 0.1 m above the last cell
+    (110.2, 0.1 / (DIAGONAL + 10), 0.1 / 20)])
+def test_the_slope_on_a_flat_and_in_a_pit(middle, corner, side):
+    """The drop to the first cell on the way that is lower, over the length
+    of that way."""
+    elevation = ELEVATION.copy()
+    elevation[0, 0] = elevation[0, 1] = middle
+    slope = cell_slopes(hollow(elevation=elevation))
+    assert slope[AT[0, 0]] == pytest.approx(corner, rel=1e-4)
+    assert slope[AT[0, 1]] == pytest.approx(side, rel=1e-4)
+    # a cell that has a lower one beside it goes by that one
+    assert slope[AT[1, 1]] == pytest.approx(0.04, rel=1e-4)
 
 
 def test_the_slope_where_the_water_leaves_the_basin():
-    """The least drop over the side of a cell, wherever that cell is."""
+    """What lies beyond is not known. EF5 takes 1 m over the side of a cell.
+    Here it is 1 m over the whole way there, if no cell on it is lower."""
     codes = DIRECTION.copy()
     codes[0, 1] = 128           # north-east, out of the grid
-    assert cell_slopes(hollow(flow_direction=codes))[AT[0, 1]] == \
-        pytest.approx(0.1)
+    for slopes in cell_slopes, ef5_slopes:
+        assert slopes(hollow(flow_direction=codes))[AT[0, 1]] == \
+            pytest.approx(0.1)
+    # 0.2 m below the outlet, into which it drains
+    assert cell_slopes(hollow())[AT[2, 0]] == pytest.approx(1 / 20)
+
+
+@pytest.mark.parametrize("fall", [0.3, 0.05, 3.0])
+def test_a_slope_that_is_the_same_everywhere(fall):
+    """A hillside of 1%, say, has 0.3 m between two cells of 30 m. With the
+    1 m of EF5 its interflow would be three times as fast as Darcy says."""
+    elevation = 100 - fall * np.array([[0, 1, 0], [1, 2, 1], [2, 3, 9]])
+    slope = cell_slopes(hollow(elevation=elevation))
+    straight = [AT[0, 1], AT[1, 0], AT[1, 1], AT[1, 2], AT[2, 0]]
+    assert slope[straight] == pytest.approx(fall / 10, rel=1e-6)
 
 
 def test_ef5_reads_the_elevation_with_three_decimals():
@@ -206,7 +242,7 @@ def test_what_the_hillside_gives():
 
 
 # m, from the middle of a cell to that of the next one
-LENGTH = np.array([10 * 2 ** 0.5, 10, 10 * 2 ** 0.5, 10, 10, 10, 10, 10])
+LENGTH = np.array([DIAGONAL, 10, DIAGONAL, 10, 10, 10, 10, 10])
 
 
 def darcy(case):
@@ -217,7 +253,7 @@ def darcy(case):
         # DHSVM lets it fall, is 1e-4 (1 - exp(-4)) / 4; 0.2 of it can drain
         AT[0, 1]: 1e-4 * (1 - np.exp(-4)) / 4 * 1.07 / 0.2,
         # 1.5 m deep
-        AT[1, 1]: 1e-4 * (1 - np.exp(-3)) / 3 * 0.1 / 0.2,
+        AT[1, 1]: 1e-4 * (1 - np.exp(-3)) / 3 * slope[AT[1, 1]] / 0.2,
         # sand does not become tighter with depth; 0.3 of the first layer can
         # drain and 0.25 of what is below, 1.7 m of 2 m
         AT[0, 2]: 2e-4 * slope[AT[0, 2]] / (0.3 * 0.15 + 0.25 * 0.85)}
@@ -289,7 +325,7 @@ def test_interflow_for_which_the_soil_has_no_room():
     # 0.2 of the 1.5 m of loam in the middle can fill, and six cells drain
     # through it; mm/h
     most = darcy(case)[AT[1, 1]] * 0.2 * 1.5 / LENGTH[AT[1, 1]] / 6 * 3.6e6
-    assert most == pytest.approx(0.285, abs=0.001)
+    assert most == pytest.approx(0.114, abs=0.001)
     assert overfull(case, found, HOUR, most / 1.01) == 0
     assert overfull(case, found, HOUR, 1.01 * most) == 1
     # the channel is no store, though more drains through it

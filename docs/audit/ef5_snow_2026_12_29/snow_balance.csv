@@ -1,5 +1,5 @@
-case,fell_mm,of_it_snow_mm,reached_the_soil_mm,in_the_snow_at_the_end_mm,lost_when_ripe_mm,lost_when_ripe_most_mm,snow_balance_off_pct,precipitation_mm,evapotranspiration_of_grass_mm,fast_flow_mm,slow_flow_mm,outflow_mm,on_the_ground_mm,interflow_mm,in_channels_mm,interflow_again_mm,interflow_most_mm,cells_with_more_than_the_soil_holds,the_build_says,interflow_above_that_mm,balance_off_pct
-cold,1187.42,502.91,1187.39,0.0,0.029,0.049,0.0002,1187.39,730.84,0.0,686.95,646.01,0.017,40.866,0.051,40.881,3418.3,42,171,5.158,0.00013
-cold_given,1287.59,601.02,1287.15,0.0,0.442,1.208,0.0001,1287.15,730.84,282.56,468.71,750.08,0.076,1.066,0.049,1.066,119.0,0,0,0.0,0.00015
-pyflwdir,1576.06,1332.87,1489.23,86.41,0.422,0.663,0.0025,1489.23,931.67,0.0,867.49,462.04,0.081,403.751,1.628,403.83,22589.7,12821,13813,261.276,0.00056
-grass,1575.94,1332.82,1489.32,86.2,0.422,0.663,0.0025,1489.32,931.68,0.0,867.51,410.44,0.069,455.635,1.375,455.714,42754.1,12024,13695,315.467,0.0005
+case,fell_mm,of_it_snow_mm,reached_the_soil_mm,in_the_snow_at_the_end_mm,lost_when_ripe_mm,lost_when_ripe_most_mm,snow_balance_off_pct,precipitation_mm,evapotranspiration_of_grass_mm,fast_flow_mm,slow_flow_mm,outflow_mm,on_the_ground_mm,interflow_mm,in_channels_mm,interflow_again_mm,interflow_most_mm,cells_with_more_than_the_soil_holds,the_build_says,interflow_above_that_mm,interflow_from_channel_cells_all_pct,interflow_from_channel_cells_highest_pct,balance_off_pct
+cold,1187.42,502.91,1187.39,0.0,0.029,0.049,0.0002,1187.39,730.84,0.0,686.95,646.01,0.017,40.866,0.051,40.881,3418.3,42,171,5.158,7.0,48.6,0.00013
+cold_given,1287.59,601.02,1287.15,0.0,0.442,1.208,0.0001,1287.15,730.84,282.56,468.71,750.08,0.076,1.066,0.049,1.066,119.0,0,0,0.0,6.5,8.1,0.00015
+pyflwdir,1576.06,1332.87,1489.23,86.41,0.422,0.663,0.0025,1489.23,931.67,0.0,867.49,460.94,0.084,404.846,1.627,404.924,22589.7,12819,13812,262.376,14.9,13.8,0.00056
+grass,1575.94,1332.82,1489.32,86.2,0.422,0.663,0.0025,1489.32,931.68,0.0,867.51,409.65,0.07,456.427,1.374,456.505,42754.1,12016,13695,316.294,14.8,16.2,0.0005

@@ -63,9 +63,10 @@ def write_input_set(case, options, period, folder):
     ``folder``, which is there and empty; return notes for the user.
     ``options`` is a config.Ef5Options."""
     folder = Path(folder)
-    # these stop at most mistakes
-    made = make_parameters(case, options, period.timestep)
+    # these stop at most mistakes. The terrain comes first: it finds cells
+    # whose water goes round in a circle, down which no slope would end
     outlet = write_terrain(case, folder / TERRAIN)
+    made = make_parameters(case, options, period.timestep)
     states = options.start is not None or options.state_at_end
     for part in (GRIDS, OUTPUT, *[STATES] * states):
         (folder / part).mkdir()

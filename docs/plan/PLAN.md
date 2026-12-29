@@ -828,6 +828,7 @@ as well:
 | `alpha`, `beta` | Manning's equation with the width, roughness and slope of the reach |
 | `alpha0` | the same with the slope of the cell and `overland_manning_n` |
 | `under`, `leaki` | Darcy's law for a soil full of water: lateral conductivity, the mean over the soil depth as it falls with depth in DHSVM, times slope / (porosity less field capacity) |
+| the slope of a cell, in the last three | the drop to the next cell in the DEM over the distance. Where that one is not lower, on a flat or in a pit, the drop to the first cell on the way of the water that is, over the length of that way (Pan et al. 2004, doi:10.1029/2004WR003069) |
 | `th` | the channel cells of the network, as a grid, so that both models have the same channels. Not a key of the configuration |
 
 They are calibrated for no basin, and the build says so. The parameter grids
@@ -847,11 +848,16 @@ at all, and the highest flows depended on how many of them a routing engine
 makes. That was noticed after the first comparison with DHSVM had been seen;
 no flow went into the new values.
 
+The slope is not the one that EF5 takes for itself, which has a drop of 1 m at
+least from cell to cell. That one falls out: `under` is divided by its root,
+and EF5 multiplies with it again. Until the review of the first part Darcy's
+speed had it too, and the interflow of gentle hillsides was too fast.
+
 EF5's store of the interflow has no upper limit (section 3.4). Where much land
 drains through a cell with a gentle slope, it comes to hold more water than the
 soil has room for, which in DHSVM comes to the surface. The build counts the
 cells where that would be so if all precipitation of the period became
-interflow at its mean rate, and says so: 4 to 5% of the cells of Camp Branch
+interflow at its mean rate, and says so: 4 to 6% of the cells of Camp Branch
 and 25% of those of Chiwawa. After a year EF5 has 1 to 3% and 22 to 23%. The
 build changes nothing, for one number in a cell cannot do both, take in a storm
 and let go what a full slope cannot carry (tried by hand, see the record of
@@ -892,10 +898,14 @@ weather of AORC, with both engines:
   the year, EF5 has 10% more flow at the outlet: 534 mm go into the air where
   DHSVM has 595. From November to March it is 2% more. The highest 1% of the
   hours are 47% higher with pyflwdir and 30% with GRASS, and the daily flow has
-  a Nash-Sutcliffe efficiency of 0.61 and 0.64 against that of DHSVM. With the
+  a Nash-Sutcliffe efficiency of 0.61 and 0.65 against that of DHSVM. With the
   station file and the calibrated soil of the present case, 2016 to 2018, the
   numbers are +17%, 0 to -1%, -42% and -47%, 0.51 and 0.48. Nothing was fitted,
   and no gauge says which of the two is nearer to the stream.
+- Two thirds of the water that comes into the channels in EF5's highest hours
+  have formed in the channel cells themselves, 6 to 7% of the basin. EF5 gives
+  it to the channel in the same step, and no parameter changes that. In the
+  melt of Chiwawa it is about a sixth.
 - The change of `leaki` brought the models closer to each other in the first
   of these (0.28 and -0.01 before) and further apart in the second (0.69 and
   0.68 before). So the flow of DHSVM is no reason for it, and none against it.
@@ -911,7 +921,7 @@ h with both engines, and on Camp Branch with the weather made 10 degC colder:
   has in the year, and no water is lost but what EF5 itself loses when snow
   gets ripe, 0.4 mm of 1,576.
 - Beside DHSVM, from one standard case and each from its own state after the
-  year, EF5 has 41 to 43% less flow, and it comes months late: 50 mm in May
+  year, EF5 has 42 to 43% less flow, and it comes months late: 50 mm in May
   where DHSVM has 725. The daily flows have nothing in common, with a
   correlation of -0.1. Two runs say why. With the snow melted as Snow-17 is
   published the correlation is 0.33, and with all interflow in a channel at
@@ -1032,12 +1042,13 @@ The plan uses `chrimerss/EF5@ac5b513` only.
   this form, 0.14 by Q = alpha A^beta). `ISU` and the state `kwr_IR` hold mm
   divided by the seconds of a step (source: `310-314`, `440-442`; run).
 - **Interflow beside a channel**: a cell that drains into a channel gives it
-  the share `LEAKI` of its interflow in every step, however small `UNDER` is
-  (source: `KinematicRoute.cpp:310-341`, `541-592`; run). Its store has no
+  the share `LEAKI` of its interflow in every step, however small `UNDER` is,
+  and a channel cell all of its own, with `LEAKI` 0 too
+  (source: `KinematicRoute.cpp:310-341`, `541-592`; run). The store has no
   upper limit, so in a hollow it can hold more than the soil could: on Chiwawa
-  in 23% of the cells after a year, and up to 23 m of water. Where the
-  way leads to no channel cell the interflow is lost at the outlet, without a
-  message (run).
+  in 22 to 23% of the cells after a year, and in one of them 23 m of water with
+  pyflwdir and 43 m with GRASS. Where the way leads to no channel cell the
+  interflow is lost at the outlet, without a message (run).
 - **Snow-17 in EF5 is not the published one** (source and run, each with a
   short run on a valley, `docs/audit/ef5_snow_2026_12_29/snow_rules.csv`):
 
@@ -1151,7 +1162,7 @@ public descriptions, not on a systematic review.
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets. EF5-US-Parameters v1.0.0 states none (its page, read on 2026-12-28). It is not used here; its authors could be asked | a comparison with published parameters |
 | `ke`, `im` and the overland roughness of EF5 have no data behind them in this package | any use of EF5 beyond a first run |
-| EF5 has one speed for the interflow of a cell, and the derived one is that of a soil full of water. DHSVM's is 0.2 to 0.5 times as fast while the water table is deeper than 0.5 m. With the slower one the flow of the whole time was 0.4 to 2.2% lower, and that of days of low flow 63 to 174% higher (`docs/audit/ef5_input_set_2026_12_28.md`) | the low flow of EF5; a calibration of `under` and `leaki` |
+| EF5 has one speed for the interflow of a cell, and the derived one is that of a soil full of water. DHSVM's is 0.2 to 0.5 times as fast while the water table is deeper than 0.5 m. With the slower one the flow of the whole time was 0.4 to 2.5% lower, and that of days of low flow 62 to 174% higher (`docs/audit/ef5_input_set_2026_12_28.md`) | the low flow of EF5; a calibration of `under` and `leaki` |
 | EF5's store of the interflow has no upper limit. With the derived `fc`, `under` and `leaki` it holds back about half of Chiwawa's runoff of a first year, and the flow of the melt comes months late (`docs/audit/ef5_snow_2026_12_29.md`). An `fc` that is no more than what the slope below can carry with a full soil keeps every cell within its soil and helps on Chiwawa, but on Camp Branch a storm then runs off at once | any use of EF5's flow where it rains or thaws for long; T23 with EF5; a calibration of `fc`, `under` and `leaki` |
 | The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.4% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two | a comparison of years before and after 2016; any snow basin after 2015, T23 |
 | Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |

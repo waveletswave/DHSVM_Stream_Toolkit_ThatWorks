@@ -43,8 +43,10 @@ And with some days:
    that was moved to a path with a space gives the same tables.
 
 Besides, without a limit: what the means of the weather over some hours do to
-the evapotranspiration of the year; and how much interflow EF5 has in cells
-whose soil could not hold it.
+the evapotranspiration of the year; how much interflow EF5 has in cells whose
+soil could not hold it; and how much of the interflow that comes into the
+channels has formed in their own cells, in all steps and in the 1% of them in
+which most of it comes.
 
 cases.csv, forcing.csv, balance.csv, hour_of_rain.csv, mistakes.csv and
 evapotranspiration.csv. Exit status 1 if a criterion fails. About 4 minutes
@@ -246,6 +248,9 @@ def compared(folder, log, case, water, hours=1, each=1):
     out = float(discharge(folder)["outlet"].astype(float).sum()) \
         * 3600 * hours
     room = 1000 * case.hillside()[1]
+    # the interflow that came into the channels, and the steps with most of it
+    formed_there, all_of_it = made[5:]
+    high = np.argsort(-all_of_it)[:len(all_of_it) // 100]
     # what the build says of it before the run, and the second program
     said = re.search(r"mean rate, (\d+) of the \d+ cells",
                      (folder.parents[1] / "said.txt").read_text())
@@ -290,6 +295,10 @@ def compared(folder, log, case, water, hours=1, each=1):
         "the_build_says": said,
         "interflow_above_that_mm": round(
             float(np.maximum(store - room, 0).mean()), 3),
+        # EF5 gives a channel all that forms in its own cells in one step
+        **{f"interflow_from_channel_cells_{when}_pct": round(
+            100 * formed_there[steps].sum() / all_of_it[steps].sum(), 1)
+           for when, steps in (("all", slice(None)), ("highest", high))},
         "balance_off_pct": round(100 * abs(
             (out + sum(left.values())) / runoff - 1), 5)}
 

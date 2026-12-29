@@ -186,10 +186,28 @@ class Case:
         return (number[self.row + 1 + down, self.col + 1 + across],
                 channel[self.inside])
 
-    def slope(self, of=lambda z: z):
-        """The slope to the next cell, with a drop of 1 m at least."""
+    def slope(self):
+        """How far the land falls from each cell to the first lower one that
+        its water comes to, over the length of the way there; 1 m over the
+        whole way where the water leaves the basin before that."""
         after, _ = self.next_cells()
-        z = of(self.maps["elevation"].astype(float))
+        z = self.maps["elevation"].astype(float)
+        far = np.where(after < 0, self.size, self.lengths())
+        found = np.empty(len(z))
+        for cell, height in enumerate(z):
+            at, way, fall = cell, 0.0, 0.0
+            while fall <= 0:
+                way += far[at]
+                at = after[at]
+                fall = 1 if at < 0 else height - z[at]
+            found[cell] = fall / way
+        return found
+
+    def slope_of_ef5(self):
+        """The slope to the next cell that EF5 takes: from whole metres of
+        elevations with three decimals, and with a drop of 1 m at least."""
+        after, _ = self.next_cells()
+        z = np.trunc(self.maps["elevation"].astype(float).round(3))
         return np.maximum(np.where(after < 0, 1, z - z[after]), 1) \
             / self.lengths()
 
@@ -218,23 +236,23 @@ class Case:
 
     def interflow(self, hours, under, leaki):
         """The share of the interflow of each cell that is in the next one
-        after a step, and the number of that cell, -1 for a channel. A share
-        of a channel cell is 1, for it keeps none."""
+        after a step, and the number of that cell: -1 where it is a channel,
+        and -2 for a channel cell itself. The share of a channel cell is 1,
+        for all that forms there is in the channel after the step."""
         after, channel = self.next_cells()
         into, step = channel[after], 3600 * hours / self.lengths()
         if under == leaki == "derived":
             share = self.hillside()[0] * step
         else:
-            # EF5 reads elevations with three decimals and takes the slope
-            # from whole metres. All that leaves a cell beside a channel is
-            # in the channel after a step
-            slope = self.slope(lambda z: np.trunc(z.round(3)))
-            share = leaki * np.where(into, 1, under * np.sqrt(slope) * step)
+            # all that leaves a cell beside a channel is in the channel after
+            # a step
+            share = leaki * np.where(
+                into, 1, under * np.sqrt(self.slope_of_ef5()) * step)
         share[channel] = 1
         if share.max() > 1:
             raise SystemExit("some interflow crosses a cell in less than a "
                              "step, which is not in this program")
-        return share, np.where(channel | into, -1, after)
+        return share, np.where(channel, -2, np.where(into, -1, after))
 
     def overfull(self, hours, under, leaki):
         """In how many cells there would be more interflow than the soil has
@@ -402,20 +420,22 @@ def water_balance(rain, evaporation, hours, moves, *, wm, b, im, ke, fc,
     cell), and ``moves`` is Case.interflow(); a parameter is a number or one
     for each cell, in the units of the configuration. Returns, for every
     step, the means over the basin of the soil water in % of ``wm``, of the
-    fast and the slow flow in mm, and of ``rain`` and ``evaporation`` as they
-    came; and for every cell the fast and the slow flow of the whole run and
-    the interflow that is there at its end, mm."""
+    fast and the slow flow in mm, of ``rain`` and ``evaporation`` as they
+    came, and of the interflow that comes into the channels, from the channel
+    cells themselves and from all, in mm; and for every cell the fast and the
+    slow flow of the whole run and the interflow that is there at its end,
+    mm."""
     cells = rain.shape[1]
     wm, b, im, ke, fc = (np.broadcast_to(np.asarray(v, "float64"), cells)
                          for v in (wm, b, np.asarray(im) / 100, ke, fc))
     water = iwu / 100 * wm
     full = wm * (1 + b)
-    table = np.empty((5, len(rain)))
+    table = np.empty((7, len(rain)))
     totals, store = np.zeros((2, cells)), np.zeros(cells)
     share, after = moves
     on_land = after >= 0
     for step, (p, e) in enumerate(zip(rain, evaporation)):
-        table[3:, step] = p.mean(), e.mean()
+        table[3:5, step] = p.mean(), e.mean()
         p, e = p * hours, e * hours * ke
         wet = p > e
         surplus = np.where(wet, p - e, 0)
@@ -438,6 +458,8 @@ def water_balance(rain, evaporation, hours, moves, *, wm, b, im, ke, fc,
         # what comes to a cell moves on in the next step
         store += slow
         gone = store * share
+        table[5:, step] = (gone[after == -2].sum() / cells,
+                           gone[~on_land].sum() / cells)
         store += np.bincount(after[on_land], gone[on_land], cells) - gone
     return table, totals, store
 

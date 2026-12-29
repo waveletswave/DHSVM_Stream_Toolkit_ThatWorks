@@ -65,11 +65,11 @@ tables there.
 | evapotranspiration of short grass, which EF5 gets | 863.1 | 863.1 | 863.1 |
 | runoff over the ground | 0 | 0 | 251.6 |
 | runoff into the interflow | 653.9 | 653.9 | 292.6 |
-| flows out | 614.0 | 597.3 | 544.0 |
-| left at the end as interflow | 39.8 | 56.5 | 0.1 |
+| flows out | 614.0 | 594.1 | 544.0 |
+| left at the end as interflow | 39.8 | 59.7 | 0.1 |
 | left on the ground and in the channels | 0.1 | 0.1 | 0.1 |
 
-## The interflow, and a change made after the comparison had been seen
+## The interflow, and two changes made after the comparison had been seen
 
 **`leaki` and `under` got other values after the first comparison with DHSVM
 had been seen, and criterion 10 was added after it too.** Issue #74 says the
@@ -112,11 +112,11 @@ its own:
 | AORC, pyflwdir | before | +10.5 | +7.0 | -60 | +164 | 0.28 |
 | | now | +10.3 | +2.3 | -37 | +47 | 0.61 |
 | AORC, GRASS | before | +10.5 | +7.8 | -40 | +237 | -0.01 |
-| | now | +10.2 | +2.3 | -11 | +30 | 0.64 |
+| | now | +9.9 | +2.2 | -11 | +30 | 0.65 |
 | station file, pyflwdir | before | +17.4 | +4.1 | +81 | +9 | 0.69 |
 | | now | +17.4 | -0.1 | +104 | -42 | 0.51 |
 | station file, GRASS | before | +17.5 | +3.7 | +86 | +45 | 0.68 |
-| | now | +17.4 | -0.8 | +130 | -47 | 0.48 |
+| | now | +17.1 | -1.0 | +130 | -47 | 0.48 |
 
 `against_dhsvm_leaki_1.csv` has the comparison before the change, made with
 the package at `e53c706`.
@@ -125,7 +125,33 @@ What is left of criterion 10, 0.28%, lies in the cells beside a channel. What
 leaves a cell counts as 0.1% longer than a step on its way, because EF5 would
 else take some of it a cell further, and all of it if that is a channel. The
 share `leaki` is 0.1% higher for it, and beside a channel all of that arrives.
-In all other cells the interflow is within 0.006%.
+In all other cells the interflow is within 0.01%.
+
+**The slope in that speed was changed too, after the review of the first
+part** (pull request #75). It was the slope that EF5 has for itself: from
+elevations cut to whole metres, and with 1 m for every drop that is less
+(source: `BasicGrids.cpp:940-1076`). Darcy's law has no such limit, and EF5's
+own slope does not matter here, for `under` is divided by the root of it and
+EF5 multiplies with the same (source: `KinematicRoute.cpp:518-526`). So a
+gentle hillside was too fast. From a plane with a slope of 1% and cells of 30 m
+EF5 let 5.01% of the water out in 60 days, where Darcy's law gives 1.50%; with
+the slope of the DEM it is 1.50% (run). The second program had not seen this,
+because it had the same slope.
+
+Now both take the drop to the next cell from the DEM. Where that cell is not
+lower, on a flat or in a pit, they take the drop to the first cell on the way
+of the water that is, over the length of that way. A least slope for all such
+cells would be one more number to choose. Pan et al. (2004,
+doi:10.1029/2004WR003069) compared the two for the topographic index of
+hillsides of a known shape. Where the slopes are small this one was the more
+accurate.
+
+On Camp Branch that is little. With pyflwdir every cell of the hillside falls
+by 1 m or more. With GRASS 49 do not, and the flow of the year is 0.5% lower
+for it. Criterion 10 now finds the slope of before: with it 48 of these cells
+and 97 below them are off by more than the limit, the furthest by 182%. Chiwawa
+has more of them (`ef5_snow_2026_12_29.md`). All numbers of this record are
+from after the change, but for those in the lines "before".
 
 **What one speed cannot do.** EF5 has one speed for a cell, whatever is in its
 store. The derived one takes the mean conductivity over the soil depth, so it
@@ -134,19 +160,31 @@ reckons with that: while its water table is deeper than `Depth Threshold`,
 0.5 m here, the water moves at 43 to 47% of that speed with the soil of
 SOLUS100, and at 20 to 23% with that of the present case (source:
 `CalcTransmissivity.c:68-81`). What that is worth was tried by hand, with both
-of these soils and both engines: with the slower speed EF5 has 0.4 to 2.2% less
+of these soils and both engines: with the slower speed EF5 has 0.4 to 2.5% less
 flow over the whole time and 4 to 6% less in the highest 1% of the hours, but
-63 to 174% more on days of low flow. The daily NSE against DHSVM falls to 0.47
+62 to 174% more on days of low flow. The daily NSE against DHSVM falls to 0.47
 and 0.43 with AORC, and to 0.27 and 0.26 with the station file. The full soil
 was kept because it is what issue #74 has, not because of these numbers. Who
 needs the low flow of EF5 has to calibrate `under` and `leaki`.
 
 **The interflow store has no upper limit.** At the end of the year 42 cells
-with pyflwdir and 109 with GRASS have more in it than their soil could hold, by
-3.3 and 14.2 mm over the basin, of 39.8 and 56.5 mm. In DHSVM such water comes
+with pyflwdir and 114 with GRASS have more in it than their soil could hold, by
+3.3 and 16.1 mm over the basin, of 39.8 and 59.7 mm. In DHSVM such water comes
 to the surface (source: `UnsaturatedFlow.c:222-241`). `casewright build` now
-counts beforehand where that may come to pass, here in 171 and 220 cells
+counts beforehand where that may come to pass, here in 171 and 248 cells
 (`the_build_says` in `balance.csv`). On Chiwawa it is 23% of the basin
+(`ef5_snow_2026_12_29.md`).
+
+**Two thirds of the highest flows come from the channel cells themselves.**
+EF5 puts all interflow of a channel cell into the channel in the step in which
+it forms, with `leaki` 0 too (`rules.csv`), and no parameter changes that.
+These cells are 6.6% of the basin with pyflwdir and 5.7% with GRASS. Of the
+interflow that comes into the channels in the year they give 7.0% and 6.2%, but
+in the 1% of the hours in which most of it comes 67.8% and 64.5%
+(`balance.csv`, from the second program; that of the review found the same). So
+the highest flows of EF5 depend more on how many cells the channels take than
+on the hillsides. That is to be kept in mind where they are held against those
+of DHSVM. On Chiwawa, where snow melts for weeks, these cells give 14 and 16%
 (`ef5_snow_2026_12_29.md`).
 
 ## What EF5 does with its parameters
@@ -205,10 +243,10 @@ parameter of EF5 is calibrated, DHSVM is not the truth, and no gauge is used.
   only.
 
 The flow at the outlet is in the lines "now" of the table above. At the three
-reaches inside of T18, 2.90, 1.22 and 0.28 km2, it differs in the same way: with
-AORC by +5.4 to +11.9%, and by -3.2 to +6.4% from November to March, with a
-daily NSE of 0.60 to 0.66; with the station file by +13.2 to +18.0%, by -4.0 to
--0.1%, and 0.47 to 0.53 (`against_dhsvm.csv`).
+reaches inside of T18, 2.90, 1.22 and 0.28 km2, it differs in the same way:
+with AORC by +4.8 to +11.4%, and by -3.5 to +6.0% from November to March, with
+a daily NSE of 0.60 to 0.66; with the station file by +12.7 to +17.6%, by -4.3
+to -0.1%, and 0.47 to 0.53 (`against_dhsvm.csv`).
 
 Of the water year 2017, in mm over the basin (`against_dhsvm_balance.csv`):
 
@@ -216,8 +254,8 @@ Of the water year 2017, in mm over the basin (`against_dhsvm_balance.csv`):
 |---|---|---|---|---|
 | precipitation | 1,187.6 | 1,187.4 | 1,187.6 | 1,187.4 |
 | evapotranspiration | 594.8 | 534.0 | 595.1 | 534.1 |
-| outflow | 592.8 | 653.4 | 592.5 | 653.2 |
-| more in the basin at the end | 0.0 | 0.0 | 0.0 | 0.2 |
+| outflow | 592.8 | 653.4 | 592.5 | 651.3 |
+| more in the basin at the end | 0.0 | 0.0 | 0.0 | 2.0 |
 
 EF5's higher flow is the water that DHSVM evaporates more. EF5 takes the
 evapotranspiration of grass times `ke`, which is 1 here, and has no canopy that
