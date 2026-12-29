@@ -758,6 +758,23 @@ def test_a_grid_at_another_place(name, folder):
     broken(folder, name, "3 cells", "of the DEM")
 
 
+@pytest.mark.parametrize("east, north, said", [
+    (1, 0, "lies 1 cell away"), (0, -1, "lies 1 cell away"),
+    (0.11, 0, "lies 0.11 cells away"), (0, 0.11, "lies 0.11 cells away"),
+    (0.09, 0, None), (0, -0.09, None)])
+def test_a_grid_a_little_beside_its_place(east, north, said, folder):
+    """A tenth of a cell is a matter of rounding. One cell is a mistake."""
+    with rasterio.open(folder / RAIN) as src:
+        there = src.transform
+    rewrite(folder / RAIN, transform=from_origin(
+        there.c + east * there.a, there.f + north * there.a, there.a,
+        there.a))
+    if said:
+        broken(folder, RAIN, said)
+    else:
+        assert check_inputs(folder / CONTROL) == []
+
+
 COLD_HOUR = "temp/temp_2016060107.tif"
 
 
@@ -809,12 +826,20 @@ def test_a_place_that_stands_in_another_file(folder):
     broken(folder, RAIN, "3 cells", "of the DEM")
 
 
-def test_a_grid_with_other_cells(folder):
+@pytest.mark.parametrize("wide, high, fits", [
+    (10, 10, False), (0.11, 0, False), (0, 0.11, False), (-0.11, 0, False),
+    (0.09, 0.09, True), (0, -0.09, True)])
+def test_a_grid_with_other_cells(wide, high, fits, folder):
+    """By how many cells it is too wide and too high in all."""
     with rasterio.open(folder / RAIN) as src:
-        there = src.transform
+        there, (rows, columns) = src.transform, src.shape
     rewrite(folder / RAIN, transform=from_origin(
-        there.c, there.f, 1.1 * there.a, 1.1 * there.a))
-    broken(folder, RAIN, "of the DEM")
+        there.c, there.f, there.a * (1 + wide / columns),
+        there.a * (1 + high / rows)))
+    if fits:
+        assert check_inputs(folder / CONTROL) == []
+    else:
+        broken(folder, RAIN, "has cells of", "of the DEM")
 
 
 @pytest.mark.parametrize("name", [

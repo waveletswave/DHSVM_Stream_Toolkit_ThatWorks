@@ -135,9 +135,10 @@ def _check_place(place, shape, cells):
                     f"and those of the DEM have {cells.size:g} m")
     off = np.hypot(place.c - cells.west, place.f - cells.north) / cells.size
     if off > SHIFT:
-        raise Fault("place", f"lies {off:.3g} cells away from the place of "
-                    "the DEM. EF5 compares the numbers of rows and columns "
-                    "alone")
+        off = f"{off:.3g}"
+        raise Fault("place", f"lies {off} cell{'s' * (off != '1')} away from "
+                    "the place of the DEM. EF5 compares the numbers of rows "
+                    "and columns alone")
 
 
 def _check_values(values, nodata, lost, nought, span):
