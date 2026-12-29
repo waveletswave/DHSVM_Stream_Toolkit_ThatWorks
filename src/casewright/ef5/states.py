@@ -31,7 +31,8 @@ from pathlib import Path
 
 import numpy as np
 
-from casewright.ef5.grids import Fault, basin_values, cells_of
+from casewright.ef5.grids import (NOT_NEGATIVE, Fault, basin_values,
+                                  cells_of)
 from casewright.ef5.terrain import EF5Error
 
 STATE_FILES = ("crest_SM", "kwr_pCQ", "kwr_pOQ", "kwr_IR")
@@ -63,7 +64,7 @@ def copy_states(case, source, stamp, folder, moment, most, snow=False):
         path = Path(source) / state_name(kind, stamp)
         try:
             return path, basin_values(
-                path, cells, COLD, span=SPANS.get(kind, (0, np.inf))
+                path, cells, COLD, span=SPANS.get(kind, NOT_NEGATIVE)
                 ).astype("float64")
         except Fault as fault:
             raise EF5Error(f"{path}: {fault}") from None

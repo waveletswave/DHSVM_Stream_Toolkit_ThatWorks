@@ -300,10 +300,13 @@ def test_each_cell_of_a_grid_has_a_height_of_its_own(tmp_path):
 @pytest.mark.parametrize("block", [1, 40, 70])
 def test_the_temperature_goes_through_in_blocks(block, tmp_path,
                                                 monkeypatch):
-    values = weather(24, precipitation=np.arange(24.0))
+    values = weather(24, precipitation=np.arange(24.0),
+                     air_temperature=np.linspace(-6, 9, 24))
     case, _ = forced(tmp_path, values, wind_height_m=10)
     when = period(8, step=3 * HOUR)
     share = write_forcing(ready(case), when, tmp_path / "whole", LAPSE)
+    # in the first twelve hours it snows in every cell, in the last nowhere
+    assert 0.2 < share < 0.4
     # nine cells and three kinds: 27 numbers for each step
     monkeypatch.setattr("casewright.ef5.forcing.BLOCK", block)
     assert write_forcing(case, when, tmp_path / "parts",
@@ -326,6 +329,8 @@ def test_the_share_that_ef5_takes_for_snow(tmp_path):
         return write_forcing(ready(case), period(
             24 // hours, step=hours * HOUR), tmp_path / name, lapse)
     assert share("flat", 0.0) == pytest.approx(0.6)
+    # colder than 1 degC by less than the last digit of EF5's numbers
+    assert share("close", -1e-10) == pytest.approx(0.6)
     # 0.4 degC colder and more in the cells of the basin
     assert share("steep", LAPSE) == pytest.approx(0.8)
     assert share("warm", 0.0065) == 0

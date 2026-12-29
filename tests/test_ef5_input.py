@@ -3,7 +3,7 @@ before a run."""
 
 import copy
 import shutil
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 import pytest
@@ -23,6 +23,7 @@ from casewright.ef5.forcing import write_forcing
 from casewright.ef5.input_set import (CONTROL, DISCHARGE, OUTPUT, STATES,
                                       write_input_set)
 from casewright.ef5.settings import DERIVED, PARAMETERS, parameters_of
+from casewright.ef5.snow import melt_factors
 from casewright.ef5.terrain import EF5Error, read_ascii
 from casewright.standard_case import read_case
 
@@ -260,6 +261,10 @@ def test_numbers_and_rasters_in_the_control_file(built, tmp_path):
     # configuration
     assert water["im"] == ["0.02"] and "  im: 14 %, my fc.tif" in said
     assert "  fc: 3.5 mm h-1, my fc.tif" in said
+    folder, said = again(built, tmp_path, settled("parameters.im", 5),
+                         name="paved")
+    assert section(folder / CONTROL, "crestparamset")["im"] == ["5"]
+    assert "  im: 5 %, configuration" in said
 
 
 def test_a_folder_that_was_moved(built, tmp_path):
@@ -422,6 +427,10 @@ def test_a_raster_among_the_parameters_of_the_snow(built, tmp_path):
     assert (read(folder / "parameters" / "mfmin.tif")[inside]
             == values[inside]).all()
     assert "  mfmin: 0.25 to 0.75 mm degC-1 (6 h)-1, melt.tif" in said
+    # the note on the melt factor has that of the mean of the basin
+    june, _ = melt_factors(date(2001, 6, 21), values[inside].mean(),
+                           MELT["mfmax"])
+    assert f"{june:.2f} on June 21" in said
     # it is looked at as those of CREST are
     (folder / "parameters" / "mfmin.tif").unlink()
     broken(folder, "parameters/mfmin.tif", "missing")
@@ -999,11 +1008,15 @@ def test_the_settings_of_the_snow(tmp_path):
      "is missing"),
     ("temperature_lapse_rate", "steep", "temperature_lapse_rate",
      "must be a number"),
+    # what has to be there depends on this one, so nothing is said of that
+    ("snow", REMOVE, "snow", "is missing"),
+    ("snow", "snow-17", "snow", "must be one of none, snow17"),
     # degC for each km
     ("temperature_lapse_rate", -6.5, "temperature_lapse_rate", "-0.02"),
     ("parameters.mfmin", REMOVE, "parameters.mfmin", "is missing"),
     ("parameters.mfmin", "derived", "parameters.mfmin", "cannot be derived"),
     ("parameters.plwhc", 4, "parameters.plwhc", "from 0 to 0.4"),
+    ("parameters.tipm", 1.5, "parameters.tipm", "from 0 to 1"),
     ("parameters.scf", 0, "parameters.scf", "from 0.1 to 5"),
     ("parameters.pxtemp", 1, "parameters.pxtemp", "unknown key"),
     ("parameters.mfmin", 1.3, "parameters",
@@ -1013,6 +1026,17 @@ def test_mistakes_in_the_settings_of_the_snow(place, value, key, said,
     found, = problems(whole(settled(place, value, SNOWY)), tmp_path)
     assert found.startswith(f"models.ef5.{key}: "), found
     assert said in found, found
+
+
+def test_a_melt_factor_of_0(tmp_path):
+    """In December it may be; EF5 divides by that of June."""
+    settings = settled("parameters.mfmin", 0, SNOWY)
+    given = parse_config(whole(settings), tmp_path).ef5.parameters
+    assert given["mfmin"] == 0
+    settings["parameters"]["mfmax"] = 0
+    found, = problems(whole(settings), tmp_path)
+    assert found.startswith("models.ef5.parameters.mfmax: must be ")
+    assert "from 0.01 to 20" in found
 
 
 def test_settings_of_the_snow_where_there_is_none(tmp_path):

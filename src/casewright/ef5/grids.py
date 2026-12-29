@@ -27,6 +27,7 @@ import rasterio
 from rasterio.errors import RasterioError, RasterioIOError
 
 NODATA = -9999
+NOT_NEGATIVE = 0, np.inf        # what most grids may have in the basin
 SHIFT = 0.1                     # cells that a grid may lie off the DEM
 # Tags of a TIFF file, and the compressions that every libtiff knows: none,
 # LZW, deflate by either of its numbers, and PackBits.
@@ -79,7 +80,7 @@ class Writer:
 
 
 def basin_values(path, cells, lost, nought=None, geotiff=True,
-                 span=(0, np.inf)):
+                 span=NOT_NEGATIVE):
     """The numbers of a grid in the cells of the basin, each of which has to
     be there and in ``span``; else a Fault is raised.
 

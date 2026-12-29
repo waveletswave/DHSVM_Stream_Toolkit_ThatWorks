@@ -21,7 +21,7 @@ import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from casewright.ef5.grids import Cells, Fault, basin_values
+from casewright.ef5.grids import NOT_NEGATIVE, Cells, Fault, basin_values
 from casewright.ef5.states import (COLD, COLDEST, SNOW_FILES, SPANS,
                                    STATE_FILES, state_name, state_stamp)
 from casewright.ef5.terrain import (NODATA, EF5Error, count_reaching,
@@ -156,7 +156,7 @@ def _check_forcing(sections, task, folder, cells):
         if key == "temp" and "snow" not in task:
             continue
         forcing = sections[key + "forcing", task[key].lower()]
-        lost, span = "which EF5 reads as 0", (0, math.inf)
+        lost, span = "which EF5 reads as 0", NOT_NEGATIVE
         if key == "temp":
             lost, span = lost + " degC", (COLDEST, WARMEST)
             # EF5 looks for it in any case, and warns if it is not there
@@ -208,7 +208,7 @@ def _check_states(task, folder, cells):
         return [f"STATES: there is no folder {task['states']}"]
     stamp = state_stamp(_time(task["time_begin"]))
     paths = {Path(task["states"]) / state_name(kind, stamp):
-             SPANS.get(kind, (0, math.inf))
+             SPANS.get(kind, NOT_NEGATIVE)
              for kind in STATE_FILES + SNOW_FILES * ("snow" in task)}
     if not any((folder / path).exists() for path in paths):
         return []                           # a cold start
@@ -217,7 +217,7 @@ def _check_states(task, folder, cells):
     return [f"{path}: {fault}" for path, fault in faults.items() if fault]
 
 
-def _fault(path, cells, lost, nought=None, geotiff=True, span=(0, math.inf)):
+def _fault(path, cells, lost, nought=None, geotiff=True, span=NOT_NEGATIVE):
     """What is wrong with the file of a grid, or None."""
     try:
         basin_values(path, cells, lost, nought, geotiff, span)

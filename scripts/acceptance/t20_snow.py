@@ -1,7 +1,10 @@
 """The snow of EF5, by the limits of issue #74 (T20).
 
-    export CHI_WORK=~/chiwawa_ef5             # as for t11_chiwawa_flows.py,
-    export CB_DHSVM=/path/to/DHSVM            # and what else that needs
+    export CB_MET=/path/to/met_file.txt       # these five only for Chiwawa, as
+    export CB_DHSVM=/path/to/DHSVM            # for t18_end_to_end.py. The file
+    export CB_GDAL_PYTHON=/usr/bin/python3    # of CB_MET is not read
+    export CB_WORK=~/camp_branch
+    export CHI_WORK=~/chiwawa_ef5
     python scripts/acceptance/t20_snow.py EF5 WORK [BASIN ...]
                                           [--write FOLDER]
 

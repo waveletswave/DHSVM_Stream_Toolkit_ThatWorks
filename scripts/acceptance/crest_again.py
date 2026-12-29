@@ -4,7 +4,7 @@ It reads the files of the case and makes from them, without a line of
 casewright, what the package makes for EF5 and what EF5 makes of it at ac5b513:
 
 - precipitation and evapotranspiration of every cell of the basin in every
-  step, from the nearest place of the forcing;
+  step, from the nearest place of the forcing or from all, by their distance;
 - the temperature of every cell, at its own height;
 - wm, b and fc from the soil, and rasters at the centres of the cells;
 - the snow of Snow-17 with its faults, and without them, in 8-byte numbers
@@ -69,9 +69,11 @@ class Case:
             folder / "network.gpkg", layer="channel_cells",
             read_geometry=False)
 
-    def nearest(self):
-        """The place in the forcing that is nearest to each cell, on the map
-        of the case."""
+    def spread(self):
+        """A function that makes the numbers of the cells from those of the
+        places in the forcing: a cell has that of the nearest place on the map
+        of the case, or the mean of all with the inverse squares of their
+        distances as weights, as the case says."""
         with netCDF4.Dataset(self.forcing) as nc:
             nc.set_auto_mask(False)
             x, y = nc["x"][:], nc["y"][:]
@@ -82,8 +84,14 @@ class Case:
                         x[used[1]], y[used[0]])
             else:
                 used = (np.arange(len(x)),)
-        _, place = cKDTree(np.c_[x, y]).query(np.c_[self.x, self.y])
-        return tuple(axis[place] for axis in used)
+        if self.manifest["forcing"]["interpolation"] == "nearest":
+            _, place = cKDTree(np.c_[x, y]).query(np.c_[self.x, self.y])
+            return lambda numbers: numbers[used][place]
+        weights = 1 / np.maximum(1e-9, (x[:, None] - self.x) ** 2
+                                 + (y[:, None] - self.y) ** 2)
+        weights /= weights.sum(axis=0)
+        # `@` starts threads of its own, too many beside other programs
+        return lambda numbers: np.einsum("p,pc->c", numbers[used], weights)
 
     def series(self, name, each=1):
         """A variable of the forcing in every cell of the basin and every
@@ -96,11 +104,11 @@ class Case:
             nc.set_auto_mask(False)
             hours = np.diff(nc["time_bnds"][:], axis=1) / 3600
             values = nc[name][:].astype("float64")
-        steps, place = len(values) // each, self.nearest()
+        steps, spread = len(values) // each, self.spread()
         means = values.reshape(steps, each, *values.shape[1:]).sum(axis=1) \
             / hours.reshape(steps, each).sum(axis=1).reshape(
                 -1, *[1] * (values.ndim - 1))
-        return Rows(steps, len(self.row), lambda step: means[step][place])
+        return Rows(steps, len(self.row), lambda step: spread(means[step]))
 
     def temperature(self, lapse_rate, each=1):
         """The mean of the temperature over every step at the height of every
@@ -109,12 +117,12 @@ class Case:
             nc.set_auto_mask(False)
             values = nc["air_temperature"][:].astype("float64")
             there = nc["elevation"][:].astype("float64")
-        place, steps = self.nearest(), len(values) // each
+        spread, steps = self.spread(), len(values) // each
         means = values.reshape(steps, each, *values.shape[1:]).mean(axis=1)
-        warmer = lapse_rate * (self.maps["elevation"].astype("float64")
-                               - there[place])
+        here = spread(there)        # the height that the weather is from
+        warmer = lapse_rate * (self.maps["elevation"].astype("float64") - here)
         return Rows(steps, len(self.row), lambda step: (
-            means[step][place] + warmer).astype("float32"))
+            spread(means[step]) + warmer).astype("float32"))
 
     def ends(self, each=1):
         """The end of every step."""
