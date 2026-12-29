@@ -126,12 +126,37 @@ def test_the_channels_of_a_cell_divide_its_water_by_their_length(t18):
     mask = np.zeros(dem.shape, bool)
     mask[1] = True
     channels = [(9, 1, 10.0), (9, 2, 30.0), (9, 3, 60.0)]
-    assert t18.area_of(dem, mask, 30.0, channels, {1: 3, 2: 3, 3: 0}) == \
-        pytest.approx({1: 0.5, 2: 1.5, 3: 5})
+    land = t18.land_of(dem, mask, 30.0, channels, {1: 3, 2: 3, 3: 0})
+    for reach, share in {1: 0.1, 2: 0.3, 3: 1}.items():
+        assert land(reach) == pytest.approx(share * mask)
     above = t18.cells_above(
         dem, mask, 30.0, {reach: [(1, 4)] for reach in (1, 2, 3)},
         {1: 3, 2: 3, 3: 0}, {"end": 3, "above": 1})
     assert above["end"].sum() == 5 and not above["above"].any()
+
+
+def test_water_that_reaches_no_channel_is_the_land_of_none(t18):
+    """The channel is in the third of five cells, and the last two lie below
+    it."""
+    dem = np.tile(np.arange(5.0, 0, -1), (3, 1))
+    mask = np.zeros(dem.shape, bool)
+    mask[1] = True
+    land = t18.land_of(dem, mask, 30.0, [(7, 1, 30.0)], {1: 0})
+    assert land(1).tolist() == [[0] * 5, [1, 1, 1, 0, 0], [0] * 5]
+
+
+@pytest.mark.parametrize("other, by, expected", [
+    ([[1, 1, 1, 1]], (0, 0), 100), ([[1, 0, 0, 0]], (0, 0), 25),
+    ([[0, 0, 0, 0]], (0, 0), 0),
+    # of a cell that both have in part, the smaller part
+    ([[1, 1, 1, 0.5]], (0, 0), 87.5),
+    # a grid that begins two columns further to the east, and one that begins
+    # two further to the west; what lies outside is land of the other only
+    ([[1, 1, 1, 1]], (0, 2), 50), ([[1, 1, 1, 1]], (0, -2), 50),
+    ([[1, 1, 1, 1]], (1, 0), 0), ([[1, 1, 1, 1]], (-1, 0), 0),
+    ([[1] * 8], (0, 0), 50), ([[0] * 4, [1] * 4], (-1, 0), 100)])
+def test_the_land_that_two_reaches_both_have(t18, other, by, expected):
+    assert t18.same_land(np.ones((1, 4)), np.array(other), by) == expected
 
 
 def line(*cols, row=0):
