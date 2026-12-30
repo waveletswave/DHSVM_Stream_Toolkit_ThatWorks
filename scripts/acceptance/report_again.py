@@ -2089,18 +2089,6 @@ def differing(old, new):
                   if key not in a or key not in b or a[key] != b[key])
 
 
-def added_up(times, flow, longer, step):
-    """The water that a flow has in each of some longer steps, NaN where it
-    does not have all of it."""
-    where = np.searchsorted(longer, times, side="right") - 1
-    inside = where >= 0
-    inside[inside] = times[inside] < longer[where[inside]] + step
-    inside &= ~np.isnan(flow)
-    sums, count = (np.bincount(where[inside], weights, len(longer))
-                   for weights in (flow[inside], None))
-    return np.where(count == step / np.diff(times).min(), sums, np.nan)
-
-
 def shared(times, new, others, old):
     """The times that both flows have, with a number in each. The flow with
     the shorter steps is added up to those of the other one."""
@@ -2112,6 +2100,18 @@ def shared(times, new, others, old):
     _, i, j = np.intersect1d(times, others, return_indices=True)
     known = ~np.isnan(new[i]) & ~np.isnan(old[j])
     return times[i][known], new[i][known], old[j][known]
+
+
+def added_up(times, flow, longer, step):
+    """The water that a flow has in each of some longer steps, NaN where it
+    does not have all of it."""
+    where = np.searchsorted(longer, times, side="right") - 1
+    inside = where >= 0
+    inside[inside] = times[inside] < longer[where[inside]] + step
+    inside &= ~np.isnan(flow)
+    sums, count = (np.bincount(where[inside], weights, len(longer))
+                   for weights in (flow[inside], None))
+    return np.where(count == step / np.diff(times).min(), sums, np.nan)
 
 
 def as_read(printed, own, where=""):
