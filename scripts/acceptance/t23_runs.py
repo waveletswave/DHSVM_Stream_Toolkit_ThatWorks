@@ -19,7 +19,8 @@ weather, 1950 to 2013. What it gets belongs into a cache of its own, because
 the other scripts take the short tables. wader has to be installed in the
 Python that runs this.
 
-RUNS has the six runs of issue #83, and C once more in the pieces of A. With
+RUNS has the six runs of issue #83, C once more in the pieces of A, and four
+short ones that have the defaults but for some values of PNNL's example. With
 AORC each water year is a run of its own, from the state that the year before
 left on October 1. A row of years begins cold one year before the first that
 counts. Several rows go side by side, four at a time.
@@ -40,7 +41,7 @@ counts. Several rows go side by side, four at a time.
   runs have read, and looks whether the eight pieces of NOAA's store around
   theirs have one.
 - `days` writes the files of the days into a folder, with the tables of the
-  checks and one of what the evapotranspiration is made of. t23_gauge.py
+  checks and two of what the evapotranspiration is made of. t23_gauge.py
   makes all other tables from the days.
 
 A step of DHSVM has the time of its start, and a day of these files is one of
@@ -160,6 +161,14 @@ RUNS = {
     "E": Run("pnnl", "example", "pnnl", WHOLE, False),
     "F": Run("aorc", "defaults", "grass", SIX, True),
     "C_in_rows": Run("pnnl", "defaults", "pyflwdir", ROWS, True)}
+# C for one water year with some values of PNNL's example: its soil, its
+# vegetation, or one value of its trees in all forests of the map
+SINGLE = "soil", "vegetation", "minimum_resistance", "cover"
+ONE_YEAR = 1992
+RUNS |= {f"C_{what}": Run("pnnl", what, "pyflwdir", ((ONE_YEAR,) * 2,), False)
+         for what in SINGLE}
+FORESTS = ("evergreen_forest", "deciduous_forest", "mixed_forest",
+           "woody_wetland")
 
 
 def pieces(run, row):
@@ -221,10 +230,18 @@ class Chiwawa(t16.Chiwawa):
         data["vegetation"]["year"] = LAND_COVER
         models = data["models"]["dhsvm"]
         models["time_zone_meridian"] = 15 * CLOCK
-        if run.values == "pnnl":
+        if run.values in ("pnnl", "soil"):
             data["soil"] = {**self.soil, "depth": {
                 **self.depth_map, "missing_in_basin": "nearest"}}
+        if run.values in ("pnnl", "vegetation"):
             data["vegetation"] = self.vegetation
+        if run.values in ("minimum_resistance", "cover"):
+            pnnl, = self.vegetation["classes"].values()
+            data["vegetation"]["classes"] = {name: {
+                "source": "PNNL's Chiwawa example", "overstory": {
+                    run.values: pnnl["overstory"][run.values]}}
+                for name in FORESTS}
+        if run.values == "pnnl":
             models = data["models"]["dhsvm"] = self.settings()
         data["forcing"]["fill_gaps_up_to"] = LONGEST_GAP
         if run.weather == "pnnl":
@@ -734,44 +751,53 @@ def days_of(name):
     return pd.concat(parts)
 
 
+def evaporated(name):
+    """What the evapotranspiration of a run is made of in each water year
+    that counts, mm: a column for each year."""
+    years = {}
+    for row in RUNS[name].rows:
+        for piece in pieces(RUNS[name], row):
+            kept = folder_of("kept", name, row, piece)
+            head, lines = packed(kept / "Aggregated.Values.gz")
+            del lines[-1]               # it is there twice
+
+            def sums(columns):
+                places = [head.index(column) for column in columns]
+                return [1000 * sum(float(line[i]) for i in places)
+                        for line in lines]
+            table = pd.DataFrame(
+                {part: sums(columns) for part, columns in PARTS.items()},
+                pd.to_datetime([line[0] for line in lines],
+                               format="%m/%d/%Y-%H:%M:%S"))
+            whole = steps_of(kept)["evapotranspiration"]
+            if not table.index.equals(whole.index):
+                raise SystemExit(f"{kept}: the steps of the water")
+            table["from_snow_mm"] = whole - sums(["TotalET"])
+            table["total_mm"] = whole
+            for year, one in table.groupby(gauge.water_year(table.index)):
+                if row[0] <= year <= row[1]:
+                    years[year] = one.sum()
+                    if abs(2 * one["total_mm"].sum() - years[year].sum()
+                           ) > 0.1:
+                        raise SystemExit(f"{name} {year}: the parts are not "
+                                         "the whole")
+    return pd.DataFrame(years)
+
+
 def evaporation():
-    """What the evapotranspiration of each run is made of, mm a year, in the
-    spans of years that are compared."""
-    rows = {}
-    for name in gauge.RUNS:
-        years = {}
-        for row in RUNS[name].rows:
-            for piece in pieces(RUNS[name], row):
-                kept = folder_of("kept", name, row, piece)
-                head, lines = packed(kept / "Aggregated.Values.gz")
-                # the last line is there twice
-                table = pd.DataFrame({
-                    part: 1000 * sum(np.array(
-                        [float(line[head.index(column)])
-                         for line in lines[:-1]]) for column in columns)
-                    for part, columns in {
-                        **PARTS, "total_mm": ("TotalET",)}.items()},
-                    pd.to_datetime([line[0] for line in lines[:-1]],
-                                   format="%m/%d/%Y-%H:%M:%S"))
-                whole = steps_of(kept)["evapotranspiration"]
-                if not table.index.equals(whole.index):
-                    raise SystemExit(f"{kept}: the steps of the water")
-                table.insert(len(PARTS), "from_snow_mm",
-                             whole - table["total_mm"])
-                table["total_mm"] = whole
-                for year, one in table.groupby(gauge.water_year(table.index)):
-                    if row[0] <= year <= row[1]:
-                        years[year] = one.sum()
-        for span, names in gauge.SPANS.items():
-            if name in names:
-                mean = pd.DataFrame(years)[list(range(span[0], span[1] + 1))
-                                           ].mean(axis=1)
-                if abs(2 * mean["total_mm"] - mean.sum()) > 0.1:
-                    raise SystemExit(f"{name}: the parts are not the whole")
-                rows[span, name] = {"run": name, "years": gauge.text(span),
-                                    **mean.round(1)}
-    return [rows[span, name] for span, names in gauge.SPANS.items()
-            for name in names]
+    """The parts of the evapotranspiration in the mean of the spans of years
+    that are compared, and in the year of the short runs."""
+    found = {name: evaporated(name) for name in (
+        *gauge.RUNS, *(f"C_{what}" for what in SINGLE))}
+    return {
+        "evaporation": [
+            {"run": name, "years": gauge.text(span), **found[name][list(range(
+                span[0], span[1] + 1))].mean(axis=1).round(1)}
+            for span, names in gauge.SPANS.items() for name in names],
+        "single_values": [
+            {"run": name, "water_year": ONE_YEAR,
+             **found[name][ONE_YEAR].round(1)}
+            for name in ("C", *(f"C_{what}" for what in SINGLE), "D")]}
 
 
 def trinity_days(names=("A", "C", "D")):
@@ -857,7 +883,7 @@ def write_days(folder):
     found = gauge.gauge_table((WORK / "gauge.json").read_bytes(),
                               gauge.period(FIRST, LAST))
     written("gauge_days.csv", found)
-    for name in RUNS:
+    for name in (*gauge.RUNS, "C_in_rows"):
         table = days_of(name)
         for column, decimals in (("flow_m3s", 3), ("precipitation_mm", 2),
                                  ("evapotranspiration_mm", 2),
@@ -877,7 +903,7 @@ def write_days(folder):
     pd.DataFrame([json.loads(path.read_text()) for path in sorted(
         WORK.glob("*.source"))]).to_csv(folder / "sources.csv", index=False,
                                         lineterminator="\n")
-    for name, rows in {**check_rows(), "evaporation": evaporation()}.items():
+    for name, rows in {**check_rows(), **evaporation()}.items():
         pd.DataFrame(rows).to_csv(folder / f"{name}.csv", index=False,
                                   lineterminator="\n")
     for name in ("second_build.csv", "values.csv", "holes.csv"):
