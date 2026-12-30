@@ -37,9 +37,9 @@ counts. Several rows go side by side, four at a time.
 - `again` builds one year of A, B, C and F a second time without a network.
   Each file has to be the one that the first build wrote. It also writes down
   what the two sets of values are in the mean of the basin.
-- `holes` lists the hours for which AORC has no value in the cells that the
-  runs have read, and looks whether the eight pieces of NOAA's store around
-  theirs have one.
+- `holes` lists the hours of the runs for which AORC has no value in the
+  cells that they have read, and looks whether the eight pieces of NOAA's
+  store around theirs have one.
 - `days` writes the files of the days into a folder, with the tables of the
   checks and two of what the evapotranspiration is made of. t23_gauge.py
   makes all other tables from the days.
@@ -649,9 +649,9 @@ def without_a_value(address, hours):
 
 
 def find_holes(jobs):
-    """The hours for which AORC has no value of a variable in a cell that the
-    runs have read, and what the store has around these cells."""
-    rows = []
+    """The hours of the runs for which AORC has no value of a variable in a
+    cell that they have read, and what the store has around these cells."""
+    rows, (start, end) = [], period(FIRST - 1, LAST)
     for path in sorted((WORK / "downloads").glob(f"aorc-*/{aorc.KEPT}")):
         asked = json.loads((path.parent / RECORD).read_text())["request"]
         number, row, col = (asked[key][0] // size for key, size in zip(
@@ -659,8 +659,11 @@ def find_holes(jobs):
         with netCDF4.Dataset(path) as nc:
             nc.set_auto_maskandscale(False)
             when = nc["time"][:].astype("datetime64[h]")
-            none = {name: np.flatnonzero((nc[name][:] == aorc.NO_VALUE).any(
-                axis=(1, 2))) for name in aorc.VARIABLES}
+            asked_for = (when >= np.datetime64(start)) & (
+                when <= np.datetime64(end + timedelta(days=1)))
+            none = {name: np.flatnonzero(asked_for & (
+                nc[name][:] == aorc.NO_VALUE).any(axis=(1, 2)))
+                for name in aorc.VARIABLES}
         for name, hours in none.items():
             if not len(hours):
                 continue
