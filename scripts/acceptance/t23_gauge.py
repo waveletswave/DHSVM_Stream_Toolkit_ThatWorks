@@ -75,7 +75,7 @@ FARTHEST = 60                           # days, for the best shift
 WITHIN = 0.1                            # percent, rain_check and rows_check
 # decimals of each column, by the end of its name
 DECIMALS = {"_mm": 1, "_pct": 1, "nse": 3, "kge": 3, "correlation": 3,
-            "spread": 3, "volume": 3, "_day_mm": 3, "_changed_pct": 3,
+            "spread": 3, "volume": 3, "_day_mm": 3, "changed_pct": 3,
             "_days_later": 1}
 
 
@@ -434,11 +434,13 @@ def station_snow(data):
             if snow[1:].isna().any():
                 raise SystemExit(f"{name}: no snow for a day of {year}")
             top = snow.idxmax()
-            after = snow[top:]
+            gone = snow.index[(snow.index > top) & (snow < 0.5)]
+            if gone.empty:
+                raise SystemExit(f"{name}: the snow of {year} does not go")
             rows.append({"water_year": year, "series": name,
                          "largest_mm": snow.max(),
                          "largest_day": f"{top:%Y-%m-%d}",
-                         "gone_day": f"{(after < 0.5).idxmax():%Y-%m-%d}"})
+                         "gone_day": f"{gone[0]:%Y-%m-%d}"})
     return rows
 
 

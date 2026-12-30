@@ -285,6 +285,13 @@ def test_rows_that_change_a_year_too_much_are_named(t23):
         "rain_check", "rows_check"]
 
 
+def test_what_is_held_against_a_tenth_of_a_percent_is_written_finer(t23):
+    assert t23.printed("changed_pct", 0.0526) == "0.053"
+    assert t23.printed("difference_pct", 0.0526) == "0.1"
+    assert t23.printed("run_low_day_mm", 0.0526) == "0.053"
+    assert t23.printed("run_mm", 0.0526) == "0.1"
+
+
 # ----------------------------- what is sent ----------------------------
 def sent(*days, **other):
     """What the USGS sends for some days."""
@@ -359,10 +366,22 @@ def test_the_snow_of_a_run_belongs_to_the_next_morning(right):
             days["measured"][column]) == timedelta(1)
 
 
+def test_snow_that_never_goes_stops_the_tables(t23, folder):
+    path = folder / "trinity_days.csv"
+    days = pd.read_csv(path, index_col="day")
+    days["D_snow_mm"] += 1
+    days.to_csv(path)
+    with pytest.raises(SystemExit, match="D: the snow of 2011 does not go"):
+        t23.tables_of(t23.Days(folder))
+
+
 # ----------------------------- the runs --------------------------------
 def test_every_run_has_each_of_its_years_once(t23, runs):
+    short = {f"C_{what}": (1992, 1992) for what in runs.SINGLE}
+    wanted = {**t23.RUNS, "C_in_rows": t23.ALL, **short}
+    assert set(runs.RUNS) == set(wanted)
     for name, run in runs.RUNS.items():
-        first, last = {**t23.RUNS, "C_in_rows": t23.ALL}[name]
+        first, last = wanted[name]
         years = [year for row in run.rows
                  for year in range(row[0], row[1] + 1)]
         assert years == list(range(first, last + 1))
@@ -427,6 +446,42 @@ def test_the_days_of_a_run(runs, tmp_path, monkeypatch):
     assert found["snow_mm"].to_numpy() == pytest.approx(50)
     # also over the end of a piece and of a row
     assert found["storage_change_mm"].to_numpy() == pytest.approx(0.08)
+
+
+PARTS = ("ActTransp.Story0", "ActTransp.Story1", "EvapCanopyInt.Story0",
+         "EvapCanopyInt.Story1", "SoilEvap", "TotalET")
+
+
+@pytest.mark.parametrize("too_much", [0, 0.1e-6])
+def test_the_parts_of_the_evapotranspiration(runs, tmp_path, monkeypatch,
+                                             too_much):
+    monkeypatch.setattr(runs, "WORK", tmp_path)
+    monkeypatch.setitem(runs.RUNS, "A", runs.Run(
+        "aorc", "defaults", "pyflwdir", ((1993, 1993),), True))
+    # m in a step: trees, below them, wet leaves of both, soil, all of it
+    numbers = 4e-5, 3e-5, 2e-5, 1e-5, 5e-6, 1.05e-4 + too_much
+    for year in (1992, 1993):
+        folder = runs.folder_of("kept", "A", (1993, 1993), (year, year))
+        kept(folder, year, year, TotalET=lambda i: numbers[-1],
+             SnowVaporFlux=lambda i: -1e-5)
+        steps = [*pd.date_range(datetime(year - 1, 10, 1), datetime(
+            year, 10, 1), freq="3h")]
+        with gzip.open(folder / "Aggregated.Values.gz", "wt") as out:
+            print("Date", *PARTS, file=out)
+            for time in steps:      # the last one says the step before again
+                print(f"{time:%m/%d/%Y-%H:%M:%S}", *numbers, file=out)
+    if too_much:
+        with pytest.raises(SystemExit, match="A 1993: the parts are not"):
+            runs.evaporated("A")
+        return
+    found = runs.evaporated("A")
+    assert list(found) == [1993]            # the first year does not count
+    in_a_year = {part: mm / (8 * 365) * 1000 for part, mm in
+                 found[1993].items()}       # in thousandths of a mm a step
+    assert in_a_year == pytest.approx({
+        "transpired_by_trees_mm": 40, "transpired_below_trees_mm": 30,
+        "off_wet_leaves_mm": 30, "from_soil_mm": 5, "from_snow_mm": 10,
+        "total_mm": 115})
 
 
 def test_a_piece_that_lacks_a_step_stops_the_days(runs, tmp_path,
