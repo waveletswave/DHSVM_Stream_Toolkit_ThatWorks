@@ -129,7 +129,13 @@ leaves the region.
    the share and every place, zeros too. The maintainer decided on 2026-12-27
    that the build checks and changes no DEM (issue #58). PNNL's Chiwawa DEM
    stops it with 234 cells for pyflwdir (0.43%) and 997 for GRASS (1.81%);
-   Camp Branch passes (`docs/audit/stranded_water_2026_12_27.md`).
+   Camp Branch passes (`docs/audit/stranded_water_2026_12_27.md`). Both basins
+   that were tried for the quick start stop it as well, with 2.38 and 0.78%.
+   So the quick start has a repair that the user runs:
+   `docs/examples/lower_dem.py` follows the water of the case to the outlet
+   and lowers each cell on the way that is not below the one before. On Cane
+   Creek that is 172 of 21,675 cells, 8 of them by more than 1 m
+   (`docs/audit/quick_start_2026_12_30.md`).
 
 ### 2.4 Checks
 
@@ -1335,7 +1341,6 @@ public descriptions, not on a systematic review.
 | Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
 | The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.2% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`, and `docs/audit/leaf_area_2026_12_29.md` for the numbers) | use of AORC with DHSVM, T23 |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
-| How a user repairs a DEM that stops the build for water that reaches no channel. A fill alone does not: it leaves flats | the user guide, T24 |
 | Shading. DHSVM reads maps of the shadows for each month and hour and one of the visible sky; its repository has programs that make them (`DHSVM/program/make_shade_maps_bin.c`). v0.1 leaves them out, and on Chiwawa that is worth 4 to 7% of the flow of the year and more than a quarter of its highest flows (section 2.9) | a basin with deep valleys, after v0.1 |
 | Authorship and acknowledgements | T25 |
 | Package name; `casewright` is a working name | T25 |
@@ -1347,9 +1352,9 @@ measured in it and not repeated here.
 
 | point | needed for |
 |---|---|
-| Water that has no way out can get one without a change of the DEM: one more record in `stream.map` for a cell of each loop, to the nearest reach. With 6, 8 and 12 of them, for the three networks of Chiwawa, no cell is left without a way. In a year with GRASS's network the water on the ground at the end falls from 48.21 to 0.15 mm, the flow at the outlet rises by 3.8%, and the mass error is -0.028 mm. The water enters a reach 90 to 382 m away, and once 726 m (review). The package only checks (section 2.3); this could be offered to users | the user guide, T24 |
+| Water that has no way out can get one without a change of the DEM: one more record in `stream.map` for a cell of each loop, to the nearest reach. With 6, 8 and 12 of them, for the three networks of Chiwawa, no cell is left without a way. In a year with GRASS's network the water on the ground at the end falls from 48.21 to 0.15 mm, the flow at the outlet rises by 3.8%, and the mass error is -0.028 mm. The water enters a reach 90 to 382 m away, and once 726 m (review). The package only checks (section 2.3). The quick start repairs the DEM and does not offer this: it changes a file that the build wrote, and it helps DHSVM alone | a basin whose DEM has to stay as it is |
 | The first state of PNNL's Chiwawa example has 57.9 mm of water on the ground, 25.8 million m3, of which 99.9% is in 34 cells, up to 433 m deep. They are the cells that have no way out with four neighbours, so the state was probably made with four; the example runs with eight, and 53 mm leave in the first five days, most of the flow of the first month (review). In 3,130 of the 55,046 cells of the basin the same state has less than no water in the layer under the root zones, down to -548 m3 for each m3 of soil. DHSVM takes that for 0 without a word. In these and in 8,980 more the layer has to fill up to field capacity before the cell gives water to the next one. Were it full from the start, the outlet would have 1.6% more in the year and 6.0% more from November to March; after the year it is full in all but 5 cells (`docs/audit/soil_state_2026_12_28.md`). So T18 compares runs from their own states after a full year | T18 |
-| A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point | T24; any use of the default values |
+| A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point. The quick start says it, section 9; the build does not yet | any use of the default values |
 | A gap in the rain is filled by a straight line, as one in the temperature is, and that adds rain. After an hour of 5 mm and before a dry one, a gap of 25 hours gets 62.5 mm. The build says how many hours it filled, and should say how many mm | the first use of `fill_gaps_up_to` with rain |
 
 **From the second review**, of the same evening. It found nothing left to
