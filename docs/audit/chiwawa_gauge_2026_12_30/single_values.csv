@@ -1,0 +1,7 @@
+run,water_year,transpired_by_trees_mm,transpired_below_trees_mm,off_wet_leaves_mm,from_soil_mm,from_snow_mm,total_mm
+C,1992,442.6,11.2,183.9,13.8,68.6,720.0
+C_soil,1992,360.5,11.7,184.1,13.4,68.6,638.4
+C_vegetation,1992,14.0,292.8,67.1,0.0,6.9,380.8
+C_minimum_resistance,1992,218.7,33.6,184.6,13.9,68.6,519.4
+C_cover,1992,103.8,215.2,62.3,13.9,16.4,411.6
+D,1992,12.5,242.9,64.4,0.0,6.0,325.8

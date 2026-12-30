@@ -1,0 +1,5 @@
+variable,first_hour_utc,last_hour_utc,hours,piece,written,without_a_value_pct,in_the_8_around_it_pct
+DLWRF_surface,1996-07-25T00,1996-07-28T23,96,1996.zarr/DLWRF_surface/34.26.4,2023-12-06,100.0,0.0
+DLWRF_surface,1998-02-12T00,1998-02-12T23,24,1998.zarr/DLWRF_surface/7.26.4,2023-12-06,100.0,0.0
+VGRD_10maboveground,1998-12-09T00,1998-12-12T23,96,1998.zarr/VGRD_10maboveground/57.26.4,2023-12-06,100.0,0.0
+DLWRF_surface,2006-09-13T00,2006-09-15T23,72,2006.zarr/DLWRF_surface/42.26.4,2023-12-06,100.0,0.0
