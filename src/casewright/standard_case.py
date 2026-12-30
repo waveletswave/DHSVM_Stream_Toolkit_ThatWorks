@@ -25,6 +25,7 @@ version; in memory they are the map of that day.
 
 import hashlib
 import json
+import os
 import platform
 import shutil
 import tempfile
@@ -43,11 +44,17 @@ from rasterio.crs import CRS
 from rasterio.warp import transform
 from shapely.geometry import LineString, Point
 
+from casewright.commit import of_the_code
 from casewright.grid import (REGULAR, SAME_RESOLUTION, RegularGrid,
                              check_discretization, check_routing_resolution)
 
 FORMAT_VERSION = 1
 MANIFEST = "manifest.json"
+# What a build writes into its folder besides the input of the models: the
+# standard case, and for the report what it said, the configuration that it
+# read and the checksums of that input (checksums.py).
+CASE, SAID, READ, SUMS = ("standard_case", "build.txt", "build.yaml",
+                          "build.sha256")
 TERRAIN = "terrain.nc"
 NETWORK = "network.gpkg"
 FORCING = "forcing.nc"
@@ -1157,6 +1164,26 @@ def new_folder(folder):
         raise
 
 
+@contextmanager
+def new_file(path, replace=False):
+    """As new_folder(), for a file. With ``replace`` one that is there gives
+    way to the new one when that is complete."""
+    path = Path(path)
+    if path.exists() and not replace:
+        raise CaseError(f"{path} exists; it is never overwritten")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
+    os.close(handle)
+    draft = Path(name)
+    try:
+        draft.chmod(0o644)
+        yield draft
+        draft.rename(path)
+    except BaseException:
+        draft.unlink(missing_ok=True)
+        raise
+
+
 def write_case(case, folder):
     """Write a case into a new folder. An existing one is never touched."""
     folder = Path(folder)
@@ -1190,6 +1217,7 @@ def _manifest(case, checksums):
         "routing_resolution": SAME_RESOLUTION,
         "software": {
             "casewright": version("casewright"),
+            "casewright_commit": of_the_code(),
             "python": platform.python_version(),
             "gdal": rasterio.__gdal_version__,
             **{p: version(p) for p in ("numpy", "rasterio", "netCDF4",

@@ -11,6 +11,7 @@ import numpy as np
 from rasterio.features import geometry_mask
 
 from casewright.routing import drainage_area, flow_graph
+from casewright.standard_case import Check
 
 # Smallest overlap of the derived basin and the polygon, as intersection over
 # union of their areas. Equal areas do not show that it is the right river:
@@ -160,6 +161,36 @@ def distance_problems(outlet, inside, elevation, limit=MAX_OUTLET_DISTANCE):
             "Is the DEM clipped to the basin? Use one that reaches beyond "
             "it. If the polygon is off by more than that, as it may be on "
             "fine cells, raise routing.max_outlet_distance"]
+
+
+def looked_at(basin, outlets, inside, elevation):
+    """What the rules of this module compare with their limits, as checks of
+    the case. ``elevation`` is the filled DEM, as in outlet_problems."""
+    areas = outlets.drainage_area.sort_values(ascending=False).to_numpy()
+    main = outlets.loc[outlets.drainage_area.idxmax()]
+    return {
+        "basin.outline": Check(
+            "whether the basin, every cell upstream of the outlet, is the "
+            "one of the polygon. The overlap is the area that both have, as "
+            "a share of the area that one of them has",
+            {"basin_area": "m2", "polygon_area": "m2", "overlap": "1",
+             "touches_the_edge_of_the_dem": ""},
+            {"basin_area": basin.area, "polygon_area": basin.polygon_area,
+             "overlap": basin.overlap,
+             "touches_the_edge_of_the_dem": basin.touches_edge}),
+        "basin.outlets": Check(
+            "whether the largest outlet is at the lowest place of the basin "
+            "and near that of the polygon, and what the others drain, as a "
+            "share of the basin",
+            {"above_the_lowest_place": "m",
+             "cells_from_the_lowest_place_of_the_polygon": "cells",
+             "share_of_the_others": "1"},
+            {"above_the_lowest_place": float(
+                elevation[int(main.row), int(main.col)]
+                - np.nanmin(np.where(basin.mask, elevation, np.nan))),
+             "cells_from_the_lowest_place_of_the_polygon": outlet_distance(
+                 basin.outlet, inside, elevation)[0],
+             "share_of_the_others": float(areas[1:].sum()) / basin.area})}
 
 
 def describe_outlets(outlets, grid):

@@ -446,9 +446,14 @@ models:
   # evapotranspiration of short grass from it. Take the "# " away in front of
   # these lines:
   # ef5:
-  #   snow: none              # all precipitation is rain. There is no other
-  #                           # choice yet; the build says how much of it
-  #                           # falls at 1 degC or below
+  #   snow: snow17            # Snow-17, the snow model of the U.S. National
+  #                           # Weather Service: it snows below 1 degC. Or
+  #                           # none: all precipitation is rain, and the
+  #                           # build says how much of it falls at 1 degC or
+  #                           # below. Then leave out temperature_lapse_rate
+  #                           # and the parameters from uadj on
+  #   temperature_lapse_rate: -0.0065   # degC/m, from the height of the
+  #                           # weather to that of the cell
   #   # None of the parameters has a default, and none of these is calibrated
   #   # for your basin. A parameter is a number for the whole basin; or
   #   # derived, made from the soil, the channels and the slopes of the case;
@@ -471,6 +476,30 @@ models:
   #     alpha: derived        # m2, area of the water in a channel at 1 m3/s,
   #     beta: derived         # and the exponent of it: area = alpha x Q^beta
   #     alpha0: derived       # m, depth of the water on the ground at 1 m2/s
+  #     # Those of Snow-17 cannot be derived. These lie in the ranges of the
+  #     # National Weather Service for a forest of mostly deciduous trees
+  #     # (NWSRFS User Manual IV.2.2-SNOW-17, 2004). For mfmin and mfmax it
+  #     # has 0.2-0.3 and 0.5-0.8 in coniferous forest, 0.25-0.4 and 0.8-1
+  #     # in mixed forest, 0.35-0.5 and 1-1.3 here, 0.5-0.9 and 1.3-2 on
+  #     # open land. Snow-17 raises the melt from mfmin to mfmax by June.
+  #     # EF5 stays nearer to mfmin all year, and the build says how near: so
+  #     # give mfmin what holds when your snow melts
+  #     uadj: 0.05            # mm/hPa in 6 h, wind in the melt while it
+  #                           # rains; 0.03 to 0.19
+  #     mbase: 0              # degC, no melt below this temperature
+  #     mfmax: 1.2            # mm/degC in 6 h, melt factor of June 21,
+  #     mfmin: 0.4            # and of December 21
+  #     tipm: 0.2             # weight of the last 6 h in the temperature of
+  #                           # the snow; 0.1 where it is deep, 0.5 where it
+  #                           # is shallow
+  #     nmf: 0.15             # mm/degC in 6 h, how fast snow gets colder. In
+  #                           # EF5 it does so more slowly in shorter steps;
+  #                           # the build says by how much
+  #     plwhc: 0.04           # water that the snow holds, of its ice; 0.02
+  #                           # to 0.05
+  #     scf: 1                # times the snowfall: above 1 where a gauge
+  #                           # catches too little of it. DHSVM has no such
+  #                           # factor
   #   # Manning's n of the ground, for a derived alpha0: a number, or one for
   #   # each vegetation class, such as {deciduous_forest: 0.1, grassland:
   #   # 0.17}. The two are those of Flamig et al. (2020), Table 5, for
@@ -488,3 +517,57 @@ models:
   #   # output:
   #   #   streamflow: outlets # or all, for the flow of every reach
   #   #   state_at_end: true  # for a run that goes on from there
+
+# Optional: what `casewright report <this file>` takes besides the case. It
+# writes report.html into case.output_dir: one page on the case for somebody
+# who has not seen how it was made. It does so without this section as well;
+# then the page says what nobody has looked at. The build does not read it.
+# report:
+#   # How the files that this configuration names were made, for somebody who
+#   # wants to make them again
+#   preparation: >-
+#     gdalwarp cut dem.tif out of the tiles of 3DEP, 1/3 arc-second, and
+#     basin.gpkg was drawn by hand
+#   # What wader says of the input of DHSVM. It is a program of its own that
+#   # looks for mistakes, github.com/waveletswave/wader. Ask it after the
+#   # build and before DHSVM runs, in the folder output/dhsvm:
+#   #   wader check dhsvm INPUT --json > ../../wader.json
+#   wader: wader.json
+#   # What it is known to find there and why that is accepted. In the report
+#   # an error that is not listed is not passed, and a warning that is not
+#   # listed is not done. What is listed and does not come, or comes in other
+#   # words, is not passed: then it is another finding
+#   expected_findings:
+#     - rule: DHSVM-NET-014
+#       warnings: 8           # and errors, if there are any
+#       says: >-              # the words of wader, `summary` in its answer
+#         the water of 234 of 55056 basin cells (0.43%) reaches no channel;
+#         it ends in 8 places (8 routing neighbours)
+#       reason: flats of the DEM, which is not changed
+#   leave_out_days: 5         # at the start of a run, where flows are compared
+#   # Flows to set beside that of the case, of another run or of a gauge
+#   flows:
+#     - name: the case of before      # DHSVM and EF5 are those of the case
+#       kind: model           # or gauge, for a flow that was measured
+#       form: dhsvm           # the Streamflow.Only of a run of DHSVM
+#       path: ../before/output/Streamflow.Only
+#       utc_offset_hours: -5  # the clock of its times, as in forcing
+#       points:
+#         - reach: outlet     # or the number of a reach of this case
+#           column: outlet_1  # its name in the file
+#           # Optional: km2 that drain through the place there, and how far
+#           # the volumes may be apart, in %
+#           drainage_area_km2: 3.4
+#           limit_pct: 5
+#     - name: the gauge at the bridge
+#       kind: gauge
+#       form: table           # a text file with commas between its columns:
+#                             # the names in the first line, then in the first
+#                             # column times such as 2014-10-01T06:00, in the
+#                             # others m3/s
+#       path: data/gauge.csv
+#       utc_offset_hours: -5  # one clock for all of it, without summer time
+#       stamp: start          # or end: where in its step a time lies
+#       source: the agency    # optional, as in dem; and version, licence
+#       points:
+#         - {reach: outlet, column: flow}

@@ -15,6 +15,7 @@ from rasterio.errors import RasterioIOError
 
 from casewright import __version__
 from casewright.basin import BasinError, OutletError
+from casewright.checksums import lines_of
 from casewright.config import ConfigError, load_config, template_text
 from casewright.dhsvm import DhsvmFileError
 from casewright.dhsvm.directions import (StrandedWaterError,
@@ -23,16 +24,20 @@ from casewright.dhsvm.forcing import MAX_STATIONS
 from casewright.dhsvm.input_set import write_input_set
 from casewright.downloads import DownloadError
 from casewright.ef5 import input_set as ef5
+from casewright.ef5.check import LOG
 from casewright.ef5.settings import DERIVED
 from casewright.ef5.terrain import EF5Error
 from casewright.evapotranspiration import add_evapotranspiration
 from casewright.forcing import (AORC, ForcingError, add_forcing,
                                 clock_name)
 from casewright.network import NetworkError
+from casewright.report.runs import ResultError
+from casewright.report.whole import REPORT, write_report
 from casewright.routing import RoutingError
 from casewright.soil import SoilError, add_soil
 from casewright.soil_depth import add_cut_depths, add_soil_depth
-from casewright.standard_case import CaseError, new_folder, write_case
+from casewright.standard_case import (CASE, READ, SAID, SUMS, CaseError,
+                                      new_file, new_folder, write_case)
 from casewright.terrain import InputError, terrain_case
 from casewright.vegetation import VegetationError, add_vegetation
 
@@ -41,7 +46,7 @@ from casewright.vegetation import VegetationError, add_vegetation
 WRITERS = {
     "dhsvm": (write_input_set, "start DHSVM in that folder: DHSVM INPUT"),
     "ef5": (ef5.write_input_set,
-            f"start EF5 in that folder: ef5 {ef5.CONTROL}")}
+            f"start EF5 in that folder: ef5 {ef5.CONTROL} > {LOG}")}
 
 
 def main(argv=None):
@@ -88,9 +93,25 @@ def _parser():
                     "With settings under models.ef5 also write the folder "
                     "ef5, which holds the control file of EF5 and every "
                     "file that it names. What is downloaded is kept in "
-                    "case.cache_dir, and a later build reads it there.")
+                    "case.cache_dir, and a later build reads it there. What "
+                    f"the build says is kept in {SAID} beside these folders, "
+                    f"the configuration that it read in {READ}, and the "
+                    f"checksums of the input of the models in {SUMS}.")
     build.add_argument("config", type=Path, help="configuration file")
     build.set_defaults(run=_build)
+
+    report = commands.add_parser(
+        "report", help="write a report on a case that was built",
+        description="Look at the case that build made from this "
+                    "configuration, at what the models left in their "
+                    "folders, and at the files that the section report "
+                    f"names, and write {REPORT} beside the standard case: "
+                    "one page for any browser, which says what the case is, "
+                    "what is in order, what is not, and what nobody has "
+                    "looked at. An older report is replaced. The exit status "
+                    "says whether the report was written, not what it says.")
+    report.add_argument("config", type=Path, help="configuration file")
+    report.set_defaults(run=_report)
     return parser
 
 
@@ -107,13 +128,20 @@ def _init(args):
 
 
 def _build(args):
+    said = []
+
+    def say(*lines):
+        """Print lines while the work goes on, and keep them."""
+        said.extend(lines)
+        print("\n".join(lines), flush=True)
     try:
         config = load_config(args.config, check_files=True)
-        folder = config.output_dir / "standard_case"
+        read = args.config.read_bytes()
+        folder = config.output_dir / CASE
         settings = {name: getattr(config, name) for name in WRITERS
                     if getattr(config, name) is not None}
         for made in (folder, *(config.output_dir / name
-                               for name in settings)):
+                               for name in (*settings, SAID, READ, SUMS))):
             if made.exists():           # before the work, not after it
                 raise CaseError(f"{made} exists; it is never overwritten")
         case, notes = terrain_case(config)
@@ -132,16 +160,27 @@ def _build(args):
             notes += add_forcing(
                 case, config.forcing, config.period,
                 MAX_STATIONS if "dhsvm" in config.models else None,
-                config.dem_path, config.cache_dir, _say)
+                config.dem_path, config.cache_dir, say)
             if config.ef5 is not None:
                 notes += add_evapotranspiration(case)
-        print("\n".join(notes), flush=True)     # a long series takes a while
-        with ExitStack() as drafts:     # all of the folders, or none
+        say(*notes)                     # a long series takes a while
+        with ExitStack() as drafts:     # all of it, or none
+            kept = {name: drafts.enter_context(
+                new_file(config.output_dir / name)) for name in (
+                    SAID, READ, *([SUMS] if settings else []))}
+            sums = []
             for name, options in settings.items():
                 draft = drafts.enter_context(
                     new_folder(config.output_dir / name))
-                print("\n".join(WRITERS[name][0](
-                    case, options, config.period, draft)), flush=True)
+                say(*WRITERS[name][0](case, options, config.period, draft))
+                sums += lines_of(draft, name)
+            last = _written(config, folder, settings)
+            kept[SAID].write_text("\n".join([*said, *last]) + "\n",
+                                  encoding="utf-8")
+            kept[READ].write_bytes(read)
+            if sums:
+                kept[SUMS].write_text("\n".join(sums) + "\n",
+                                      encoding="utf-8")
             write_case(case, folder)
     except (ConfigError, CaseError, InputError, RoutingError, BasinError,
             NetworkError, OutletError, DownloadError, SoilError,
@@ -150,19 +189,29 @@ def _build(args):
             DataSourceError) as exc:
         print(f"casewright: {exc}", file=sys.stderr)
         return 1
-    print(f"wrote {folder}")
-    for name in config.models:
-        if name in settings:
-            print(f"wrote {config.output_dir / name}\n{WRITERS[name][1]}")
-        else:
-            print(f"{name}: models.{name} has no settings, so its input "
-                  "files are not written")
+    print("\n".join(last))
     return 0
 
 
-def _say(line):
-    """Print what a download is doing, while it does it."""
-    print(line, flush=True)
+def _report(args):
+    try:
+        lines = write_report(args.config)
+    except (ConfigError, CaseError, ResultError, EF5Error, OSError) as exc:
+        print(f"casewright: {exc}", file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    return 0
+
+
+def _written(config, folder, settings):
+    """What a build says at its end."""
+    lines = [f"wrote {folder}"]
+    for name in config.models:
+        lines += [f"wrote {config.output_dir / name}", WRITERS[name][1]] \
+            if name in settings else [
+                f"{name}: models.{name} has no settings, so its input files "
+                "are not written"]
+    return lines
 
 
 def _validate(args):
@@ -234,4 +283,5 @@ def _settings_of(config, name):
         return f"{start}; clock {clock}"
     derived = [key for key, value in options.parameters.items()
                if value == DERIVED]
-    return (f"{start}, no snow; derived: {', '.join(derived) or 'nothing'}")
+    snow = "Snow-17" if options.has_snow else "no snow"
+    return f"{start}, {snow}; derived: {', '.join(derived) or 'nothing'}"

@@ -55,8 +55,8 @@ source of each value, and soil depth; a vegetation class for every cell with
 the day from which the map holds, and the table of the classes with the
 source of each value; forcing; PET and how it was computed; and a
 manifest with data versions, download dates, checksums, licences, software
-versions, parameter values and the reason for each. Rasters and forcing are
-NetCDF; the network is a vector file with tables.
+versions, the commit of this package, parameter values and the reason for each.
+Rasters and forcing are NetCDF; the network is a vector file with tables.
 
 Room to leave now, because it is costly to add later:
 
@@ -140,7 +140,8 @@ therefore has no checker of its own, only tests of its generation steps
 cited by full name, such as `DHSVM-NET-006`. Where a case keeps something on
 purpose that a rule calls an error, as the comparison with PNNL's Chiwawa run
 does, the error is listed beforehand with its reason, and there is no other
-(decided by the maintainer on 2026-12-27; the list is in TASKS.md, T18).
+(decided by the maintainer on 2026-12-27; the list is in TASKS.md, T18). The
+report of a case holds what wader found against such a list (section 2.12).
 
 ### 2.5 Forcing: point stations and grids
 
@@ -691,7 +692,8 @@ None of the constants has a default. They depend on the basin or on the
 forcing, and PNNL's examples hold some that were fitted. The example of
 `casewright init` has 13 of PNNL's Chiwawa case, DHSVM's own numbers for two
 that this case lacks, and a `Reference Height` of 36 m, as the case of Camp
-Branch, where PNNL's has 75 m. They are not calibrated for another basin.
+Branch, where PNNL's has 75 m. They are not calibrated for another basin. The
+build says so and names those that are PNNL's.
 
 **The options that are the same for every case** are those for which the
 other files are made: eight neighbours and 0 outside the basin (2.3),
@@ -724,8 +726,11 @@ runs from such a cell to the next one until it has filled up.
   the same shading and the same digits of the coordinates.
 - PNNL's Chiwawa case has the shadows of its terrain, which v0.1 leaves out.
   Without them the year at the outlet has 7% more flow, November to March 5%
-  less, and the highest 1% of the steps 27% more; the daily flow has a
-  Nash-Sutcliffe efficiency of 0.81 against the case with them.
+  less, and the highest 1% of the steps 27% more, where both runs begin with
+  PNNL's first state; the daily flow has a Nash-Sutcliffe efficiency of 0.81
+  against the case with them. Where each run begins with the state at its own
+  end, as the cases of this package do, these are 4% more, 13% less, 29% more
+  and 0.78 (`docs/audit/check_report_2026_12_29.md`).
 - All three reference basins, from the boundary and the DEM on with one command
   and with either routing engine, run in DHSVM from the first to the last step.
   wader finds what was listed beforehand and nothing else (section 2.4).
@@ -791,22 +796,24 @@ runs from such a cell to the next one until it has filled up.
 
 ### 2.11 Input of EF5/CREST
 
-Issue #74. Record: `docs/audit/ef5_input_set_2026_12_28.md`. So far for rain
-only; snow is the second part of T20.
+Issue #74. Records: `docs/audit/ef5_input_set_2026_12_28.md`, and for snow
+`docs/audit/ef5_snow_2026_12_29.md`.
 
 With the section `models.ef5` in the configuration, `casewright build` writes
 a folder `ef5` beside the standard case, and EF5 is started in it: `ef5
-control.txt`. It holds the terrain (T10), a grid of precipitation and one of
-evapotranspiration for every step, the parameters that differ from cell to
-cell, and the state at the start if one is given. The folder that EF5 writes
+control.txt`. It holds the terrain (T10), a grid of precipitation, one of
+evapotranspiration and with snow one of the temperature for every step, the
+parameters that differ from cell to cell, and the state at the start if one is
+given. The folder that EF5 writes
 to is there as well, because EF5 does not make it. All paths are relative.
 EF5 reads a path up to its first space (`Config.cpp:252-262`), so in this way
 alone can the folder stand where another one has a space in its name (run).
 
 | `models.ef5` | what it says |
 |---|---|
-| `snow` | `none`, the only choice yet: all precipitation is rain, and the build says what share of it falls at 1 degC or below |
-| `parameters` | the eleven parameters of CREST and of the routing, each a number, a raster or `derived` |
+| `snow` | `none`: all precipitation is rain, and the build says what share of it falls at 1 degC or below. `snow17`: EF5's own Snow-17 |
+| `temperature_lapse_rate` | with snow: how the temperature changes with the height, degC/m |
+| `parameters` | the eleven parameters of CREST and of the routing, each a number, a raster or `derived`; with snow the eight of Snow-17 too, each a number or a raster |
 | `overland_manning_n` | roughness of the ground for a derived `alpha0`: one number, or one for each vegetation class |
 | `start` | `cold`, or the folder with the state files of an earlier run |
 | `output` | the discharge of the outlet or of every reach, and whether the state at the end. May be left out |
@@ -840,6 +847,7 @@ as well:
 | `alpha`, `beta` | Manning's equation with the width, roughness and slope of the reach |
 | `alpha0` | the same with the slope of the cell and `overland_manning_n` |
 | `under`, `leaki` | Darcy's law for a soil full of water: lateral conductivity, the mean over the soil depth as it falls with depth in DHSVM, times slope / (porosity less field capacity) |
+| the slope of a cell, in the last three | the drop to the next cell in the DEM over the distance. Where that one is not lower, on a flat or in a pit, the drop to the first cell on the way of the water that is, over the length of that way (after Pan et al. 2004, doi:10.1029/2004WR003069, who fill the pits first). The way ends in the first channel cell, at its bed, or where that bed is no lower, further down the channel |
 | `th` | the channel cells of the network, as a grid, so that both models have the same channels. Not a key of the configuration |
 
 They are calibrated for no basin, and the build says so. The parameter grids
@@ -859,12 +867,44 @@ at all, and the highest flows depended on how many of them a routing engine
 makes. That was noticed after the first comparison with DHSVM had been seen;
 no flow went into the new values.
 
+The slope is not the one that EF5 takes for itself, which has a drop of 1 m at
+least from cell to cell. That one falls out: `under` is divided by its root,
+and EF5 multiplies with it again. Until the review of the first part Darcy's
+speed had it too, and the interflow of gentle hillsides was too fast. Until
+that of the second the way down from a level cell went on along the river, and
+the cells beside a channel were too slow.
+
+EF5's store of the interflow has no upper limit (section 3.4). Where much land
+drains through a cell with a gentle slope, it comes to hold more water than the
+soil has room for, which in DHSVM comes to the surface. The build counts the
+cells where that would be so if all precipitation of the period became
+interflow at its mean rate, and says so: 4 to 6% of the cells of Camp Branch
+and 25% of those of Chiwawa. After a year EF5 has 1 to 3% and 22 to 23%. The
+build changes nothing, for one number in a cell cannot do both, take in a storm
+and let go what a full slope cannot carry (tried with `t20_limited_fc.py`, see
+the record of snow). The flow needs a calibration of `fc`, `under` and `leaki`.
+
+**Snow.** The temperature of a step is the mean over it, at the height of the
+cell: that of the weather, and from there with `temperature_lapse_rate`, as
+DHSVM does it (`LapseT.c:42-49`). EF5 has a lapse rate of its own, -0.0065
+degC/m, but only for a grid on other cells than the DEM's
+(`TempReader.cpp:83-103`). None of the eight parameters can be derived,
+because nothing in the case gives them. The example has numbers from the table
+of the National Weather Service for its forest (NWSRFS User Manual
+IV.2.2-SNOW-17, 2004).
+
+EF5's Snow-17 is not the published one (section 3.4), and the package does not
+hide that: it writes the numbers of the user as they are, and the build says
+what EF5 makes of them, with the numbers of the case. No two numbers make the
+one season of the melt into the other, and a set that was calibrated with EF5
+has the difference in it.
+
 **Before EF5 starts**, `casewright build` and `run_ef5` read every file that
 the control file names. They stop where one is missing, lies elsewhere than
 the DEM, has a cell of the basin without a value or is no GeoTIFF of the one
-kind that EF5 reads (section 3.4). A state is refused if it was made with
-another time step: EF5 keeps the interflow in mm divided by the seconds of a
-step.
+kind that EF5 reads (section 3.4), or where a temperature is above 70 degC,
+which is one in kelvin. A state is refused if it was made with another time
+step: EF5 keeps the interflow in mm divided by the seconds of a step.
 
 **Measured** on Camp Branch, water year 2017, 8,760 steps of an hour with the
 weather of AORC, with both engines:
@@ -882,15 +922,181 @@ weather of AORC, with both engines:
   a Nash-Sutcliffe efficiency of 0.62 and 0.63 against that of DHSVM. With the
   station file and the calibrated soil of the present case, 2016 to 2018, the
   numbers are +17%, 0 to -1%, -42% and -47%, 0.51 and 0.48. Nothing was fitted,
-  and no gauge says which of the two is nearer to the stream. (The first of
-  these with the leaves of the forests as they are now:
-  `docs/audit/leaf_area_2026_12_29.md`.)
+  and no gauge says which of the two is nearer to the stream.
+- Two thirds of the water that comes into the channels in EF5's highest hours
+  have formed in the channel cells themselves, 6 to 7% of the basin. EF5 gives
+  it to the channel in the same step, and no parameter changes that. In the
+  melt of Chiwawa it is about a sixth.
 - The change of `leaki` brought the models closer to each other in the first
   of these (0.35 and 0.09 before) and further apart in the second (0.69 and
   0.68 before). So the flow of DHSVM is no reason for it, and none against it.
 - A cold start with soil half full is seen for 3 months in EF5 with pyflwdir
   and for 4 with GRASS, where DHSVM needs 5: so long until the flow of every
   later month is within 5% of the run from the state at the end.
+
+**Measured with snow** on Chiwawa, the year of PNNL's example, 2,920 steps of 3
+h with both engines, and on Camp Branch with the weather made 10 degC colder:
+
+- What EF5 reads is what the case says. The water in the snow is that of a
+  second program in every cell and step, within 0.02% of the most that the cell
+  has in the year, and to the last digit where that program has numbers of 4
+  bytes as EF5 does. No water is lost but what EF5 itself loses when snow gets
+  ripe, 0.4 mm of 1,576.
+- Beside DHSVM, from one standard case and each from its own state after the
+  year, EF5 has 42 to 43% less flow, and it comes months late: 50 mm in May
+  where DHSVM has 725. The daily flows have nothing in common, with a
+  correlation of -0.1. The snow melts late, and what melts stays on the
+  hillsides too long. With the snow melted as Snow-17 is published the
+  correlation is 0.33, and with all interflow in a channel at once as well it
+  is 0.84. What keeps the interflow back is that its store has no upper limit,
+  and not that it is slow: by Darcy's law it is slow in DHSVM too. With the
+  rain and the melt of DHSVM in the place of its own the daily flow of EF5 has
+  a Nash-Sutcliffe efficiency of 0.29, with a limit for the store 0.94, and
+  with ten times the speed on top of that 0.95 (the second program, by hand).
+  Even with the published season the melt is later than that of DHSVM, 620 mm
+  of snow at the end of May for 293. Its factors are those of a dense forest of
+  conifers, and the trees of this case cover 15% of the ground. The volume
+  stays 18% lower with the published season and a limit, for EF5 evaporates 625
+  mm in this year where DHSVM has 223.
+- So the input is right, and the flow is no use before a calibration (section
+  7).
+
+### 2.12 The check report
+
+Issue #76. Record: `docs/audit/check_report_2026_12_29.md`. The reports of two
+cases are in `docs/reports/`.
+
+`casewright report` writes `report.html` into the folder of the case: one file
+with its maps and charts inside, for any browser and for paper. It is made for
+someone who has not seen the work. Its first page says what the case is, what
+of it is in order, what is not, and what nobody has looked at. Above the checks
+it also says with what each flow is compared, whether that was measured, how
+large the largest difference of a volume and of a month is, and with which
+state a run begins. The first form had no such rows, and its reader found that
+0.25% between two runs of a model looked like a proof that the model is right.
+Ten parts follow: the basin and its outlet; the channels; soil, vegetation and
+weather; what wader found; the runs; the flow; where the data come from; the
+parameters; how to make it again; what this does not show. A part that cannot
+be filled says what is missing.
+
+**What it reads.** The standard case, for the basin, the channels, the soil,
+the vegetation and the weather; the input of the models, `INPUT` and
+`control.txt`, for their constants, options and times; and what both models
+wrote. The manifest of the case says where a value comes from. That these
+belong together is not taken for granted, for anybody can change a file after
+the build. So the build keeps the SHA-256 of every file that it writes for a
+model in `build.sha256`, and the report looks at each file again. Where one is
+another one, the first page and each part that is of the build say so. The
+build leaves two more files: `build.txt`, what it said, and `build.yaml`, the
+configuration as it read it. With that one the report can tell which key was
+changed since.
+
+| `report`, which may be left out | what it says |
+|---|---|
+| `preparation` | how the files that the configuration names were made. Nobody else knows that |
+| `wader` | the file with the answer of `wader check dhsvm INPUT --json`. The package neither imports nor starts wader (section 2.4) |
+| `expected_findings` | what wader is known to find: the rule, how many errors and warnings, the words that wader has for it, and why it is accepted |
+| `leave_out_days` | the days at the start of a run that no comparison of flows counts, 5 if nothing is said |
+| `flows` | flows to set beside that of the case, each of another run or of a gauge: the file, its clock, the points, and a limit for a point that has one |
+
+**The checks** on the first page have one of four words: passed, not passed,
+not done, does not apply. The third is for what nobody knows: a model that has
+not run, a flow that covers a part of the time, a warning that nobody has
+looked at. The fourth is for a model that the case is not made for, and it
+counts neither way. The report repeats what the build and wader looked at in
+the input, and has no rule of its own for a value there. What it asks itself:
+
+- whether a key of the configuration was changed since the build, and whether
+  the input of each model is the one that the build wrote;
+- whether a run came to the end of the time in the configuration, with its
+  step, and whether a file of its input is newer than its output. None is
+  newer where a file was another one while the model ran and was put back with
+  its old time; the last part of the report says so;
+- whether the output has the steps of the input and numbers that there can be:
+  a flow is never below 0, nor 0 at the outlet in every step;
+- the mass error of DHSVM, whether the lines of its balance add up to that, and
+  what it complains of in the balance that it keeps for each cell;
+- whether as much precipitation came into DHSVM as the weather of the case has,
+  spread over the cells as DHSVM does it and with its change by the elevation:
+  within 0.1% or 0.05 mm, whichever is more (0.0012% at most in the runs of T19
+  of a year or more);
+- whether what runs into the channels of DHSVM leaves them at the outlets, but
+  for the flow of the first step and for what they hold more at the end
+  (section 4): within 0.01% or 0.05 mm, whichever is more. In 35 runs of 1 day
+  to 3 years it was 0.0004% or 0.0005 mm at most. Before that the page gave
+  these two as the reason for any difference, and nothing on it was against a
+  flow that is a hundred times too large (third review);
+- what EF5 did not find, and whether it began with the state that the
+  configuration names, or with none. It goes on without a grid of the state
+  that is not there and says so in its log alone;
+- of how many days or steps a comparison of flows is. One that has less than
+  half of the run, or not all that it was asked for, is not done.
+
+wader has to be asked after the build and before the run, because a run leaves
+output that `DHSVM-RUN-003` warns of. Its answer counts if it is about this
+folder and no file of the input is newer. The report knows the 40 rules for
+DHSVM that wader has at `ca3fdf2`. What an answer lacks of them was not looked
+at, and that is not done. An error that is not listed is not passed, and a
+warning that is not listed is not done. The first page counts those that are
+listed too, and names their rules. A finding is the one that is listed if wader
+says the same words of it. One that does not come, or comes in other words, is
+not passed: it is another finding, or the list is wrong. So a new version of
+wader that has other words for the same thing asks for a new list.
+
+**The mass error of DHSVM** may be 0.1% of the precipitation or 0.5 mm,
+whichever is more. T18 had 0.2 mm, which fits runs of one to three years on its
+basins. The 0.5 mm are not in issue #76. They were added when a run of ten days
+showed that the share alone does not hold for a short or a dry one: the error
+comes from DHSVM's rounding (`docs/audit/end_to_end_2026_12_28.md`) and is
+there without rain as well. Chiwawa has up to 0.26 mm of it in ten days of
+August without any, and the 43 runs of T18 have up to 0.44 mm. At first it was
+1 mm, and the review of the pull request found that too much for a short run.
+Where a run passes only by the 0.5 mm, the page says so.
+
+**Flow.** At each point the report gives the volume of the whole time, of each
+year, of November to March and of each month, the low and the high flow, and
+the efficiency of the daily flow, as T18 has them. Both series are set on the
+clock of the other flow and in the longer of the two steps. A limit holds for
+the volumes. They say nothing of the days, so the first page has the efficiency
+of the daily flow beside them. The flow of another run stands beside DHSVM, or
+beside EF5 where the case has no DHSVM; a gauge stands beside each. EF5 beside
+DHSVM has no limit, because neither is the truth. A flow of the configuration
+cannot be called DHSVM or EF5, for these names stand for the models of the
+case.
+
+**How to make the case again** begins with what comes first. A case that starts
+from a state needs the run that left it, so part 10 has that run before this
+one: its commands, its configuration as the changes to the one that is printed,
+and its folder as it is seen from that of this case. It finds them through the
+`build.yaml` that lies above the state. At first that run stood behind the
+commands of this one, and whoever typed those had no state to begin with. A
+version that is not out yet has one number for many commits, so the manifest
+keeps the commit of the code (`commit.py`). git says it in a clone, and pip
+where it took the package from a repository; where neither can, the page says
+that it is not known. The acceptance takes a page and the files that its
+configuration names, types what part 10 says, and compares every file.
+
+**What it leaves out.** No path from the root of a disk, no name of a user, and
+no password or key in an address, because they name a person or a machine or
+open a door. As names of users it knows that of the folder in `/home` or
+`/Users`, that of who runs the command, and that of their home folder. A key
+is found by the name of its parameter, as in `?token=`; one that stands in the
+path of an address is not, for nothing tells it from a folder. No comment of
+the configuration, which is printed as the program read it. No time of writing,
+so that a second call writes the same bytes. No script. What it does have are
+the places of the weather, the precipitation and the flow. The command says so
+each time: whoever passes a report on has to know that the terms of the data
+allow it.
+
+**Measured** on four cases, each with both engines: a page has 129 to 320 kB
+and prints on 19 to 24 sheets of A4. A second program reads the files of the
+models itself and computed each of the 1,114 to 1,755 numbers in the tables of
+a page again; none is another. The differences of flow are those of T18.
+Thirty-two mistakes were made on purpose, such as a run that is stopped, a grid
+that EF5 does not find, or an input that somebody changed between the build and
+the run. The first page tells 31 of them by the word of a check. A flow that is
+moved by 30 days stays passed, for the limits are on volumes, and the
+efficiency of the daily flow beside the word tells it.
 
 ## 3. Measurements behind the plan
 
@@ -1004,11 +1210,24 @@ The plan uses `chrimerss/EF5@ac5b513` only.
   this form, 0.14 by Q = alpha A^beta). `ISU` and the state `kwr_IR` hold mm
   divided by the seconds of a step (source: `310-314`, `440-442`; run).
 - **Interflow beside a channel**: a cell that drains into a channel gives it
-  the share `LEAKI` of its interflow in every step, however small `UNDER` is
-  (source: `KinematicRoute.cpp:310-341`, `541-592`; run). Its store has no
-  upper limit, so in a hollow it can hold more than the soil could. Where the
-  way leads to no channel cell the interflow is lost at the outlet, without a
-  message (run).
+  the share `LEAKI` of its interflow in every step, however small `UNDER` is,
+  and a channel cell all of its own, with `LEAKI` 0 too
+  (source: `KinematicRoute.cpp:310-341`, `541-592`; run). The store has no
+  upper limit, so in a hollow it can hold more than the soil could: on Chiwawa
+  in 22 to 23% of the cells after a year, and in one of them 23 m of water with
+  pyflwdir and 43 m with GRASS. Where the way leads to no channel cell the
+  interflow is lost at the outlet, without a message (run).
+- **Snow-17 in EF5 is not the published one** (source and run, each with a
+  short run on a valley, `docs/audit/ef5_snow_2026_12_29/snow_rules.csv`):
+
+  | what EF5 does | source |
+  |---|---|
+  | The season of the melt factor has a parenthesis in the wrong place. The share of the way from `MFMIN` to `MFMAX` is 0.05 on April 1 and 0.10 on June 21, where Snow-17 has 0.59 and 1, and 0.31 on December 31, where it has 0.01. So `MFMIN` melts the snow | `Snow17Model.cpp:143-148` |
+  | How fast snow gets colder depends on the length of a step: in steps of 3 h half as fast as in steps of 6 h, in steps of 1 h a sixth. `NMF` times 6 h / step undoes it | `Snow17Model.cpp:145-148`, `204-208` |
+  | Where snow gets ripe that had to freeze some water first, `PLWHC` times what freezes is lost | `Snow17Model.cpp:276-286` |
+  | It snows where the temperature is below 1 degC and nowhere else. No parameter says so | `Snow17Model.cpp:137`, `156-159` |
+  | No melt from the ground, no patchy snow, no water on its way through the snow; and the evapotranspiration is taken from the soil as if no snow lay on it | `Snow17Model.cpp:132-336`, `Simulator.cpp:1381-1405` |
+  | A missing file of the temperature, and a cell without a value, have 0 degC, and it snows there. The log names the file; nothing names the cell, and `missingQPE` stays 0 | `Simulator.cpp:867-917`, `TempReader.cpp:72-103` |
 
 ## 4. Rules for writing DHSVM files
 
@@ -1061,6 +1280,8 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | `Snow LAI Multiplier` has to be there and is used nowhere | source: `InitConstants.c:542` |
 | `Model End` is the start of the last step: the loop runs while the time is before or equal to it. `period.end` is the end of that step, so `period.end` minus one step is written | source: `MainDHSVM.c:266-267`; reported: exactly eight 3-hour records and the end of the day as `Model End` stop DHSVM with status 23 |
 | `Precipitation Multiplier` in `[CONSTANTS]` is not a key of DHSVM. It reads `Precipitation Multiplier Map`, a number or a map; without it no correction is made. `CA.dhs.template` has the first, from PNNL's input file, so its 0.00015 does nothing. Under the name that is read, 0.00015 raised the rain of a month on Chiwawa from 65.8 to 73.6 mm | source: `InitConstants.c:605`, `730-735`, `LapseT.c:73-74`; run: with `CA.dhs.template` the log of the Camp Branch runs of T09 says "No input of precipitation multiplier map - no correction is made"; reported: the Chiwawa numbers, review of #41 to #48 |
+| The stores in `Mass.Final.Balance`, such as `Initial Storage`, are without the water in the part of the soil that a channel takes away. The moisture in the state files, over the depth of the whole soil, comes to more, and wader sums it so (`DHSVM-STA-003`, `DHSVM-STA-004`): 335.76 mm beside 332.15 mm on Chiwawa, 601.24 beside 596.47 mm on Camp Branch. DHSVM also adds up all cells in numbers of 4 bytes, which is up to 0.2 mm of that on Chiwawa's 55,000 cells | source: `Aggregate.c:148-153`, `CutBankGeometry.c:93-122`, `MainDHSVM.c:250-257`; calculation: `docs/audit/check_report_2026_12_29.md` |
+| `ChannelInt` in `Mass.Final.Balance` is what runs into the channels and not the flow at the outlet. Between the two lie the flow of the first step, which no file has by reach (the first line of `Stream.Flow` has the sum of all outlets), and the change of the water in the channels from the first state to the last. So a flow that is not that of the run shows (section 2.12) | calculation: within 0.012 mm in 35 runs of 1 day to 3 years, `docs/audit/check_report_2026_12_29.md` |
 | A forcing record carries the time at which its step starts. DHSVM takes the record with the date of the step, passes over earlier ones, and stops when that date is missing. It pairs the record with the sun of the interval that starts there | source: `ReadMetRecord.c:60-82`, `InitNewMonth.c:270-277`, `CalcSolar.c:136-190`; run: an hour of rain, and a missing record, which ends the run with status 23, `docs/audit/forcing_2026_12_27.md` |
 | A forcing record has six numbers after its date: air temperature in degC, wind in m/s, relative humidity in %, shortwave and longwave radiation in W/m2, precipitation in m. That holds with `Precipitation Source = STATION`, `Wind Source = STATION`, `Sensible Heat Flux = FALSE`, `Precipitation Separation = FALSE` and neither lapse rate `VARIABLE`; with others DHSVM takes more or fewer | source: `ReadMetRecord.c:84-151` |
 | No number of a forcing record stands for a missing value. DHSVM cuts relative humidity to 0 to 100, shortwave to 0 to 1380 and negative precipitation to 0, with a warning in its log. A longwave outside 0 to 1800 gets the warning alone, and temperature and wind are not looked at. Of a -999 in one record only that in the temperature stops it | source: `ReadMetRecord.c:87-118`; run: `docs/audit/forcing_2026_12_27.md` |
@@ -1114,13 +1335,15 @@ public descriptions, not on a systematic review.
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
 | Terms of the EF5 parameter data sets. EF5-US-Parameters v1.0.0 states none (its page, read on 2026-12-28). It is not used here; its authors could be asked | a comparison with published parameters |
 | `ke`, `im` and the overland roughness of EF5 have no data behind them in this package | any use of EF5 beyond a first run |
-| EF5 has one speed for the interflow of a cell, and the derived one is that of a soil full of water. DHSVM's is 0.2 to 0.5 times as fast while the water table is deeper than 0.5 m. With the slower one the flow of the whole time was 0.4 to 2.2% lower, and that of days of low flow 63 to 174% higher (`docs/audit/ef5_input_set_2026_12_28.md`) | the low flow of EF5; a calibration of `under` and `leaki` |
+| EF5 has one speed for the interflow of a cell, and the derived one is that of a soil full of water. DHSVM's is 0.2 to 0.5 times as fast while the water table is deeper than 0.5 m. With the slower one the flow of the whole time was 0.4 to 2.5% lower, and that of days of low flow 62 to 174% higher (`docs/audit/ef5_input_set_2026_12_28.md`) | the low flow of EF5; a calibration of `under` and `leaki` |
+| EF5's interflow stays on the hillsides too long, because its store has no upper limit. With the derived `fc`, `under` and `leaki` it holds back about half of Chiwawa's runoff of a first year, and the flow of the melt comes months late. The snow melts later than DHSVM's too, even with the published season (`docs/audit/ef5_snow_2026_12_29.md`). Both have to be mended, the melt first: with a late melt a faster interflow looks better, and one error makes up for the other. An `fc` that is no more than what the slope below can carry with a full soil keeps every cell within its soil and helps on Chiwawa, but on Camp Branch a storm then runs off at once | any use of EF5's flow where it rains or thaws for long; T23 with EF5; a calibration of the melt factors, and then of `fc`, `under` and `leaki` |
+| The slope in EF5's `under`, `leaki` and `alpha0` jumps between a level cell and one that falls by a few mm: the first has the slope of the way down, the second its own small one, and its water hardly moves. On Chiwawa that is 19 cells with pyflwdir and 76 with GRASS, and the 19 are worth 0.07% of the flow (`docs/audit/ef5_snow_2026_12_29.md`). Not tried on a flat basin | EF5 on gentle land |
 | The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.5% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two (`docs/audit/aorc_2026_12_27.md`, and with the leaves of the forests as they are now `docs/audit/leaf_area_2026_12_29.md`) | a comparison of years before and after 2016; any snow basin after 2015, T23 |
 | Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
 | The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.2% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`, and `docs/audit/leaf_area_2026_12_29.md` for the numbers) | use of AORC with DHSVM, T23 |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
 | How a user repairs a DEM that stops the build for water that reaches no channel. A fill alone does not: it leaves flats | the user guide, T24 |
-| Shading. DHSVM reads maps of the shadows for each month and hour and one of the visible sky; its repository has programs that make them (`DHSVM/program/make_shade_maps_bin.c`). v0.1 leaves them out, and on Chiwawa that is worth 7% of the flow of the year and 27% of its highest flows (section 2.9) | a basin with deep valleys, after v0.1 |
+| Shading. DHSVM reads maps of the shadows for each month and hour and one of the visible sky; its repository has programs that make them (`DHSVM/program/make_shade_maps_bin.c`). v0.1 leaves them out, and on Chiwawa that is worth 4 to 7% of the flow of the year and more than a quarter of its highest flows (section 2.9) | a basin with deep valleys, after v0.1 |
 | Authorship and acknowledgements | T25 |
 | Package name; `casewright` is a working name | T25 |
 
@@ -1136,15 +1359,21 @@ measured in it and not repeated here.
 | A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point | T24; any use of the default values |
 | A gap that begins and ends at midnight UTC has the afternoon on both sides in the west of the United States, and the straight line between them gives the nights the longwave radiation of the afternoon. In three gaps of AORC on Chiwawa that is 18 to 62 W/m2 more than in the four days before and after (T23). A line through the same hour of the days on both sides would keep the course of the day | a period with a long gap in the melt |
 | A gap in the rain is filled by a straight line, as one in the temperature is, and that adds rain. After an hour of 5 mm and before a dry one, a gap of 25 hours gets 62.5 mm. The build says how many hours it filled, and should say how many mm | the first use of `fill_gaps_up_to` with rain |
-| The notes of a build are on the screen alone. A text file beside the case would keep them | T19 |
 
 **From the second review**, of the same evening. It found nothing left to
 change before the merge, and these points for later:
 
 | point | needed for |
 |---|---|
-| The sixteen constants of DHSVM (section 2.9) stand in `INPUT` alone. The manifest does not name them, and no build says that those of the example are not calibrated for another basin, and that 13 of them are the ones of PNNL's Chiwawa case. Only the comments of the example configuration do | T19 |
 | `tierE_compare_CA.py` and `tierE_compare_AR.py` in `scripts/diagnostics/tierE_dhsvm/` give the columns of `Aggregated.Values` the names of its first line, so what they name after `NetShort.Story2` is one or two columns off (section 4). No record has a number from such a column | the next use of these two scripts |
+
+**From the reviews of the check report (T19)**, of 2026-12-29:
+
+| point | needed for |
+|---|---|
+| The precipitation that EF5 used. The report compares that of DHSVM with the weather of the case, and not that of EF5, which writes it into `output/ts.outlet.crest.csv`: 1,187.44 mm beside the 1,187.42 mm of the case on Camp Branch with AORC. An EF5 whose library cannot unpack a file takes every cell for dry and says nothing (section 3.4). The first page then has a flow of 0, not done, and no row that names the precipitation. If the files were others only while EF5 ran, it has nothing (review) | the next change of the report |
+| A comparison of flows whose daily NSE is below 0, or whose drainage area is not that of the place, is passed if the volumes are within the limit. Both numbers stand beside it, and the reader has to see them | T23, the first comparison with a gauge |
+| What wader says of the input of EF5. It has three rules for it at `ca3fdf2`, for the directions of the water, the files of the weather and the parameters, and the report takes its answer about DHSVM alone. Asked by hand, the three have nothing against any input of T20's cases, and they find 7 of the 21 mistakes that T20 made on purpose (`docs/audit/ef5_snow_2026_12_29.md`). The build finds all 21, and the report repeats what the build found | more rules of wader for EF5, T21 |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
 Results made with the earlier pipeline stay reproducible from the tag

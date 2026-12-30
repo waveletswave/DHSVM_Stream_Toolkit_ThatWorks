@@ -5,7 +5,8 @@ the control file says, and no water arrives. It takes a forcing file for
 zeros when it is missing or is no GeoTIFF of 4-byte floats in strips, and
 says so in its log only. It says nothing where it cannot read the rows of a
 file, where a grid lies at another place or has no value in a cell: a grid of
-precipitation over half of the basin gives half of the rain. A missing state
+precipitation over half of the basin gives half of the rain, and one of the
+temperature 0 degC in the other half, so that it snows there. A missing state
 is a cold start.
 
 check_inputs looks for all of these in the files of a case, at every grid of
@@ -14,13 +15,15 @@ EF5, and looks at the log and at results.json when EF5 has ended.
 """
 
 import json
+import math
 import re
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from casewright.ef5.grids import Cells, Fault, basin_values
-from casewright.ef5.states import COLD, STATE_FILES, state_name, state_stamp
+from casewright.ef5.grids import NOT_NEGATIVE, Cells, Fault, basin_values
+from casewright.ef5.states import (COLD, COLDEST, SNOW_FILES, SPANS,
+                                   STATE_FILES, state_name, state_stamp)
 from casewright.ef5.terrain import (NODATA, EF5Error, count_reaching,
                                     read_ascii)
 from casewright.standard_case import ESRI_STEPS
@@ -30,7 +33,11 @@ from casewright.standard_case import ESRI_STEPS
 EF5_STEPS = {1: (0, 1), 2: (-1, 1), 3: (-1, 0), 4: (-1, -1), 5: (0, -1),
              6: (1, -1), 7: (1, 0), 8: (1, 1)}
 
+LOG = "ef5.log"             # beside the control file, what EF5 says
+WARMEST = 70.0          # degC; a grid in kelvin lies above
 _UNITS = {"d": "days", "h": "hours", "u": "minutes", "s": "seconds"}
+# What stands in the box of asterisks at the top of a log (EF5.cpp:59-60)
+_VERSION = re.compile(r"Version (\S+)[\s*]+Last modified date: (\S+)")
 _TOKEN = re.compile(r"""
     \s+ | (?:\#|//)[^\n]* | /\*.*?\*/               # blanks and comments
     | \[ (?P<kind>[^]\s]*) [ ]? (?P<name>[^]\n]*) \]
@@ -148,14 +155,24 @@ def _check_directions(codes, inside, outlet, declared):
 
 def _check_forcing(sections, task, folder, cells):
     problems = []
-    for key in ("precip", "pet"):
+    for key in ("precip", "pet", "temp"):
+        if key == "temp" and "snow" not in task:
+            continue
         forcing = sections[key + "forcing", task[key].lower()]
+        lost, span = "which EF5 reads as 0", NOT_NEGATIVE
+        if key == "temp":
+            lost, span = lost + " degC", (COLDEST, WARMEST)
+            # EF5 looks for it in any case, and warns if it is not there
+            fault = _fault(folder / forcing["dem"], cells, "a height",
+                           span=(-math.inf, math.inf))
+            if fault:
+                problems.append(f"{forcing['dem']}: {fault}")
         names = forcing_names(forcing["name"], forcing["freq"],
                               task["time_begin"], task["time_end"])
         found = {}                          # {what is wrong: [(file, text)]}
         for name in names:
             path = Path(forcing["loc"]) / name
-            fault = _fault(folder / path, cells, "which EF5 reads as 0",
+            fault = _fault(folder / path, cells, lost, span=span,
                            geotiff=forcing["type"].lower() == "tif")
             if fault:
                 found.setdefault(fault.word, []).append((path, fault))
@@ -173,7 +190,10 @@ def _check_forcing(sections, task, folder, cells):
 def _check_parameters(sections, task, folder, cells):
     problems = []
     for kind, key in (("crestparamset", "param_set"),
-                      ("kwparamset", "routing_param_set")):
+                      ("kwparamset", "routing_param_set"),
+                      ("snow17paramset", "snow_param_set")):
+        if key == "snow_param_set" and "snow" not in task:
+            continue
         for name, path in sections[kind, task[key].lower()].items():
             if name.endswith("_grid"):
                 fault = _fault(folder / path, cells,
@@ -189,19 +209,21 @@ def _check_states(task, folder, cells):
         return []
     if not (folder / task["states"]).is_dir():
         return [f"STATES: there is no folder {task['states']}"]
-    stamp = state_stamp(_time(task["time_begin"]))
-    paths = [Path(task["states"]) / state_name(kind, stamp)
-             for kind in STATE_FILES]
+    stamp = state_stamp(moment(task["time_begin"]))
+    paths = {Path(task["states"]) / state_name(kind, stamp):
+             SPANS.get(kind, NOT_NEGATIVE)
+             for kind in STATE_FILES + SNOW_FILES * ("snow" in task)}
     if not any((folder / path).exists() for path in paths):
         return []                           # a cold start
-    faults = {path: _fault(folder / path, cells, COLD) for path in paths}
+    faults = {path: _fault(folder / path, cells, COLD, span=span)
+              for path, span in paths.items()}
     return [f"{path}: {fault}" for path, fault in faults.items() if fault]
 
 
-def _fault(path, cells, lost, nought=None, geotiff=True):
+def _fault(path, cells, lost, nought=None, geotiff=True, span=NOT_NEGATIVE):
     """What is wrong with the file of a grid, or None."""
     try:
-        basin_values(path, cells, lost, nought, geotiff)
+        basin_values(path, cells, lost, nought, geotiff, span)
     except Fault as fault:
         return fault
     return None
@@ -223,7 +245,7 @@ def forcing_names(pattern, freq, begin, end):
     a run that starts on 1 June takes July's PET (Simulator.cpp:840-852)."""
     size, unit = re.fullmatch(r"(\d*)([a-z])", freq.lower()).groups()
     size = int(size or 1)
-    now, end = _time(begin), _time(end)
+    now, end = moment(begin), moment(end)
     if unit not in _UNITS and unit != "m":
         raise EF5Error(f"forcing frequency {freq!r} is not supported")
     names = []
@@ -243,13 +265,20 @@ def forcing_names(pattern, freq, begin, end):
 
 def length(step):
     """How long a time step is that EF5 calls `1h` or `30u`."""
-    size, unit = re.fullmatch(r"(\d*)([dhus])", step.lower()).groups()
+    found = re.fullmatch(r"(\d*)([dhus])", step.lower())
+    if not found:
+        raise EF5Error(f"{step} is no time step such as 1h or 30u")
+    size, unit = found.groups()
     return timedelta(**{_UNITS[unit]: int(size or 1)})
 
 
-def _time(text):
-    return datetime.strptime(text + "00000101000000"[len(text):],
-                             "%Y%m%d%H%M%S")
+def moment(text):
+    """A time of a control file: 20161001, or with hour, minute, second."""
+    try:
+        return datetime.strptime(text + "00000101000000"[len(text):],
+                                 "%Y%m%d%H%M%S")
+    except ValueError:
+        raise EF5Error(f"{text} is no time such as 201610010000") from None
 
 
 # ---------------------------- after a run ------------------------------
@@ -265,9 +294,30 @@ def check_log(text):
     for kind in ("precip", "PET", "Temp"):
         count = text.count(f"Missing {kind} file")
         if count:
-            problems.append(f"{count} steps without a {kind} file, read as "
-                            "zeros")
+            problems.append(f"{count} step{'s' * (count > 1)} without a "
+                            f"{kind} file, read as zeros")
     return problems
+
+
+def version_in_log(text):
+    """Which EF5 wrote a log, by the lines at its top; None without them."""
+    found = _VERSION.search(text)
+    return found and f"{found[1]} of {found[2]}"
+
+
+def states_in_log(text):
+    """The grids of a state that EF5 read when it began, and those that it
+    did not find, by its log.
+
+    It prints a line for each of them (CRESTModel.cpp:55, 77,
+    KinematicRoute.cpp:145, 168 and Snow17Model.cpp:63, 85 at ac5b513). Where
+    a grid is not there it goes on without one, and that is no fault of a
+    cold start. So check_log() says nothing of it: only the configuration
+    tells which of the two was meant.
+    """
+    found = re.findall(r" State Grid (\S+)( not found!)?", text)
+    return ([name for name, lost in found if not lost],
+            [name for name, lost in found if lost])
 
 
 def _check_results(path):
@@ -300,7 +350,7 @@ def run_ef5(program, control):
                           cwd=control.parent, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT)
     text = done.stdout.decode(errors="replace")
-    (control.parent / "ef5.log").write_text(text)
+    (control.parent / LOG).write_text(text)
     problems = check_log(text)
     if done.returncode:
         problems.insert(0, f"EF5 ended with status {done.returncode}")

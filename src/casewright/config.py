@@ -31,7 +31,8 @@ from casewright.dhsvm.settings import (CONSTANTS, GRADIENTS, MAP_VARIABLES,
                                        layer_count)
 from casewright.dhsvm.states import STAMP
 from casewright.ef5 import states as ef5_states
-from casewright.ef5.settings import DERIVED, PAIRS, PARAMETERS
+from casewright.ef5.settings import (DERIVED, PAIRS, PARAMETERS,
+                                     parameters_of)
 from casewright.downloads import DownloadError
 from casewright.forcing import AORC, clock_name
 from casewright.grid import (check_discretization, check_routing_resolution,
@@ -53,11 +54,15 @@ SOIL_MAPS = ("uniform", "file", "solus100")
 VEGETATION_MAPS = ("uniform", "file", "nlcd")
 STAMPS = ("start", "end")
 CACHE = "cache"             # beside the configuration, for what is fetched
-SNOW = ("none",)            # what EF5 does with snow
+SNOW = NO_SNOW, SNOW17 = "none", "snow17"           # what EF5 does with it
 ROUGHEST = 5.0              # s m-1/3, Manning's n of the ground
+LEAVE_OUT = 5               # days of a run that a comparison leaves out
+FLOW_KINDS = ("model", "gauge")
+FLOW_FORMS = ("dhsvm", "table")
 
 _SOURCE = ("source", "version", "licence")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+_RULE = re.compile(r"[A-Z0-9]+(-[A-Z0-9]+)+")       # of wader: DHSVM-NET-014
 
 
 class ConfigError(Exception):
@@ -265,14 +270,68 @@ class Ef5Options:
 
     parameters: dict            # {a key of settings.PARAMETERS: number,
     #                             DERIVED or Raster}; without iwu where the
-    #                             run starts from given states
-    snow: str = SNOW[0]
+    #                             run starts from given states, and without
+    #                             those of Snow-17 where there is no snow
+    snow: str = NO_SNOW
+    lapse_rate: float | None = None     # degC/m, of the temperature; None
+    #                             without snow: EF5 gets no temperature then
     # Manning's n of the ground, for alpha0: a number, or one for each
     # vegetation class by name; None where alpha0 is given
     roughness: float | dict | None = None
     start: GivenStates | None = None    # None: a cold start
     streamflow: str = "outlets"         # or "all": reaches to write
     state_at_end: bool = True
+
+    @property
+    def has_snow(self):
+        return self.snow == SNOW17
+
+
+@dataclass(frozen=True)
+class Expected:
+    """What a rule of wader is known to find in the input of DHSVM."""
+
+    rule: str                   # such as DHSVM-NET-014
+    errors: int
+    warnings: int
+    reason: str                 # why it is accepted
+    says: str                   # what wader says of it, in its words
+
+
+@dataclass(frozen=True)
+class Point:
+    """A place where the flow is compared with another one."""
+
+    reach: int | None           # of the case; None for its outlet
+    column: str                 # of the other flow
+    area: float | None = None   # km2, what drains through the place there
+    limit: float | None = None  # %, how far the volumes may be apart
+
+
+@dataclass(frozen=True)
+class OtherFlow:
+    """A flow that is set beside that of the case."""
+
+    name: str
+    kind: str                   # "model" or "gauge"
+    form: str                   # "dhsvm", its Streamflow.Only, or "table"
+    path: Path
+    clock: timedelta            # how far that of the file is ahead of UTC
+    points: tuple               # Point
+    stamp: str = STAMPS[0]      # what a time stands for, the start of its
+    #                             step or the end
+    described: tuple = ("", "", "")     # its title, version and licence
+
+
+@dataclass(frozen=True)
+class ReportOptions:
+    """What `casewright report` takes besides the case; see report/."""
+
+    wader: Path | None = None   # the answer of wader, as JSON
+    expected: tuple = ()        # Expected
+    leave_out: int = LEAVE_OUT  # days at the start of a comparison
+    flows: tuple = ()           # OtherFlow
+    preparation: str | None = None      # how the files were made
 
 
 @dataclass(frozen=True)
@@ -299,6 +358,7 @@ class Config:
     # standard case
     dhsvm: DhsvmOptions | None = None
     ef5: Ef5Options | None = None
+    report: ReportOptions = ReportOptions()
 
 
 def template_text():
@@ -340,7 +400,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     check.known_keys("", data, ("schema_version", "case", "basin", "grid",
                                 "dem", "routing", "channels", "soil",
                                 "vegetation", "forcing", "period",
-                                "models"))
+                                "models", "report"))
     case = check.section(data, "case", ("name", "output_dir", "cache_dir"))
     basin = check.section(data, "basin", ("polygon", "huc", *_SOURCE))
     grid = check.section(data, "grid", ("crs", "resolution", "discretization",
@@ -402,6 +462,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
                               "depth is a part of the soil depth of its cell")
     values["dhsvm"] = check.dhsvm(data, values)
     values["ef5"] = check.ef5(data, values)
+    values["report"] = check.report(data)
     if check_files:
         check.files(values)
     if check.problems:
@@ -892,23 +953,28 @@ class _Checker:
     def file_clock(self, section):
         """What the configuration says of the user's own forcing files."""
         # the first two have no default: the time stamps do not say them
-        hours = self._get(section, "forcing.utc_offset_hours")
-        if hours is not None and not (
-                type(hours) in (int, float) and -12 <= hours <= 14
-                and (hours * 60) % 1 == 0):
-            self.problem("forcing.utc_offset_hours", "must be the hours that "
-                         "the clock of the time stamps is ahead of UTC, from "
-                         "-12 to 14, such as -5 for Eastern Standard Time; "
-                         f"got {hours!r}")
-            hours = None
+        offset = self.offset(section, "forcing.utc_offset_hours")
         if self._get(section, "forcing.stamp") is not None:
             self.choice(section, "forcing.stamp", STAMPS)
         return dict(
-            utc_offset=None if hours is None else timedelta(hours=hours),
+            utc_offset=offset,
             stamp=section.get("stamp"),
             wind_height=None if section.get("wind_height_m") is None
             else self.positive(section, "forcing.wind_height_m"),
             described=self.source(section, "forcing"))
+
+    def offset(self, section, key):
+        """How far the clock of a file is ahead of UTC."""
+        hours = self._get(section, key)
+        if hours is None:
+            return None
+        if type(hours) not in (int, float) or not -12 <= hours <= 14 \
+                or (hours * 60) % 1:
+            self.problem(key, "must be the hours that the clock of the time "
+                         "stamps is ahead of UTC, from -12 to 14, such as -5 "
+                         f"for Eastern Standard Time; got {hours!r}")
+            return None
+        return timedelta(hours=hours)
 
     def stations(self, section, described):
         """The stations of the forcing, or None."""
@@ -1404,7 +1470,8 @@ class _Checker:
             return None
         before = len(self.problems)
         self.known_keys(f"{key}.", section, (
-            "snow", "parameters", "overland_manning_n", "start", "output"))
+            "snow", "temperature_lapse_rate", "parameters",
+            "overland_manning_n", "start", "output"))
         if self._get(section, f"{key}.snow") is not None:
             self.choice(section, f"{key}.snow", SNOW)
         parameters = self.ef5_parameters(
@@ -1412,6 +1479,8 @@ class _Checker:
             warm=isinstance(section.get("start"), dict))
         made = dict(
             snow=section.get("snow"), parameters=parameters,
+            lapse_rate=self.ef5_lapse_rate(
+                section, f"{key}.temperature_lapse_rate"),
             roughness=self.overland_roughness(
                 section, f"{key}.overland_manning_n",
                 parameters.get("alpha0", DERIVED) == DERIVED),
@@ -1420,6 +1489,21 @@ class _Checker:
             **self.output(section, f"{key}.output")[1])
         self.ef5_needs(data, values, key, made)
         return None if len(self.problems) > before else Ef5Options(**made)
+
+    def ef5_lapse_rate(self, section, key):
+        """How the temperature changes with the height, or None."""
+        name = key.rpartition(".")[2]
+        if section.get("snow") == NO_SNOW and name in section:
+            self.problem(key, "is not used: EF5 takes a temperature for its "
+                              "snow alone, and snow is none")
+        if section.get("snow") != SNOW17:
+            return None
+        value = self.number(section, key)
+        # the limits are those of DHSVM's constant with this name
+        problem = value is not None and CONSTANTS[name].problem(value)
+        if problem:
+            self.problem(key, problem)
+        return value
 
     def ef5_parameters(self, section, key, warm):
         """The parameters of EF5, as Ef5Options has them. A run that starts
@@ -1430,9 +1514,14 @@ class _Checker:
         if not isinstance(given, dict):
             self.problem(key, f"must be a mapping, got {given!r}")
             return {}
+        used = parameters_of(section.get("snow") == SNOW17)
         self.known_keys(f"{key}.", given, tuple(PARAMETERS))
+        for name in given if section.get("snow") == NO_SNOW else ():
+            if name in PARAMETERS and name not in used:
+                self.problem(f"{key}.{name}", "is not used: it is one of "
+                             "Snow-17, and snow is none")
         made = {}
-        for name, item in PARAMETERS.items():
+        for name, item in used.items():
             if name == "iwu" and warm:
                 if name in given:
                     self.problem(f"{key}.{name}", "is not used: the water in "
@@ -1445,6 +1534,12 @@ class _Checker:
                     and (one == DERIVED) != (other == DERIVED):
                 self.problem(key, f"{' and '.join(pair)} are one equation: "
                                   "derive both of them, or give both")
+        least, most = made.get("mfmin"), made.get("mfmax")
+        if type(least) is type(most) is float and least > most:
+            self.problem(key, f"mfmin, {least:g}, is above mfmax, {most:g}. "
+                              "They are the melt factors of December 21, the "
+                              "least of the year, and of June 21, the "
+                              "greatest")
         return made
 
     def ef5_parameter(self, section, key, item):
@@ -1530,6 +1625,112 @@ class _Checker:
             self.problem(key, "the evapotranspiration for EF5 needs the wind "
                               "at 2 m, so forcing.wind_height_m has to say "
                               "how high above ground it was measured")
+
+    def report(self, data):
+        """What the report gets besides the case."""
+        if data.get("report") is None:
+            return ReportOptions()
+        section = self.section(data, "report", (
+            "preparation", "wader", "expected_findings", "leave_out_days",
+            "flows"))
+        days = section.get("leave_out_days", LEAVE_OUT)
+        if type(days) is not int or not 0 <= days <= 366:
+            self.problem("report.leave_out_days", "must be a whole number of "
+                         f"days, from 0 to 366; got {days!r}")
+        return ReportOptions(
+            wader=None if section.get("wader") is None
+            else self.path(section, "report.wader"),
+            expected=self.expected(section, "report.expected_findings"),
+            leave_out=days, flows=self.flows(section, "report.flows"),
+            preparation=None if section.get("preparation") is None
+            else self._text(section, "report.preparation"))
+
+    def expected(self, section, key):
+        """The findings of wader that are known, each with its reason."""
+        made = []
+        for number, item in enumerate(self.items(
+                section, key, "{rule: DHSVM-NET-014, warnings: 8, says: "
+                "it ends in 8 places, reason: flats of the DEM}"), start=1):
+            place = f"{key}.{number}"
+            self.known_keys(f"{place}.", item, ("rule", "errors", "warnings",
+                                                "says", "reason"))
+            rule = self._text(item, f"{place}.rule")
+            if rule and not _RULE.fullmatch(rule):
+                self.problem(f"{place}.rule", "must be a rule of wader, such "
+                             f"as DHSVM-NET-014; got {rule!r}")
+            elif rule in [known.rule for known in made]:
+                self.problem(key, f"{rule} is there twice")
+            counts = [self.count(item, f"{place}.{kind}")
+                      for kind in ("errors", "warnings")]
+            if counts == [0, 0]:
+                self.problem(place, "expects neither errors nor warnings")
+            made.append(Expected(rule, *counts, *(
+                self._text(item, f"{place}.{part}")
+                for part in ("reason", "says"))))
+        return tuple(made)
+
+    def flows(self, section, key):
+        """The flows that are set beside that of the case."""
+        made = []
+        for number, item in enumerate(self.items(
+                section, key, "{name: gauge, kind: gauge, form: table, ...}"),
+                start=1):
+            name = self._text(item, f"{key}.{number}.name")
+            if name and name in [flow.name for flow in made]:
+                self.problem(key, f"{name!r} is there twice")
+                continue
+            if name and name.upper() in ("DHSVM", "EF5"):
+                self.problem(f"{key}.{number}.name", f"{name} stands for the "
+                             "model of the case in the report; give the "
+                             "other flow a name of its own, such as DHSVM of "
+                             "2024")
+            place = f"{key}.{number}"
+            self.known_keys(f"{place}.", item, (
+                "name", "kind", "form", "path", "utc_offset_hours", "stamp",
+                "points", *_SOURCE))
+            for what, known in (("kind", FLOW_KINDS), ("form", FLOW_FORMS)):
+                if self._get(item, f"{place}.{what}") is not None:
+                    self.choice(item, f"{place}.{what}", known)
+            form, stamp = item.get("form"), item.get("stamp")
+            if form == "dhsvm" and stamp not in (None, STAMPS[0]):
+                self.problem(f"{place}.stamp", "DHSVM names a step by its "
+                             "start")
+            elif form == "table" and self._get(
+                    item, f"{place}.stamp") is not None:
+                self.choice(item, f"{place}.stamp", STAMPS)
+            made.append(OtherFlow(
+                name, item.get("kind"), form,
+                self.path(item, f"{place}.path"),
+                self.offset(item, f"{place}.utc_offset_hours"),
+                self.points(item, f"{place}.points"), stamp or STAMPS[0],
+                self.source(item, place)))
+        return tuple(made)
+
+    def points(self, section, key):
+        """Where a flow is compared."""
+        made = []
+        for number, item in enumerate(self.items(
+                section, key, "{reach: outlet, column: outlet_1}"), start=1):
+            place = f"{key}.{number}"
+            self.known_keys(f"{place}.", item, (
+                "reach", "column", "drainage_area_km2", "limit_pct"))
+            reach = self._get(item, f"{place}.reach")
+            if reach != "outlet" and type(reach) is not int:
+                if reach is not None:
+                    self.problem(f"{place}.reach", "must be outlet or the "
+                                 f"number of a reach; got {reach!r}")
+                continue
+            reach = None if reach == "outlet" else reach
+            if reach in [point.reach for point in made]:
+                self.problem(key, f"{reach or 'outlet'} is there twice")
+            made.append(Point(reach, self._text(item, f"{place}.column"), *(
+                None if item.get(name) is None
+                else self.positive(item, f"{place}.{name}")
+                for name in ("drainage_area_km2", "limit_pct"))))
+        if not section.get("points"):
+            self.problem(key, "names no place, such as {reach: outlet, "
+                         "column: outlet_1}")
+        return tuple(made)
 
     def items(self, section, key, example):
         """A list of mappings; () when the key is absent or not usable."""

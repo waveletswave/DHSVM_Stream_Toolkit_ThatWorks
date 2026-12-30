@@ -118,6 +118,14 @@ class RegularGrid:
         return (self.west + (np.asarray(cols) + 0.5) * self.dx,
                 self.north - (np.asarray(rows) + 0.5) * self.dy)
 
+    def middle(self, inside, crs):
+        """x and y of the middle of the cells that are True in ``inside``, in
+        another coordinate system."""
+        x, y = self.centres(*np.nonzero(inside))
+        (x,), (y,) = transform(self.crs, crs, [float(x.mean())],
+                               [float(y.mean())])
+        return x, y
+
 
 def window_under(grid, crs, where, shape):
     """The part of a raster that lies under ``grid``, and two cells around it;

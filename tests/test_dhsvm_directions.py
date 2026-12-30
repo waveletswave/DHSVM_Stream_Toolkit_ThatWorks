@@ -523,7 +523,7 @@ def test_a_case_that_is_not_for_dhsvm_is_not_checked(tmp_path, capsys):
     assert "stranded" not in out and "dhsvm" not in out
     case = read_case(tmp_path / "out" / "standard_case")
     assert "routing.max_stranded_share" not in case.parameters
-    assert not case.checks
+    assert "dhsvm.stranded_water" not in case.checks
 
 
 def test_a_case_without_a_network_is_refused():

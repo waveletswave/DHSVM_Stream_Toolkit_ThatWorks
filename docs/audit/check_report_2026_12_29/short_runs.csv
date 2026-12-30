@@ -1,0 +1,17 @@
+case,weather,days,start,precipitation_mm,mass_error_mm,share_pct,word,only_by_the_half_mm,got_its_precipitation,numbers_again,all_as_printed
+camp_branch_aorc,dry,1,cold,0.0,-0.029,,passed,True,passed,987,True
+camp_branch_aorc,dry,10,cold,0.0,-0.025,,passed,True,passed,991,True
+camp_branch_aorc,dry,10,a state,0.0,0.001,,passed,True,passed,1001,True
+camp_branch_aorc,dry,30,cold,0.167,-0.026,15.569,passed,True,passed,1017,True
+camp_branch_aorc,dry,30,a state,0.167,0.003,1.796,passed,True,passed,1027,True
+camp_branch_aorc,wet,1,cold,3.705,-0.019,0.513,passed,True,passed,1009,True
+camp_branch_aorc,wet,10,cold,117.585,-0.029,0.025,passed,False,passed,1010,True
+camp_branch_aorc,wet,10,a state,117.585,-0.001,0.001,passed,False,passed,1020,True
+chiwawa,dry,1,cold,0.0,0.009,,passed,True,passed,1357,True
+chiwawa,dry,10,cold,0.0,0.257,,passed,True,passed,1371,True
+chiwawa,dry,10,a state,0.0,0.124,,passed,True,passed,1382,True
+chiwawa,dry,30,cold,1.486,0.185,12.45,passed,True,passed,1392,True
+chiwawa,dry,30,a state,1.486,0.096,6.46,passed,True,passed,1402,True
+chiwawa,wet,1,cold,10.497,0.023,0.219,passed,True,passed,1378,True
+chiwawa,wet,10,cold,156.235,0.107,0.068,passed,False,passed,1390,True
+chiwawa,wet,10,a state,156.235,0.017,0.011,passed,False,passed,1400,True

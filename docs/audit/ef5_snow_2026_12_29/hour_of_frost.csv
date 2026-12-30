@@ -1,0 +1,3 @@
+step_h,precipitation_mm,from_utc,to_utc,first_step_with_snow_from,to,snow_mm_after_it,water_to_the_soil_before_mm
+1,7.2,2017-07-04 18:00,2017-07-04 19:00,2017-07-04 18:00,2017-07-04 19:00,7.2,0.0
+3,7.2,2017-07-04 18:00,2017-07-04 19:00,2017-07-04 17:00,2017-07-04 20:00,7.2,0.0

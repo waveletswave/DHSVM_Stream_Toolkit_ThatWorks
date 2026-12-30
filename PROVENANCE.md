@@ -30,7 +30,7 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `src/casewright/soil.py`, `src/casewright/template.yaml` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | eight values of its soil class, the defaults for what no texture table gives (`EVERY_CLASS`) |
 | `src/casewright/vegetation.py`, `src/casewright/template.yaml` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | sixteen values of its vegetation class, twelve for the overstory and four for the understory: the defaults for what says how a canopy passes light, wind and snow and how its stomata close (`EVERY_CLASS`). The forest of the template has the values of `standalone_CA/run/CA.dhs.template`, of which trunk space, albedo and the roots of the overstory are PNNL's |
 | `src/casewright/nlcd.py` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d`, lines 286 to 296 | height, leaf area, albedo and least resistance of its understory, for the understory of the four classes of Annual NLCD with trees (`UNDER_A_FOREST`) |
-| `src/casewright/template.yaml`, `src/casewright/dhsvm/settings.py` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | thirteen of its constants, as the example of the section `models.dhsvm`, and `Snow LAI Multiplier`, which DHSVM asks for and does not use. The reference height of the example is that of `standalone_CA/run/CA.dhs.template`; the depth of the surface snow and the albedo of fresh snow are DHSVM's own values (`InitConstants.c:127`, `600`) |
+| `src/casewright/template.yaml`, `src/casewright/dhsvm/settings.py` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | thirteen of its constants, as the example of the section `models.dhsvm`, and `Snow LAI Multiplier`, which DHSVM asks for and does not use. The reference height of the example is that of `standalone_CA/run/CA.dhs.template`; the depth of the surface snow and the albedo of fresh snow are DHSVM's own values (`InitConstants.c:127`, `600`). All fourteen that it has stand in `CHIWAWA` as well, so that the build and the report can say which numbers of a case are those of another basin. `CHIWAWA_FIXED` has its values of three numbers that this package writes by itself, and `CHIWAWA_MAP` the corners of its grid (`[AREA]`), by which the report tells whether a case lies there |
 | `tests/fixtures/dhsvm/keys.csv` | `DHSVM/sourcecode/*.c` at `e6f333d` | the names of the keys that DHSVM looks for in its input file, each with its place in the source; made from it by `scripts/acceptance/t16_input_set.py` |
 | `src/casewright/soil_depth.py`, `src/casewright/template.yaml` | `soildepthscript.py` at `e6f333d`, lines 41 to 52 and 67 to 78 | the depth formula and its nine numbers: the weights, maxima and powers of the three terms. The slope, the unit of the area term and the checks are written here; the head of the file says what differs |
 
@@ -60,6 +60,9 @@ that its notice stays with full or partial copies; it is in
 | `src/casewright/evapotranspiration.py` | ASCE-EWRI (2005), The ASCE Standardized Reference Evapotranspiration Equation, ISBN 0-7844-0805-X, Eqs. 1, 34 to 37, 65 and 67, and Table 1 | the equation for a short crop and hours, with its constants |
 | `tests/test_evapotranspiration.py` | the same, appendix C, as the documentation of shyft gives it, https://shyft.readthedocs.io/en/latest/content/hydrology/tutorials/penman-monteith-verification-single-method/penman-monteith-verification-single-method.html | the weather and the evapotranspiration of 29 hours at Greeley, Colorado (`GREELEY`) |
 | `src/casewright/template.yaml`, `scripts/acceptance/t20_ef5.py` | Flamig, Vergara and Gourley (2020), Geoscientific Model Development 13, doi:10.5194/gmd-13-4943-2020, Table 5 | Manning's n of the ground in a forest and in grassland, 0.1 and 0.17 |
+| `src/casewright/ef5/parameters.py`, `scripts/acceptance/crest_again.py` | Pan et al. (2004), Water Resources Research 40, W06303, doi:10.1029/2004WR003069, section 2.4 | the slope of a cell whose next one is not lower: that down to the first lower cell on the way of the water, over the length of the way. The paper fills the pits first, which is not done here, and that the way ends at the bed of a channel is not from it |
+| `src/casewright/ef5/snow.py`, `scripts/acceptance/crest_again.py` | Anderson (2006), Snow Accumulation and Ablation Model - SNOW-17, NOAA National Weather Service, https://www.weather.gov/media/owp/oh/hrl/docs/22snow17.pdf | the melt factor and its course through the year as published, beside that of EF5 |
+| `src/casewright/template.yaml`, `scripts/acceptance/t20_snow.py` | NWSRFS User Manual IV.2.2-SNOW-17 (2004), Initial Parameter Values for the HYDRO-17 Snow Model, NOAA National Weather Service, https://www.weather.gov/media/owp/oh/hrl/docs/422snow17.pdf | the ranges of the parameters of Snow-17, from which the example and the acceptance runs have their numbers |
 
 ## Written for this repository
 
@@ -86,7 +89,10 @@ new file and add the file to the table above. `LICENSES/DHSVM-PNNL.txt` is in
 
 `standalone_CA/tests/fixtures/CA_28m/`: Camp Branch rasters derived from the
 USGS 3DEP elevation model, and this pipeline's own output. PNNL's Chiwawa case
-is not distributed here; scripts fetch it from upstream.
+is not distributed here; scripts fetch it from upstream. One report,
+`docs/reports/chiwawa.html`, has maps, charts and tables that were made from
+it. Those of `docs/reports/camp_branch_aorc.html` were made from USGS 3DEP,
+SOLUS100, Annual NLCD and AORC; each report names its data with their terms.
 `tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
 any part of the map.
 `tests/fixtures/leaf_area/`: small tables made from three published sets of
