@@ -154,11 +154,12 @@ Here nothing is filled, so the way out of a pit is longer and its slope
 smaller. No case had such a cell, and which slope is better was not tested.
 
 On Camp Branch that is little. With pyflwdir every cell of the hillside falls
-by 1 m or more. With GRASS 49 do not, and the flow of the year is 0.5% lower
-for it. Criterion 10 now finds the slope of before: with it 48 of these cells
-and 97 below them are off by more than the limit, the furthest by 182%. Chiwawa
-has more of them (`ef5_snow_2026_12_29.md`). All numbers of this record are
-from after the change, but for those in the lines "before".
+by 1 m or more. With GRASS 49 do not. For them the flow of the first year is
+0.5% lower, and that of the second one, which is compared with DHSVM, 0.3%.
+Criterion 10 now finds the slope of before: with it 48 of these cells and 97
+below them are off by more than the limit, the furthest by 182%. Chiwawa has
+more of them (`ef5_snow_2026_12_29.md`). All numbers of this record are from
+after the change, but for those in the lines "before".
 
 **What one speed cannot do.** EF5 has one speed for a cell, whatever is in its
 store. The derived one takes the mean conductivity over the soil depth, so it

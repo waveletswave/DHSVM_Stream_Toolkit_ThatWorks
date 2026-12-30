@@ -34,15 +34,15 @@ many percent the flow differs, as in T18.
 
 | | limit | A | B | C | D |
 |---|---|---|---|---|---|
-| 1. size of the file, kB | 2,000 | 128 / 126 | 317 / 303 | 138 / 136 | 131 / 132 |
+| 1. size of the file, kB | 2,000 | 128 / 127 | 317 / 303 | 138 / 136 | 131 / 132 |
 | 1. scripts, and files that it loads | 0 | 0 | 0 | 0 | 0 |
 | 1. bytes that differ in a second call | 0 | 0 | 0 | 0 | 0 |
 | 3. cells of the tables that were made again; numbers in them | all | 1,324; 1,236 / 1,232 | 1,319 / 1,342; 1,581 / 1,611 | 1,246; 1,098 | 1,246; 1,097 |
 | 3. of these another one | 0 | 0 | 0 | 0 | 0 |
 | 4. rows of flow, and numbers in each, as in T18 | all | none | 16 of 16; 5 of 5 | 8 of 8; 8 of 8 | 8 of 8; 8 of 8 |
 | 6. constants of DHSVM that the build says are PNNL's, and that are | the same | 13, the same | 14, the same | 12, the same | 12, the same |
-| 7. lines that the build printed, and that `build.txt` has | the same | 52, the same | 39 / 42, the same | 29, the same | 29, the same |
-| 9. sheets of A4, of Letter | | 20; 22 | 23; 25 | 19; 20 | 19; 20 |
+| 7. lines that the build printed, and that `build.txt` has | the same | 53, the same | 39 / 42, the same | 29, the same | 29, the same |
+| 9. sheets of A4, of Letter | | 21; 22 | 23; 25 | 19; 20 | 19; 20 |
 | 9. what is wider or higher than a page, or cut | none | none | none | none | none |
 
 2\. Each of the eight has the eleven parts. What is not there is named. For A
@@ -365,6 +365,14 @@ The tables here, the mistakes, the short runs and the two pages in
 pull request, on 2026-12-29 from 22:57 to 23:17 UTC. It made every build again
 and every run of both models, those of PNNL's case and of the present cases
 too. All criteria are met but the eighth, which is the reader's.
+
+The lines of A and its page are from a later run, of A alone, from 23:54 to
+23:58 UTC, with the second part of T20 in the code. The build says one thing
+more, that EF5's store of the interflow has no upper limit, so the page has 53
+lines of the build and not 52. With the network of GRASS EF5's flow is 651.3 mm
+in the year and not 653.2, because 49 cells of the hillsides have another slope
+now (`ef5_input_set_2026_12_28.md`). No other flow, no check, no mistake and no
+short run became another one by it.
 
 The run before it, from 22:15 to 22:36 UTC, was not in order: in the five short
 runs of Chiwawa that begin cold, 0.19 mm of `Initial Storage` had no reason.

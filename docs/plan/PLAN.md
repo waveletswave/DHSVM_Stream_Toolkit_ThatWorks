@@ -1060,7 +1060,7 @@ the places of the weather, the precipitation and the flow. The command says so
 each time: whoever passes a report on has to know that the terms of the data
 allow it.
 
-**Measured** on four cases, each with both engines: a page has 126 to 317 kB
+**Measured** on four cases, each with both engines: a page has 127 to 317 kB
 and prints on 19 to 23 sheets of A4. A second program reads the files of the
 models itself and computed each of the 1,097 to 1,611 numbers in the tables of
 a page again; none is another. The differences of flow are those of T18. Thirty
