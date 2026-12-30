@@ -28,9 +28,10 @@ The slope of a cell is the drop to the cell that it drains to over the
 distance, from the original DEM. Where that one is not lower, on a flat or in
 a pit, it is the drop to the first cell on the way of the water that is, over
 the length of that way. The way ends in the first channel cell, and there the
-height is that of the bed: the elevation less the cut depth. Where the water
-leaves the basin before, it is 1 m over that way, for EF5 takes 1 m where it
-knows no more.
+height is that of the bed: the elevation less the cut depth. Where that bed is
+not lower either, it goes on along the channel to the first one that is. Where
+the water leaves the basin before, it is 1 m over that way, for EF5 takes 1 m
+where it knows no more.
 
 On gentle hillsides of a known shape such a slope was better than one least
 slope for all these cells (Pan et al., 2004, doi:10.1029/2004WR003069). They
@@ -39,7 +40,7 @@ than with them, and which is better was not tested.
 
 It needs no number, but it makes a jump. A cell that falls by 1 mm has 1 mm
 for its drop, and a level one that of the way down to the next lower cell or
-to the bed of a channel, which can be a hundred times as much. That is little
+to the bed of a channel, which can be a thousand times as much. That is little
 where few cells fall by less than some centimetres. In a flat basin it is not,
 and there ``under``, ``leaki`` and ``alpha0`` want rasters of the user or a
 calibration.

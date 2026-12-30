@@ -18,9 +18,9 @@ T18, without the first five days, and the water in the snow at the end of every
 month. The snow of EF5 here is that of crest_again.py, which has EF5's in every
 cell (t20_snow.py) and is held against the mean that EF5 writes out.
 
-EF5's snow is not Snow-17 as published, and its interflow is slow and has a
-store without an upper limit. More runs of EF5 alone, with the network of
-pyflwdir, say what that is worth:
+EF5's snow is not Snow-17 as published, and the store of its interflow has no
+upper limit. More runs of EF5 alone, with the network of pyflwdir, say what
+that is worth:
 
 - `published`: EF5 without its snow model gets the rain and the melt that the
   second program makes with none of the three faults (FAULTS there).
@@ -32,13 +32,14 @@ pyflwdir, say what that is worth:
 - `published_at_once`: both.
 
 `at_once` takes two things away, how slow the interflow is and that its store
-has no upper limit. EF5 cannot do the one without the other. The second
-program can, so that has the two years again, with one thing changed at a time
+has no upper limit. EF5 has no such limit to switch on. The second program can
+have one, so that has the two years again, with one thing changed at a time
 (CAUSES): a cell holds no more than its soil has room for and the rest is in a
 channel; the interflow is ten times as fast and no cell has a limit; the melt
-factors are the highest of the table; the evapotranspiration is as small as
-DHSVM's. It leaves out the way through the channels, which takes hours, and
-the runs that EF5 has too show how close it is.
+factors are the highest that the table has for dense conifers; the
+evapotranspiration is as small as DHSVM's. It leaves out the way through the
+channels, which takes hours, and the runs that EF5 has too show how close it
+is.
 
 There is no limit. The parameters of EF5 are those of tables and equations and
 calibrated for no basin, DHSVM has a canopy that holds snow and an energy
