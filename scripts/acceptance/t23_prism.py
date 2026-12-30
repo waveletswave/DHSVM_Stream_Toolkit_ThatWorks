@@ -3,11 +3,12 @@
     (the environment of t23_runs.py, after its `fetch aorc`)
     python scripts/acceptance/t23_prism.py FOLDER
 
-PRISM maps the mean precipitation of the United States from stations and the
-shape of the land. The EPA's NHDPlus Version 2.1 has PRISM's mean of 1971 to
-2000 for each of its small catchments, and for all that lies above the end of
-a reach. Its three archives, 468 MB in the public domain, are fetched once and
-kept in T23_WORK. To open them takes py7zr, which the package does not need.
+PRISM maps the mean precipitation and temperature of the United States from
+stations and the shape of the land. The EPA's NHDPlus Version 2.1 has PRISM's
+means of 1971 to 2000 for each of its small catchments, and for all that lies
+above the end of a reach. Its three archives, 468 MB in the public domain, are
+fetched once and kept in T23_WORK. To open them takes py7zr, which the package
+does not need.
 
 Each cell of the DEM in the basin gets PRISM's number for its catchment, and
 that of the nearest cell of AORC, which was read with GDAL alone. AORC's is the
@@ -16,7 +17,8 @@ mean of the water years 1992 to 2013, so the years of the two are not the same.
     prism.csv          for each cell of AORC the two in mm a year, and how
                        many cells of the DEM in the basin it is nearest to
     prism_places.csv   the two in the mean of the basin and at the three snow
-                       stations, and PRISM for all that lies above the gauge
+                       stations, and PRISM for all that lies above the gauge;
+                       with the temperature of PRISM
 
 Exit status 1 if AORC's mean over the basin is not that of `fetch aorc`.
 """
@@ -45,7 +47,8 @@ ARCHIVES = {            # its name here, its address, and what is read of it
         ("GageLoc.dbf",)),
     "nhdplus_precipitation.7z": (
         "NHDPlusPN/NHDPlusV21_PN_17_VPUAttributeExtension_06.7z",
-        ("IncrPrecipMA.txt", "CumTotPrecipMA.txt")),
+        ("IncrPrecipMA.txt", "IncrTempMA.txt", "CumTotPrecipMA.txt",
+         "CumTotTempMA.txt")),
     "nhdplus_catchments.7z": (
         "NHDPlusPN/NHDPlusV21_PN_17_NHDPlusCatchment_02.7z",
         ("Catchment.shp", "Catchment.shx", "Catchment.dbf",
@@ -69,25 +72,28 @@ def unpacked():
 
 
 def of_catchments(files, bounds):
-    """The catchments in a part of the map, with PRISM's precipitation. The
-    tables have it in hundredths of a mm."""
-    table = gpd.read_file(files["Catchment.shp"], bbox=tuple(bounds))
-    rain = pd.read_csv(files["IncrPrecipMA.txt"], index_col="FeatureID")
-    table["prism"] = rain["PrecipV"].reindex(table["FEATUREID"]).to_numpy(
-        ) / 100
-    if table["prism"].isna().any():
+    """The catchments in a part of the map, with PRISM's precipitation, mm a
+    year, and temperature, degC. The tables have hundredths of both."""
+    table = gpd.read_file(files["Catchment.shp"], bbox=bounds)
+    for name, kind, column in (("rain", "Precip", "PrecipV"),
+                               ("warmth", "Temp", "TempV")):
+        found = pd.read_csv(files[f"Incr{kind}MA.txt"],
+                            index_col="FeatureID")[column]
+        table[name] = found.reindex(table["FEATUREID"]).to_numpy() / 100
+    if table[["rain", "warmth"]].isna().any(axis=None):
         raise SystemExit("a catchment without a number")
     return table
 
 
 def above_the_gauge(files):
-    """PRISM's precipitation of all that lies above the gauge: that of its
-    reach in the EPA's sums along the rivers."""
+    """PRISM's precipitation and temperature of all that lies above the
+    gauge: those of its reach in the EPA's means along the rivers."""
     gauges = gpd.read_file(files["GageLoc.dbf"], ignore_geometry=True)
     number = runs.GAUGE[0].removeprefix("USGS-")
     reach, = gauges.loc[gauges["SOURCE_FEA"] == number, "FLComID"]
-    rain = pd.read_csv(files["CumTotPrecipMA.txt"], index_col="ComID")
-    return rain.loc[reach, "PrecipVC"] / 100
+    return [pd.read_csv(files[f"CumTot{kind}MA.txt"], index_col="ComID").loc[
+        reach, column] / 100 for kind, column in (("Precip", "PrecipVC"),
+                                                  ("Temp", "TempVC"))]
 
 
 def of_aorc(basin):
@@ -120,7 +126,8 @@ def main():
                                           grid.dy), dtype="int32")[inside]
     if not own.all():
         raise SystemExit("a cell of the basin lies in no catchment")
-    prism = catchments["prism"].to_numpy()[own - 1]
+    rain, warmth = (catchments[name].to_numpy()[own - 1]
+                    for name in ("rain", "warmth"))
 
     # the cells of AORC in the order of basin_cells
     lon, lat = Transformer.from_crs(grid.crs, 4326, always_xy=True).transform(
@@ -132,16 +139,16 @@ def main():
     nearest, size = nearest.ravel(), len(count)
     cells = pd.DataFrame({
         "latitude": lats[:size], "longitude": lons[:size], "dem_cells": count,
-        "prism_mm": np.bincount(nearest, prism) / count,
+        "prism_mm": np.bincount(nearest, rain) / count,
         "aorc_mm": aorc[:size]})
     share = count / count.sum()
-    rows = [("basin", share @ cells["prism_mm"], share @ cells["aorc_mm"]),
-            ("above_the_gauge", above_the_gauge(files), np.nan)]
-    for (name, (_, *place)), rain in zip(runs.STATIONS.items(), aorc[size:]):
-        there, = catchments.loc[catchments.contains(Point(place[::-1])),
-                                "prism"]
-        rows.append((name, there, rain))
-    places = pd.DataFrame(rows, columns=["place", "prism_mm", "aorc_mm"])
+    rows = [("basin", rain.mean(), warmth.mean(), share @ cells["aorc_mm"]),
+            ("above_the_gauge", *above_the_gauge(files), np.nan)]
+    for (name, (_, *place)), here in zip(runs.STATIONS.items(), aorc[size:]):
+        there, = catchments[catchments.contains(Point(place[::-1]))].index
+        rows.append((name, *catchments.loc[there, ["rain", "warmth"]], here))
+    places = pd.DataFrame(rows, columns=["place", "prism_mm", "prism_degc",
+                                         "aorc_mm"])
     places["aorc_of_prism_pct"] = 100 * places["aorc_mm"] / places["prism_mm"]
     print(places.round(1).to_string(index=False))
 
@@ -155,8 +162,8 @@ def main():
                        parse_dates=True)["basin"]
     start, end = runs.period(runs.FIRST, runs.LAST)
     before = days[(days.index >= start) & (days.index < end)].sum() / YEARS
-    if abs(rows[0][2] / before - 1) > 1e-4:
-        raise SystemExit(f"AORC: {rows[0][2]:.1f} mm a year here, "
+    if abs(rows[0][-1] / before - 1) > 1e-4:
+        raise SystemExit(f"AORC: {rows[0][-1]:.1f} mm a year here, "
                          f"{before:.1f} in aorc_days.csv")
 
 
