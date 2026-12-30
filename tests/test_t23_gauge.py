@@ -574,3 +574,36 @@ def test_a_piece_that_lacks_a_step_stops_the_days(runs, tmp_path,
             out.writelines(lines[:400] + lines[401:])
     with pytest.raises(SystemExit, match="a day without its 8 steps"):
         runs.days_of("B")
+
+
+# -------------------------- the page with the gauge --------------------
+def hours(first, every, many):
+    return np.datetime64(first, "s") + np.arange(many) * np.timedelta64(
+        every * 3600, "s")
+
+
+@pytest.mark.parametrize("shorter", ["the run", "the gauge"])
+def test_the_second_reader_of_a_page_adds_steps_up_to_days(shorter):
+    """A gauge has days and a run has steps of 3 h, or the gauge hours."""
+    steps = hours("2012-10-01", 3, 5 * 8)
+    long = hours("2012-10-01", 24, 6)       # a day that the steps lack
+    fine, coarse = np.arange(1.0, 41), 100 * np.arange(1.0, 7)
+    fine[9] = np.nan                        # in the second day
+    coarse[3] = np.nan                      # the fourth day
+    steps, fine = np.delete(steps, 17), np.delete(fine, 17)     # the third
+    shared = script("report_again").shared
+    if shorter == "the run":
+        times, short, days = shared(steps, fine, long, coarse)
+    else:
+        times, days, short = shared(long, coarse, steps, fine)
+    assert [*times] == [long[0], long[4]]
+    assert [*short] == [sum(range(1, 9)), sum(range(33, 41))]
+    assert [*days] == [100, 500]
+
+
+def test_steps_of_the_same_length_stay_as_they_are():
+    steps = hours("2012-10-01", 3, 16)
+    times, new, old = script("report_again").shared(
+        steps[:12], np.arange(12.0), steps[4:], np.arange(12.0))
+    assert [*times] == [*steps[4:12]]
+    assert [*new] == [*range(4, 12)] and [*old] == [*range(8)]
