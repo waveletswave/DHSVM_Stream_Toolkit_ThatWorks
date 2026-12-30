@@ -595,9 +595,9 @@ of them it knows to hold there.
   stomata open for long. The build says so only where the threshold is no
   higher than the wilting point. The case with which Camp Branch was studied
   has 0.15 (`vegetation.classes`, `moisture_threshold`).
-- **In deep valleys with snow the flow is too high.** The package leaves the
-  shadows of the terrain out. On the Chiwawa that adds 4 to 7% to the flow of
-  a year and more than a quarter to its highest flows.
+- **The shadows of the terrain are left out.** On the Chiwawa, a basin with
+  deep valleys and much snow, that adds 4 to 7% to the flow of a year and more
+  than a quarter to its highest flows.
 - **A land cover map does not show a fire.** Use `vegetation.burn` with a map
   of the burn severity and values of your own.
 - **EF5 needs a calibration before its flow means anything**, most of all
