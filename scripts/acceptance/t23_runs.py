@@ -34,12 +34,14 @@ counts. Several rows go side by side, four at a time.
   that is done is not run again, so the command can be given again after a
   break. `--look` builds the first year of each row and asks wader, no more.
 - `again` builds one year of A, B, C and F a second time without a network.
-  Each file has to be the one that the first build wrote.
+  Each file has to be the one that the first build wrote. It also writes down
+  what the two sets of values are in the mean of the basin.
 - `holes` lists the hours for which AORC has no value in the cells that the
   runs have read, and looks whether the eight pieces of NOAA's store around
   theirs have one.
 - `days` writes the files of the days into a folder, with the tables of the
-  checks. t23_gauge.py makes all other tables from them.
+  checks and one of what the evapotranspiration is made of. t23_gauge.py
+  makes all other tables from the days.
 
 A step of DHSVM has the time of its start, and a day of these files is one of
 Pacific Standard Time. DHSVM writes no flow for the first step of a run, so
@@ -111,6 +113,14 @@ LAND_COVER = 2002
 # 13 to 15, 2006, and no wind from December 9 to 12, 1998
 LONGEST_GAP = 97
 CELL_KM2 = 0.0081
+# what the evapotranspiration of DHSVM is made of, by the columns of
+# Aggregated.Values. Story0 are the trees, Story1 is what grows below them.
+# What goes from the snow to the air is not in these columns
+PARTS = {"transpired_by_trees_mm": ("ActTransp.Story0",),
+         "transpired_below_trees_mm": ("ActTransp.Story1",),
+         "off_wet_leaves_mm": ("EvapCanopyInt.Story0",
+                               "EvapCanopyInt.Story1"),
+         "from_soil_mm": ("SoilEvap",)}
 # the site of the USGS, and the parameter and the statistic: daily mean flow
 GAUGE = "USGS-12456500", "00060", "00003"
 USGS = "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/items"
@@ -426,10 +436,48 @@ def run_all(names, jobs, look):
         return sum(pool.map(whole_row, rows), [])
 
 
+def means_of(folder):
+    """What the vegetation and the soil of an input are in the mean of the
+    basin."""
+    text = (folder / "INPUT").read_text()
+    entries = {key: value for name in ("TERRAIN", "SOILS", "VEGETATION")
+               for key, value in t12.entries(text, name).items()}
+    inside = np.fromfile(folder / entries["Basin Mask File"], "u1") != 0
+
+    def cells(kind, key, place=0):
+        """An entry of each class in the cells that have the class, and 0
+        where the class has no such entry."""
+        numbers = np.fromfile(folder / entries[f"{kind} Map File"], "u1")
+        classes, which = np.unique(numbers[inside], return_inverse=True)
+        return np.array([float(entries.get(f"{key} {i}", "0 " * 12).split()[
+            place]) for i in classes])[which]
+
+    trees = cells("Vegetation", "Fractional Coverage")
+    depth = np.fromfile(folder / entries["Soil Depth File"], "<f4")[inside]
+    # the first number of a class with trees is theirs
+    leaves, resistance = "Monthly LAI", "Minimum Resistance"
+    return {
+        "covered_by_trees_pct": 100 * trees.mean(),
+        **{f"leaf_area_of_trees_{month}": np.average(cells(
+            "Vegetation", f"Overstory {leaves}", i), weights=trees)
+           for month, i in (("january", 0), ("july", 6))},
+        "least_resistance_of_trees_s_m": np.average(cells(
+            "Vegetation", resistance), weights=trees),
+        **{f"leaf_area_of_low_plants_{month}": cells(
+            "Vegetation", f"Understory {leaves}", i).mean()
+           for month, i in (("january", 0), ("july", 6))},
+        "soil_depth_m": depth.mean(),
+        # both have the same soil in all layers
+        "water_for_plants_mm": 1000 * (depth * (
+            cells("Soil", "Field Capacity")
+            - cells("Soil", "Wilting Point"))).mean()}
+
+
 def build_again(year=1998):
     """Build one year of each run a second time, without a network, in the
-    same place, and compare each file with the one of the first build."""
-    basin, wrong, rows = Chiwawa(), [], []
+    same place, and compare each file with the one of the first build. Write
+    down what the two sets of values are."""
+    basin, wrong, rows, values = Chiwawa(), [], [], {}
     saved = {key: os.environ.get(key) for key in solus.NO_NETWORK}
     for name in ("A", "B", "F", "C_in_rows"):
         row = next(r for r in RUNS[name].rows if r[0] <= year <= r[1])
@@ -438,7 +486,7 @@ def build_again(year=1998):
         folder = t16.empty(folder_of("runs", name, row, (year, year)))
         os.environ.update(solus.NO_NETWORK)
         try:
-            _, whole = made(basin, name, folder, year, year, before)
+            ready, whole = made(basin, name, folder, year, year, before)
         finally:
             for key, value in saved.items():
                 os.environ.pop(key)
@@ -452,8 +500,11 @@ def build_again(year=1998):
                      "of_other_content": len(other)})
         say(rows[-1])
         wrong += [f"{name}: {path} is another file" for path in other]
+        values.setdefault(RUNS[name].values, means_of(ready))
         shutil.rmtree(folder)
     pd.DataFrame(rows).to_csv(WORK / "second_build.csv", index=False)
+    pd.DataFrame(values).round(2).to_csv(WORK / "values.csv",
+                                         index_label="mean_of_the_basin")
     return wrong
 
 
@@ -677,6 +728,46 @@ def days_of(name):
     return pd.concat(parts)
 
 
+def evaporation():
+    """What the evapotranspiration of each run is made of, mm a year, in the
+    spans of years that are compared."""
+    rows = {}
+    for name in gauge.RUNS:
+        years = {}
+        for row in RUNS[name].rows:
+            for piece in pieces(RUNS[name], row):
+                kept = folder_of("kept", name, row, piece)
+                head, lines = packed(kept / "Aggregated.Values.gz")
+                # the last line is there twice
+                table = pd.DataFrame({
+                    part: 1000 * sum(np.array(
+                        [float(line[head.index(column)])
+                         for line in lines[:-1]]) for column in columns)
+                    for part, columns in {
+                        **PARTS, "total_mm": ("TotalET",)}.items()},
+                    pd.to_datetime([line[0] for line in lines[:-1]],
+                                   format="%m/%d/%Y-%H:%M:%S"))
+                whole = steps_of(kept)["evapotranspiration"]
+                if not table.index.equals(whole.index):
+                    raise SystemExit(f"{kept}: the steps of the water")
+                table.insert(len(PARTS), "from_snow_mm",
+                             whole - table["total_mm"])
+                table["total_mm"] = whole
+                for year, one in table.groupby(gauge.water_year(table.index)):
+                    if row[0] <= year <= row[1]:
+                        years[year] = one.sum()
+        for span, names in gauge.SPANS.items():
+            if name in names:
+                mean = pd.DataFrame(years)[list(range(span[0], span[1] + 1))
+                                           ].mean(axis=1)
+                if abs(2 * mean["total_mm"] - mean.sum()) > 0.1:
+                    raise SystemExit(f"{name}: the parts are not the whole")
+                rows[span, name] = {"run": name, "years": gauge.text(span),
+                                    **mean.round(1)}
+    return [rows[span, name] for span, names in gauge.SPANS.items()
+            for name in names]
+
+
 def trinity_days(names=("A", "C", "D")):
     """The snow in the cell of Trinity at the end of each day, mm."""
     first, last = gauge.OF_TRINITY
@@ -780,10 +871,10 @@ def write_days(folder):
     pd.DataFrame([json.loads(path.read_text()) for path in sorted(
         WORK.glob("*.source"))]).to_csv(folder / "sources.csv", index=False,
                                         lineterminator="\n")
-    for name, rows in check_rows().items():
+    for name, rows in {**check_rows(), "evaporation": evaporation()}.items():
         pd.DataFrame(rows).to_csv(folder / f"{name}.csv", index=False,
                                   lineterminator="\n")
-    for name in ("second_build.csv", "holes.csv"):
+    for name in ("second_build.csv", "values.csv", "holes.csv"):
         shutil.copy(WORK / name, folder)
     pd.DataFrame([{"station": name, "table_of_pnnl": table, "km": apart}
                   for name, (table, apart, _) in nearest_tables(
