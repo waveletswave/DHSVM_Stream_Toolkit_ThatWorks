@@ -475,6 +475,7 @@ def means_of(folder):
 
     trees = cells("Vegetation", "Fractional Coverage")
     depth = np.fromfile(folder / entries["Soil Depth File"], "<f4")[inside]
+    roots = sum(cells("Vegetation", "Root Zone Depths", i) for i in range(3))
     # the first number of a class with trees is theirs
     leaves, resistance = "Monthly LAI", "Minimum Resistance"
     return {
@@ -489,9 +490,10 @@ def means_of(folder):
         **{f"leaf_area_of_low_plants_{month}": cells(
             "Vegetation", f"Understory {leaves}", i).mean()
            for month, i in (("january", 0), ("july", 6))},
-        "soil_depth_m": depth.mean(),
-        # both have the same soil in all layers
-        "water_for_plants_mm": 1000 * (depth * (
+        "soil_depth_m": depth.mean(), "root_depth_m": roots.mean(),
+        # between field capacity and wilting point, down to the last root;
+        # both sets have the same soil in all layers
+        "water_for_roots_mm": 1000 * (roots * (
             cells("Soil", "Field Capacity")
             - cells("Soil", "Wilting Point"))).mean()}
 
