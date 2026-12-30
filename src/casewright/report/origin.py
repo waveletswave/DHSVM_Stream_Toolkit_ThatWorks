@@ -3,19 +3,18 @@ parameters, how to make it again, and what it does not show."""
 
 import os
 import re
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import numpy as np
 import rasterio
 import yaml
-from rasterio.crs import CRS
 
 from casewright import ADDRESS, dhsvm, ef5
-from casewright.dhsvm.settings import (CHIWAWA, CHIWAWA_FIXED, CHIWAWA_MAP,
-                                       CONSTANTS, DHSVMS_OWN)
+from casewright.dhsvm.input_set import at_the_example
+from casewright.dhsvm.settings import (CHIWAWA, CHIWAWA_FIXED, CONSTANTS,
+                                       DHSVMS_OWN)
 from casewright.ef5.check import LOG
 from casewright.ef5.input_set import CONTROL
-from casewright.report.land import middle
 from casewright.report.look import (MEASURED, MODELS, leaves,
                                     without_report)
 from casewright.report.outcome import ANSWER, ASK, start_of
@@ -23,6 +22,7 @@ from casewright.report.page import (BREAK, GONE, NOTHING, count, items, join,
                                     para, plain, table, tag)
 from casewright.report.runs import ResultError, number_of
 from casewright.report.wader import ADDRESS as WADER
+from casewright.report.wader import KNOWN_AT, RULES
 from casewright.standard_case import (CANOPY_LAYERS, MANIFEST, READ, SAID,
                                       SOIL_VALUES, checksum, layer_values)
 from casewright.vegetation import CONFIGURATION
@@ -31,6 +31,7 @@ NOT_STATED = "not stated"
 SAME = "as the one above"       # of two data sets with the same words
 NOTE = "note: "                 # begins a warning of the build
 FAR = 2                         # folders from a state up to its case
+BEFORE = "before_"              # the configuration of the run before
 # Options of DHSVM that the user sets, and the key of each.
 CHOSEN = {"Gradient": "models.dhsvm.gradient",
           "Interpolation": "forcing.interpolation",
@@ -229,21 +230,31 @@ def _constants(found):
     own = [item for item in found.entries if item.section == "CONSTANTS"]
     values = {name: number_of(own, item.key)
               for name, item in CONSTANTS.items()}
-    same = [name for name, value in values.items()
-            if CHIWAWA.get(name) == value]
+    same, as_dhsvm = (sum(theirs.get(name) == value for name, value
+                          in values.items()) for theirs in (
+                              CHIWAWA, DHSVMS_OWN))
+    others = len(values) - same - as_dhsvm
     remarks = {item.key: item.remark for item in own} | MEANS
     yield tag("h3", "The constants of DHSVM")
     yield para(
         f"DHSVM takes these {len(values)} numbers for the whole basin. The "
         "user gave all of them (models.dhsvm.constants), and nothing here "
         "says that they were calibrated for it. " + (
-            f"{len(same)} of them are the same as in PNNL's example of the "
+            f"{same} of them are the same as in PNNL's example of the "
             "Chiwawa, a river in the Cascades of Washington. " + (
                 "This basin lies on the map of that example, so they do not "
-                "come from another basin." if _at_the_example(found.case) else
+                "come from another basin." if at_the_example(found.case) else
                 "This basin lies elsewhere, so they come from another basin, "
                 "and somebody has to choose them for this one.") if same else
-            "None is the one of PNNL's Chiwawa example."))
+            "None is the one of PNNL's Chiwawa example.") + (
+                "" if not as_dhsvm else f" {as_dhsvm} "
+                + ("is not in that example, and has the value"
+                   if as_dhsvm == 1 else
+                   "are not in that example, and have the values")
+                + " that DHSVM takes by itself there.") + (
+                "" if not others else f" {others} " + (
+                    "has another value than there." if others == 1 else
+                    "have other values than there.")))
 
     def beside(theirs, value):
         return tag("strong", "the same") if value == theirs else plain(theirs)
@@ -266,13 +277,6 @@ def _constants(found):
               beside(CHIWAWA_FIXED[key], float(entry.value))
               for entry in entries), by=" ")]
          for key, entries in fixed.items() if entries], None, (1,))
-
-
-def _at_the_example(case):
-    """Whether the middle of the basin lies on the map of PNNL's example."""
-    code, (west, south, east, north) = CHIWAWA_MAP
-    x, y = middle(case, CRS.from_epsg(code))
-    return west <= x <= east and south <= y <= north
 
 
 def _options(found):
@@ -357,52 +361,89 @@ def _three(values):
 
 # ------------------------------ once again -----------------------------
 def again(found):
-    """How to make the case again."""
-    config = Path(found.path).name
-    manifest = found.manifest
+    """How to make the case again: with what, the runs that come first, the
+    commands, and the configuration."""
+    config, manifest = Path(found.path).name, found.manifest
     yield table(
         "software", ["Program", "Version"],
-        [*manifest["software"].items(), *manifest["other_software"].items(),
-         *_programs(found)],
+        [*_made_with(manifest["software"]),
+         *manifest["other_software"].items(), *_programs(found)],
         "What the case was made with, on "
         f"{manifest['created'][:16].replace('T', ' ')} UTC, and the programs "
-        f"for its input. casewright is at {ADDRESS}." + (
+        "for its input. Each of these repositories says in its README how "
+        "the program is installed." + (
             " DHSVM writes its version into none of its files, so this "
             "report cannot say which one ran." if "dhsvm" in found.runs
             else ""))
-    steps = [f"casewright build {config}"]
+    before = list(_before(found))
+    for run in before:
+        yield tag("h3", "First the run that leaves the state")
+        yield from run
+    yield tag("h3", "Then this case" if before else "The commands")
     base, folder = (path.resolve() for path in (found.path.parent,
                                                 found.folder))
-    where = folder.relative_to(base) if folder.is_relative_to(base) \
-        else Path(GONE, folder.name)
-    if "dhsvm" in found.runs:
-        steps += [f"cd {where}/dhsvm", ASK.format(_answer(found)),
+    yield para("The commands, in the folder of ", tag("code", config), " and "
+               "in this order. A build writes into no folder that is there "
+               "already, so remove it or name another.")
+    yield _commands(
+        config, folder.relative_to(base) if folder.is_relative_to(base)
+        else Path(GONE, folder.name), found.runs, _answer(found))
+    yield from _configuration(found)
+
+
+def _commands(config, folder, models, answer=None):
+    """What makes the case in the ``folder``, from that of its configuration.
+    One that gets a report has a file for the ``answer`` of wader."""
+    steps = [f"casewright build {config}"]
+    if "dhsvm" in models:
+        steps += [f"cd {folder}/dhsvm",
+                  *([ASK.format(answer)] if answer else []),
                   "DHSVM INPUT", "cd -"]
-    if "ef5" in found.runs:
-        steps += [f"cd {where}/ef5", f"ef5 {CONTROL} > {LOG}", "cd -"]
-    steps.append(f"casewright report {config}")
-    yield para("The commands, in this order. A build writes into no folder "
-               "that is there already, so remove it or name another.")
-    yield tag("pre", "\n".join(steps))
-    yield from _states(found)
+    if "ef5" in models:
+        steps += [f"cd {folder}/ef5", f"ef5 {CONTROL} > {LOG}", "cd -"]
+    if answer:
+        steps.append(f"casewright report {config}")
+    return tag("pre", "\n".join(steps))
+
+
+def _configuration(found):
+    """That of the build, with the section `report` of now, as one file."""
+    yield tag("h3", "The configuration")
     if found.read is None:
-        yield para("The configuration that the build read was not kept.")
+        yield para("The one that the build read was not kept.")
         return
     if found.changed:
         yield para(tag("strong", "The configuration was changed since: "),
                    ", ".join(found.changed) + ". The case is that of the one "
                    "below.")
+    section = (yaml.safe_load(found.now) or {}).get("report")
+    how = found.config.report.preparation
     yield para(
-        "The configuration that the build read, without its comments, and "
-        "without the folders of absolute paths. The files that it names are "
-        "not in this report. Part 8 says where the data and the flows come "
-        "from, and has the checksum of each.")
-    yield tag("pre", written(without_report(found.read), found.clean),
-              class_="two")
-    yield para("Its section report, as it is now:")
-    yield tag("pre", written(
-        {"report": (yaml.safe_load(found.now) or {}).get("report") or {}},
-        found.clean))
+        tag("code", Path(found.path).name), " as the build read it, without "
+        "its comments, and without the folders of absolute paths. " + (
+            "The last section, report, is as it is now: no build reads it. "
+            if section else "") + "The files that it names are not in this "
+        "report. Part 8 says where the data and the flows come from, and has "
+        "the checksum of each. How they were made before the build it " + (
+            f"says in report.preparation: {found.clean(how)}"
+            f"{'' if how.rstrip().endswith('.') else '.'}" if how else
+            "does not say (report.preparation)."))
+    yield tag("pre", written(without_report(found.read) | (
+        {"report": section} if section else {}), found.clean), class_="two")
+
+
+def _made_with(programs):
+    """The package with the commit of its code, and what it needs."""
+    known = programs.get("casewright_commit")
+    for name, version in programs.items():
+        if name == "casewright":
+            yield name, ADDRESS + ("" if not known else (
+                f" at {known['id'][:7]}" + (
+                    " and changes that are in no commit" if known["changed"]
+                    else ""))) + f", {version}" + (
+                "" if known else f". {MANIFEST} does not name the commit")
+        elif name != "casewright_commit":
+            yield name, version
 
 
 def _programs(found):
@@ -415,42 +456,85 @@ def _programs(found):
             yield ("EF5, the one that ran, by its log",
                    found.runs["ef5"].version)
     if found.answer:
+        same = {rule.id for rule in found.answer.rules} == {*RULES}
         yield ("wader, whose answer is in part 5",
-               f"{WADER}, {found.answer.version}")
+               f"{WADER}, {found.answer.version}. The answer does not name "
+               "the commit; its " + (
+                   f"{len(RULES)} rules are those" if same else
+                   f"rules are not the {len(RULES)}")
+               + f" of commit {KNOWN_AT}")
 
 
-def _states(found):
-    """The runs that left the states from which the models start. Their
-    folder has the name that the configuration gives it."""
-    named = leaves(without_report(found.read or found.now))
-    for key, run in found.runs.items():
+def _before(found):
+    """The runs that left the states from which the models start: for each
+    what somebody has to know who wants to make it."""
+    named, cases = leaves(without_report(found.read or found.now)), {}
+    for key in found.runs:
         options = getattr(found.config, key)
         if options is None or options.start is None:
             continue
         folder = options.start.folder
-        yield para(
-            f"{run.model} starts from the state that another run left at its "
-            "end, in ", tag("code", found.clean(named.get(
-                f"models.{key}.start.folder", folder.name))),
-            ". That run comes first.", " " + _earlier(found, folder)
-            if found.read is not None else "")
+        places = (folder, *folder.parents)[:FAR + 1]
+        up = next((n for n, place in enumerate(places)
+                   if (place / READ).is_file()), None)
+        cases.setdefault(places[up or 0], []).append((key, up, named.get(
+            f"models.{key}.start.folder", folder.name)))
+    for case, states in cases.items():
+        yield _run_before(found, case, states)
 
 
-def _earlier(found, folder):
-    """How the configuration of an earlier run is another one than this. It
-    is there where that run is one of a case that was built."""
-    for place in (folder, *folder.parents)[:FAR + 1]:
-        if (place / READ).is_file():
-            then, now = (leaves(without_report(text)) for text in (
-                (place / READ).read_text(encoding="utf-8"), found.read))
-            said_ = [f"{key}: {said(value)}" for key, value in then.items()
-                     if now.get(key, leaves) != value] + [
-                f"no {name}" for name in _without(then, now)]
-            return ("Its configuration is the one below" + (
-                f" with {'; '.join(map(found.clean, said_))}" if said_
-                else "") + ".")
-    return ("How it was made this report cannot say: no configuration was "
-            "found there.")
+def _run_before(found, case, states):
+    """One of them. ``states`` are (model, how many folders its state lies
+    below the ``case``, the name that the configuration gives to its
+    folder)."""
+    one, (_, up, name) = len(states) == 1, states[0]
+    config = Path(found.path).name
+    yield para(
+        " and ".join(found.runs[key].model for key, *_ in states),
+        " starts from the state" if one else " start from the states",
+        " that another run left at its end, in ",
+        join(*(tag("code", found.clean(folder)) for *_, folder in states),
+             by=" and "), ". That run comes first.", (
+            " How it was made this report cannot say: no configuration was "
+            "found there." if up is None else ""))
+    if up is None or found.read is None:
+        return
+    then, now = (leaves(without_report(text)) for text in (
+        (case / READ).read_text(encoding="utf-8"), found.read))
+    others = [f"{key}: {said(value)}" for key, value in then.items()
+              if now.get(key, leaves) != value] + [
+        f"no {key}" for key in _without(then, now)]
+    folder = str(then.get("case.output_dir"))
+    home = _above(name, up, folder)
+    first = tag("code", BEFORE + config)
+    yield para(
+        "Its configuration, called ", first, " here, is the one at the end of "
+        "this part", *([
+            f" with {'this change' if len(others) == 1 else 'these changes'}"
+            ": ", join(*(tag("code", found.clean(text)) for text in others),
+                       by="; ")] if others else []), ".", *(
+            [] if home is None else
+            [" It lies beside ", tag("code", config), "."] if home == "." else
+            [" It lies in ", tag("code", found.clean(home)), ", seen from the "
+             "folder of ", tag("code", config), ", and the files that it "
+             "names are looked for from there."]),
+        " The commands, in the folder of ", first, " and in this order:")
+    yield _commands(BEFORE + config, found.clean(PurePath(folder)),
+                    [key for key, *_ in states])
+
+
+def _above(name, up, folder):
+    """The folder of a configuration that names the ``folder`` for its case,
+    ``up`` folders above the one that is called ``name`` here: "." for the
+    folder of this configuration, and None where the names do not say it."""
+    parts, own = PurePath(name).parts, PurePath(folder).parts
+    if PurePath(name).is_absolute() or name.startswith("~") \
+            or PurePath(folder).is_absolute() or ".." in own:
+        return None
+    kept = len(parts) - up - len(own)
+    if kept < 0 or ".." in parts[kept:]:
+        return None
+    return PurePath(*parts[:kept]).as_posix()
 
 
 def _without(then, now):

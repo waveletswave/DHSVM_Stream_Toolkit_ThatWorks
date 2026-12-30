@@ -1,8 +1,9 @@
-"""EF5's parameters for CREST and for kinematic wave routing.
+"""EF5's parameters for CREST, for kinematic wave routing and for Snow-17.
 
 Each is a number for the whole basin, a raster of the user, or DERIVED: made
 from the soil, the channels and the vegetation of the case (parameters.py).
-None of them is calibrated, and a published set does not fit without a look:
+Those of Snow-17 are never DERIVED, and a run without snow has none of them.
+None of all is calibrated, and a published set does not fit without a look:
 
 - Here a channel carries Q m3/s on the area ``alpha`` Q ^ ``beta`` in m2, and
   a hillside q m2/s at the depth ``alpha0`` q ^ 0.6 in m (KinematicRoute.cpp:
@@ -19,6 +20,17 @@ None of them is calibrated, and a published set does not fit without a look:
   cell (KinematicRoute.cpp:518-592, BasicGrids.cpp:940-1076). But a cell that
   drains into a channel gives it the share ``leaki`` in every step, however
   small ``under`` is (lines 541-592). On Camp Branch 8 to 15% of the cells do.
+- The melt factor of Snow-17 (Anderson, 2006) goes from ``mfmin`` on December
+  21 to ``mfmax`` on June 21. In EF5 a parenthesis of its seasonal factor
+  stands in the wrong place, and it goes from 0.01 in January to 0.31 in
+  December (Snow17Model.cpp:143-148): what melts the snow is ``mfmin``.
+- By Anderson (2006) snow gets colder by ``nmf`` when the melt factor is
+  ``mfmax``. In EF5 that holds for steps of 6 h alone. Of a shorter one it
+  takes the share in 6 h twice, once within the melt factor (lines 145-148,
+  204-208): in steps of 3 h it is half as fast, in steps of 1 h a sixth.
+- EF5's Snow-17 has no ``PXTEMP``: below 1 degC all precipitation is snow
+  (lines 137, 156-159). It has no melt from the ground, no patchy snow and no
+  water on its way through the snow either.
 
 EF5 changes a value that it cannot use without a word, such as a ``b`` below
 0 to 1 (CRESTModel.cpp:338-371, KinematicRoute.cpp:467-493). The limits here
@@ -33,7 +45,8 @@ by the seconds of a step, whatever its name says; it is always 0.
 from dataclasses import dataclass
 
 DERIVED = "derived"
-CREST, ROUTING = "CrestParamSet", "KWParamSet"      # sections of EF5
+# sections of EF5
+CREST, ROUTING, SNOW17 = "CrestParamSet", "KWParamSet", "Snow17ParamSet"
 
 
 @dataclass(frozen=True)
@@ -59,6 +72,7 @@ class Parameter:
         return f"{self.lowest:g} to {self.highest:g}{units}"
 
 
+A_DEGREE = "mm degC-1 (6 h)-1"
 # Two that make one equation: derived together or given together.
 PAIRS = (("under", "leaki"), ("alpha", "beta"))
 
@@ -84,4 +98,24 @@ PARAMETERS = {
                       derivable=True),
     "alpha0": Parameter(ROUTING, "m (m2 s-1)-0.6", "depth of the water on "
                         "the ground at 1 m2/s", 0.001, 1000, derivable=True),
+    "uadj": Parameter(SNOW17, "mm hPa-1 (6 h)-1", "wind in the melt while it "
+                      "rains", 0, 2),
+    "mbase": Parameter(SNOW17, "degC", "no melt below this temperature", 0,
+                       10),
+    "mfmax": Parameter(SNOW17, A_DEGREE, "melt factor of June 21", 0.01, 20),
+    "mfmin": Parameter(SNOW17, A_DEGREE, "melt factor of December 21", 0,
+                       20),
+    "tipm": Parameter(SNOW17, "1", "weight of the last 6 h in the temperature "
+                      "of the snow", 0, 1),
+    "nmf": Parameter(SNOW17, A_DEGREE, "how fast snow gets colder, at most", 0,
+                     50),
+    "plwhc": Parameter(SNOW17, "1", "liquid water that the snow holds, of its "
+                       "ice", 0, 0.4),
+    "scf": Parameter(SNOW17, "1", "times the snowfall", 0.1, 5),
 }
+
+
+def parameters_of(snow):
+    """The parameters that a run has, by name, with or without ``snow``."""
+    return {name: item for name, item in PARAMETERS.items()
+            if snow or item.section != SNOW17}

@@ -31,7 +31,8 @@ and the same script checks them: `docs/audit/check_report_2026_12_29.md`.
 
 **Data.** The maps and tables of `chiwawa.html` are made from PNNL's Chiwawa
 example, `TestCase/Chiwawa` of DHSVM-PNNL at `e6f333d`, Copyright Battelle
-Memorial Institute 2020, BSD 2-clause (`LICENSES/DHSVM-PNNL.txt`). Those of
-`camp_branch_aorc.html` come from the elevation of USGS 3DEP, SOLUS100, Annual
-NLCD and AORC. Part 8 of each report has the version, the address, the terms
-and the checksum of each data set.
+Memorial Institute 2020, BSD 2-clause (`LICENSES/DHSVM-PNNL.txt`). PNNL added
+that licence to its repository on 2026-12-19, at `d9a7d10`, so `e6f333d` itself
+has no file with it. Those of `camp_branch_aorc.html` come from the elevation
+of USGS 3DEP, SOLUS100, Annual NLCD and AORC. Part 8 of each report has the
+version, the address, the terms and the checksum of each data set.

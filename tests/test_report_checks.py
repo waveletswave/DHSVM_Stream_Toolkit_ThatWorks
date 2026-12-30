@@ -11,6 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from report_case import (HOUR, RAIN, START, STEPS, WAVE, build, later,
@@ -26,11 +27,13 @@ from casewright.report.checks import (FAILED, NONE, OPEN, PASSED, checks)
 from casewright.report.look import look
 from casewright.report.wader import RULES
 from casewright.report.whole import NUMBER, verdict
+from casewright.standard_case import read_case
 
 ENDS, MASS = "DHSVM came to its end", "The mass error of DHSVM"
 NEWEST = "No input of DHSVM is newer than its output"
 BUILT = "The input of DHSVM is the one that the build wrote"
 GOT = "DHSVM got the precipitation of the case"
+THROUGH = "What runs into the channels of DHSVM leaves them at the outlet"
 LEAVES = "The flow of DHSVM"
 EDGE = "The basin lies inside the elevation map"
 WADER = "Errors in the input of DHSVM that nobody expected"
@@ -113,7 +116,7 @@ def test_everything_is_in_order(case):
         "What leaves the basin elsewhere",
         "Water that DHSVM leads to no channel", SUN, MEANS,
         "The configuration is the one of the build", WADER, WARNINGS,
-        BUILT, ENDS, NEWEST, LEAVES, MASS, SAYS, GOT,
+        BUILT, ENDS, NEWEST, LEAVES, MASS, SAYS, GOT, THROUGH,
         "The input of EF5 is the one that the build wrote",
         "EF5 came to its end", "No input of EF5 is newer than its output",
         "The flow of EF5", "EF5 found the precipitation of every step",
@@ -121,7 +124,7 @@ def test_everything_is_in_order(case):
     assert {check.part for check in made} <= NUMBER.keys()
     assert all(check.limit for check in made)
     assert verdict(made) == \
-        "Nothing that was looked at is out of order: 26 checks passed."
+        "Nothing that was looked at is out of order: 27 checks passed."
     said = {check.what: check.found for check in made}
     assert said[ENDS] == "24 of 24 steps"
     assert said[MASS] == "0.0222%, 0.001 mm of 4.50 mm"
@@ -130,6 +133,13 @@ def test_everything_is_in_order(case):
     assert said[BUILT] == "none of its 14 files is changed"
     # the station is lower than the basin, and it rains more above it
     assert said[GOT] == "4.50 mm, and the case has 4.51 mm"
+    assert said[THROUGH] == \
+        "0.68 mm leave them, and by the balance it is 0.68 mm"
+    limits = {check.what: check.limit for check in made}
+    assert limits[GOT] == "within 0.1% or 0.05 mm, whichever is more, with " \
+        "its change by the elevation"
+    assert limits[THROUGH] == "within 0.01% or 0.05 mm, whichever is more, " \
+        "but for the first step and what the channels hold more at the end"
 
 
 # ------------------------------- the runs ------------------------------
@@ -145,7 +155,7 @@ def test_a_model_that_has_not_run(case):
     assert after[BESIDE] == (OPEN, "DHSVM has left no flow to compare")
     gone = before.keys() - after.keys()
     assert gone == {
-        NEWEST, MASS, SAYS, GOT, LEAVES, BEFORE, "The flow of EF5",
+        NEWEST, MASS, SAYS, GOT, THROUGH, LEAVES, BEFORE, "The flow of EF5",
         "No input of EF5 is newer than its output",
         "EF5 found the precipitation of every step", "The log of EF5", STATE}
     # what they have is looked at all the same
@@ -163,6 +173,7 @@ def test_a_run_that_ended_early(case):
     said = found(case)
     assert said[ENDS] == (FAILED, "10 of 24 steps")
     assert said[MASS] == (OPEN, "DHSVM did not write its balance")
+    assert len(said) == 24 and not {SAYS, GOT, THROUGH} & said.keys()
     (case / "out" / "ef5" / "output" / "results.json").unlink()
     said = found(case)
     assert said["EF5 came to its end"] == (
@@ -458,6 +469,69 @@ def test_a_flow_that_none_can_be(case):
 def test_a_flow_that_is_not_that_of_the_outlet(case):
     run_dhsvm(case / "out" / "dhsvm", {"reach_12": WAVE})
     assert found(case)[LEAVES] == (OPEN, "it has left none at the outlet")
+
+
+@pytest.mark.parametrize("times, word, leaves", [
+    (0.5, FAILED, "0.34"), (100, FAILED, "68.19"), (1.05, PASSED, "0.72"),
+    (0.9, FAILED, "0.61")])
+def test_a_flow_that_does_not_go_with_the_balance(case, times, word, leaves):
+    """Half of the water, or a hundred times as much, leaves by the file from
+    which the report takes the flow: the other lines have nothing against it
+    (the third review of the report)."""
+    output = case / "out" / "dhsvm" / "output"
+    streamflow(output / "Streamflow.Only", {"outlet_1": times * WAVE})
+    later(output, output.parent)
+    said = found(case)
+    assert said[THROUGH] == (word, f"{leaves} mm leave them, and by the "
+                             "balance it is 0.68 mm")
+    assert {said[key][0] for key in (LEAVES, MASS, SAYS, GOT, ENDS)} == {
+        PASSED}
+
+
+@pytest.mark.parametrize("lost, word", [
+    (0.049, PASSED), (0.051, FAILED), (-0.049, PASSED), (-0.051, FAILED)])
+def test_water_that_a_network_loses_or_makes(case, lost, word):
+    run_dhsvm(case / "out" / "dhsvm", lost=lost)
+    said = found(case)
+    assert said[THROUGH][0] == word and said[MASS][0] == PASSED
+
+
+def test_the_water_of_all_outlets(case, monkeypatch):
+    """The balance is that of all of them together."""
+    def of_two(folder):
+        read = read_case(folder)
+        reaches, outlets = read.network.reaches, read.network.outlets
+        main, other = outlets.reach_id.iloc[0], reaches.reach_id.iloc[0]
+        assert main != other and len(outlets) == 1
+        return replace(read, network=replace(
+            read.network, reaches=reaches.assign(
+                downstream_id=reaches.downstream_id.where(
+                    reaches.reach_id != other, 0)),
+            outlets=pd.concat([outlets, outlets.assign(
+                reach_id=other, drainage_area=1e5)], ignore_index=True)))
+    monkeypatch.setattr("casewright.report.look.read_case", of_two)
+    dhsvm = case / "out" / "dhsvm"
+    run_dhsvm(dhsvm, {"outlet_1": 0.2 * WAVE, "outlet_2": WAVE})
+    assert found(case)[THROUGH] == (
+        PASSED, "0.82 mm leave them, and by the balance it is 0.82 mm")
+    # one of them alone is not all, and nobody knows of the other
+    run_dhsvm(dhsvm, {"outlet_2": WAVE})
+    assert found(case)[THROUGH] == (
+        OPEN, "nobody can say: Streamflow.Only lacks the flow of an outlet")
+
+
+def test_water_of_which_nobody_knows(case):
+    """The files that say what lies between the two are large, or a case does
+    not ask for them, so they can be gone."""
+    output = case / "out" / "dhsvm" / "output"
+    (output / "Stream.Flow").unlink()
+    first = "Stream.Flow does not have the flow of the first step"
+    assert found(case)[THROUGH] == (OPEN, f"nobody can say: {first}")
+    state, = output.glob("Channel.State.*")
+    state.unlink()
+    assert found(case)[THROUGH] == (
+        OPEN, f"nobody can say: {first} and Channel.State of the start or of "
+        "the end is not there")
 
 
 def test_no_water_leaves_in_the_whole_run(case):

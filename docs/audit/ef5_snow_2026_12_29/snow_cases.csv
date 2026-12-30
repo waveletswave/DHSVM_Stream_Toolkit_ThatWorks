@@ -1,0 +1,5 @@
+case,basin_cells,walked,missingQPE,steps,rows,rows_at_the_end_of_a_step,gauges,network_cells,channel_cells,channel_cells_are_the_network,cells_beside_a_channel,table_precipitation_off_mm_h,table_pet_off_mm_h,soil_water_off_pct,fast_flow_off,slow_flow_off,interflow_off_pct,interflow_off_elsewhere_pct,fast_flow_most,slow_flow_most,two_halves_as_printed,snow_between_the_halves_mm,files,files_that_differ
+cold,4276,4276 of 4276,0,8760,8760,True,39,284,284,True,348,0.004999,0.005,0.005094,0.0,5e-05,0.2594,0.0005,0.0,2.2174,True,200.9,26297,0
+cold_given,4276,4276 of 4276,0,2920,2920,True,39,284,284,True,348,0.004991,0.005,0.005129,5e-05,5e-05,0.0002,0.0002,1.1954,0.2211,True,261.3,8774,0
+pyflwdir,55056,55056 of 55056,0,2920,2920,True,506,4113,4113,True,6551,0.004999,0.004999,0.005043,0.0,5e-05,0.3411,0.0146,0.0,0.2603,True,1226.6,8777,0
+grass,55033,55033 of 55033,0,2920,2920,True,353,3660,3660,True,9947,0.004998,0.005,0.005126,0.0,5e-05,0.3438,0.0226,0.0,0.2602,True,1226.7,8777,0

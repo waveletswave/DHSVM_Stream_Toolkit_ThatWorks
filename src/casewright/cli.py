@@ -283,4 +283,5 @@ def _settings_of(config, name):
         return f"{start}; clock {clock}"
     derived = [key for key, value in options.parameters.items()
                if value == DERIVED]
-    return (f"{start}, no snow; derived: {', '.join(derived) or 'nothing'}")
+    snow = "Snow-17" if options.has_snow else "no snow"
+    return f"{start}, {snow}; derived: {', '.join(derived) or 'nothing'}"

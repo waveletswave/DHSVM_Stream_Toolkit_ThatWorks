@@ -96,15 +96,16 @@ def utc(time):
     return time.astimezone(UTC).replace(tzinfo=None) if time.tzinfo else time
 
 
-def two_runs(ef5, folder, data):
+def two_runs(ef5, folder, data, clock=CLOCK):
     """Build a case for both models and run them, and once more, each from
-    its own state at the end. Returns the folder of the second build."""
+    its own state at the end. ``clock`` is that of DHSVM. Returns the folder
+    of the second build."""
     end, models, before = utc(data["period"]["end"]), data["models"], None
     for number in ("first", "second"):
         if before:
             models["dhsvm"]["start"] = {
                 "folder": str(before / "dhsvm" / "output"),
-                "stamp": f"{end + CLOCK:%m.%d.%Y.%H.%M.%S}"}
+                "stamp": f"{end + clock:%m.%d.%Y.%H.%M.%S}"}
             models["ef5"]["start"] = {
                 "folder": str(before / "ef5" / "states"),
                 "stamp": f"{end:%Y%m%d_%H%M}"}
@@ -135,11 +136,11 @@ def flows(folder, places):
             for i, table in enumerate((old, new))]
 
 
-def places_of(case, engine):
+def places_of(case, engine, basin="camp_branch"):
     """The reaches of T18 and the area that drains through each place, km2.
     The numbers hold as long as the networks are those of T18."""
     known = pd.read_csv(POINTS).query(
-        "basin == 'camp_branch' and engine == @engine").set_index("point")
+        "basin == @basin and engine == @engine").set_index("point")
     outlet, = case.network.outlets.itertuples()
     drained = case.network.reaches.set_index("reach_id").drainage_area
     places, areas = {}, {}

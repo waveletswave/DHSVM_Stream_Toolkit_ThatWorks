@@ -1,4 +1,4 @@
-"""EF5's grids of precipitation and evapotranspiration."""
+"""EF5's grids of precipitation, evapotranspiration and temperature."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -10,8 +10,8 @@ from test_forcing import (START, STATION, forced, gridded, options, period,
                           table, weather)
 from test_standard_case import case as small_case
 
-from casewright.ef5.forcing import (cold_share, frequency, on_the_basin,
-                                    write_forcing)
+from casewright.ef5.forcing import (cold_share, frequency, mean_rain,
+                                    on_the_basin, write_forcing)
 from casewright.ef5.grids import (COMPRESSION, NODATA, PLANAR_CONFIGURATION,
                                   TILE_WIDTH, tiff_tags)
 from casewright.ef5.terrain import EF5Error
@@ -20,6 +20,7 @@ from casewright.forcing import add_forcing
 
 UTC = timezone.utc
 HOUR = timedelta(hours=1)
+LAPSE = -0.0065                 # degC/m
 
 
 def rainy(count=24, **hours):
@@ -108,6 +109,8 @@ def test_steps_of_minutes(tmp_path):
     assert list(found.values()) == pytest.approx(np.arange(48) / 5, rel=1e-6)
     assert sum(found.values()) / 2 == pytest.approx(
         values["precipitation"].sum())
+    assert mean_rain(case) == pytest.approx(
+        values["precipitation"].sum() / 24)
 
 
 def test_forcing_that_is_not_of_the_period(tmp_path):
@@ -128,9 +131,9 @@ def test_a_case_that_lacks_something(tmp_path):
 
 
 # ----------------------------- the places ------------------------------
-def stations(tmp_path, interpolation, *places):
+def stations(tmp_path, interpolation, *places, heights=None):
     """The small case with stations at (row, column) of its grid, where each
-    has rain of 1, 2, 3 ... mm in every hour."""
+    has rain of 1, 2, 3 ... mm in every hour, and all the same temperature."""
     grid = small_case().grid
     entries = []
     for number, (row, col) in enumerate(places, start=1):
@@ -139,6 +142,8 @@ def stations(tmp_path, interpolation, *places):
             24, precipitation=np.full(24, float(number))))
         entries.append({**STATION, "name": f"s{number}", "x": float(x),
                         "y": float(y), "path": f"s{number}.txt"})
+        if heights:
+            entries[-1]["elevation_m"] = heights[number - 1]
     case = small_case()
     add_forcing(case, options(tmp_path, stations=entries, wind_height_m=10,
                               interpolation=interpolation), period())
@@ -209,13 +214,141 @@ def test_steps_of_several_hours_go_through_in_blocks(tmp_path, monkeypatch):
         pytest.approx(rain.reshape(8, 3).mean(axis=1), rel=1e-6)
 
 
+# --------------------------- the temperature ---------------------------
+def temperature(folder):
+    """That of every step in every cell of the basin, as (step, cell)."""
+    inside = small_case().fields["basin_mask"].values == 1
+    grids = [read(path) for path in sorted((folder / "temp").iterdir())]
+    assert all((values[~inside] == NODATA).all() for values in grids)
+    return np.array([values[inside] for values in grids])
+
+
+def height():
+    """Of the cells of the basin, m."""
+    fields = small_case().fields
+    return fields["elevation"].values[
+        fields["basin_mask"].values == 1].astype("float64")
+
+
+@pytest.mark.parametrize("hours", [1, 3, 24])
+def test_the_temperature_is_the_mean_at_the_height_of_the_cell(hours,
+                                                               tmp_path):
+    case, _ = forced(tmp_path, wind_height_m=10)
+    when = period(24 // hours, step=hours * HOUR)
+    write_forcing(ready(case), when, tmp_path / "ef5", LAPSE)
+    names = sorted(p.name for p in (tmp_path / "ef5" / "temp").iterdir())
+    assert names == [f"temp_{START + (i + 1) * when.timestep:%Y%m%d%H}.tif"
+                     for i in range(when.steps)]
+    mean = case.forcing.values["air_temperature"][:, 0].astype(
+        "float64").reshape(-1, hours).mean(axis=1)
+    # the station lies at 731.5 m, and each cell 70 to 170 m above it
+    assert temperature(tmp_path / "ef5") == pytest.approx(
+        mean[:, None] + LAPSE * (height() - 731.5), abs=2e-6)
+
+
+def test_a_run_without_snow_gets_no_temperature(tmp_path):
+    case, _ = forced(tmp_path, wind_height_m=10)
+    assert write_forcing(ready(case), period(), tmp_path / "ef5") is None
+    assert sorted(p.name for p in (tmp_path / "ef5").iterdir()) == [
+        "pet", "precip"]
+
+
+def test_without_a_lapse_rate_a_cell_has_the_temperature_of_its_place(
+        tmp_path):
+    case, _ = forced(tmp_path, wind_height_m=10)
+    write_forcing(ready(case), period(), tmp_path / "ef5", 0.0)
+    assert (temperature(tmp_path / "ef5") == case.forcing.values[
+        "air_temperature"]).all()
+
+
+def test_each_station_has_a_height_of_its_own(tmp_path):
+    """Two stations with the same temperature, at 500 and at 1500 m."""
+    places = dict(heights=(500, 1500))
+    case = stations(tmp_path, "nearest", (0, 0), (0, 2), **places)
+    write_forcing(case, period(), tmp_path / "near", LAPSE)
+    there = case.forcing.values["air_temperature"][:, :1].astype("float64")
+    # the middle column is as far from both, and takes the first
+    low = np.array([500, 500, 1500] * 3)
+    assert temperature(tmp_path / "near") == pytest.approx(
+        there + LAPSE * (height() - low), abs=2e-6)
+    case = stations(tmp_path, "inverse_distance", (0, 0), (0, 2), **places)
+    write_forcing(case, period(), tmp_path / "all", LAPSE)
+    found = temperature(tmp_path / "all")
+    # the middle column: half of each. The corners: a station alone
+    low = np.array([500, 1000, 1500])
+    assert found[:, :3] == pytest.approx(
+        there + LAPSE * (height()[:3] - low), abs=2e-6)
+    # the cell under the first station: 1 and 5 are the squares
+    assert found[:, 3] == pytest.approx(there[:, 0] + LAPSE * (
+        height()[3] - (500 * 5 + 1500) / 6), abs=2e-6)
+
+
+def test_each_cell_of_a_grid_has_a_height_of_its_own(tmp_path):
+    """As in the test with a grid of rain: the first column of the basin and
+    its first two rows lie in the north-west cell of the weather."""
+    grid = small_case().grid
+    x, y = grid.west + 1.4 * grid.dx, grid.north - 1.6 * grid.dy
+    case, _ = gridded(tmp_path, west=x - 2500, north=y + 2500,
+                      more={"wind_height_m": 10})
+    ground = np.array([[600, 1200], [300, 2000]], dtype="float32")
+    case.forcing = replace(case.forcing, elevation=ground)
+    write_forcing(ready(case), period(), tmp_path / "ef5", LAPSE)
+    there = case.forcing.values["air_temperature"][:, 0, 0].astype("float64")
+    low = np.array([600, 1200, 1200, 600, 1200, 1200, 300, 2000, 2000])
+    assert temperature(tmp_path / "ef5") == pytest.approx(
+        there[:, None] + LAPSE * (height() - low), abs=2e-6)
+
+
+@pytest.mark.parametrize("block", [1, 40, 70])
+def test_the_temperature_goes_through_in_blocks(block, tmp_path,
+                                                monkeypatch):
+    values = weather(24, precipitation=np.arange(24.0),
+                     air_temperature=np.linspace(-6, 9, 24))
+    case, _ = forced(tmp_path, values, wind_height_m=10)
+    when = period(8, step=3 * HOUR)
+    share = write_forcing(ready(case), when, tmp_path / "whole", LAPSE)
+    # in the first twelve hours it snows in every cell, in the last nowhere
+    assert 0.2 < share < 0.4
+    # nine cells and three kinds: 27 numbers for each step
+    monkeypatch.setattr("casewright.ef5.forcing.BLOCK", block)
+    assert write_forcing(case, when, tmp_path / "parts",
+                         LAPSE) == pytest.approx(share)
+    for path in (tmp_path / "whole").rglob("*.tif"):
+        assert path.read_bytes() == (
+            tmp_path / "parts" / path.relative_to(tmp_path / "whole")
+            ).read_bytes()
+
+
+def test_the_share_that_ef5_takes_for_snow(tmp_path):
+    """It snows below 1 degC and rains at 1 degC, by the temperature of the
+    cell in the step."""
+    values = rainy(h3=6.0, h12=2.0, h20=2.0)
+    values["air_temperature"] = np.select(
+        [np.arange(24) < 6, np.arange(24) < 13], [0.6, 1.0], 5.0)
+    case, _ = forced(tmp_path, values, wind_height_m=10)
+
+    def share(name, lapse, hours=1):
+        return write_forcing(ready(case), period(
+            24 // hours, step=hours * HOUR), tmp_path / name, lapse)
+    assert share("flat", 0.0) == pytest.approx(0.6)
+    # colder than 1 degC by less than the last digit of EF5's numbers
+    assert share("close", -1e-10) == pytest.approx(0.6)
+    # 0.4 degC colder and more in the cells of the basin
+    assert share("steep", LAPSE) == pytest.approx(0.8)
+    assert share("warm", 0.0065) == 0
+    # from 12:00 to 15:00 it has 3.7 degC in the mean
+    assert share("slow", LAPSE, hours=3) == pytest.approx(0.6)
+    dry, _ = forced(tmp_path, weather(24), wind_height_m=10)
+    assert write_forcing(ready(dry), period(), tmp_path / "dry", LAPSE) == 0
+
+
 # ----------------------------- the files -------------------------------
 def test_the_files_are_what_ef5_reads(tmp_path):
     """Float32, one band, in strips, at the place of the DEM; EF5 takes any
     other for zeros or for a grid that lies elsewhere."""
     case, _ = forced(tmp_path, wind_height_m=10)
-    write_forcing(ready(case), period(), tmp_path / "ef5")
-    for kind in ("precip", "pet"):
+    write_forcing(ready(case), period(), tmp_path / "ef5", LAPSE)
+    for kind in ("precip", "pet", "temp"):
         paths = list((tmp_path / "ef5" / kind).iterdir())
         assert len(paths) == 24
         with rasterio.open(paths[0]) as src:

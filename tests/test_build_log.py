@@ -164,8 +164,8 @@ def test_the_build_says_whose_constants_they_are(tmp_path, capsys):
     said = capsys.readouterr().out
     assert ("note: DHSVM gets the 16 numbers of models.dhsvm.constants for "
             "the whole basin, and this package calibrates none of them. 13 "
-            "are those of PNNL's Chiwawa example: ground_roughness, "
-            "snow_roughness, rain_threshold, ") in said
+            "are those of PNNL's Chiwawa example, another basin: "
+            "ground_roughness, snow_roughness, rain_threshold, ") in said
     data = yaml.safe_load(path.read_text())
     data["case"]["output_dir"] = "other"
     data["models"]["dhsvm"]["constants"] = {

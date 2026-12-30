@@ -5,6 +5,9 @@ DHSVM (source, at e6f333d; run):
 - `output/Streamflow.Only` has a line for every step, with the time where the
   step begins and the water that leaves each saved reach in it, m3. The first
   step has a line without a number.
+- That number stands in the first line of `output/Stream.Flow`, for all outlets
+  together (channel.c:603-683): the loop that looks for the names of the
+  reaches adds it up, and leaves none of them for the lines of the first step.
 - `output/Mass.Final.Balance` is written after the last step alone
   (MainDHSVM.c:408). So a run without it did not come to its end. The exit
   status stands in no file.
@@ -38,7 +41,8 @@ import numpy as np
 import pandas as pd
 
 from casewright.dhsvm.entries import COMMENT
-from casewright.dhsvm.input_set import INPUT, OUTPUT
+from casewright.dhsvm.input_set import INPUT, OUTPUT, STATE
+from casewright.dhsvm.states import CHANNEL, state_stamp
 from casewright.ef5.check import (LOG, check_log, length, moment,
                                   read_control, states_in_log,
                                   version_in_log)
@@ -48,11 +52,13 @@ from casewright.ef5.terrain import EF5Error
 from casewright.report.flow import Series
 
 BALANCE, STREAMFLOW = "Mass.Final.Balance", "Streamflow.Only"
+FLOWS = "Stream.Flow"       # what runs into each reach and out of it
 ERROR, RAIN = "Mass Error (mm)", "Precip/Inflow"     # lines of the first
+INTO = "ChannelInt"
 # How its lines add up, without roads: a line, its parts and what is taken off
 # (FinalMassBalance.c:46-57). It has three decimals of each.
 LINES = (("Total Inflow", (RAIN, "SnowVaporFlux"), ()),
-         ("Total Outflow", ("ET", "ChannelInt", "RoadInt"), ()),
+         ("Total Outflow", ("ET", INTO, "RoadInt"), ()),
          ("Storage Change", ("Final Storage",), ("Initial Storage",)),
          (ERROR, ("Storage Change", "Total Outflow"), ("Total Inflow",)))
 ADDS_UP = 0.01              # mm
@@ -93,6 +99,9 @@ class Run:
     newer: list = field(default_factory=list)       # files of the input
     wrong: list = field(default_factory=list)       # with the output, words
     balance: list = field(default_factory=list)     # (name, mm), of DHSVM
+    first: float | None = None  # m3 that leave its channels in the first step
+    more: float | None = None   # m3 that they hold more at the end than at
+    #                             the start. None where no file says it
     dry: int = 0                # steps for which EF5 found no precipitation
     log: list | None = None     # what the model complains of, EF5 in its log,
     #                             None if nobody kept it, and DHSVM in its
@@ -193,6 +202,12 @@ def dhsvm(folder, reaches):
         run.balance, run.log = read_balance(balance), complaints(balance)
         run.finished = run.done == run.steps and bool(run.balance)
         path = balance
+    run.first = read_first_step(folder / OUTPUT / FLOWS)
+    start, end = (read_channels(folder / place / (
+        f"{CHANNEL}.{state_stamp(time)}")) for place, time in (
+            (STATE, run.begin), (OUTPUT, run.end)))
+    if None not in (start, end):
+        run.more = end - start
     _times(run, path, input_files(folder), folder)
     return run
 
@@ -261,6 +276,29 @@ def read_balance(path):
     """The lines of `Mass.Final.Balance` with a number, as (name, mm)."""
     found = re.findall(r"(?m)^\s*(\S.*?)\s*\.{2,}\s+(\S+)\s*$", _text(path))
     return [(name, float(value)) for name, value in found]
+
+
+def read_first_step(path):
+    """What leaves the channels of DHSVM in its first step, m3, by the first
+    line of `Stream.Flow`; None if it does not say it. The file has a line for
+    each reach in each step, so no more of it is read."""
+    try:
+        with open(path, encoding="utf-8") as file:
+            _, _, _, out, *_, name = file.readline().split()
+        return float(out) if name == '"Totals"' else None
+    except (OSError, ValueError):
+        return None
+
+
+def read_channels(path):
+    """The water in all channels by a state of DHSVM, m3; None if the file is
+    not there or is not one."""
+    try:
+        found = [float(volume) for _, volume in map(
+            str.split, path.read_text(encoding="utf-8").splitlines())]
+    except (OSError, ValueError):
+        return None
+    return sum(found) if found else None
 
 
 def complaints(path):

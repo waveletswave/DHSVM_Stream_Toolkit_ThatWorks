@@ -169,8 +169,10 @@ def look(path):
                for place in flow.points} | {None}
     if (folder / "dhsvm").is_dir():
         found.entries = runs.read_input(folder / "dhsvm" / runs.INPUT)
-        found.runs["dhsvm"] = runs.dhsvm(
-            folder / "dhsvm", [names_of(case, r)["dhsvm"] for r in reaches])
+        # its balance is that of all outlets together
+        found.runs["dhsvm"] = runs.dhsvm(folder / "dhsvm", [
+            names_of(case, reach)["dhsvm"]
+            for reach in reaches | set(case.network.outlets.reach_id)])
     if (folder / "ef5").is_dir():
         found.runs["ef5"] = runs.ef5(
             folder / "ef5", [names_of(case, r)["ef5"] for r in reaches],

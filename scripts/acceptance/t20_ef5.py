@@ -43,8 +43,10 @@ And with some days:
    that was moved to a path with a space gives the same tables.
 
 Besides, without a limit: what the means of the weather over some hours do to
-the evapotranspiration of the year; and how much interflow EF5 has in cells
-whose soil could not hold it.
+the evapotranspiration of the year; how much interflow EF5 has in cells whose
+soil could not hold it; and how much of the interflow that comes into the
+channels has formed in their own cells, in all steps and in the 1% of them in
+which most of it comes.
 
 cases.csv, forcing.csv, balance.csv, hour_of_rain.csv, mistakes.csv and
 evapotranspiration.csv. Exit status 1 if a criterion fails. About 4 minutes
@@ -91,7 +93,8 @@ WET = datetime(2017, 4, 1, 5), datetime(2017, 4, 11, 5)     # ten days
 LIMITS = {"grid mm/h": 1e-5, "table mm/h": 0.006, "soil water %": 0.02,
           "flow 0.001 mm/s": 0.0005, "balance %": 0.1, "interflow %": 0.5}
 COLUMNS = ("flow", "observed", "precipitation", "pet", "soil_water",
-           "groundwater", "fast", "slow", "base")
+           "groundwater", "fast", "slow", "base",
+           "temperature", "swe")        # the last two with snow alone
 DERIVED = dict.fromkeys(("wm", "b", "fc", "under", "leaki", "alpha", "beta",
                          "alpha0"), "derived") | {
     "im": 0, "ke": 1, "iwu": 50}
@@ -167,7 +170,7 @@ def table(folder):
     """What EF5 wrote for the outlet."""
     found = pd.read_csv(folder / "output" / "ts.outlet.crest.csv",
                         index_col=0, parse_dates=True)
-    found.columns = COLUMNS
+    found.columns = COLUMNS[:found.shape[1]]
     return found
 
 
@@ -200,21 +203,29 @@ def year(ef5, work, name):
     folder = build(work / name, configuration(work, work / name, name))
     log = run_ef5(ef5, folder / "control.txt")
     case = Case(folder.parent / "standard_case")
-    settings = yaml.safe_load((work / name / "case.yaml").read_text())[
+    row, balance = compared(folder, log, case,
+                            case.series("precipitation"))
+    grass, his, turn = case.grass()
+    return {"case": name, **row}, {
+        "case": name, **balance,
+        # besides the criteria: the method itself, at the places of AORC
+        "evapotranspiration_again_off_mm": largest((grass - his)[~turn], 5),
+        "hours_at_the_turn_of_day": round(float(turn.mean() * len(turn)), 1)}
+
+
+def compared(folder, log, case, water, hours=1, each=1):
+    """A finished run of EF5 beside the second program: criteria 1, 2 (the
+    table), 4, 5, 6 and 10. ``water`` is what reaches the soil, mm/h, as
+    (step, cell); a step has ``hours``, and ``each`` intervals of the weather.
+    Returns two rows for the tables."""
+    settings = yaml.safe_load((folder.parents[1] / "case.yaml").read_text())[
         "models"]["ef5"]["parameters"]
-    rain, dry = (case.series(kind) for kind in (
-        "precipitation", "reference_evapotranspiration"))
-    crest = {key: settings[key] for key in ("wm", "b", "im", "ke", "fc",
-                                            "iwu")}
-    for key, value in crest.items():
-        if value == "derived":
-            crest[key] = case.soil()[key]
-        elif isinstance(value, dict):
-            crest[key] = case.raster(value["path"], value["factor"])
-    made, totals, store = water_balance(rain, dry, 1, case.interflow(
-        1, settings["under"], settings["leaki"]), **crest)
-    found = table(folder)
-    end = f"{END:%Y%m%d_%H%M}"
+    made, totals, store = water_balance(
+        water, case.rows("reference_evapotranspiration", each), hours,
+        case.interflow(hours, settings["under"], settings["leaki"]),
+        **case.numbers(settings, ("wm", "b", "im", "ke", "fc", "iwu")))
+    found, wanted = table(folder), pd.DatetimeIndex(case.ends(each))
+    end = f"{wanted[-1]:%Y%m%d_%H%M}"
 
     def of_the_run(key):
         """What EF5 gets, from its own files: these belong to criterion 5."""
@@ -224,24 +235,34 @@ def year(ef5, work, name):
         with rasterio.open(path) as src:
             return src.read(1)[case.inside].astype("float64")
     left, channel = water_left(
-        case, folder / "states", end, 1, of_the_run("alpha"),
+        case, folder / "states", end, hours, of_the_run("alpha"),
         0.6 if settings["beta"] == "derived" else settings["beta"],
         of_the_run("alpha0"))
     with rasterio.open(folder / "states" / f"kwr_IR_{end}.tif") as src:
-        kept = src.read(1)[case.inside] * 3600.0        # one step is 1 h
+        kept = src.read(1)[case.inside] * 3600.0 * hours
     after, own = case.next_cells()
     beside = own[after] & ~own
     off = 100 * (kept - store) / np.maximum(store, 0.1)
     area, cells_of_basin = case.size ** 2, int(case.inside.sum())
     runoff = float(totals.sum()) * area / 1000
-    out = float(discharge(folder)["outlet"].astype(float).sum()) * 3600
-    grass, his, turn = case.grass()
+    out = float(discharge(folder)["outlet"].astype(float).sum()) \
+        * 3600 * hours
     room = 1000 * case.hillside()[1]
+    # the interflow that came into the channels, and the steps with most of it
+    formed_there, all_of_it = made[5:]
+    high = np.argsort(-all_of_it)[:len(all_of_it) // 100]
+    # what the build says of it before the run, and the second program
+    said = re.search(r"mean rate, (\d+) of the \d+ cells",
+                     (folder.parents[1] / "said.txt").read_text())
+    said = int(said[1]) if said else 0
+    assert abs(said - case.overfull(hours, settings["under"],
+                                    settings["leaki"])) \
+        <= 0.0001 * cells_of_basin, said
     walked, cells = re.search(r"Walked (\d+) \(out of (\d+)\)", log).groups()
-    wanted = pd.DatetimeIndex(case.ends())
     results = json.loads((folder / "output" / "results.json").read_text())
+    unit = 3.6 * hours                  # mm in a step, of a flow in mm/ks
     return {
-        "case": name, "basin_cells": cells_of_basin,
+        "basin_cells": cells_of_basin,
         "walked": f"{walked} of {cells}",
         "missingQPE": results["missingQPE"],
         "steps": len(wanted), "rows": len(found),
@@ -250,18 +271,18 @@ def year(ef5, work, name):
         "network_cells": int(own.sum()), "channel_cells": int(channel.sum()),
         "channel_cells_are_the_network": bool((own == channel).all()),
         "cells_beside_a_channel": int(beside.sum()),
-        "table_precipitation_off_mm_h": _most(found.precipitation
-                                              - rain.mean(axis=1)),
-        "table_pet_off_mm_h": _most(found.pet - dry.mean(axis=1)),
-        "soil_water_off_pct": _most(found.soil_water - made[0]),
-        "fast_flow_off": _most(found.fast - made[1] / 3.6),
-        "slow_flow_off": _most(found.slow - made[2] / 3.6),
-        "interflow_off_pct": _most(off, 4),
-        "interflow_off_elsewhere_pct": _most(off[~beside], 4),
+        "table_precipitation_off_mm_h": largest(found.precipitation - made[3]),
+        "table_pet_off_mm_h": largest(found.pet - made[4]),
+        "soil_water_off_pct": largest(found.soil_water - made[0]),
+        "fast_flow_off": largest(found.fast - made[1] / unit),
+        "slow_flow_off": largest(found.slow - made[2] / unit),
+        "interflow_off_pct": largest(off, 4),
+        "interflow_off_elsewhere_pct": largest(off[~beside], 4),
         "fast_flow_most": round(float(found.fast.max()), 4),
         "slow_flow_most": round(float(found.slow.max()), 4)}, {
-        "case": name, "precipitation_mm": _mm(rain.sum(), case),
-        "evapotranspiration_of_grass_mm": _mm(dry.sum(), case),
+        "precipitation_mm": round(float(made[3].sum()) * hours, 2),
+        "evapotranspiration_of_grass_mm": round(
+            float(made[4].sum()) * hours, 2),
         "fast_flow_mm": _mm(totals[0].sum(), case),
         "slow_flow_mm": _mm(totals[1].sum(), case),
         "outflow_mm": round(out / area / cells_of_basin * 1000, 2),
@@ -271,13 +292,15 @@ def year(ef5, work, name):
         # EF5 has no limit to it; a soil has
         "interflow_most_mm": round(float(store.max()), 1),
         "cells_with_more_than_the_soil_holds": int((store > room).sum()),
+        "the_build_says": said,
         "interflow_above_that_mm": round(
             float(np.maximum(store - room, 0).mean()), 3),
+        # EF5 gives a channel all that forms in its own cells in one step
+        **{f"interflow_from_channel_cells_{when}_pct": round(
+            100 * formed_there[steps].sum() / all_of_it[steps].sum(), 1)
+           for when, steps in (("all", slice(None)), ("highest", high))},
         "balance_off_pct": round(100 * abs(
-            (out + sum(left.values())) / runoff - 1), 5),
-        # besides the criteria: the method itself, at the places of AORC
-        "evapotranspiration_again_off_mm": _most((grass - his)[~turn], 5),
-        "hours_at_the_turn_of_day": round(float(turn.mean() * len(turn)), 1)}
+            (out + sum(left.values())) / runoff - 1), 5)}
 
 
 def long_steps(work):
@@ -291,7 +314,7 @@ def long_steps(work):
             for hours, mm in year.items()]
 
 
-def _most(values, digits=6):
+def largest(values, digits=6):
     return round(float(np.abs(values).max()), digits)
 
 
@@ -379,11 +402,13 @@ def files_that_differ(one, two):
 
 
 # ----------------------------- an hour of rain -------------------------
-def hour_of_rain(ef5, work, minutes):
+def station_case(work, name, minutes, air=None):
     """The weather of AORC at one place as a station file on the clock of
     Eastern Standard Time, with rain from 13 to 14 h of July 4 and at no
-    other time: 18 to 19 h UTC."""
-    folder = work / f"rain_{minutes}"
+    other time: 18 to 19 h UTC. ``air`` gives the temperature of the hour that
+    ends at a time of that clock. Returns the configuration and a folder for
+    it."""
+    folder = work / name
     data = configuration(work, folder, "pyflwdir",
                          datetime(2017, 7, 3, 5), datetime(2017, 7, 6, 5),
                          minutes)
@@ -396,17 +421,26 @@ def hour_of_rain(ef5, work, minutes):
     for i, end in enumerate(pd.DatetimeIndex(case.ends())):
         local = end - timedelta(hours=5)
         rain = 7.2 if local == datetime(2017, 7, 4, 14) else 0
+        if air:
+            own["air_temperature"][i] = air(local)
         lines.append(" ".join([f"{local:%m/%d/%Y-%H:%M}", *(
             f"{own[name][i]:.4f}" for name in names), str(rain)]))
-    (work / "station.txt").write_text("\n".join(lines) + "\n")
+    path = work / f"{name}.txt"
+    path.write_text("\n".join(lines) + "\n")
     data["forcing"] = {
         "form": "stations", "utc_offset_hours": -5, "stamp": "end",
         "wind_height_m": 10,
         "stations": [{"name": "valley", "x": 268520, "y": 3894494,
-                      "elevation_m": 830, "path": str(work / "station.txt")}],
+                      "elevation_m": 830, "path": str(path)}],
         "columns": [{"time": "%m/%d/%Y-%H:%M"}, *(
             {name: units} for name, units in names.items()),
             {"precipitation": "mm"}]}
+    return data, folder
+
+
+def hour_of_rain(ef5, work, minutes):
+    """In which step that hour is."""
+    data, folder = station_case(work, f"rain_{minutes}", minutes)
     found = build(folder, data)
     run_ef5(ef5, found / "control.txt")
     rain = table(found).precipitation
@@ -431,19 +465,19 @@ def change(path, values=lambda v: v, **profile):
         dst.write(values(numbers).astype(form["dtype"]), 1)
 
 
-def without(rows=None):
+def without(rows=None, nodata=-9999):
     """No data in the first rows, or in one cell of the basin."""
     def changed(values):
         values = values.copy()
         if rows:
-            values[:rows] = -9999
+            values[:rows] = nodata
         else:
-            values[tuple(np.argwhere(values != -9999)[2000])] = -9999
+            values[tuple(np.argwhere(values != nodata)[2000])] = nodata
         return values
     return changed
 
 
-def _each(kind, how, **profile):
+def every(kind, how, **profile):
     def made(folder):
         for path in (folder / kind).iterdir():
             change(path, how, **profile)
@@ -453,7 +487,7 @@ def _each(kind, how, **profile):
 def _elsewhere(folder):
     with rasterio.open(next((folder / "precip").iterdir())) as src:
         place = src.transform
-    _each("precip", lambda v: v, transform=from_origin(
+    every("precip", lambda v: v, transform=from_origin(
         place.c + 500000, place.f, place.a, place.a))(folder)
 
 
@@ -476,7 +510,7 @@ def _unknown_compression(path):
 WETTEST = "precip/precip_2017040315.tif"        # an hour with much rain
 ONE = "one cell without a value, "
 MISTAKES = {
-    "precipitation over half of the basin": _each("precip", without(38)),
+    "precipitation over half of the basin": every("precip", without(38)),
     ONE + "in one grid of precipitation": lambda f: change(
         f / WETTEST, without()),
     ONE + "in one grid of evapotranspiration": lambda f: change(
@@ -501,11 +535,14 @@ MISTAKES = {
     "a path with a space": _spaced}
 
 
-def mistake(ef5, work, name):
-    """What the check says of a mistake, and what EF5 does with it."""
-    good = work / "wet" / "out" / "ef5"
+def mistake(ef5, work, name, good=None, how=None, states=None):
+    """What the check says of a mistake, and what EF5 does with it. ``good``
+    is the folder without it, ``states`` one with the state at the start."""
+    good = good or work / "wet" / "out" / "ef5"
     folder = another(good, work / "mistakes" / name.replace(" ", "_"))
-    MISTAKES[name](folder)
+    if states:
+        shutil.copytree(states, folder / "states", dirs_exist_ok=True)
+    (how or MISTAKES[name])(folder)
     said = check_inputs(folder / "control.txt")
     try:
         run_ef5(ef5, folder / "control.txt")

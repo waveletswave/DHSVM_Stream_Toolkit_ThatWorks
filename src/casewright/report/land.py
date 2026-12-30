@@ -5,7 +5,6 @@ from datetime import timedelta
 
 import numpy as np
 import pandas as pd
-from rasterio.warp import transform
 
 from casewright.channels import REGIONS
 from casewright.ef5.forcing import on_the_basin
@@ -50,9 +49,10 @@ def basin(found):
     said = [f"The basin has {count(int(inside.sum()), 'cell')} of "
             f"{number(grid.dx, 1)} m, {number(_area(case), 3)} {SQUARE}, "
             f"between {number(height.min())} and {number(height.max())} m "
-            f"above sea level. The elevation comes from {dem}. The basin is "
-            "every cell from which water runs to the outlet by the flow "
-            "directions of the case."]
+            f"above sea level. The elevation comes from {dem}. Part 8 has its "
+            "version, its terms and its checksum. The basin is every cell "
+            "from which water runs to the outlet by the flow directions of "
+            "the case."]
     if outline:
         got = outline["found"]
         said.append(
@@ -335,17 +335,18 @@ def _vegetation(found):
     yield para(
         ("The user gave one class for the whole basin." if one else
          f"The classes come from {title}.") + (
-            f" {'It stands' if one else 'The map holds'} for {day}" if given
-            else " For which year it holds nobody said, so the case takes it "
-            f"for that of {day}, where the period starts")
-        + ". It stays the same in the whole run.")
+            f" {'It stands' if one else 'The map holds'} for {day}." if given
+            else " For which year it holds nobody said. In the place of a "
+            f"date the case has the first day of the period, {day}, and that "
+            "says nothing of its age.")
+        + " The vegetation stays the same in the whole run.")
     if case.vegetation.filled[1]:
         yield para(f"{count(case.vegetation.filled[1], 'cell')} of the basin "
                    "had no class there and took that of the nearest cell.")
     yield from _classes(
         case, "vegetation_class", case.vegetation.classes,
         "vegetation_classes",
-        ("Has", lambda item: " and ".join(item.canopy) or "bare ground"),
+        ("What grows there", _stand),
         ("Where its numbers come from",
          lambda item: found.clean(_origin(item))))
     if case.vegetation.burn:
@@ -383,6 +384,17 @@ def _said(value):
     return plain(value)
 
 
+def _stand(item):
+    """What a class of the vegetation is, whatever its name says."""
+    said = []
+    for layer in item.canopy:
+        values = item.values[layer]
+        said.append(f"{layer} of {plain(values['height'])} m" + (
+            f" over {100 * values['cover']:g}% of a cell"
+            if "cover" in values else ""))
+    return ", ".join(said) or "bare ground"
+
+
 def _origin(item):
     """Where the numbers of a class come from, in short."""
     texts = []
@@ -393,12 +405,14 @@ def _origin(item):
         return "defaults of casewright, not calibrated"
     named = [text.removesuffix(f": {CONFIGURATION}")    # of a burn class
              for text in dict.fromkeys(own) if text != CONFIGURATION]
-    said = "the user's" + (
-        "" if not named else f", from {'; '.join(named)}"
-        if len(named) <= NAMED else f", from {len(named)} sources: part 9")
-    return said if len(own) == len(texts) else (
+    every = len(own) == len(texts)
+    said = f"the user {'took' if named else 'gave'} " + (
+        "them" if every else "the others") + (
+        "" if not named else f" from {'; '.join(named)}"
+        if len(named) <= NAMED else f" from {len(named)} sources: part 9")
+    return said if every else (
         f"{len(texts) - len(own)} of {len(texts)} are defaults of casewright, "
-        f"not calibrated; the others are {said}")
+        f"not calibrated; {said}")
 
 
 # -------------------------------- weather ------------------------------
@@ -427,7 +441,8 @@ def _weather(found):
         f"{_hours(forcing.step)}." + (
             "" if grid else " Whether a station stood there, as DHSVM calls "
             "each of them, or the numbers are those of a grid, the files do "
-            "not say.") + f"{read} A cell of the basin takes {how}." + (
+            "not say. Part 8 has what the configuration says of their "
+            "source.") + f"{read} A cell of the basin takes {how}." + (
             " DHSVM then changes the temperature and the precipitation with "
             "the elevation of the cell, by the two lapse rates of part 9."
             if "dhsvm" in found.runs else "") + _wind(found))
@@ -597,15 +612,6 @@ def _places(case):
 def _area(case):
     mask = case.fields["basin_mask"].values == 1
     return mask.sum() * case.grid.dx * case.grid.dy / KM2
-
-
-def middle(case, crs):
-    """x and y of the middle of the basin in another coordinate system."""
-    x, y = case.grid.centres(*np.nonzero(
-        case.fields["basin_mask"].values == 1))
-    (x,), (y,) = transform(case.grid.crs, crs, [float(x.mean())],
-                           [float(y.mean())])
-    return x, y
 
 
 def _crs(crs):

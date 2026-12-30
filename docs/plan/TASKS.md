@@ -389,11 +389,11 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
 - Four cases with both routing engines: Camp Branch with AORC, for DHSVM and
   EF5; Chiwawa; Camp Branch and Arrowwood with the files of their stations.
   A second program computes every number of the reports again, and their
-  differences of flow are those of T18. Of 30 mistakes that are made on purpose
-  the first page tells 29 by the word of a check. The last one, a flow that is
+  differences of flow are those of T18. Of 32 mistakes that are made on purpose
+  the first page tells 31 by the word of a check. The last one, a flow that is
   moved by 30 days, stays passed, because the limit holds for volumes, and the
   daily NSE beside it tells it. (Issue #76 names ten mistakes. The first form
-  of the pull request had 14, and its two reviews tried others that the first
+  of the pull request had 14, and its three reviews tried others that the first
   page did not tell.)
 - Chiwawa is compared with PNNL's case without its shadows and with no snow in
   its first state, `no_old_snow` in `t18_end_to_end.py`. That old snow alone is
@@ -414,21 +414,27 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   Those of the two cases with the files of stations are for their owner.
 - Sums over `Aggregated.Values` or the file of a pixel leave out the last
   line: it is the last step once more (PLAN.md, section 4).
-- Result: all of it is met, but for the reader. One who had seen neither the
-  work nor the answers got `chiwawa.html` alone and could answer 14 of the 18
-  questions in full and 4 in part: the terms of the elevation map, the year of
-  the vegetation, the constants from another basin, and how to make it again.
-  The report says these now, and most of what the reader found hard or easy to
-  misread is changed.
-- Status: written, `docs/audit/check_report_2026_12_29.md`. Open: the four
-  questions, to be asked of a reader who has not seen the answers.
+- Result: all of it is met. A reader who had seen neither the work nor the
+  answers got `chiwawa.html` alone and could answer 14 of the 18 questions in
+  full and 4 in part: the terms of the elevation map, the year of the
+  vegetation, the constants from another basin, and how to make it again. The
+  report was changed, and another such reader answered all four of these
+  rightly. For the last they lacked the commits and how the files were made,
+  and the run that has to come first stood behind the commands. The report has
+  all of that now. The acceptance types what the page says, in empty folders,
+  and gets every file as it was.
+- Status: done, `docs/audit/check_report_2026_12_29.md`: PR #78. What its third
+  review asked for, and how to make a case again, came after it, with the
+  second part of T20. Open: that last question is asked once more of a reader
+  who has not seen the answer.
 
 ## M4
 
 **T20 EF5 adapter: precipitation, PET, parameters, control file.** Camp Branch
 first, because it is rain-dominated; Chiwawa needs EF5's Snow-17. Issue #74,
 confirmed by the maintainer on 2026-12-28; the design is in PLAN.md 2.11. Two
-pull requests: rain, then snow.
+pull requests: rain, then snow. The limits for snow are a comment on the issue,
+written before the first run on Chiwawa.
 - Accepted when a period with real forcing runs on Camp Branch, and:
   `missingQPE` in `results.json` is 0; the log walks every basin cell; the
   precipitation and the PET total EF5 read equal the input (columns of
@@ -448,16 +454,43 @@ pull requests: rain, then snow.
   `under` are derived together, and the tenth limit was added to test that.
   The reason is a rule of EF5 for cells beside a channel, and the values are
   Darcy's law; no flow went into them (issue #74 and the record).
+- **Changed after the review of the first part**, in the second pull request:
+  the slope in that law is the one of the DEM. It was EF5's own, with a drop of
+  1 m at least from cell to cell, and made gentle hillsides too fast.
+- **Changed after the review of the second part**, in the same pull request:
+  where a cell does not fall, the way down ends in the first channel cell, at
+  its bed. It went on along the river, and the cells beside it were too slow.
+  The third limit for snow has an exception now: a cell beyond it passes where
+  a second program with numbers of 4 bytes, as EF5 has them, gets EF5's snow
+  there to the last digit. Then the difference is rounding, and nothing is
+  wrong. No cell of the four cases needed it.
 - Flow beside that of DHSVM has no limit: neither model is the truth, and no
   parameter of EF5 is calibrated.
 - Result for Camp Branch: all ten are met. From the same case EF5 has 16% more
   flow than DHSVM in the water year 2017, and 17% more in 2016 to 2018 with the
   station file and the soil of the present case.
-- Status: rain done, `docs/audit/ef5_input_set_2026_12_28.md`. Snow and Chiwawa
-  are open.
+- Ten more limits for snow, on Chiwawa with both engines and on Camp Branch
+  with the weather made 10 degC colder, are in the comment on the issue: as for
+  rain, and in every cell and step the water in the snow is that of a second
+  program. The first run on Chiwawa missed three of them, for the second
+  program took the nearest place of the weather where the case weighs all 13.
+  It was mended. The package and the limits stayed as they were.
+- Result with snow: all ten are met. **The flow of EF5 with the derived
+  parameters is no use on Chiwawa**: 42 to 43% less than DHSVM's, and months
+  late. EF5's Snow-17 has another season of the melt than the published one,
+  and its interflow stays on the hillsides too long, for its store has no upper
+  limit. `casewright build` says both, with the numbers of the case. Even with
+  the published season the snow melts later than DHSVM's, much of it because
+  the melt factors were those of a dense forest. A calibration is open, first
+  of the melt and then of the interflow (PLAN.md, section 7).
+- Status: done. `docs/audit/ef5_input_set_2026_12_28.md` for rain,
+  `docs/audit/ef5_snow_2026_12_29.md` for snow.
 
 **T21 wader: first EF5 rules.**
 - Accepted when: the three silent mistakes of section 3.4 are found.
+- wader has three rules at `ca3fdf2`: for the directions of the water, the
+  files of the weather and the parameters. What they say of the inputs of T20,
+  and of its 21 mistakes, is in `docs/audit/ef5_snow_2026_12_29.md`.
 
 **T22 wflow_sbm, if time is left.** HydroMT-wflow serves as a comparison, run
 only.

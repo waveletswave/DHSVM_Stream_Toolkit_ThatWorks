@@ -27,6 +27,7 @@ import rasterio
 from rasterio.errors import RasterioError, RasterioIOError
 
 NODATA = -9999
+NOT_NEGATIVE = 0, np.inf        # what most grids may have in the basin
 SHIFT = 0.1                     # cells that a grid may lie off the DEM
 # Tags of a TIFF file, and the compressions that every libtiff knows: none,
 # LZW, deflate by either of its numbers, and PackBits.
@@ -78,9 +79,10 @@ class Writer:
             dst.write(whole, 1)
 
 
-def basin_values(path, cells, lost, nought=None, geotiff=True):
+def basin_values(path, cells, lost, nought=None, geotiff=True,
+                 span=NOT_NEGATIVE):
     """The numbers of a grid in the cells of the basin, each of which has to
-    be there and 0 or above; else a Fault is raised.
+    be there and in ``span``; else a Fault is raised.
 
     ``lost`` says what EF5 does in a cell without a value, and ``nought`` what
     it does with a 0 where that is not a 0 for it.
@@ -100,7 +102,7 @@ def basin_values(path, cells, lost, nought=None, geotiff=True):
         _check_form(path, count, kind)
     _check_place(place, values.shape, cells)
     values = values[cells.inside]
-    _check_values(values, nodata, lost, nought)
+    _check_values(values, nodata, lost, nought, span)
     return values
 
 
@@ -133,16 +135,21 @@ def _check_place(place, shape, cells):
                     f"and those of the DEM have {cells.size:g} m")
     off = np.hypot(place.c - cells.west, place.f - cells.north) / cells.size
     if off > SHIFT:
-        raise Fault("place", f"lies {off:.3g} cells away from the place of "
-                    "the DEM. EF5 compares the numbers of rows and columns "
-                    "alone")
+        off = f"{off:.3g}"
+        raise Fault("place", f"lies {off} cell{'s' * (off != '1')} away from "
+                    "the place of the DEM. EF5 compares the numbers of rows "
+                    "and columns alone")
 
 
-def _check_values(values, nodata, lost, nought):
+def _check_values(values, nodata, lost, nought, span):
     empty = ~np.isfinite(values) | (values == nodata)
+    low, high = (f"{limit:g}" for limit in span)
     for there, word, one, many, what in (
             (empty, "empty", "has no value", "have no value", f", {lost}"),
-            (values < 0, "below 0", "is below 0", "are below 0", ""),
+            (values < span[0], "low", f"is below {low}", f"are below {low}",
+             ""),
+            (values > span[1], "high", f"is above {high}",
+             f"are above {high}", ""),
             ((values == 0) & (nought is not None), "nought", "is 0", "are 0",
              f", {nought}")):
         count = int(there.sum())

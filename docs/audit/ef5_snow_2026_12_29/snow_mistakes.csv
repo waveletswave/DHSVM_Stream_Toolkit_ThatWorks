@@ -1,0 +1,8 @@
+mistake,the_check,ef5_not_started,ef5_status,its_log,missingQPE,rows,rain_pct_of_the_right,outflow_pct,soil_water_off_pct,swe_at_the_end_mm,swe_right_mm
+one file of the temperature missing,"temp: 1 files are missing, which EF5 reads as zeros; the first is temp_2017011618.tif",True,0,"1 steps without a Temp file, read as zeros",0,240,99.65,99.978,0.01,42.47,42.45
+"one cell without a value, in one grid of the temperature","temp/temp_2017011618.tif: 1 cell of the basin has no value, which EF5 reads as 0 degC",True,0,-,0,240,100.0,100.0,0.0,42.45,42.45
+temperature over half of the basin,"temp/temp_2017011106.tif: 2413 cells of the basin have no value, which EF5 reads as 0 degC; 240 files are like that",True,0,-,0,240,47.05,60.637,1.26,45.46,42.45
+temperature in kelvin,temp/temp_2017011106.tif: 4276 cells of the basin are above 70; 240 files are like that,True,0,-,0,240,836.28,1770.102,16.13,0.0,42.45
+the heights of the temperature missing,terrain/dem.tif: is missing,True,0,WARNING:src/TempReader.cpp(13): Failed to load temperature grid DEM terrain/dem.tif,0,240,100.0,100.0,0.0,42.45,42.45
+the ice of the state missing,states/snow17_wi_20170111_0500.tif: is missing,True,0,-,0,240,55.73,58.526,1.09,8.32,42.45
+"one cell without a value, in the ice of the state","states/snow17_wi_20170111_0500.tif: 1 cell of the basin has no value, where EF5 would start without it",True,0,-,0,240,100.0,100.0,0.01,42.44,42.45

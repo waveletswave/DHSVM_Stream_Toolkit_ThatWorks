@@ -4,8 +4,12 @@ It reads the files of the case and makes from them, without a line of
 casewright, what the package makes for EF5 and what EF5 makes of it at ac5b513:
 
 - precipitation and evapotranspiration of every cell of the basin in every
-  step, from the nearest place of the forcing;
+  step, from the nearest place of the forcing or from all, by their distance;
+- the temperature of every cell, at its own height;
 - wm, b and fc from the soil, and rasters at the centres of the cells;
+- the snow of Snow-17 with its faults, and without them (Snow17Model.cpp:
+  132-336): in 8-byte numbers, and in 4-byte numbers that are rounded where
+  EF5 rounds them;
 - the water balance of CREST, in 8-byte numbers (CRESTModel.cpp:130-279);
 - the interflow on its way to a channel, by Darcy's equation where the
   parameters are derived from the case, and else by EF5's rule for ``under``
@@ -16,6 +20,8 @@ casewright, what the package makes for EF5 and what EF5 makes of it at ac5b513:
 - the reference evapotranspiration itself, after ASCE-EWRI (2005).
 """
 
+import ctypes
+import ctypes.util
 import json
 from pathlib import Path
 
@@ -28,6 +34,20 @@ from scipy.spatial import cKDTree
 
 EAST = {1: (0, 1), 2: (1, 1), 4: (1, 0), 8: (1, -1), 16: (0, -1),
         32: (-1, -1), 64: (-1, 0), 128: (-1, 1)}    # ESRI's codes
+
+
+class Rows:
+    """A table (step, cell) whose rows are made when they are asked for: the
+    whole of a large basin does not fit into the memory."""
+
+    def __init__(self, steps, cells, row):
+        self.shape, self.row = (steps, cells), row
+
+    def __len__(self):
+        return self.shape[0]
+
+    def __iter__(self):
+        return map(self.row, range(len(self)))
 
 
 class Case:
@@ -52,9 +72,11 @@ class Case:
             folder / "network.gpkg", layer="channel_cells",
             read_geometry=False)
 
-    def nearest(self):
-        """The place in the forcing that is nearest to each cell, on the map
-        of the case."""
+    def spread(self):
+        """A function that makes the numbers of the cells from those of the
+        places in the forcing: a cell has that of the nearest place on the map
+        of the case, or the mean of all with the inverse squares of their
+        distances as weights, as the case says."""
         with netCDF4.Dataset(self.forcing) as nc:
             nc.set_auto_mask(False)
             x, y = nc["x"][:], nc["y"][:]
@@ -65,20 +87,45 @@ class Case:
                         x[used[1]], y[used[0]])
             else:
                 used = (np.arange(len(x)),)
-        _, place = cKDTree(np.c_[x, y]).query(np.c_[self.x, self.y])
-        return tuple(axis[place] for axis in used)
+        if self.manifest["forcing"]["interpolation"] == "nearest":
+            _, place = cKDTree(np.c_[x, y]).query(np.c_[self.x, self.y])
+            return lambda numbers: numbers[used][place]
+        weights = 1 / np.maximum(1e-9, (x[:, None] - self.x) ** 2
+                                 + (y[:, None] - self.y) ** 2)
+        weights /= weights.sum(axis=0)
+        # `@` starts threads of its own, too many beside other programs
+        return lambda numbers: np.einsum("p,pc->c", numbers[used], weights)
 
     def series(self, name, each=1):
         """A variable of the forcing in every cell of the basin and every
         step of ``each`` intervals: the mean over the step in mm/h."""
+        return np.array(list(self.rows(name, each)))
+
+    def rows(self, name, each=1):
+        """The same, row by row."""
         with netCDF4.Dataset(self.forcing) as nc:
             nc.set_auto_mask(False)
             hours = np.diff(nc["time_bnds"][:], axis=1) / 3600
             values = nc[name][:].astype("float64")
-        values = values[(slice(None), *self.nearest())]
-        steps = len(values) // each
-        return values.reshape(steps, each, -1).sum(axis=1) \
-            / hours.reshape(steps, each).sum(axis=1)[:, None]
+        steps, spread = len(values) // each, self.spread()
+        means = values.reshape(steps, each, *values.shape[1:]).sum(axis=1) \
+            / hours.reshape(steps, each).sum(axis=1).reshape(
+                -1, *[1] * (values.ndim - 1))
+        return Rows(steps, len(self.row), lambda step: spread(means[step]))
+
+    def temperature(self, lapse_rate, each=1):
+        """The mean of the temperature over every step at the height of every
+        cell, degC, as the 4-byte numbers of a file, row by row."""
+        with netCDF4.Dataset(self.forcing) as nc:
+            nc.set_auto_mask(False)
+            values = nc["air_temperature"][:].astype("float64")
+            there = nc["elevation"][:].astype("float64")
+        spread, steps = self.spread(), len(values) // each
+        means = values.reshape(steps, each, *values.shape[1:]).mean(axis=1)
+        here = spread(there)        # the height that the weather is from
+        warmer = lapse_rate * (self.maps["elevation"].astype("float64") - here)
+        return Rows(steps, len(self.row), lambda step: (
+            spread(means[step]) + warmer).astype("float32"))
 
     def ends(self, each=1):
         """The end of every step."""
@@ -112,6 +159,16 @@ class Case:
             np.floor((place.f - self.y) / -place.e).astype(int),
             np.floor((self.x - place.c) / place.a).astype(int)].astype(float)
 
+    def numbers(self, given, names):
+        """Parameters of a configuration, {name: a number or one for each
+        cell}."""
+        def number(name, value):
+            if value == "derived":
+                return self.soil()[name]
+            return self.raster(value["path"], value["factor"]) \
+                if isinstance(value, dict) else value
+        return {name: number(name, given[name]) for name in names}
+
     def lengths(self):
         """How far it is from each cell to the next, m."""
         return self.size * np.hypot(*self.steps())
@@ -132,10 +189,37 @@ class Case:
         return (number[self.row + 1 + down, self.col + 1 + across],
                 channel[self.inside])
 
-    def slope(self, of=lambda z: z):
-        """The slope to the next cell, with a drop of 1 m at least."""
+    def slope(self):
+        """How far the land falls from each cell to the next, over the
+        distance. A cell that does not fall gets the drop to the first lower
+        point that its water comes to, over the length of the way there: the
+        ground of another cell, or the bed of a channel. It is 1 m over the
+        whole way where the water leaves the basin before that."""
         after, _ = self.next_cells()
-        z = of(self.maps["elevation"].astype(float))
+        ground = np.full(self.inside.shape, np.nan)
+        ground[self.inside] = self.maps["elevation"]
+        z = ground[self.inside].tolist()
+        for cell in self.channels.itertuples():
+            ground[cell.row, cell.col] -= cell.cut_depth
+        low = ground[self.inside].tolist()
+        far = np.where(after < 0, self.size, self.lengths())
+        found = np.empty(len(z))
+        for cell, height in enumerate(z):
+            at, way = after[cell], far[cell]
+            if at >= 0 and z[at] < height:
+                found[cell] = (height - z[at]) / way
+                continue
+            while at >= 0 and low[at] >= height:
+                way += far[at]
+                at = after[at]
+            found[cell] = (1 if at < 0 else height - low[at]) / way
+        return found
+
+    def slope_of_ef5(self):
+        """The slope to the next cell that EF5 takes: from whole metres of
+        elevations with three decimals, and with a drop of 1 m at least."""
+        after, _ = self.next_cells()
+        z = np.trunc(self.maps["elevation"].astype(float).round(3))
         return np.maximum(np.where(after < 0, 1, z - z[after]), 1) \
             / self.lengths()
 
@@ -164,23 +248,39 @@ class Case:
 
     def interflow(self, hours, under, leaki):
         """The share of the interflow of each cell that is in the next one
-        after a step, and the number of that cell, -1 for a channel. A share
-        of a channel cell is 1, for it keeps none."""
+        after a step, and the number of that cell: -1 where it is a channel,
+        and -2 for a channel cell itself. The share of a channel cell is 1,
+        for all that forms there is in the channel after the step."""
         after, channel = self.next_cells()
         into, step = channel[after], 3600 * hours / self.lengths()
         if under == leaki == "derived":
             share = self.hillside()[0] * step
         else:
-            # EF5 reads elevations with three decimals and takes the slope
-            # from whole metres. All that leaves a cell beside a channel is
-            # in the channel after a step
-            slope = self.slope(lambda z: np.trunc(z.round(3)))
-            share = leaki * np.where(into, 1, under * np.sqrt(slope) * step)
+            # all that leaves a cell beside a channel is in the channel after
+            # a step
+            share = leaki * np.where(
+                into, 1, under * np.sqrt(self.slope_of_ef5()) * step)
         share[channel] = 1
         if share.max() > 1:
             raise SystemExit("some interflow crosses a cell in less than a "
                              "step, which is not in this program")
-        return share, np.where(channel | into, -1, after)
+        return share, np.where(channel, -2, np.where(into, -1, after))
+
+    def overfull(self, hours, under, leaki):
+        """In how many cells there would be more interflow than the soil has
+        room for, if the mean precipitation of the year fell for ever and all
+        of it became interflow."""
+        share, after = self.interflow(hours, under, leaki)
+        _, channel = self.next_cells()
+        rain = np.mean([row.mean() for row in self.rows("precipitation")])
+        # one for every cell of the hillside that drains through a cell
+        drained, on_its_way = np.zeros(len(share)), np.nonzero(~channel)[0]
+        while len(on_its_way):
+            np.add.at(drained, on_its_way, 1)
+            on_its_way = after[on_its_way]
+            on_its_way = on_its_way[on_its_way >= 0]
+        return int((rain * hours * drained
+                    > share * 1000 * self.hillside()[1]).sum())
 
     def grass(self, each=1):
         """The reference evapotranspiration of every interval at the places
@@ -215,13 +315,168 @@ class Case:
         return np.maximum(made * hours, 0), given, np.abs(rn) < 0.001
 
 
+FAULTS = "season", "step", "ripe"
+wide = np.float64
+
+
+def of_c(name):
+    """A function of the C library with 4-byte numbers, as EF5 calls it. The
+    ones of numpy may differ in the last digit."""
+    function = ctypes.CDLL(ctypes.util.find_library("m"))[name]
+    function.restype = ctypes.c_float
+    function.argtypes = [ctypes.c_float] * (1 + (name == "powf"))
+    return np.vectorize(function, otypes=["float32"])
+
+
+FUNCTIONS = {np.float32: [of_c(name) for name in ("sinf", "expf", "powf")],
+             np.float64: [np.sin, np.exp, np.power]}
+
+
+class Snow:
+    """The snow in every cell by Snow-17, as EF5 has it. ``mended`` names
+    those of FAULTS that it shall not have:
+
+    season  the melt factor is that of Anderson (2006), and not EF5's with
+            the parenthesis in the wrong place (lines 143-144)
+    step    what makes snow colder in a day is that of steps of 6 h: the share
+            of a step in 6 h counts once, and not a second time within the
+            melt factor (145-148, 204-208)
+    ripe    when snow gets ripe that had to freeze some water first, the
+            liquid that this new ice can hold stays in it, and is not lost
+            (276-286)
+
+    ``number`` is the kind of its numbers. EF5 has 4-byte numbers between
+    8-byte constants. With numpy.float32 each is rounded where EF5 rounds it,
+    and what comes out is EF5's to the last digit. With numpy.float64 the same
+    equations are not rounded on their way.
+
+    A parameter is a number or one for each cell, in the units of the
+    configuration; ``height`` is that of the cells in m. After every step
+    ``ice``, ``liquid``, ``deficit`` and ``ati`` are the states of EF5, and
+    ``lost`` is the water that has been lost so far, mm.
+    """
+
+    def __init__(self, height, hours, mended=(), number=np.float64, *, uadj,
+                 mbase, mfmax, mfmin, tipm, nmf, plwhc, scf):
+        assert set(mended) <= set(FAULTS)
+        f = self.number = number
+        self.sine, self.exp, self.power = FUNCTIONS[number]
+        self.hours, self.part, self.mended = f(hours), f(hours) / f(6), mended
+        height = f(wide(f(np.asarray(height, "float64").round(3))) / 100)
+        self.pressure = f(33.86 * (29.9 - 0.335 * wide(height) + 0.00022
+                                   * wide(self.power(height, f(2.4)))))
+        (self.wind, self.base, self.most, self.least, memory, self.chill,
+         self.holds, self.catch) = (
+            np.broadcast_to(f(value), len(height)) for value in (
+                uadj, mbase, mfmax, mfmin, tipm, nmf, plwhc, scf))
+        self.memory = f(1 - wide(self.power(f(1 - wide(memory)), self.part)))
+        self.ice, self.liquid, self.deficit, self.ati = np.zeros(
+            (4, len(height)), number)
+        self.lost = np.zeros(len(height))
+
+    def factor(self, end):
+        """The melt factor in 6 h in the step that ends at this time."""
+        f, year = self.number, end.astype("datetime64[Y]")
+        day = int((end.astype("datetime64[D]")
+                   - year.astype("datetime64[D]")).astype(int))
+        season = self.sine(f((day - 81 * 2 * np.pi) / 366))
+        if "season" in self.mended:
+            march = (year.astype("datetime64[M]") + 2).astype(
+                "datetime64[D]") + 20
+            season = np.sin(2 * np.pi * (
+                end.astype("datetime64[D]") - march).astype(int) / 366)
+        return f(0.5 * wide(season) + 0.5) * (
+            self.most - self.least) + self.least
+
+    def step(self, rain, temperature, end):
+        """A step that ends at this time, with ``rain`` in mm/h. Returns the
+        water that leaves the snow or falls where none is, mm/h."""
+        f, hours, factor = self.number, self.hours, self.factor(end)
+        t, falls = f(temperature), f(rain) * hours
+        new = np.where(t < 1, falls * self.catch, f(0))
+        wet = np.where(t < 1, f(0), falls)
+        self.ice = self.ice + new
+        cold = np.minimum(t, f(0))
+        self.ati = np.minimum(np.where(
+            new > 1.5 * hours, cold,
+            self.ati + self.memory * (t - self.ati)), f(0))
+        share = factor if "step" in self.mended else self.part * factor
+        self.deficit = self.deficit + f(-wide(cold * new) / 160) + f(
+            wide(self.chill) * (wide(hours) / 6) * wide(share / self.most)
+            * wide(self.ati - cold))
+        melt = np.maximum(self.melt(t, wet, self.part * factor), f(0))
+        gone = melt >= self.ice
+        water = np.where(gone, self.ice + self.liquid, melt) + wet
+        self.ice = np.where(gone, f(0), self.ice - melt)
+        # some of it freezes, some stays between the ice, the rest leaves
+        most = 0.33 * wide(self.ice)
+        self.deficit = np.maximum(np.where(
+            wide(self.deficit) > most, f(most), self.deficit), f(0))
+        room, frost = self.holds * self.ice, self.deficit * (1 + self.holds)
+        ripe = ~gone & (water + self.liquid > frost + room)
+        soaks = ~gone & ~ripe & (water >= self.deficit)
+        leaves = np.where(ripe, water + self.liquid - room - frost,
+                          np.where(gone, water, f(0)))
+        spare = self.holds * self.deficit * ripe
+        if "ripe" in self.mended:
+            room = room + spare
+        else:
+            self.lost = self.lost + spare
+        self.liquid = np.select(
+            [gone, ripe, soaks], [f(0), room, self.liquid + water
+                                  - self.deficit], self.liquid)
+        freezes = np.select([gone, ripe | soaks], [f(0), self.deficit], water)
+        self.ice, self.deficit = self.ice + freezes, self.deficit - freezes
+        self.ati = np.where(self.deficit == 0, f(0), self.ati)
+        return leaves / hours
+
+    def melt(self, t, wet, factor):
+        """What melts at the surface in a step, mm, of ``wet`` mm of rain."""
+        f, hours = self.number, self.hours
+        melt = np.where(t > self.base, f(
+            wide(factor * (t - self.base)) + 0.0125 * wide(wet) * wide(t)),
+            f(0))
+        pours, = np.nonzero((wet > 0.25 * hours) & (self.ice > 0))
+        if len(pours):
+            t, wet = t[pours], wet[pours]
+            vapour = f(2.7489 * 1e8 * wide(self.exp(f(
+                -4278.63 / (wide(t) + 242.792)))))
+            glows = f(6.12e-10) * hours * (
+                self.power(f(wide(t) + 273), f(4))
+                - self.power(f(273), f(4)))
+            melt[pours] = glows + f(0.0125 * wide(wet) * wide(t)) + np.maximum(
+                f(8.5 * wide(self.wind[pours]) * self.part * (
+                    0.9 * wide(vapour) - 6.11
+                    + 0.00057 * wide(self.pressure[pours]) * wide(t))), f(0))
+        return melt
+
+
+def under_snow(rain, temperature, ends, snow, look=None):
+    """What reaches the soil under ``snow``, mm/h, row by row. After every
+    step ``look`` gets its number, its rain and its temperature."""
+    rows = zip(range(len(rain)), rain, temperature, ends)
+
+    def row(step):
+        number, falls, warm, end = next(rows)
+        assert number == step       # the snow of a step is that of all before
+        water = snow.step(falls, warm, end)
+        if look:
+            look(step, falls, warm)
+        return water
+    return Rows(*rain.shape, row)
+
+
 def water_balance(rain, evaporation, hours, moves, *, wm, b, im, ke, fc,
-                  iwu):
+                  iwu, room=np.inf):
     """CREST over the basin. ``rain`` and ``evaporation`` are mm/h, as (step,
     cell), and ``moves`` is Case.interflow(); a parameter is a number or one
-    for each cell, in the units of the configuration. Returns, for every
-    step, the means over the basin of the soil water in % of ``wm`` and of
-    the fast and the slow flow in mm; and for every cell the fast and the
+    for each cell, in the units of the configuration. EF5 has no ``room``: the
+    most interflow that a cell can hold, mm, and what is above that at the end
+    of a step is in a channel. Returns, for every
+    step, the means over the basin of the soil water in % of ``wm``, of the
+    fast and the slow flow in mm, of ``rain`` and ``evaporation`` as they
+    came, and of the interflow that comes into the channels, from the channel
+    cells themselves and from all, in mm; and for every cell the fast and the
     slow flow of the whole run and the interflow that is there at its end,
     mm."""
     cells = rain.shape[1]
@@ -229,12 +484,13 @@ def water_balance(rain, evaporation, hours, moves, *, wm, b, im, ke, fc,
                          for v in (wm, b, np.asarray(im) / 100, ke, fc))
     water = iwu / 100 * wm
     full = wm * (1 + b)
-    table = np.empty((3, len(rain)))
+    table = np.empty((7, len(rain)))
     totals, store = np.zeros((2, cells)), np.zeros(cells)
     share, after = moves
     on_land = after >= 0
-    for step, (p, e) in enumerate(zip(rain * hours, evaporation * hours)):
-        e = e * ke
+    for step, (p, e) in enumerate(zip(rain, evaporation)):
+        table[3:5, step] = p.mean(), e.mean()
+        p, e = p * hours, e * hours * ke
         wet = p > e
         surplus = np.where(wet, p - e, 0)
         soil = surplus * (1 - im)
@@ -251,12 +507,16 @@ def water_balance(rain, evaporation, hours, moves, *, wm, b, im, ke, fc,
             runoff, (water + then) / wm / 2 * fc * hours), 0)
         fast = np.where(wet, runoff - slow + surplus - soil, 0)
         water = then
-        table[:, step] = (100 * water / wm).mean(), fast.mean(), slow.mean()
+        table[:3, step] = (100 * water / wm).mean(), fast.mean(), slow.mean()
         totals += fast, slow
         # what comes to a cell moves on in the next step
         store += slow
         gone = store * share
         store += np.bincount(after[on_land], gone[on_land], cells) - gone
+        above = np.maximum(store - room, 0)
+        store -= above
+        table[5:, step] = (gone[after == -2].sum() / cells, (
+            gone[~on_land].sum() + above.sum()) / cells)
     return table, totals, store
 
 
