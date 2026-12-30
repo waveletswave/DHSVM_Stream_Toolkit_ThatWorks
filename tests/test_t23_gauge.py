@@ -1,0 +1,446 @@
+"""The comparison of T23 (scripts/acceptance/t23_*.py), on made-up days. Both
+programs make the same tables from them, and a mistake that is made on purpose
+is named. No model is run here, and nothing is fetched."""
+
+import gzip
+import importlib
+import json
+import shutil
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+PLACES = ("CB_MET", "CB_DHSVM", "CB_GDAL_PYTHON", "CB_WORK", "CHI_WORK",
+          "T23_WORK")
+
+
+def script(name):
+    """A script. Some ask for files and folders that only a run needs."""
+    with pytest.MonkeyPatch.context() as patch:
+        for place in PLACES:
+            patch.setenv(place, "/not/there")
+        patch.syspath_prepend(ROOT / "scripts" / "diagnostics" / "chiwawa_ef5")
+        patch.syspath_prepend(ROOT / "scripts" / "acceptance")
+        return importlib.import_module(name)
+
+
+@pytest.fixture(scope="module")
+def t23():
+    return script("t23_gauge")
+
+
+@pytest.fixture(scope="module")
+def again():
+    return script("t23_again")
+
+
+@pytest.fixture(scope="module")
+def runs():
+    return script("t23_runs")
+
+
+# ----------------------------- made-up days ----------------------------
+def written(table, path, decimals):
+    table.round(decimals).to_csv(path, index_label="day",
+                                 date_format="%Y-%m-%d")
+
+
+@pytest.fixture(scope="module")
+def right(t23, tmp_path_factory):
+    """A folder with days that nobody measured, and the tables of them."""
+    folder, random = tmp_path_factory.mktemp("days"), np.random.default_rng(23)
+    days = t23.period(*t23.ALL)
+    since = (days - pd.to_datetime([
+        f"{year - 1}-10-01" for year in t23.water_year(days)])).days
+    many = len(days)
+
+    def noise(size):
+        return np.exp(random.normal(0, size, many))
+    feet = noise(0.3) * (150 + 1800 * np.exp(-((since - 240) / 30) ** 2))
+    written(pd.DataFrame({
+        "flow_ft3s": feet.round(),
+        "estimated": np.where(random.random(many) < 0.1, "yes", "")}, days),
+        folder / "gauge_days.csv", 0)
+    for name, years in t23.RUNS.items():
+        written(pd.DataFrame({
+            "flow_m3s": 0.02 * np.roll(feet, 3) * noise(0.05),
+            "precipitation_mm": random.gamma(0.3, 10, many),
+            "evapotranspiration_mm": random.random(many),
+            "snow_mm": 100 * random.random(many),
+            "storage_change_mm": random.normal(0, 1, many)}, days)[
+                f"{years[0] - 1}-10-01":f"{years[1]}-09-30"],
+            folder / f"days_{name}.csv", 3)
+    flow = pd.read_csv(folder / "days_C.csv", index_col="day",
+                       parse_dates=True)[["flow_m3s"]]
+    written(flow * 1.0002, folder / "days_C_in_rows.csv", 5)
+    months = pd.date_range("1991-10-01", "2013-09-01", freq="MS")
+    weather = pd.DataFrame(random.gamma(2, 50, (len(months), 7)), months, [
+        "aorc_basin_mm", *(f"{key}_{name}_mm" for key in ("aorc", "pnnl")
+                           for name in t23.STATIONS)])
+    written(weather, folder / "weather_months.csv", 2)
+    stations = pd.DataFrame(random.gamma(0.3, 0.4, (many, 3)), days,
+                            [f"{name}_precipitation_in"
+                             for name in t23.STATIONS])
+    snow = np.maximum(0, 1 - np.abs(since.to_numpy() - 150) / 110)
+    stations["trinity_snow_in"] = 40 * snow
+    of_trinity = [name for name in stations if name.startswith("trinity")]
+    stations.loc[:"2010-08-17", of_trinity] = np.nan
+    stations.loc["1997-03-03":"1997-03-05",
+                 "pope_ridge_precipitation_in"] = np.nan
+    written(stations, folder / "station_days.csv", 1)
+    written(pd.DataFrame({f"{name}_snow_mm": top * snow for name, top in (
+        ("A", 500), ("C", 900), ("D", 950))}, days)["2010-10-01":],
+        folder / "trinity_days.csv", 1)
+    t23.write(t23.tables_of(t23.Days(folder)), folder)
+    return folder
+
+
+@pytest.fixture
+def folder(right, tmp_path):
+    """A copy that a test may spoil."""
+    return shutil.copytree(right, tmp_path / "days")
+
+
+def table(folder, name, **wanted):
+    """The row of a table that has these values."""
+    found = pd.read_csv(folder / f"{name}.csv", dtype=str)
+    for column, value in wanted.items():
+        found = found[found[column] == value]
+    row, = found.to_dict("records")
+    return row
+
+
+# ----------------------------- the two programs ------------------------
+def test_the_second_program_makes_the_same_tables(again, right):
+    wrong, compared = again.problems(right)
+    assert wrong == []
+    assert compared > 4000
+
+
+@pytest.mark.parametrize("name, value, told", [
+    # ft3 read as m3
+    ("FT3", 1.0, {"volume", "fit", "years", "low_high", "water"}),
+    # inches read as mm
+    ("INCH", 1.0, {"station_rain", "station_snow"}),
+    # the area of the gauge taken for that of the basin
+    ("BASIN_KM2", 170 * 1.609344 ** 2, {
+        "volume", "fit", "years", "low_high", "water", "rows_check"}),
+    # November left out of the winter
+    ("WINTER", (12, 1, 2, 3), {"volume", "station_rain"})])
+def test_a_wrong_number_is_found_by_the_second_program(
+        t23, again, folder, monkeypatch, name, value, told):
+    monkeypatch.setattr(t23, name, value)
+    t23.write(t23.tables_of(t23.Days(folder)), folder)
+    wrong, _ = again.problems(folder)
+    assert {line.split(",")[0] for line in wrong} == told
+
+
+@pytest.mark.parametrize("which", ["gauge", "A"])
+def test_a_flow_that_is_a_day_late_is_found(t23, again, folder, which):
+    data = t23.Days(folder)
+    if which == "gauge":
+        data.gauge = data.gauge.shift(1).bfill()
+    else:
+        data.flows["A"] = data.flows["A"].shift(1).bfill()
+    t23.write(t23.tables_of(data), folder)
+    wrong, _ = again.problems(folder)
+    assert {"fit", "years", "time"} <= {line.split(",")[0] for line in wrong}
+
+
+def test_a_table_with_a_row_less_or_another_number_is_found(again, folder):
+    path = folder / "volume.csv"
+    first, *others = path.read_text().splitlines()
+    lost = others.pop(20)
+    others[3] = others[3].replace(others[3].split(",")[-2], "12.3")
+    path.write_text("\n".join([first, *others]) + "\n")
+    wrong, _ = again.problems(folder)
+    assert [line for line in wrong if "is missing" in line] == [
+        f"volume: the row {' '.join(lost.split(',')[:3])} is missing"]
+    assert sum("difference_mm is 12.3, not" in line for line in wrong) == 1
+
+
+def a_day_more(lines):
+    day, comma, numbers = lines[-1].partition(",")
+    day = date.fromisoformat(day) + timedelta(1)
+    return [*lines, f"{day}{comma}{numbers}"]
+
+
+@pytest.mark.parametrize("name", ["gauge_days", "days_A", "days_B",
+                                  "station_days"])
+@pytest.mark.parametrize("spoil, place, said", [
+    (lambda lines: lines[:500] + lines[501:], 500, "is missing"),
+    (lambda lines: lines[:501] + lines[500:], 500, "is there twice"),
+    (lambda lines: lines[:-1], -1, "is missing"),
+    (a_day_more, None, "does not belong there")])
+def test_a_day_too_few_or_too_many_stops_both(t23, again, folder, name,
+                                              spoil, place, said):
+    path = folder / f"{name}.csv"
+    lines = path.read_text().splitlines()
+    new = spoil(lines)
+    path.write_text("\n".join(new) + "\n")
+    day = (new[-1] if place is None else lines[place]).split(",")[0]
+    with pytest.raises(SystemExit, match=f"{name}.csv: {day} {said}"):
+        t23.Days(folder)
+    wrong, compared = again.problems(folder)
+    assert compared == 0 and wrong[0].startswith(f"{name}.csv: ")
+
+
+def test_a_day_without_a_number_stops_it(t23, folder):
+    path = folder / "days_E.csv"
+    lines = path.read_text().splitlines()
+    lines[700] = lines[700].replace(lines[700].split(",")[1], "")
+    path.write_text("\n".join(lines) + "\n")
+    with pytest.raises(SystemExit, match="E: a day without a number"):
+        t23.Days(folder)
+
+
+# ----------------------------- the numbers by hand ---------------------
+def test_a_cubic_foot_a_second_is_this_much_water(t23):
+    # 28.316847 m3 in each of 86,400 s are 2,446,575.5 m3, on 440.298 km2
+    assert t23.mm(1000 * t23.FT3, t23.GAUGE_KM2) == pytest.approx(
+        5.55664, abs=1e-5)
+    assert t23.GAUGE_KM2 == pytest.approx(440.298, abs=1e-3)
+    assert t23.BASIN_KM2 == pytest.approx(445.954, abs=1e-3)
+
+
+def series(*numbers, start="2000-10-01"):
+    return pd.Series(numbers, pd.date_range(start, periods=len(numbers)),
+                     dtype=float)
+
+
+def test_the_measures_of_a_short_series(t23):
+    gauge = series(1, 2, 3, 4)
+    assert t23.nse(gauge, gauge) == 1
+    assert t23.kge(gauge, gauge)[0] == pytest.approx(1)
+    # 1 off in each day, and a variance of 5 in four days
+    assert t23.nse(gauge + 1, gauge) == pytest.approx(1 - 4 / 5)
+    # the mean of the gauge itself has an NSE of 0
+    assert t23.nse(gauge * 0 + 2.5, gauge) == 0
+    # twice the water: only the spread and the volume are off, both by 1
+    whole, correlation, spread, share = t23.kge(2 * gauge, gauge)
+    assert (correlation, spread, share) == pytest.approx((1, 2, 2))
+    assert whole == pytest.approx(1 - np.sqrt(2))
+
+
+def test_half_of_the_water_and_the_highest_days(t23):
+    flow = series(1, 1, 6, 2)
+    assert t23.half_day(flow) == pd.Timestamp("2000-10-03")
+    assert t23.half_day(series(5, 1, 2, 2)) == pd.Timestamp("2000-10-01")
+    # 200 days: two of them are the highest 1%
+    assert t23.high(series(*range(1, 201))) == 200 + 199
+
+
+@pytest.mark.parametrize("days", [-4, 0, 7])
+def test_a_run_that_comes_late_is_told_by_its_days(t23, days):
+    random = np.random.default_rng(5)
+    gauge = series(*np.convolve(random.random(400), np.ones(5), "valid"))
+    run = 0.5 * gauge.shift(days).bfill().ffill()
+    assert t23.late_by(run, gauge)[0] == days
+
+
+def test_the_calendar_leaves_out_the_year_itself(t23):
+    days = t23.period(1992, 2013)
+    flow = pd.Series(t23.water_year(days), days, dtype=float)
+    found = t23.calendar(flow)
+    others = [year for year in range(1992, 2014) if year != 1995]
+    assert found["1995-05-01"] == pytest.approx(np.mean(others))
+    # February 29 lies between its neighbours
+    assert found["1996-02-29"] == pytest.approx(
+        (found["1996-02-28"] + found["1996-03-01"]) / 2)
+
+
+def test_the_parts_of_a_year(t23):
+    flow = series(*[1.0] * 730, start="1998-10-01")     # no leap day
+    found = t23.parts_of(flow[:"2000-02-28"], (1999, 2000))
+    assert found["October"] == 31 and found["November"] == 30
+    assert found["February"] == 28 and found["March"] == 31 / 2
+    assert found["Nov-Mar"] == (151 + 120) / 2
+
+
+def test_the_winter_and_the_months_add_up(right):
+    parts = {part: float(table(right, "volume", run="A", years="1992-2013",
+                               part=part)["gauge_mm"])
+             for part in ("year", "Nov-Mar", "October", "November",
+                          "December", "January", "February", "March", "April",
+                          "May", "June", "July", "August", "September")}
+    months = [mm for part, mm in parts.items() if part not in (
+        "year", "Nov-Mar")]
+    assert sum(months) == pytest.approx(parts["year"], abs=1)
+    assert sum(months[1:6]) == pytest.approx(parts["Nov-Mar"], abs=0.5)
+
+
+# ----------------------------- the criteria ----------------------------
+def test_rows_that_change_a_year_too_much_are_named(t23):
+    tables = {"rain_check": [{"run": "A", "water_year": 1999,
+                              "changed_pct": -0.099}],
+              "rows_check": [{"water_year": 1999, "changed_pct": 0.1}]}
+    assert t23.failures(tables) == []
+    tables["rows_check"][0]["changed_pct"] = -0.11
+    tables["rain_check"][0]["changed_pct"] = float("nan")
+    assert [line.split(":")[0] for line in t23.failures(tables)] == [
+        "rain_check", "rows_check"]
+
+
+# ----------------------------- what is sent ----------------------------
+def sent(*days, **other):
+    """What the USGS sends for some days."""
+    return json.dumps({"features": [{"properties": {
+        "monitoring_location_id": "USGS-12456500", "parameter_code": "00060",
+        "statistic_id": "00003", "unit_of_measure": "ft^3/s",
+        "approval_status": "Approved", "qualifier": None, "time": day,
+        "value": str(100 + i), **other}} for i, day in enumerate(days)]})
+
+
+THREE = pd.date_range("1995-11-29", "1995-12-01")
+DAYS = "1995-12-01", "1995-11-29", "1995-11-30"     # in no order
+
+
+def test_the_days_of_the_gauge_are_put_in_order(t23):
+    found = t23.gauge_table(sent(*DAYS), THREE)
+    assert list(found["flow_ft3s"]) == ["101", "102", "100"]
+    assert set(found["estimated"]) == {""}
+    found = t23.gauge_table(sent(*DAYS, qualifier=["ESTIMATED"]), THREE)
+    assert set(found["estimated"]) == {"yes"}
+
+
+@pytest.mark.parametrize("answer, said", [
+    (sent(*DAYS[:2]), "1995-11-30 is missing"),
+    (sent(*DAYS, DAYS[1]), "1995-11-29 is there twice"),
+    (sent(*DAYS, "1995-12-02"), "1995-12-02 does not belong there"),
+    (sent(*DAYS, unit_of_measure="m^3/s"), "unit_of_measure is"),
+    (sent(*DAYS, statistic_id="00001"), "statistic_id is"),
+    (sent(*DAYS, approval_status="Provisional"), "approval_status is"),
+    (sent(*DAYS, qualifier=["ICE"]), "qualifiers")])
+def test_another_answer_of_the_gauge_is_refused(t23, answer, said):
+    with pytest.raises(SystemExit, match=said):
+        t23.gauge_table(answer, THREE)
+
+
+STATION = """# SNOTEL
+#
+Date,Trinity Mtn (1171) Snow Water Equivalent (in) Start of Day Values,\
+Trinity Mtn (1171) Precipitation Increment (in)
+2011-01-01,20.5,0.3
+2011-01-02,20.9,
+"""
+
+
+def test_the_days_of_a_station(t23):
+    found = t23.station_table(STATION, "trinity")
+    assert list(found["trinity_snow_in"]) == [20.5, 20.9]
+    assert found["trinity_precipitation_in"].isna().tolist() == [False, True]
+
+
+def test_a_station_in_mm_is_refused(t23):
+    with pytest.raises(SystemExit, match="not in inches"):
+        t23.station_table(STATION.replace("(in)", "(mm)"), "trinity")
+
+
+def test_a_year_with_a_gap_is_left_out_and_named(right):
+    assert table(right, "station_gaps", station="pope_ridge") == {
+        "station": "pope_ridge", "water_year": "1997", "missing_days": "3"}
+    assert table(right, "station_rain", station="pope_ridge", part="year",
+                 water_year="mean")["number"] == "21"
+    assert table(right, "station_rain", station="trinity", part="Nov-Mar",
+                 water_year="mean")["number"] == "3"
+
+
+def test_the_snow_of_a_run_belongs_to_the_next_morning(right):
+    """Both have the same made-up snow on the same date, but the run has it
+    at the end of the day and the station at the start."""
+    days = {name: table(right, "station_snow", water_year="2012", series=name)
+            for name in ("measured", "C")}
+    for column in ("largest_day", "gone_day"):
+        assert date.fromisoformat(days["C"][column]) - date.fromisoformat(
+            days["measured"][column]) == timedelta(1)
+
+
+# ----------------------------- the runs --------------------------------
+def test_every_run_has_each_of_its_years_once(t23, runs):
+    for name, run in runs.RUNS.items():
+        first, last = {**t23.RUNS, "C_in_rows": t23.ALL}[name]
+        years = [year for row in run.rows
+                 for year in range(row[0], row[1] + 1)]
+        assert years == list(range(first, last + 1))
+        for row in run.rows:
+            parts = runs.pieces(run, row)
+            # one year to warm up, and nothing between two pieces
+            assert parts[0][0] == row[0] - 1 and parts[-1][1] == row[1]
+            for one, two in zip(parts, parts[1:]):
+                assert two[0] == one[1] + 1
+            assert (len(parts) > 1) == run.by_year
+
+
+HEAD = ("Date NetWaterIn1(mm) Precip(m) IExcess(m) Swq TotalET CanopyInt "
+        "TotSoilMoist SnowVaporFlux CanopySnowVaporFlux")
+
+
+def kept(folder, first, last, **water):
+    """What is kept of a run of DHSVM; ``water`` has columns of its balance
+    as a function of the step, in m."""
+    folder.mkdir(parents=True)
+    steps = pd.date_range(datetime(first - 1, 10, 1), datetime(last, 10, 1),
+                          freq="3h", inclusive="left")
+    with gzip.open(folder / "Mass.Balance.gz", "wt") as out:
+        print(HEAD, file=out)
+        for i, time in enumerate(steps):
+            print(f"{time:%m/%d/%Y-%H:%M:%S}", *(
+                water.get(name, lambda i: 0)(i)
+                for name in HEAD.split()[1:]), file=out)
+    with gzip.open(folder / "Streamflow.Only.gz", "wt") as out:
+        print('DATE "outlet_1"', file=out)
+        for i, time in enumerate(steps):
+            # 2 m3/s, and in the first step no number
+            print(f"{time:%m.%d.%Y-%H:%M:%S}", 21600 if i else "", file=out)
+
+
+def test_the_days_of_a_run(runs, tmp_path, monkeypatch):
+    monkeypatch.setattr(runs, "WORK", tmp_path)
+    monkeypatch.setitem(runs.RUNS, "A", runs.Run(
+        "aorc", "defaults", "pyflwdir", ((1992, 1992), (1993, 1993)), True))
+    many = {year: 8 * (366 if year == 1992 else 365)
+            for year in (1991, 1992, 1993)}
+    for row, year, before in (
+            ((1992, 1992), 1991, 0), ((1992, 1992), 1992, many[1991]),
+            ((1993, 1993), 1992, 7), ((1993, 1993), 1993, 7 + many[1992])):
+        kept(runs.folder_of("kept", "A", row, (year, year)), year, year, **{
+            "Precip(m)": lambda i: 0.001, "TotalET": lambda i: 0.0002,
+            # snow that sublimates is less than nothing that comes in
+            "SnowVaporFlux": lambda i: -0.0001,
+            "CanopySnowVaporFlux": lambda i: -0.00005,
+            "Swq": lambda i: 0.05,
+            # 0.01 mm more in every step, on from the piece before
+            "TotSoilMoist": lambda i, before=before: 0.5 + 1e-5 * (
+                before + i)})
+    found = runs.days_of("A")
+    assert list(found.index) == list(pd.date_range("1991-10-01",
+                                                   "1993-09-30"))
+    # the first of October has seven steps with a flow, all of 2 m3/s
+    assert found["flow_m3s"].to_numpy() == pytest.approx(2)
+    assert found["precipitation_mm"].to_numpy() == pytest.approx(8)
+    assert found["evapotranspiration_mm"].to_numpy() == pytest.approx(
+        8 * 0.35)
+    assert found["snow_mm"].to_numpy() == pytest.approx(50)
+    # also over the end of a piece and of a row
+    assert found["storage_change_mm"].to_numpy() == pytest.approx(0.08)
+
+
+def test_a_piece_that_lacks_a_step_stops_the_days(runs, tmp_path,
+                                                  monkeypatch):
+    monkeypatch.setattr(runs, "WORK", tmp_path)
+    monkeypatch.setitem(runs.RUNS, "B", runs.Run(
+        "aorc", "pnnl", "pyflwdir", ((1992, 1992),), True))
+    for year in (1991, 1992):
+        folder = runs.folder_of("kept", "B", (1992, 1992), (year, year))
+        kept(folder, year, year)
+    for name in ("Mass.Balance.gz", "Streamflow.Only.gz"):
+        with gzip.open(folder / name, "rt") as inp:
+            lines = inp.readlines()
+        with gzip.open(folder / name, "wt") as out:
+            out.writelines(lines[:400] + lines[401:])
+    with pytest.raises(SystemExit, match="a day without its 8 steps"):
+        runs.days_of("B")
