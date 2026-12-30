@@ -41,6 +41,12 @@ repository came from the branch of this record, because the page is not on
 `main` before it is merged. And the container reached the network through a
 proxy, whose certificate it was given.
 
+The walk of the table on Ubuntu 24.04 came before the last change of
+`lower_dem.py`, which no longer touches the cell behind the outlet. It was
+repeated in one more new system from the commit `3bc6da5`, whose commands are
+those of the final page. Again all came out as shown, in 378 s beside other
+runs on the same computer.
+
 A first walk, by an earlier version of the page, found four boxes that did not
 show what comes out: the number of checks in two reports, the water balance
 that DHSVM puts on the screen, and the numbers of the second basin, which had
