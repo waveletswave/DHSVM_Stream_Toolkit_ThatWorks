@@ -26,9 +26,10 @@ from casewright.report.runs import ResultError, input_files
 ADDRESS = "https://github.com/waveletswave/wader"
 ERROR, WARNING = "error", "warning"
 PASSED, FOUND, IDLE = "pass", "fail", "skip"    # else: not evaluated
-# The rules for DHSVM that wader has at 94c5b3c, by `wader rules dhsvm`. It can
-# be asked for some of them alone (--rules), and what an answer lacks was not
-# looked at.
+# The rules for DHSVM that wader has at the commit KNOWN_AT, by `wader rules
+# dhsvm`. It can be asked for some of them alone (--rules), and what an answer
+# lacks was not looked at.
+KNOWN_AT = "94c5b3c"
 RULES = tuple(f"DHSVM-{part}-{number:03d}" for part, numbers in (
     ("CFG", range(1, 6)), ("MAP", range(1, 4)), ("MET", range(1, 5)),
     ("NET", (1, 3, 4, 5, 6, 7, 8, 10, 12, 13, 14)), ("RUN", range(1, 5)),

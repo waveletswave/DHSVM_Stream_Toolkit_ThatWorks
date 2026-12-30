@@ -521,6 +521,11 @@ models:
 # who has not seen how it was made. It does so without this section as well;
 # then the page says what nobody has looked at. The build does not read it.
 # report:
+#   # How the files that this configuration names were made, for somebody who
+#   # wants to make them again
+#   preparation: >-
+#     gdalwarp cut dem.tif out of the tiles of 3DEP, 1/3 arc-second, and
+#     basin.gpkg was drawn by hand
 #   # What wader says of the input of DHSVM. It is a program of its own that
 #   # looks for mistakes, github.com/waveletswave/wader. Ask it after the
 #   # build and before DHSVM runs, in the folder output/dhsvm:

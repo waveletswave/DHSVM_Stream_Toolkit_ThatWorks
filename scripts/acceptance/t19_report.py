@@ -49,7 +49,11 @@ one is looked at. The criteria are those of issue #76:
    higher than a page. This needs --browser.
 
 Criterion 8, a reader who has nothing but the report, is no matter for a
-program: docs/audit/check_report_2026_12_29.md has the questions.
+program: docs/audit/check_report_2026_12_29.md has the questions. But one can
+do what the report says: for camp_branch_aorc the commands of part 10 are
+typed once in empty folders, with the configurations of that part and the
+files that they name. Every file that a model reads or writes, and every table
+of the report, has to come out as it was (`by_its_report`).
 
 The limit of the mass error is not only the 0.1% of the precipitation of the
 issue, but 0.5 mm where that is more. Sixteen runs of 1, 10 and 30 days on Camp
@@ -63,13 +67,14 @@ repository and are not public. So there is no report of them, and the tables
 have neither rain nor flow of them, and not how many checks are passed. Which
 ones are not is printed for the owner of the files.
 
-24 runs of DHSVM of one to three years and 16 of 1 to 30 days, four at a time,
+26 runs of DHSVM of one to three years and 16 of 1 to 30 days, four at a time,
 in about 23 minutes; --look takes 4. No other script may use CB_WORK, CHI_WORK
 or AR_WORK meanwhile. Exit status 1 if a criterion fails; the script stops if a
 build or a run does not end well.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -94,7 +99,8 @@ import t20_against_dhsvm as against  # noqa: E402
 import t20_ef5 as t20  # noqa: E402
 import wader_rules  # noqa: E402
 from common import BASELINE  # noqa: E402
-from report_again import Case, Page, compared  # noqa: E402
+from report_again import (Case, Page, compared,  # noqa: E402
+                          of_the_runs_before)
 
 from casewright.report.wader import RULES  # noqa: E402
 
@@ -121,6 +127,31 @@ PNNL = {"version": "commit e6f333d of https://github.com/pnnl/DHSVM-PNNL",
         "changed or not, if this notice, the conditions and the disclaimer "
         "stay with it. The example names no other terms"}
 SCRIPT = "scripts/acceptance/{}.py of casewright"
+PREPARED = {    # how the files of a case were made, and the run before it
+    "chiwawa": "scripts/acceptance/t19_report.py in the repository of "
+    "casewright makes all of it from PNNL's example: the files in given/, the "
+    "run before, this case and the two flows of part 7. Its first lines say "
+    "how to start it for chiwawa alone; that takes 10 minutes and needs "
+    "nothing that is not public. scripts/diagnostics/chiwawa_ef5/setup.sh "
+    "there fetches the example, and fetches and builds DHSVM and wader",
+    AORC: "The two files in given/ are those of tests/fixtures/camp_branch in "
+    "the repository of casewright. The README there says how they were made: "
+    "two commands of GDAL cut the DEM out of a tile of 3DEP, and the polygon "
+    "is the outline of the basin in an earlier DEM. "
+    "scripts/acceptance/t19_report.py there makes the run before and this "
+    "case",
+    "camp_branch": "The DEM and the polygon in given/ are those of "
+    "tests/fixtures/camp_branch in the repository of casewright, and the "
+    "README there says how they were made. The station file is the user's "
+    "own, and so is the input of the case as it is now. "
+    "scripts/acceptance/t19_report.py there makes the run before, this case "
+    "and the flow of part 7",
+    "arrowwood": "The DEM in given/ is that of tests/fixtures/arrowwood in "
+    "the repository of casewright, and the README there says how it was made. "
+    "The polygon is the outline of the basin in the case as it is now. That "
+    "case and the station file are the user's own. "
+    "scripts/acceptance/t19_report.py there makes the run before, this case "
+    "and the flow of part 7"}
 OWN = ("passed", "not_passed", "not_done",      # for the owner of the files
        "does_not_apply", "tables")
 COLUMNS = {"all_pct": "All, %", "nov_mar_pct": "Nov to Mar, %",
@@ -270,12 +301,27 @@ def run(folder, ef5, *models):
             raise SystemExit(f"{name} stopped in {folder}")
 
 
+def of_this_code():
+    """The commit of this repository, and whether a file of the package is
+    another one than there: what a build has to say of itself."""
+    def git(*arguments):
+        return subprocess.run(["git", "-C", HERE.parents[1], *arguments],
+                              capture_output=True, text=True,
+                              check=True).stdout.strip()
+    return {"id": git("rev-parse", "HEAD"), "changed": bool(
+        git("status", "--porcelain", "--", "src/casewright"))}
+
+
 def made(folder, data, ef5):
     """Make a case as somebody would who has the README."""
     t18.t16.empty(folder)
     (folder / "case.yaml").write_text(f"# {NOTE}\n" + yaml.safe_dump(
         gathered(folder, data), sort_keys=False))
     (folder / "said.txt").write_text(told(folder, "build", "case.yaml"))
+    of = json.loads((folder / "out" / "standard_case" / "manifest.json"
+                     ).read_text())["software"]["casewright_commit"]
+    if of != of_this_code():
+        raise SystemExit(f"{folder}: the manifest names the commit {of}")
     ask(folder, folder / "wader.json")
     run(folder, ef5)
     return folder
@@ -323,9 +369,11 @@ def known_findings(basin, engine, says):
 def section(folder, basin, engine, others):
     """The section `report` of the configuration. ``others`` are the folders
     of the other runs, whose flow is copied into that of the case."""
+    made_ = {"preparation": PREPARED[basin.name if basin else AORC],
+             "wader": "wader.json"}
     if basin is None:
-        return {"wader": "wader.json"}
-    made_, names = {"wader": "wader.json"}, basin.names()
+        return made_
+    names = basin.names()
     expected = known_findings(basin.name, engine, {
         rule: words_ for (rule, own_), words_ in SAYS.items()
         if own_ in (None, engine)})
@@ -475,6 +523,71 @@ def flow_rows(name, engine, basin, page):
                 wrong.append(f"{name}, {engine}, {point}: {said} is not "
                              f"{row[[*columns]].to_dict()}")
     return rows, wrong
+
+
+def by_its_report(folder, ef5):
+    """Make the case at ``folder`` again with nothing but its report and the
+    files that the configuration names: type what part 10 says, in empty
+    folders. Returns a row, and what does not come out as it was."""
+    page = Page((folder / "out" / "report.html").read_text(encoding="utf-8"))
+    there = t18.t16.empty(folder.parents[1] / "by_its_report")  # as deep
+    (there / "bin").mkdir()
+    for name, program in (("casewright", f"{sys.executable} -m casewright"),
+                          ("wader", f"{sys.executable} -m wader"),
+                          ("DHSVM", os.environ["CB_DHSVM"]), ("ef5", ef5)):
+        path = there / "bin" / name
+        path.write_text(f'#!/bin/sh\nexec {program} "$@"\n')
+        path.chmod(0o755)
+    (place, before), = of_the_runs_before(page)
+    first, then, configuration_ = page.files
+    ways = {name: os.path.normpath(Path(folder.name, way)) for name, way in (
+        ("before_case.yaml", place), ("case.yaml", "."))}
+    for (name, way), text, typed in zip(ways.items(), (
+            yaml.safe_dump(before), configuration_), (first, then)):
+        shutil.copytree(folder.parent / way / "given", there / way / "given")
+        (there / way / name).write_text(text)
+        done = subprocess.run(
+            ["bash", "-e", "-c", typed], cwd=there / way, capture_output=True,
+            text=True, env=os.environ | {"OMP_NUM_THREADS": "1", "PATH":
+                                         f"{there / 'bin'}:/usr/bin:/bin"})
+        if done.returncode:
+            raise SystemExit(f"{there / way}: {typed}\n{done.stderr}")
+
+    def read(root):
+        """{name: checksum} of the files that the models read."""
+        return {f"{way}/{name}": total for way in ways.values()
+                for total, name in (line.split("  ", 1) for line in (
+                    root / way / "out" / "build.sha256"
+                ).read_text().splitlines())}
+
+    def written(root):
+        """{name: checksum} of the files that they wrote, but for the seconds
+        that EF5 took."""
+        return {f"{way}/{path.relative_to(root / way)}": hashlib.sha256(re.sub(
+            rb'"runTimeSeconds": [\d.]+', b"", path.read_bytes())).hexdigest()
+            for way in ways.values()
+            for part in ("dhsvm/output", "ef5/output", "ef5/states")
+            for path in (root / way / "out" / part).rglob("*")
+            if path.is_file()}
+
+    def tables(root):
+        """Those of the report, but for the time of the output."""
+        found = Page((root / ways["case.yaml"] / "out" / "report.html"
+                      ).read_text(encoding="utf-8")).tables
+        found["steps"] = [row for row in found["steps"]
+                          if row[0] != "Output written"]
+        return found
+    row, wrong = {"case": folder.parents[1].name}, []
+    for what, look in (("files_that_the_models_read", read),
+                       ("files_that_they_wrote", written),
+                       ("tables_of_the_report", tables)):
+        old, new = look(folder.parent), look(there)
+        unlike = sorted(name for name in old.keys() | new.keys()
+                        if old.get(name) != new.get(name))
+        row |= {what: len(old), f"{what}_that_differ": len(unlike)}
+        wrong += [f"{row['case']}, by its report: {name} is another one"
+                  for name in unlike]
+    return [row], wrong
 
 
 def printed(browser, text, size, width, height):
@@ -1056,6 +1169,10 @@ def main():
                 args.reports.mkdir(parents=True, exist_ok=True)
                 shutil.copy(folder / "out" / "report.html",
                             args.reports / f"{name}.html")
+    if AORC in names and not args.look:
+        tables["by_its_report"], unlike = by_its_report(
+            work / "t19" / AORC / ENGINES[0] / "second", ef5)
+        wrong += unlike
     settings = {name: against.aorc(work, ENGINES[0])[1] if name == AORC
                 else configuration(basins[name], ENGINES[0])
                 for name in names if name in SHORT}

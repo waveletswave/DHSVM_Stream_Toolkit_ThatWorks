@@ -12,6 +12,7 @@ import rasterio
 from rasterio.crs import CRS
 from rasterio.transform import Affine
 
+from casewright import standard_case
 from casewright.grid import RegularGrid, UnsupportedOption
 from casewright.standard_case import (CaseError, Check, Field, Network,
                                       Parameter, Source, StandardCase,
@@ -92,6 +93,18 @@ def same(a, b):
         pd.testing.assert_frame_equal(getattr(a.network, name),
                                       getattr(b.network, name),
                                       check_exact=True)
+
+
+def test_the_manifest_names_the_commit_of_the_code(tmp_path, monkeypatch):
+    """Of all commits of a version that is not out yet the number says
+    nothing."""
+    for known in {"id": "ab" * 20, "changed": True}, None:
+        monkeypatch.setattr(standard_case, "of_the_code", lambda: known)
+        folder = tmp_path / str(known is None)
+        write_case(case(), folder)
+        made = json.loads((folder / "manifest.json").read_text())
+        assert made["software"]["casewright_commit"] == known
+        assert "casewright" in made["software"]
 
 
 def test_round_trip_changes_nothing(tmp_path):

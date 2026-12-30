@@ -37,6 +37,7 @@ def test_the_section_may_be_left_out(tmp_path):
 def test_what_it_holds(tmp_path):
     found = parsed(tmp_path, {
         "wader": "wader.json", "leave_out_days": 0,
+        "preparation": "gdalwarp cut dem.tif out of 3DEP",
         "expected_findings": [{"rule": "DHSVM-NET-014", "warnings": 8,
                                "says": "it ends in 8 places",
                                "reason": "flats of the DEM"}],
@@ -46,6 +47,7 @@ def test_what_it_holds(tmp_path):
             "points": [{"reach": "outlet", "column": "outlet_1"}]}]})
     assert found.wader == tmp_path / "wader.json"
     assert found.leave_out == 0
+    assert found.preparation == "gdalwarp cut dem.tif out of 3DEP"
     assert found.expected == (
         Expected("DHSVM-NET-014", 0, 8, "flats of the DEM",
                  "it ends in 8 places"),)
@@ -72,6 +74,7 @@ def test_what_it_holds(tmp_path):
     ({"expected_findings": [{"rule": "DHSVM-NET-014, on flats", "errors": 1,
                              "says": "y", "reason": "x"}]},
      "report.expected_findings.1.rule: must be a rule of wader"),
+    ({"preparation": ["gdalwarp"]}, "report.preparation: must be text"),
     ({"expected_findings": [{"rule": "DHSVM-NET-014", "errors": 1,
                              "says": "y"}]},
      "report.expected_findings.1.reason: is missing"),
@@ -148,6 +151,7 @@ def test_the_days_that_are_left_out(tmp_path):
     for days in (0, 366):
         assert parsed(tmp_path, {"leave_out_days": days}).leave_out == days
     assert parsed(tmp_path, {}).leave_out == 5
+    assert parsed(tmp_path, {}).preparation is None
 
 
 def test_a_build_does_not_ask_for_the_files_of_the_report(tmp_path):
@@ -174,6 +178,7 @@ def test_the_example_shows_the_section(tmp_path):
                                            in block)), tmp_path).report
     assert found.wader == tmp_path / "wader.json"
     assert found.leave_out == ReportOptions().leave_out
+    assert found.preparation.startswith("gdalwarp cut dem.tif out of ")
     assert found.expected == (Expected(
         "DHSVM-NET-014", 0, 8, "flats of the DEM, which is not changed",
         "the water of 234 of 55056 basin cells (0.43%) reaches no channel; it "

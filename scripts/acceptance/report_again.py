@@ -11,7 +11,9 @@ with html.parser, the standard case with netCDF4 and, because a GeoPackage is
 a database, with sqlite3, and what the models read and wrote with re, csv and
 numpy. From these files it computes what stands in each cell of each table,
 the numbers of the sentences on the first page and in the parts, and whether
-the configuration is printed as it was read.
+the configuration is printed as it was read. It writes down the commands that
+make the case by itself, and it changes the printed configuration as the page
+says to see whether that gives the one of the run that comes first.
 
 A number is right if it is the one that is computed here, rounded to the
 digits that are printed. A cell with a digit in it of which this program says
@@ -22,6 +24,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import platform
 import re
 import sqlite3
@@ -98,10 +101,14 @@ CONSTANTS = 16
 FIXED = "Snow LAI Multiplier", "Outside Basin Value"    # behind those
 DHSVMS_OWN = {      # if its input has none, InitConstants.c:127 and 600
     "Max Surface Snow Layer Depth": 0.125, "Fresh Snow Albedo": 0.85}
+HERE = Path(__file__).resolve().parent
 PROGRAMS = {        # scripts/diagnostics/chiwawa_ef5/setup.sh fetches them
+    "casewright": "https://github.com/waveletswave/"
+    "DHSVM_Stream_Toolkit_ThatWorks",
     "dhsvm": "https://github.com/pnnl/DHSVM-PNNL at e6f333d",
     "ef5": "https://github.com/chrimerss/EF5 at ac5b513",
     "wader": "https://github.com/waveletswave/wader"}
+PINS = HERE.parent / "diagnostics" / "chiwawa_ef5" / "setup.sh"
 WORDS = {           # that the page explains, and what of it has a number
     "casewright": None, "Configuration": (
         "The file of settings that casewright read. Part {} has all of it.",
@@ -463,10 +470,27 @@ class Case:
             row = [section[f"{title} Description {number}"][0], counts[i],
                    share(counts[i] / len(cells))]
             if title == "Vegetation":
-                row.append(" and ".join(
-                    layer.lower() for layer in ("Overstory", "Understory")
-                    if section[f"{layer} Present {number}"][0] == "TRUE"))
+                row.append(self.stand(number))
             yield [*row, self.origin(name, number)]
+
+    def stand(self, number):
+        """How high the plants of a class are, and how much of a cell is
+        under its trees. DHSVM has the heights of all layers in one line."""
+        own = self.dhsvm["VEGETATION"]
+        layers = [layer for layer in ("Overstory", "Understory")
+                  if own[f"{layer} Present {number}"][0] == "TRUE"]
+        if not layers:
+            return "bare ground"
+        said, numbers = [], []
+        for layer, height in zip(layers, own[f"Height {number}"][0].split(),
+                                 strict=True):
+            said.append(f"{layer.lower()} of {{}} m")
+            numbers.append(float(height))
+            if layer == "Overstory":
+                said[-1] += " over {}% of a cell"
+                numbers.append(100 * float(
+                    own[f"Fractional Coverage {number}"][0]))
+        return ", ".join(said), *numbers
 
     def origin(self, name, number):
         """Where the numbers of a class come from, by the manifest."""
@@ -481,13 +505,14 @@ class Case:
             if "not calibrated" not in text and text != "configuration" \
                     and text not in others:
                 others.append(text)
-        user = "the user's"
+        user = f"the user {'took' if others else 'gave'} " \
+            + ("the others" if ours else "them")
         if len(others) > 3:
-            user += f", from {len(others)} sources: part 9"
+            user += f" from {len(others)} sources: part 9"
         elif others:
-            user += ", from " + "; ".join(others)
-        return ("{} of {} are defaults of casewright, not calibrated; the "
-                "others are " + user, ours, len(said)) if ours else user
+            user += " from " + "; ".join(others)
+        return ("{} of {} are defaults of casewright, not calibrated; "
+                + user, ours, len(said)) if ours else user
 
     # -------------------------- the weather ----------------------------
     def places(self):
@@ -1316,8 +1341,7 @@ class Case:
                 "the user" if origin == "configuration" else origin]
 
     def software(self):
-        yield ["casewright", re.search(r"written by casewright (\S+?)\.?\n",
-                                       self.first_line())[1]]
+        yield ["casewright", self.casewright()]
         yield ["python", platform.python_version()]
         yield ["gdal", rasterio.__gdal_version__]
         for name in ("numpy", "rasterio", "netCDF4", "geopandas"):
@@ -1337,14 +1361,93 @@ class Case:
                 for said in ("Version", "Last modified date:"))
             yield ["EF5, the one that ran, by its log", f"{number} of {day}"]
         if self.wader:
+            rules = {item["rule"]["id"] for item in self.wader["results"]}
+            pin = re.search(r"(?m)^WADER_COMMIT=(\w{7})", PINS.read_text())[1]
             yield ["wader, whose answer is in part 5",
-                   f"{PROGRAMS['wader']}, {self.wader['wader_version']}"]
+                   f"{PROGRAMS['wader']}, {self.wader['wader_version']}. The "
+                   f"answer does not name the commit; its {len(rules)} rules "
+                   f"are those of commit {pin}"]
+
+    def casewright(self):
+        """The code that made the case: its version, by the first line of the
+        input, and its commit, by the manifest. That has to be one of this
+        repository."""
+        number = re.search(r"written by casewright (\S+?)\.?\n",
+                           self.first_line())[1]
+        known = self.manifest["software"].get("casewright_commit")
+        if not known:
+            return (f"{PROGRAMS['casewright']}, {number}. manifest.json does "
+                    "not name the commit")
+        there = subprocess.run(
+            ["git", "-C", HERE, "cat-file", "-e", f"{known['id']}^{{commit}}"],
+            capture_output=True)
+        return "a commit that is not here" if there.returncode else (
+            f"{PROGRAMS['casewright']} at {known['id'][:7]}" + (
+                " and changes that are in no commit" if known["changed"]
+                else "") + f", {number}")
 
     def first_line(self):
         folder = self.out / self.models[0]
         with open(folder / ("INPUT" if self.models[0] == "dhsvm"
                             else "control.txt")) as file:
             return file.readline()
+
+    # -------------------------- once again -----------------------------
+    def before(self):
+        """The runs that left the states from which the models start: {the
+        folder of such a case: [(model, the folder of its state as the
+        configuration names it)]}."""
+        found = {}
+        for model in self.models:
+            begin = self.given(f"models.{model}.start")
+            if isinstance(begin, dict):
+                states = Path(os.path.normpath(self.path.parent
+                                               / begin["folder"]))
+                case = next(place for place in states.parents
+                            if (place / "build.yaml").is_file())
+                found.setdefault(case, []).append((model, begin["folder"]))
+        return found
+
+    def commands(self):
+        """What has to be typed, one text for each run before this one and one
+        for this one, which is asked about and gets a report."""
+        def typed(config, folder, models, answer=None):
+            lines = [f"casewright build {config}"]
+            for model in models:
+                lines += [f"cd {folder}/{model}", *{
+                    "dhsvm": [f"wader check dhsvm INPUT --json > {answer}"]
+                    * bool(answer) + ["DHSVM INPUT"],
+                    "ef5": ["ef5 control.txt > ef5.log"]}[model], "cd -"]
+            return "\n".join(lines + [f"casewright report {config}"]
+                             * bool(answer))
+        return [*(typed(f"before_{self.path.name}", yaml.safe_load(
+            (case / "build.yaml").read_text())["case"]["output_dir"],
+            [model for model, _ in states])
+            for case, states in self.before().items()),
+            typed(self.path.name, self.given("case.output_dir"), self.models,
+                  os.path.relpath(self.path.parent / self.report["wader"],
+                                  self.out / "dhsvm"))]
+
+    def of_the_runs_before(self):
+        """That they come first, and where the configuration of each lies:
+        above the folder of the case that it names."""
+        for case, states in self.before().items():
+            yield "again", (
+                " and ".join(model.upper() for model, _ in states)
+                + (" starts from the state" if len(states) == 1
+                   else " start from the states")
+                + " that another run left at its end, in " + " and ".join(
+                    f"\N{HORIZONTAL ELLIPSIS}/{Path(folder).name}"
+                    if Path(folder).is_absolute() else folder
+                    for _, folder in states) + ". That run comes first.")
+            own = yaml.safe_load((case / "build.yaml").read_text())
+            there = Path(*case.parts[:-len(Path(
+                own["case"]["output_dir"]).parts)])
+            if not Path(states[0][1]).is_absolute():
+                yield "again", (
+                    f"It lies in {os.path.relpath(there, self.path.parent)}, "
+                    f"seen from the folder of {self.path.name}, and the files "
+                    "that it names are looked for from there.")
 
     # ------------------------- the first page --------------------------
     def polygon(self):
@@ -1681,6 +1784,7 @@ class Case:
             yield "runs", ("The flow at the outlet is {} mm over the basin "
                            "in the whole run."), flow[-1]
         yield from self.of_the_numbers()
+        yield from self.of_the_runs_before()
         yield from self.of_low_and_high()
         for one, other, apart in self.together():
             said = f"The curves of {one} and {other} {TOGETHER}"
@@ -1805,6 +1909,19 @@ class Case:
         come from another basin."""
         rows = list(self.constants()) if self.example else []
         same = sum(row[3] == "the same" for row in rows)
+        dhsvms = sum(isinstance(row[3], tuple) and row[1] == row[3][1]
+                     for row in rows)
+        others = len(rows) - same - dhsvms
+        if dhsvms:
+            yield "parameters", " {} " + (
+                "is not in that example, and has the value"
+                if dhsvms == 1 else
+                "are not in that example, and have the values") + \
+                " that DHSVM takes by itself there.", dhsvms
+        if others:
+            yield "parameters", " {} " + (
+                "has another value than there." if others == 1 else
+                "have other values than there."), others
         if same:
             yield "parameters", (
                 "{} of them are the same as in PNNL's example of the Chiwawa, "
@@ -1977,6 +2094,31 @@ def as_read(printed, own, where=""):
     return [] if printed == own else [where]
 
 
+def of_the_runs_before(page):
+    """What a reader has of each run that comes first: the folder of its
+    configuration, seen from that of the case, or None; and the configuration
+    itself, which is the printed one with the changes that the page names."""
+    found = []
+    for changes, folder in re.findall(
+            r"is the one at the end of this part(?: with th(?:is change|ese "
+            r"changes): (.*?))?\.(?: It lies in (\S+), seen from .*?\.)? The "
+            r"commands, in the folder of", page.parts["again"]):
+        data = yaml.safe_load(page.files[-1])
+        for change in changes.split("; ") if changes else ():
+            gone, key, value = re.fullmatch(
+                r"(no )?([^:]+)(?:: (.*))?", change).groups()
+            *way, last = key.split(".")
+            place = data
+            for name in way:
+                place = place.setdefault(name, {})
+            if gone:
+                del place[last]
+            else:
+                place[last] = yaml.safe_load(value)
+        found.append((folder or None, data))
+    return found
+
+
 # ------------------------------ the result -----------------------------
 def compared(page, case):
     """For each table how many cells and numbers were compared, and what is
@@ -2010,16 +2152,29 @@ def compared(page, case):
                     wrong.append(f"{row[0]}: {text!r} is {value}")
         made.append({"table": name, "rows": len(rows), "cells": cells,
                      "numbers": digits, "wrong": wrong})
-    files = [yaml.safe_load(text) for text in page.files
-             if re.match("schema_version:|report:", text)
-             or "\nschema_version:" in text]
-    own = [{key: value for key, value in case.read.items()
-            if key != "report"}, {"report": case.report}]
-    wrong = [f"is printed otherwise: {where[1:]}" for where in as_read(
-        files, own)] if len(files) == len(own) else [
-            f"is there {len(files)} times"]
-    made.append({"table": "configuration", "rows": len(files), "cells": 0,
-                 "numbers": 0, "wrong": wrong})
+    *typed, last = page.files
+    own = case.commands()
+    made.append({"table": "commands", "rows": len(typed), "cells": len(own),
+                 "numbers": 0, "wrong": [] if typed == own else [
+                     f"{typed} are {own}"]})
+
+    def differs(printed, own):
+        """But for the section `report`, which no build reads."""
+        return [f"is printed otherwise: {where[1:]}" for where in as_read(
+            *({key: value for key, value in data.items() if key != "report"}
+              for data in (printed, own)))]
+    printed = yaml.safe_load(last)
+    made.append({"table": "configuration", "rows": 1, "cells": 0,
+                 "numbers": 0, "wrong": differs(printed, case.read) + [
+                     "has another section report"]
+                 * bool(as_read(printed["report"], case.report))})
+    there, before = of_the_runs_before(page), case.before()
+    made.append({"table": "the runs before", "rows": len(there),
+                 "cells": 0, "numbers": 0, "wrong": [
+                     f"are {len(before)}"] * (len(there) != len(before)) + [
+                     text for (_, data), folder in zip(there, before)
+                     for text in differs(data, yaml.safe_load(
+                         (folder / "build.yaml").read_text()))]})
     wrong, digits, count, sentences = [], 0, 0, list(case.sentences())
     if page.parts["flow"].count(TOGETHER) != sum(
             TOGETHER in said for _, said, *_ in sentences):

@@ -216,7 +216,8 @@ def _what(found):
 
 def _where(case):
     """The middle of the basin in degrees."""
-    lon, lat = land.middle(case, CRS.from_epsg(4326))
+    lon, lat = case.grid.middle(case.fields["basin_mask"].values == 1,
+                                CRS.from_epsg(4326))
     return (f"{abs(lat):.3f}\N{DEGREE SIGN} {'N' if lat >= 0 else 'S'}, "
             f"{abs(lon):.3f}\N{DEGREE SIGN} {'E' if lon >= 0 else 'W'}")
 

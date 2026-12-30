@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 import yaml
 from rasterio.crs import CRS
+from rasterio.warp import transform
 from report_case import (HOUR, START, WAVE, build, run_dhsvm, run_ef5,
                          set_report, streamflow)
 from test_dhsvm_input import DHSVM, camp_branch
@@ -22,8 +23,9 @@ from test_report_checks import ask, flow, path_of, report
 from test_report_wader import FLATS, THREE, says
 from test_routing import configuration
 
-from casewright import __version__
+from casewright import ADDRESS, __version__
 from casewright.cli import main
+from casewright.dhsvm.input_set import at_the_example
 from casewright.dhsvm.settings import CONSTANTS
 from casewright.report import land, origin, outcome, whole
 from casewright.report.checks import FAILED, NONE, OPEN, PASSED
@@ -430,7 +432,8 @@ def test_the_ground(made, page):
          "defaults of casewright, not calibrated"]]
     (name, cells, part, has, _), = page.tables["vegetation_classes"][1:]
     assert (name, cells, part, has) == ("forest", "4,276", "100.0",
-                                        "overstory and understory")
+                                        "overstory of 20 m over 95% of a "
+                                        "cell, understory of 1.5 m")
     text = page.text("ground")
     assert "Its times were read as the end of an interval on a clock of " \
         "UTC-5." in text
@@ -630,7 +633,8 @@ def test_the_constants_and_the_options(page):
     assert "13 of them are the same as in PNNL's example of the Chiwawa, a " \
         "river in the Cascades of Washington. This basin lies elsewhere, so " \
         "they come from another basin, and somebody has to choose them for " \
-        "this one." in text
+        "this one. 2 are not in that example, and have the values that " \
+        "DHSVM takes by itself there. 1 has another value than there." in text
     # the two that the example does not have
     assert [row[3] for row in rows if "none" in row[3]] == [
         "none; there DHSVM takes 0.125 by itself",
@@ -669,6 +673,13 @@ def test_the_constants_of_the_basin_that_pnnls_example_has(made):
         assert ("This basin lies on the map of that example, so they do not "
                 "come from another basin." in text) == there, place
         assert ("This basin lies elsewhere" in text) != there, place
+    # the numbers of a place hold in one zone of UTM alone
+    beside = CRS.from_epsg(32611)
+    (x,), (y,) = transform(CRS.from_epsg(32610), beside, [664868.6],
+                           [5319497.1])
+    for west, north, there in ((x, y, True), (664868.6, 5319497.1, False)):
+        found.case.grid = replace(grid, crs=beside, west=west, north=north)
+        assert at_the_example(found.case) == there
 
 
 def test_a_sealed_part_that_somebody_wrote(case):
@@ -720,28 +731,29 @@ def test_how_to_make_it_again(made, page):
     assert places == sorted(places)
     assert f"casewright build {path_of(made).name}" in text
     # the configuration is there as a whole, but for its folders
-    shown = yaml.safe_load(text.split("has the checksum of each.")[1].split(
-        "Its section report")[0])
+    shown = yaml.safe_load(text.split("(report.preparation).")[1])
     read = yaml.safe_load((made / "out" / "build.yaml").read_text())
-    assert shown.keys() == read.keys() - {"report"}
+    assert shown.keys() == read.keys() | {"report"}
     assert shown["models"] == read["models"]
     assert shown["case"] == read["case"]
     assert shown["dem"]["path"] == "\N{HORIZONTAL ELLIPSIS}/dem.tif"
-    said = yaml.safe_load(text.split("as it is now:")[1])
-    assert said["report"]["flows"][0]["name"] == "the run before"
+    assert shown["report"]["flows"][0]["name"] == "the run before"
     programs = dict(page.tables["software"][1:])
-    assert programs["casewright"] == __version__
+    assert re.fullmatch(re.escape(ADDRESS) + "( at [0-9a-f]{7}.*)?, "
+                        + re.escape(__version__) + r"(\. manifest.json does "
+                        "not name the commit)?", programs["casewright"])
     assert programs["DHSVM, the one that the input is written for"] == \
         "https://github.com/pnnl/DHSVM-PNNL at e6f333d"
     assert programs["EF5, the one that the input is written for"] == \
         "https://github.com/chrimerss/EF5 at ac5b513"
     assert programs["wader, whose answer is in part 5"] == \
-        "https://github.com/waveletswave/wader, 0.1.0"
+        "https://github.com/waveletswave/wader, 0.1.0. The answer does " \
+        "not name the commit; its 40 rules are those of commit 94c5b3c"
     # the log of this run does not begin with a version
     assert "EF5, the one that ran, by its log" not in programs
-    assert "casewright is at https://github.com/waveletswave/" \
-        "DHSVM_Stream_Toolkit_ThatWorks. DHSVM writes its version into none " \
-        "of its files, so this report cannot say which one ran." in text
+    assert "Each of these repositories says in its README how the program " \
+        "is installed. DHSVM writes its version into none of its files, so " \
+        "this report cannot say which one ran." in text
 
 
 def test_the_ef5_that_ran(case):

@@ -331,6 +331,7 @@ class ReportOptions:
     expected: tuple = ()        # Expected
     leave_out: int = LEAVE_OUT  # days at the start of a comparison
     flows: tuple = ()           # OtherFlow
+    preparation: str | None = None      # how the files were made
 
 
 @dataclass(frozen=True)
@@ -1630,7 +1631,8 @@ class _Checker:
         if data.get("report") is None:
             return ReportOptions()
         section = self.section(data, "report", (
-            "wader", "expected_findings", "leave_out_days", "flows"))
+            "preparation", "wader", "expected_findings", "leave_out_days",
+            "flows"))
         days = section.get("leave_out_days", LEAVE_OUT)
         if type(days) is not int or not 0 <= days <= 366:
             self.problem("report.leave_out_days", "must be a whole number of "
@@ -1639,7 +1641,9 @@ class _Checker:
             wader=None if section.get("wader") is None
             else self.path(section, "report.wader"),
             expected=self.expected(section, "report.expected_findings"),
-            leave_out=days, flows=self.flows(section, "report.flows"))
+            leave_out=days, flows=self.flows(section, "report.flows"),
+            preparation=None if section.get("preparation") is None
+            else self._text(section, "report.preparation"))
 
     def expected(self, section, key):
         """The findings of wader that are known, each with its reason."""

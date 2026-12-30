@@ -44,6 +44,7 @@ from rasterio.crs import CRS
 from rasterio.warp import transform
 from shapely.geometry import LineString, Point
 
+from casewright.commit import of_the_code
 from casewright.grid import (REGULAR, SAME_RESOLUTION, RegularGrid,
                              check_discretization, check_routing_resolution)
 
@@ -1216,6 +1217,7 @@ def _manifest(case, checksums):
         "routing_resolution": SAME_RESOLUTION,
         "software": {
             "casewright": version("casewright"),
+            "casewright_commit": of_the_code(),
             "python": platform.python_version(),
             "gdal": rasterio.__gdal_version__,
             **{p: version(p) for p in ("numpy", "rasterio", "netCDF4",
