@@ -361,7 +361,9 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   this package writes `FALSE`. The limits of T11 hold against PNNL's case with
   `Shading = FALSE`; the case as PNNL has it is reported next to it, without a
   limit. Without its shadows the year has 7% more flow and the highest 1% of
-  the steps 27% more (`docs/audit/input_set_2026_12_27.md`).
+  the steps 27% more (`docs/audit/input_set_2026_12_27.md`), and 4 and 29%
+  from the state at the end of each one's own year
+  (`docs/audit/check_report_2026_12_29.md`).
 - A run is looked at after its warm-up (PLAN.md 2.9), or starts from the state
   at the end of one. PNNL's first state of Chiwawa is none of these: it holds
   57.9 mm of water on the ground (PLAN.md, section 7) and 76.6 mm of snow, and
@@ -379,16 +381,47 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
   after them.
 
 **T19 Check report.** One per case: outlets, network, wader findings, flow
-comparison, sources and parameters.
+comparison, sources and parameters. Issue #76, confirmed by the maintainer on
+2026-12-29; the design is in PLAN.md 2.12.
 - Accepted when: someone who has not seen the work can read it on its own.
+  That reader is the reviewer of the pull request, who gets the report of
+  Chiwawa before the code and answers the 18 questions of the issue from it.
+- Four cases with both routing engines: Camp Branch with AORC, for DHSVM and
+  EF5; Chiwawa; Camp Branch and Arrowwood with the files of their stations.
+  A second program computes every number of the reports again, and their
+  differences of flow are those of T18. Of 30 mistakes that are made on purpose
+  the first page tells 29 by the word of a check. The last one, a flow that is
+  moved by 30 days, stays passed, because the limit holds for volumes, and the
+  daily NSE beside it tells it. (Issue #76 names ten mistakes. The first form
+  of the pull request had 14, and its two reviews tried others that the first
+  page did not tell.)
 - Chiwawa is compared with PNNL's case without its shadows and with no snow in
   its first state, `no_old_snow` in `t18_end_to_end.py`. That old snow alone is
   worth up to 4.4% of the flow of a winter (T18).
-- The mass error of DHSVM is given as a share of the precipitation. It is
-  mostly rounding, in every step anew (T18), so the 0.2 mm of T18 do not fit a
-  run of another length. Issue #76 has the specification.
+- **The mass error of DHSVM** may be 0.1% of the precipitation or 0.5 mm,
+  whichever is more. It is mostly rounding, in every step anew (T18), so the
+  0.2 mm of T18 do not fit a run of another length. The 0.5 mm are not in issue
+  #76: in ten days without rain the error is up to 0.26 mm, and a share of the
+  rain is nothing. They were 1 mm before the review.
+- **A fourth word**, "does not apply", stands beside the three of issue #76:
+  for a model that the case is not made for.
+- **What the parts are of**: issue #76 wants the files that the models read.
+  Soil, vegetation, weather and channels are those of the standard case
+  instead, and the checksums say whether the files are still the ones that the
+  build wrote. DHSVM puts the reaches into classes, so its channels have other
+  widths by a few percent, and part 3 says by how much.
+- The reports of Camp Branch with AORC and of Chiwawa are in `docs/reports/`.
+  Those of the two cases with the files of stations are for their owner.
 - Sums over `Aggregated.Values` or the file of a pixel leave out the last
   line: it is the last step once more (PLAN.md, section 4).
+- Result: all of it is met, but for the reader. One who had seen neither the
+  work nor the answers got `chiwawa.html` alone and could answer 14 of the 18
+  questions in full and 4 in part: the terms of the elevation map, the year of
+  the vegetation, the constants from another basin, and how to make it again.
+  The report says these now, and most of what the reader found hard or easy to
+  misread is changed.
+- Status: written, `docs/audit/check_report_2026_12_29.md`. Open: the four
+  questions, to be asked of a reader who has not seen the answers.
 
 ## M4
 

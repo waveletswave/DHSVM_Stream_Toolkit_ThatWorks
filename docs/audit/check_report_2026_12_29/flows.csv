@@ -1,0 +1,33 @@
+case,engine,against,point,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily,numbers,as_in_t18,2016_pct,2017_pct,2018_pct
+chiwawa,pyflwdir,no_old_snow,outlet,0.05,-0.04,-0.18,0.6,0.9998,5,5,,,
+chiwawa,pyflwdir,no_old_snow,259 km2,-0.12,0.02,-1.03,-1.12,0.9999,5,5,,,
+chiwawa,pyflwdir,no_old_snow,113 km2,0.15,-0.04,-0.3,-0.26,1.0,5,5,,,
+chiwawa,pyflwdir,no_old_snow,30 km2,-0.08,-0.25,-0.24,-0.23,1.0,5,5,,,
+chiwawa,pyflwdir,no_shadows,outlet,-1.34,-1.73,-0.53,0.61,0.9995,5,5,,,
+chiwawa,pyflwdir,no_shadows,259 km2,-2.22,-2.61,-1.58,-1.09,0.9992,5,5,,,
+chiwawa,pyflwdir,no_shadows,113 km2,-3.78,-4.45,-1.03,-0.18,0.9971,5,5,,,
+chiwawa,pyflwdir,no_shadows,30 km2,-0.41,-2.26,-1.39,-0.23,1.0,5,5,,,
+chiwawa,grass,no_old_snow,outlet,-1.23,-1.2,-1.21,-1.25,0.9995,5,5,,,
+chiwawa,grass,no_old_snow,259 km2,-0.96,-0.26,-0.45,-2.54,0.9995,5,5,,,
+chiwawa,grass,no_old_snow,113 km2,-0.02,0.06,1.48,-1.49,0.9997,5,5,,,
+chiwawa,grass,no_old_snow,30 km2,3.67,4.96,6.68,4.18,0.9977,5,5,,,
+chiwawa,grass,no_shadows,outlet,-2.6,-2.87,-1.56,-1.24,0.9992,5,5,,,
+chiwawa,grass,no_shadows,259 km2,-3.04,-2.89,-1.01,-2.51,0.9988,5,5,,,
+chiwawa,grass,no_shadows,113 km2,-3.94,-4.36,0.73,-1.42,0.9969,5,5,,,
+chiwawa,grass,no_shadows,30 km2,3.33,2.84,5.45,4.18,0.9977,5,5,,,
+camp_branch,pyflwdir,present,outlet,-1.03,-2.11,13.99,-10.63,0.9782,8,8,0.28,-1.37,-1.54
+camp_branch,pyflwdir,present,2.90 km2,-1.44,-2.5,13.05,-10.91,0.9776,8,8,-0.17,-1.73,-1.95
+camp_branch,pyflwdir,present,1.22 km2,0.54,-0.56,13.85,-10.36,0.9824,8,8,1.99,0.19,-0.01
+camp_branch,pyflwdir,present,0.28 km2,0.49,-0.48,17.3,-12.0,0.9821,8,8,1.79,0.11,0.02
+camp_branch,grass,present,outlet,-0.56,-1.57,13.24,-10.74,0.9818,8,8,0.74,-0.92,-1.04
+camp_branch,grass,present,2.90 km2,-1.34,-2.32,11.87,-11.13,0.9808,8,8,-0.13,-1.65,-1.8
+camp_branch,grass,present,1.22 km2,0.21,-0.82,12.01,-10.43,0.9836,8,8,1.46,-0.14,-0.24
+camp_branch,grass,present,0.28 km2,0.49,-0.48,17.3,-12.01,0.982,8,8,1.78,0.1,0.02
+arrowwood,pyflwdir,present,outlet,1.37,-0.4,37.55,-16.75,0.9553,8,8,4.07,-0.02,0.46
+arrowwood,pyflwdir,present,1.65 km2,-0.66,-2.25,31.74,-17.37,0.9559,8,8,1.73,-1.88,-1.46
+arrowwood,pyflwdir,present,0.71 km2,0.04,-1.41,28.98,-15.84,0.9583,8,8,2.38,-1.08,-0.76
+arrowwood,pyflwdir,present,0.13 km2,1.46,-0.8,46.99,-26.41,0.9411,8,8,4.48,-1.19,0.9
+arrowwood,grass,present,outlet,1.51,-0.24,36.05,-16.74,0.9585,8,8,4.15,0.16,0.62
+arrowwood,grass,present,1.65 km2,-0.61,-2.12,29.81,-16.94,0.9602,8,8,1.67,-1.79,-1.37
+arrowwood,grass,present,0.71 km2,-0.09,-1.4,26.49,-15.37,0.9621,8,8,2.03,-1.12,-0.8
+arrowwood,grass,present,0.13 km2,-2.55,-5.11,48.59,-30.8,0.9139,8,8,1.04,-5.79,-3.18

@@ -1,0 +1,291 @@
+"""The pieces of HTML of a report (casewright/report/page.py)."""
+
+from pathlib import Path
+
+import pytest
+
+from casewright.report.page import (NOTHING, Html, Paths, count, join,
+                                    number, page, para, plain, share, signed,
+                                    table, tag)
+
+
+def test_what_comes_from_a_file_is_escaped():
+    assert tag("p", "a < b & <b>c</b>") == \
+        "<p>a &lt; b &amp; &lt;b&gt;c&lt;/b&gt;</p>"
+    assert tag("p", tag("b", "x"), " & y") == "<p><b>x</b> &amp; y</p>"
+    assert tag("a", "x", href='"><script>', class_=None) == \
+        '<a href="&quot;&gt;&lt;script&gt;">x</a>'
+    assert join("a", Html("<br>"), "b", by=" ") == "a <br> b"
+
+
+def test_a_table():
+    made = table("t", ("what", "how much", "why"), [
+        ("a<b", 1, "d"), (para("c"), 2, "e")], "said", numbers=(1,))
+    assert made.count("<tr>") == 3
+    assert '<table id="t">' in made and "<caption>said</caption>" in made
+    assert '<td>a&lt;b</td><td class="n">1</td>' in made
+    assert "<td><p>c</p></td>" in made
+    assert '<th class="n" scope="col">how much</th>' in made
+    # it is not as wide as the page if it has two columns
+    assert '<table id="t" class="slim">' in table("t", "ab", [(1, 2)])
+
+
+def test_a_heading_between_the_rows_of_a_table():
+    made = table("t", "abc", ["the <first>", (1, 2, 3), "the second"])
+    assert '<tr class="group"><th colspan="3" scope="rowgroup">' \
+        "the &lt;first&gt;</th></tr>" in made
+    assert made.count('class="group"') == 2
+
+
+def test_what_holds_for_several_rows_stands_there_once():
+    made = table("t", "abc", [(1, 2, "x"), (3, 4, "x"), "hex", (5, 6, "x"),
+                              (7, 8, "y"), (9, 0, "y"), (1, 1, "x")],
+                 once=(2,), widths={0: 27})
+    body = made.split("<tbody>")[1]
+    assert body.startswith(
+        '<tr><td>1</td><td>2</td><td rowspan="2">x</td></tr>'
+        '<tr><td>3</td><td>4</td></tr><tr class="group">')
+    assert '<tr><td>5</td><td>6</td><td>x</td></tr>' \
+        '<tr><td>7</td><td>8</td><td rowspan="2">y</td></tr>' \
+        '<tr><td>9</td><td>0</td></tr>' \
+        '<tr><td>1</td><td>1</td><td>x</td></tr>' in body
+    assert '<th scope="col" style="width:27%">a</th>' in made
+    # two columns, each for itself. The third has the same number in all of
+    # its rows, and nobody said that it is one number for them all
+    made = table("t", "abc", [(1, 2, "x"), (1, 2, "y"), (1, 3, "y")],
+                 once=(1, 2))
+    assert made.split("<tbody>")[1].startswith(
+        '<tr><td>1</td><td rowspan="2">2</td><td>x</td></tr>'
+        '<tr><td>1</td><td rowspan="2">y</td></tr>'
+        '<tr><td>1</td><td>3</td></tr>')
+
+
+def test_a_long_word_may_break_in_a_table_and_a_short_one_not():
+    word = "x" * 33
+    made = table("t", "abc", [(word, "in routing.max_outlet_distance", 3)],
+                 numbers=(2,))
+    assert f'<td class="long">{word}</td>' in made
+    assert "<td>in routing.max_outlet_distance</td>" in made
+
+
+@pytest.mark.parametrize("value, decimals, said", [
+    (1234.567, 1, "1,234.6"), (-0.04, 1, "0.0"), (0, 2, "0.00"),
+    (None, 1, NOTHING), (float("nan"), 1, NOTHING), (-12, 0, "-12"),
+    (55056, 0, "55,056")])
+def test_numbers(value, decimals, said):
+    assert number(value, decimals) == said
+
+
+@pytest.mark.parametrize("part, said", [
+    (0, "0.0"), (1, "100.0"), (0.0142, "1.4"), (1 / 4276, "< 0.1"),
+    (0.0005, "0.1"), (0.00049, "< 0.1")])
+def test_a_share_that_is_not_nothing_does_not_look_so(part, said):
+    assert share(part) == said
+
+
+def test_differences_have_their_sign():
+    assert signed(4.4) == "+4.40"
+    assert signed(-4.4) == "-4.40"
+    assert signed(0.001) == "0.00" and signed(-0.001) == "0.00"
+    assert signed(None) == NOTHING
+
+
+def test_a_number_in_its_own_digits():
+    assert plain(0.0001848) == "0.0001848"
+    assert plain(0.00000523) == "0.00000523"
+    assert plain(3e-06) == "0.000003"
+    assert plain(5000.0) == "5000" and plain(1400000.0) == "1400000"
+    assert plain(True) == "True" and plain("FIXED") == "FIXED"
+    assert plain(-0.450848) == "-0.450848"
+    assert plain(1e20) == "1e+20"
+
+
+def test_one_and_many():
+    assert count(1, "cell") == "1 cell" and count(0, "cell") == "0 cells"
+    assert count(1234, "reach", "reaches") == "1,234 reaches"
+
+
+@pytest.mark.parametrize("text, said", [
+    ("wrote /data/my basins/cb/out/dhsvm", "wrote ./dhsvm"),
+    ("wrote /data/my basins/cb/out", "wrote ."),
+    ("reads /data/my basins/cb/dem.tif, twice", "reads ./dem.tif, twice"),
+    ("in /srv/anna/runs/first/out: 3 files",
+     "in \N{HORIZONTAL ELLIPSIS}/out: 3 files"),
+    ("'/srv/anna/x.csv' and (/srv/anna/y.csv)",
+     "'\N{HORIZONTAL ELLIPSIS}/x.csv' and (\N{HORIZONTAL ELLIPSIS}/y.csv)"),
+    (r"C:\Users\anna\case\dem.tif is missing",
+     "\N{HORIZONTAL ELLIPSIS}/dem.tif is missing"),
+    (r"\\server\anna\dem.tif", "\N{HORIZONTAL ELLIPSIS}/dem.tif"),
+    ("path=/srv/anna/x", "path=\N{HORIZONTAL ELLIPSIS}/x"),
+    # what is no path of a file
+    ("https://noaa-nws-aorc-v1-1-1km.s3.amazonaws.com/2016.zarr", None),
+    ("10/01/2016-00 and m/s, input/dem.bin, ../dem.tif", None),
+    ("USGS 3DEP 1/3 arc-second, L0/L1 and/or", None),
+    ("the coverage /vsicurl", None),
+    ("GetMetData.c:45-58; VarID.c:49-280", None)])
+def test_no_absolute_path_is_printed(text, said):
+    clean = Paths({Path("/data/my basins/cb/out"): ".",
+                   Path("/data/my basins/cb"): ".",
+                   Path("/home/anna"): "~"})
+    assert clean(text) == (text if said is None else said)
+
+
+@pytest.mark.parametrize("text, said", [
+    ("file:///srv/anna/secret/dem.tif", "*/dem.tif"),
+    ("path=file://hydro01/share/anna/dem.tif, twice",
+     "path=*/dem.tif, twice"),
+    ("sftp://anna@hydro01:22/data/anna/dem.tif", "*/dem.tif"),
+    ("smb://hydro01/Anna Maria/My data/dem.tif", "*/dem.tif"),
+    ("anna@hydro01:/data/anna/dem.tif", "*/dem.tif"),
+    ("anna@hydro01.univ.edu:runs/dem.tif", "runs/dem.tif"),
+    ("made on anna@hydro01, by hand",
+     "made on \N{HORIZONTAL ELLIPSIS}, by hand"),
+    # a space in the name of a folder that no configuration names
+    ("/Users/Anna Maria/My data/dem.tif", "*/dem.tif"),
+    (r"C:\Users\Anna Maria\My data\dem.tif is missing",
+     "*/dem.tif is missing"),
+    ("/Users/anna/Dropbox (Univ of X)/dem.tif, twice", "*/dem.tif, twice"),
+    ("(/Users/anna/My data/a.tif) and '/mnt/Big disk/b.tif'",
+     "(*/a.tif) and '*/b.tif'"),
+    ("/vsizip//srv/anna/x.zip/dem.tif", "*/dem.tif"),
+    ("/Volumes/Anna's disk/dem.tif", "*/dem.tif"),
+    ("/data/Anna Maria/dem.tif", "*/dem.tif"),
+    ("~berta/data/dem.tif", "*/dem.tif"), ("~/dem.tif", None),
+    ("file:/srv/anna/dem.tif", "file:*/dem.tif"),
+    (r"\\server\My share\of Anna\dem.tif", "*/dem.tif"),
+    # and none: the sentence goes on after the path
+    ("reads /srv/anna/a.tif and writes /srv/anna/b.tif",
+     "reads */a.tif and writes */b.tif"),
+    ("in /srv/anna/a.tif 3 m or b/c", "in */a.tif 3 m or b/c"),
+    ("in /srv/anna/runs the wind is 3 m/s", "in */runs the wind is 3 m/s"),
+    ("in /home/anna/runs. The wind is 3 m/s",
+     "in ~/runs. The wind is 3 m/s"),
+    ("in /home/berta/runs. The wind is 3 m/s",
+     "in */runs. The wind is 3 m/s"),
+    # the folder of a person names the person
+    ("/home/berta", "~"), ("/home/berta is full", "~ is full"),
+    ("in /Users/berta, twice", "in ~, twice"), (r"C:\Users\Anna Maria", "~"),
+    ("/cluster/home/berta", "~"), ("/home/berta/dem.tif", "*/dem.tif"),
+    # what opens a door
+    ("https://anna:pw@x.org/dem.tif", "https://x.org/dem.tif"),
+    ("https://x.org/a.tif?token=SECRET123&v=2",
+     "https://x.org/a.tif?token=\N{HORIZONTAL ELLIPSIS}&v=2"),
+    ("https://x.org/a?v=2&X-Amz-Credential=AKIA%2F2026&X-Amz-Signature=0a1b",
+     "https://x.org/a?v=2&X-Amz-Credential=\N{HORIZONTAL ELLIPSIS}"
+     "&X-Amz-Signature=\N{HORIZONTAL ELLIPSIS}"),
+    ("https://x.org/a?api_key=1&sig=2&key=3#top",
+     "https://x.org/a?api_key=\N{HORIZONTAL ELLIPSIS}&sig="
+     "\N{HORIZONTAL ELLIPSIS}&key=\N{HORIZONTAL ELLIPSIS}#top"),
+    ("https://x.org/a?code=abc&pw=1&jwt=e.y.z&sas=2&sid=3",
+     "https://x.org/a?code=*&pw=*&jwt=*&sas=*&sid=*"),
+    ("https://x.org/a?user=berta&email=b%40x.org&login=b&year=2016",
+     "https://x.org/a?user=*&email=*&login=*&year=2016"),
+    # and what does not, or is no path
+    ("https://www.mrlc.gov/geoserver/ows?SERVICE=WCS&BBOX=1,2&KEYWORD=snow",
+     None),
+    ("https://x.org/a?encode=1&epsgcode=32610&users=3", None),
+    ("USGS 3DEP ~1/3 arc-second, ~10/20 m", None),
+    ("s3://noaa-nws-aorc-v1-1-1km/2016.zarr", None),
+    ("the data of anna@univ.edu: a table", None),
+    ("about 10 m / 30 m, x @ y, 3 m3/s", None)])
+def test_no_name_of_a_person_or_a_machine_is_printed(text, said):
+    """* stands for the folders that are gone, or for what opens a door."""
+    clean = Paths({Path("/home/anna"): "~"})
+    assert clean(text) == (text if said is None else said.replace(
+        "*", "\N{HORIZONTAL ELLIPSIS}"))
+
+
+@pytest.mark.parametrize("text, said", [
+    # at the end of a path below another folder than /home (N8 of the second
+    # review), and in a path that does not begin at the root
+    ("cache_dir: /scratch/anna", "cache_dir: */~"),
+    ("in /scratch/anna.", "in */~."), ("/scratch/anna is full",
+                                       "*/~ is full"),
+    ("(/scratch/a.maria, /scratch/anna)", "(*/~, */~)"),
+    ("runs/anna/dem.tif and anna/dem.tif", "runs/~/dem.tif and ~/dem.tif"),
+    (r"..\anna\dem.tif", r"..\~\dem.tif"),
+    # but not where it is no folder, or another one
+    ("anna, by hand, for anna", None), ("runs/annabel/anna.tif", None),
+    ("runs/anna-2/dem.tif and runs/a.maria.tif", None),
+    # an address of the web is public
+    ("https://github.com/anna/data and runs/anna/x",
+     "https://github.com/anna/data and runs/~/x")])
+def test_no_name_of_the_user_is_printed(tmp_path, monkeypatch, text, said):
+    """That of the home folder and that of the login can be two."""
+    monkeypatch.setattr(Path, "home", lambda: Path("/home/anna"))
+    monkeypatch.setattr("getpass.getuser", lambda: "a.maria")
+    clean = Paths.of(tmp_path / "out", tmp_path)
+    assert clean(text) == (text if said is None else said.replace(
+        "*", "\N{HORIZONTAL ELLIPSIS}"))
+
+
+def test_a_user_without_a_name(tmp_path, monkeypatch):
+    """As in a container that knows only a number."""
+    def nobody():
+        raise KeyError("getpwuid(): uid not found: 1234")
+    monkeypatch.setattr("getpass.getuser", nobody)
+    monkeypatch.setattr(Path, "home", lambda: Path("/"))
+    clean = Paths.of(tmp_path / "out", tmp_path)
+    assert clean("m s-1 or 3 / 4, a/b") == "m s-1 or 3 / 4, a/b"
+
+
+def test_the_home_of_somebody_is_not_printed(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: Path("/home/anna"))
+    clean = Paths.of(tmp_path / "out", tmp_path)
+    assert clean("/home/anna/dem.tif") == "~/dem.tif"
+    assert clean(f"{tmp_path}/out/dhsvm") == "./dhsvm"
+    assert clean("/home/annabel/dem.tif") == \
+        "\N{HORIZONTAL ELLIPSIS}/dem.tif"
+
+
+def test_folders_of_the_configuration_with_a_space(tmp_path):
+    """Whatever the build says of them, the space in a name is no end."""
+    clean = Paths.of(tmp_path / "out", tmp_path, {
+        "start": {"folder": "/data/Anna Maria/runs/states"},
+        "stations": [{"path": "../Anna Maria/a.txt"}, {"path": "b.txt"}],
+        "source": "SOLUS100 / USDA", "number": 3})
+    gone = "\N{HORIZONTAL ELLIPSIS}"
+    assert clean("from /data/Anna Maria/runs/states, and") == \
+        f"from {gone}/states, and"
+    assert clean(f"{tmp_path.parent}/Anna Maria/a.txt has 3 lines") == \
+        f"{gone}/a.txt has 3 lines"
+    assert clean(f"{tmp_path}/b.txt") == "./b.txt"
+    assert clean("SOLUS100 / USDA") == "SOLUS100 / USDA"
+
+
+def test_a_source_that_looks_like_a_path_stays(tmp_path, monkeypatch):
+    """The command can be given in the folder of the case. The source of a
+    map is still no path below it."""
+    monkeypatch.chdir(tmp_path)
+    clean = Paths.of("out", ".", {"source": "pnnl/DHSVM, input/dem.bin",
+                                  "path": "../Anna Maria/dem.tif"})
+    assert clean("pnnl/DHSVM, input/dem.bin") == "pnnl/DHSVM, input/dem.bin"
+    assert clean(f"{tmp_path}/out/dhsvm and {tmp_path}/dem.tif") == \
+        "./dhsvm and ./dem.tif"
+    assert clean(f"{tmp_path.parent}/Anna Maria/dem.tif") == \
+        "\N{HORIZONTAL ELLIPSIS}/dem.tif"
+
+
+def test_a_folder_that_is_reached_by_a_link(tmp_path):
+    """Some files name the place behind it."""
+    real, link = tmp_path / "Anna Maria", tmp_path / "link"
+    real.mkdir()
+    link.symlink_to(real)
+    clean = Paths.of(link / "out", link)
+    for folder in (real, link):
+        assert clean(f"{folder}/out/dhsvm, {folder}/a.tif") == \
+            "./dhsvm, ./a.tif"
+
+
+def test_a_case_in_the_root_of_a_disk():
+    clean = Paths({Path("/"): "."})
+    assert clean("m s-1 or 3 / 4") == "m s-1 or 3 / 4"
+
+
+def test_the_page_stands_alone():
+    made = page("camp <b>", [para("x")])
+    assert made.startswith("<!DOCTYPE html>\n<html lang=\"en\">")
+    assert "<title>camp &lt;b&gt;</title>" in made
+    for word in ("<script", "http://", "https://", "url(", "@import",
+                 "<link"):
+        assert word not in made

@@ -22,6 +22,8 @@ casewright validate my_basin.yaml   # check it, and the files it names
 casewright build my_basin.yaml      # write output/standard_case and output/dhsvm
 cd output/dhsvm                     # DHSVM is started in the folder of its input file
 /path/to/DHSVM INPUT
+cd -
+casewright report my_basin.yaml     # write output/report.html, one page on the case
 ```
 
 In the conterminous United States the example needs two files of your own: the boundary of the basin and a DEM. Set the coordinate system (`grid.crs`), the clock (`time_zone_meridian`) and the period to those of your basin. The first build downloads the rest, about 1 GB of weather for each year of the period. Without the settings of a model `build` writes no input for it, and says so.
@@ -30,10 +32,19 @@ The settings of EF5 stand in the example as comments under `models.ef5`. With th
 
 ```bash
 cd output/ef5
-/path/to/ef5 control.txt            # EF5 built from github.com/chrimerss/EF5 at ac5b513
+/path/to/ef5 control.txt > ef5.log  # EF5 built from github.com/chrimerss/EF5 at ac5b513
 ```
 
 Take that version: the one of HyDROSLab loses or makes water on its way through the channels.
+
+`report` writes one page for somebody who has not seen how the case was made: where the basin is and how its channels run, its soil, vegetation and weather, how the runs ended, the flow, where every data set and every number comes from, and what the case does not show. The first page has a table of what was looked at. It keeps apart what is in order, what is not, and what nobody has looked at. The report holds the places of the weather stations, their precipitation and the flow, so look at the terms of your data before you pass it on. The page can be made at any time after `build` and holds its maps and charts in one file, `output/report.html`. For DHSVM it repeats what [wader](https://github.com/waveletswave/wader) found, a checker of its own that is asked after the build and before the run:
+
+```bash
+cd output/dhsvm
+wader check dhsvm INPUT --json > ../../wader.json
+```
+
+The section `report` of the configuration names that file, the findings that are accepted and why, and flows to compare with, of another run or of a gauge. The reports of two test cases are in [`docs/reports/`](./docs/reports/).
 
 What to know before the first run:
 
@@ -41,7 +52,7 @@ What to know before the first run:
 - **Water that reaches no channel.** DHSVM takes its flow directions from the DEM by itself. A case is built only where they lead every cell to a channel; otherwise the build stops, says from how much of the basin they do not, and names the places. `routing.max_stranded_share` lets a share of the basin pass; the case keeps the count and each place in its `manifest.json`.
 - **Downloads are kept.** The first build needs the network. What it fetches stays in the folder `cache` beside the configuration (`case.cache_dir`), and a later build reads it there: it gives the same case, and needs no network. Where the computer that runs DHSVM has none, build the case on one that has.
 - **The weather of AORC changed in 2016.** Until 2015 its temperature is fitted to the land at 800 m. From 2016 on it comes from a grid of 2.5 km: in steep land it is then too low in valleys and too high on ridges, and the build says how far the two terrains differ in your basin. Do not take a difference between the years before and after for one of the climate. In a snow basin it moves the melt: on Chiwawa the choice between the two terrains is worth 26% of the highest flows of a year.
-- **Shadows of the terrain are left out.** On Chiwawa, a basin with deep valleys, that adds 7% to the flow of a year and 27% to its highest flows.
+- **Shadows of the terrain are left out.** On Chiwawa, a basin with deep valleys, that adds 4 to 7% to the flow of a year and more than a quarter to its highest flows.
 - **The package's values for a class are a start, not a result.** They come from tables of other models and from papers, and are calibrated for no basin. The season of the leaves in deciduous and mixed forest and in woody wetland was measured in forests from 32 to 46 degrees north (`docs/audit/leaf_area_2026_12_29.md`); it is the same for every latitude and every height, and the largest leaf area is still that of another model's table, not a measured one. In mountains the leaves come and go at other times: give a basin there a leaf area of its own (`vegetation.classes`). On Camp Branch the seasons measured at four places in the Appalachians give between 5% less and 6% more flow than that of the table. What another land cover map does to the flow rests on a few values: with the map of 2017 in place of that of 2015, which has grassland on 30% of Camp Branch where forest was, the flow falls by 0.1%, and with other published values it changes by -5% to +2%. Give grassland and the forests a resistance and a moisture threshold of your own (`vegetation.classes`) before you compare years.
 - **EF5 has no snow yet, and its parameters are calibrated for no basin.** All precipitation is rain for it, and the build says what share falls at 1 degC or below. `derived` parameters come from the soil, the slopes and the channels that DHSVM gets. On Camp Branch EF5 has 16% more flow than DHSVM from the same case in the water year 2017, and with the station file and the soil of the present case 17% more in 2016 to 2018.
 - **A land cover map does not show a fire.** Annual NLCD has no class for burned ground: what it calls grassland after a fire can be bare soil, trees that live on, or sprouts. For a fire use a burn severity map and values of your own (`vegetation.burn`).
@@ -57,6 +68,7 @@ The scripts below stay where they are and keep working until the package replace
 - `qgis_CA/`: the original QGIS Python Console scripts and its own `README.md`.
 - `scripts/`: archived material. `legacy/` holds earlier QGIS and standalone versions of the scripts, and `diagnostics/` holds one-off analysis utilities. `README_legacy_v0.md` documents the older layout.
 - `docs/audit/`: the audit trail. The standalone rebuild inventory and the per-stage audits (slope conditioning, soil-depth sensitivity, the Tier B unit fix, the Tier E network orientation fix, the drop-analysis Strahler cache, the cross-engine comparison with WW-DHSVM).
+- `docs/reports/`: what `casewright report` writes, for Camp Branch and for Chiwawa.
 - `docs/plan/`: the plan and the task list for the next version, `casewright`. Read [`AGENTS.md`](./AGENTS.md) before changing anything.
 - `example_outputs/`: a sample stream-profile figure and its data.
 - `DHSVM_Workflow_merged.tex` and `Workflow_for_Preparing_DHSVM_Input_Files_...pdf`: the written narrative of the full workflow.

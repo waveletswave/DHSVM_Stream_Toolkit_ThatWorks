@@ -59,6 +59,7 @@ import geopandas as gpd
 import numpy as np
 import rasterio
 import yaml
+from pyogrio import set_gdal_config_options
 from rasterio.features import shapes
 from shapely.geometry import shape
 from shapely.ops import unary_union
@@ -91,13 +92,19 @@ PERIOD = {"start": "2016-01-01", "end": "2018-12-31", "timestep_minutes": 60}
 
 
 def outline(mask, grid, path):
-    """Write the outline of a mask as one polygon; return the path."""
+    """Write the outline of a mask as one polygon; return the path. The file
+    says when it was written, and that is always the same day here, so that
+    its checksum is the same each time."""
     found = unary_union([shape(part) for part, _ in shapes(
         mask.astype("uint8"), mask=mask, transform=grid.transform)])
     if not (polygon_cells([found], grid) == mask).all():
         raise SystemExit("the outline does not give the mask back")
-    gpd.GeoDataFrame(geometry=[found], crs=grid.crs).to_file(
-        path, driver="GPKG")
+    set_gdal_config_options({"OGR_CURRENT_DATE": "2026-12-29T00:00:00.000Z"})
+    try:
+        gpd.GeoDataFrame(geometry=[found], crs=grid.crs).to_file(
+            path, driver="GPKG")
+    finally:
+        set_gdal_config_options({"OGR_CURRENT_DATE": None})
     return str(path)
 
 

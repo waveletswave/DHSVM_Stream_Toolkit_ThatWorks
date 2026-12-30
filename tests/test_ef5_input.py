@@ -818,7 +818,7 @@ def test_build_and_validate_say_what_they_do(tmp_path, capsys):
     said = capsys.readouterr().out
     folder = tmp_path / "out" / "ef5"
     assert f"wrote {folder}" in said
-    assert f"start EF5 in that folder: ef5 {CONTROL}" in said
+    assert f"start EF5 in that folder: ef5 {CONTROL} > ef5.log" in said
     assert "reference evapotranspiration: " in said
     assert "not made yet" not in said
     # nothing is overwritten
@@ -854,8 +854,8 @@ def test_ef5_without_settings_gets_the_standard_case_alone(tmp_path, capsys):
     assert "no settings: no input files" in capsys.readouterr().out
     assert main(["build", str(path)]) == 0
     assert "models.ef5 has no settings" in capsys.readouterr().out
-    assert [p.name for p in (tmp_path / "out").iterdir()] == [
-        "standard_case"]
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == [
+        "build.txt", "build.yaml", "standard_case"]
     # the case has what a model needs once there is one that needs it
     case = read_case(tmp_path / "out" / "standard_case")
     assert "reference_evapotranspiration" not in case.forcing.values

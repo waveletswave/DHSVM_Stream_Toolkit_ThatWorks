@@ -5,6 +5,7 @@ package will build a model-neutral standard case, and an adapter per model
 (DHSVM and EF5/CREST first) will write that case in the model's own format.
 """
 
-from importlib.metadata import version
+from importlib.metadata import metadata, version
 
 __version__ = version("casewright")
+ADDRESS = metadata("casewright")["Project-URL"].partition(", ")[2]
