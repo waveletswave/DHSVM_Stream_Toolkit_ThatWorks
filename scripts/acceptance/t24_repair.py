@@ -1,7 +1,8 @@
 """What the repair of the DEM in section 7 of docs/quick_start.md is worth
 (T24).
 
-    python scripts/acceptance/t24_repair.py OWN DHSVM [--write FOLDER]
+    python scripts/acceptance/t24_repair.py OWN DHSVM [--fine DEM]
+        [--write FOLDER]
 
 OWN is the folder `own` that the walk through the page leaves, with
 cane_creek.yaml, data/dem.tif and data/dem_lowered.tif, and DHSVM the program.
@@ -16,6 +17,11 @@ in both at once, from the same cold start. The first time needs the network,
 3. At the end of the year `lowered` has less than 0.5 mm of water on the
    ground, and `as_it_is` more than ten times as much as that case.
 
+With `--fine`, a DEM of the same source with cells of 10 m, such as that of
+t24_boundary.py, it also counts the lowered cells that are not below the
+lowest ground of that DEM in them. There the water has such a way in the
+field, and the cell of the case was too wide to show it.
+
 repair.csv has the numbers. Exit status 1 if a criterion fails. About 4
 minutes on 4 cores.
 """
@@ -28,11 +34,16 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import rasterio
 import yaml
+from rasterio.warp import Resampling, reproject
 
+from casewright.config import load_config
 from casewright.report.runs import read_balance
+from casewright.terrain import terrain_case
 
 START, END = "2019-10-01T05:00", "2020-10-01T05:00"
+PARTS = 6           # of the side of a cell, where the finer DEM is read
 CASES = {"as_it_is": ("data/dem.tif", 0.03), "lowered": (None, 0)}
 
 
@@ -64,21 +75,43 @@ def errors(folder):
         if item["outcome"] == "fail" and item["rule"]["severity"] == "error")
 
 
-def fall(own):
-    """How far the repaired DEM lies below the other, cell by cell, m."""
-    from casewright.config import load_config
-    from casewright.terrain import terrain_case
-    heights = []
-    for name in CASES:
-        case, _ = terrain_case(load_config(own / f"{name}.yaml"), crop=False)
-        heights.append(case.fields["elevation"].values)
-    return np.nan_to_num(heights[0] - heights[1])
+def terrain(path):
+    """The grid and the elevation of a configuration."""
+    case, _ = terrain_case(load_config(path), crop=False)
+    return case.grid, case.fields["elevation"].values
+
+
+def lowest(grid, path):
+    """The lowest ground of the DEM at ``path`` in every cell of ``grid``."""
+    parts = np.full((grid.rows * PARTS, grid.cols * PARTS), np.nan, "float32")
+    with rasterio.open(path) as src:
+        reproject(rasterio.band(src, 1), parts, dst_crs=grid.crs,
+                  dst_transform=grid.transform * grid.transform.scale(
+                      1 / PARTS), dst_nodata=np.nan,
+                  resampling=Resampling.bilinear)
+    return parts.reshape(grid.rows, PARTS, grid.cols, PARTS).min(axis=(1, 3))
+
+
+def repair(before, after, fine=None):
+    """What the repaired DEM of the configuration ``after`` changes."""
+    grid, was = terrain(before)
+    _, height = terrain(after)
+    fall = np.nan_to_num(was - height)
+    found = dict(cells_lowered=int((fall > 0).sum()),
+                 by_more_than_1_m=int((fall > 1).sum()),
+                 at_most_m=round(float(fall.max()), 2))
+    if fine:
+        below = (lowest(grid, fine) - height)[fall > 0]
+        found.update(not_below_fine_ground=int((below <= 0).sum()),
+                     less_than_half_a_m_below=int((below < 0.5).sum()))
+    return found
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("own", type=Path)
     parser.add_argument("dhsvm", type=Path)
+    parser.add_argument("--fine", type=Path)
     parser.add_argument("--write", type=Path)
     args = parser.parse_args()
     folders = {name: build(args.own, name) for name in CASES}
@@ -100,10 +133,8 @@ def main():
             into_channels_mm=found["ChannelInt"],
             on_the_ground_mm=found["Final Surface"],
             mass_error_mm=found["Mass Error (mm)"])
-    lower = fall(args.own)
-    rows["lowered"].update(cells_lowered=int((lower > 0).sum()),
-                           by_more_than_1_m=int((lower > 1).sum()),
-                           at_most_m=round(float(lower.max()), 2))
+    rows["lowered"].update(repair(
+        *(args.own / f"{name}.yaml" for name in CASES), args.fine))
     table = pd.DataFrame(rows).T.rename_axis("dem")
     print(table.to_string())
     if args.write:

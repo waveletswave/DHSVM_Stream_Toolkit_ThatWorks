@@ -102,9 +102,16 @@ until the water ran off. In a trial on Cane Creek, with a slightly larger DEM,
 that changed 246 cells and left 0.27 mm on the ground with 308.6 mm into the
 channels; lowering changed 171 and gave 0.27 and 309.6 mm. The page lowers. It
 changes fewer cells, and where a road crosses a valley the water does pass
-below it. The deepest cut on Black Gore Creek is near Vail Pass, at 106.2152 W,
-39.5337 N. Whether it goes through the embankment of a road there was not
-looked at.
+below it.
+
+**Is the way there in the field?** The lowered cells were held beside the 1/3
+arc-second DEM, whose cells are 10 m (`t24_repair.py`, `--fine`). On Cane Creek
+156 of the 172 are no lower than the lowest ground of that DEM in the same
+cell, and 15 more are lower by less than 0.5 m. So they are valleys for which a
+cell of 30 m is too wide. On Black Gore Creek it is 84 and 87 of 174. The
+other three are at one place near Vail Pass, 106.2152 W, 39.5337 N, where the
+cut is 2.6 to 7.0 m below the ground of the finer DEM too. Something closes
+the valley there. Whether it is the embankment of a road was not looked at.
 
 **One more record in `stream.map`** for a cell of each loop also gives the
 water a way out (review of M2). The page does not offer it. It changes a file

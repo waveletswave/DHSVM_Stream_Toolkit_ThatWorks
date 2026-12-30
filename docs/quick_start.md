@@ -486,7 +486,7 @@ repair the DEM at these places, so that the water finds a way down to a channel,
 
 **The DEM needs a repair.** DHSVM lets water run to the lowest neighbour of a
 cell. Where no neighbour is lower, the water stays, and DHSVM says nothing.
-Nearly every DEM has such places: level ground, a pond, a valley behind the
+Most DEMs have such places: level ground, a pond, a valley behind the
 embankment of a road, a valley narrower than a cell. To fill them is not
 enough, because that leaves level ground. `lower_dem.py` in `docs/examples`
 opens a way out of them. It follows the water of every cell down to the outlet
@@ -501,11 +501,12 @@ lowered 172 cells, 8 of them by more than 1 m. Look at the deepest places on a m
 ...
 ```
 
-Look at those places before you go on. Here they lie in valleys that are
-narrower than a cell, where the real stream is as low as that. An embankment
-can be 10 m high, and to cut through it is right as well, because the water
-passes below the road. Where water does stay, in a sinkhole or a lake without
-an outlet, leave the DEM alone and allow the share of the basin with
+Look at those places before you go on. Here they are valleys narrower than a
+cell: a DEM with cells of 10 m has ground as low as that in 156 of the 172
+cells, and less than half a metre higher in 15 more. An embankment can be 10 m
+high, and to cut through it is right as well, because the water passes below
+the road. Where water does stay, in a sinkhole or a lake without an outlet,
+leave the DEM alone and allow the share of the basin with
 `routing.max_stranded_share`. The package itself changes no DEM. This is your
 decision, so write it down where the DEM is named:
 
