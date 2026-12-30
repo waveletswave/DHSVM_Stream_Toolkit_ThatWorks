@@ -444,19 +444,25 @@ def means_of(folder):
                for key, value in t12.entries(text, name).items()}
     inside = np.fromfile(folder / entries["Basin Mask File"], "u1") != 0
 
+    def classes(kind):
+        """The classes of a map in the basin, and which of them a cell has."""
+        numbers = np.fromfile(folder / entries[f"{kind} Map File"], "u1")
+        return np.unique(numbers[inside], return_inverse=True)
+
     def cells(kind, key, place=0):
         """An entry of each class in the cells that have the class, and 0
         where the class has no such entry."""
-        numbers = np.fromfile(folder / entries[f"{kind} Map File"], "u1")
-        classes, which = np.unique(numbers[inside], return_inverse=True)
+        numbers, which = classes(kind)
         return np.array([float(entries.get(f"{key} {i}", "0 " * 12).split()[
-            place]) for i in classes])[which]
+            place]) for i in numbers])[which]
 
     trees = cells("Vegetation", "Fractional Coverage")
     depth = np.fromfile(folder / entries["Soil Depth File"], "<f4")[inside]
     # the first number of a class with trees is theirs
     leaves, resistance = "Monthly LAI", "Minimum Resistance"
     return {
+        **{f"classes_of_{kind.lower()}": len(classes(kind)[0])
+           for kind in ("Vegetation", "Soil")},
         "covered_by_trees_pct": 100 * trees.mean(),
         **{f"leaf_area_of_trees_{month}": np.average(cells(
             "Vegetation", f"Overstory {leaves}", i), weights=trees)
