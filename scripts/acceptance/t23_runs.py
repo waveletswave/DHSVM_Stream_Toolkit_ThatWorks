@@ -768,7 +768,7 @@ def evaporated(name):
         for piece in pieces(RUNS[name], row):
             kept = folder_of("kept", name, row, piece)
             head, lines = packed(kept / "Aggregated.Values.gz")
-            del lines[-1]               # it is there twice
+            del lines[-1]       # the last step again, at the time of the end
 
             def sums(columns):
                 places = [head.index(column) for column in columns]
@@ -825,8 +825,6 @@ def trinity_days(names=("A", "C", "D")):
                     [float(line[head.index("Swq")]) for line in rows],
                     pd.to_datetime([line[0] for line in rows],
                                    format="%m/%d/%Y-%H:%M:%S"))
-                # the last step is there twice
-                snow = snow[~snow.index.duplicated()]
                 parts.append(snow[snow.index.hour == 21])
         snow = 1000 * pd.concat(parts)
         snow.index = snow.index.normalize()
