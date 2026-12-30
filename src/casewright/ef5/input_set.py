@@ -1,7 +1,8 @@
 """Everything that EF5 needs to run a case: its control file and the folder
 with the files that it names.
 
-control.txt     start EF5 in the folder that holds it: ef5 control.txt
+control.txt     start EF5 in the folder that holds it: ef5 control.txt >
+                ef5.log, which keeps the files that it did not find
 terrain/        elevation, flow direction, drainage area (terrain.py)
 precip/, pet/   precipitation and evapotranspiration of each step (forcing.py)
 temp/           with snow, the temperature of each step
@@ -34,7 +35,7 @@ from pathlib import Path
 import numpy as np
 
 from casewright import __version__
-from casewright.ef5.check import check_inputs, length, read_control
+from casewright.ef5.check import LOG, check_inputs, length, read_control
 from casewright.ef5.forcing import (KINDS, SNOW_BELOW, TEMPERATURE,
                                     cold_share, frequency, mean_rain,
                                     write_forcing)
@@ -118,7 +119,7 @@ def _lines(case, options, period, made, outlet):
     lines = [
         f"# {case.name}: input of EF5, CREST with kinematic wave routing, "
         f"written by casewright {__version__}.",
-        f"# Start EF5 in the folder of this file: ef5 {CONTROL}",
+        f"# Start EF5 in the folder of this file: ef5 {CONTROL} > {LOG}",
         "# Times are UTC. The time in the name of a grid is the end of its "
         "step.",
         "# The parameters are not calibrated. Where they come from stands "

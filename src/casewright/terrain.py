@@ -10,8 +10,8 @@ from rasterio.transform import Affine, array_bounds, from_origin
 from rasterio.warp import Resampling, transform_bounds
 
 from casewright.basin import (OutletError, derive_basin, describe_outlets,
-                              distance_problems, outlet_problems,
-                              polygon_cells)
+                              distance_problems, looked_at,
+                              outlet_problems, polygon_cells)
 from casewright.channels import reach_slopes
 from casewright.grid import RegularGrid, warped
 from casewright.network import build_network
@@ -170,7 +170,8 @@ def terrain_case(config, crop=True, grass="grass"):
                  "basin": file_source(config.basin_polygon,
                                       config.basin_source)},
         parameters=_parameters(options, config.channels),
-        software={"routing": flow.engine})
+        software={"routing": flow.engine},
+        checks=looked_at(basin, network.outlets, inside, flow.filled))
     return (_crop(case) if crop else case), notes
 
 
@@ -185,7 +186,6 @@ def _add_channel_properties(network, flow, dem, options):
     reaches["bank_height"] = options.geometry.depth_at(area)
     reaches["manning_n"] = options.manning_n
     low, high = (1e6 * v for v in options.geometry.areas)
-    outside = int(((area < low) | (area > high)).sum())
     flat = int((reaches.slope == options.min_slope).sum())
     notes = [f"channels: bank height {reaches.bank_height.min():.2f} to "
              f"{reaches.bank_height.max():.2f} m, slope "
@@ -193,10 +193,15 @@ def _add_channel_properties(network, flow, dem, options):
     if flat:
         notes.append(f"note: {flat} reaches do not descend in the DEM and "
                      f"get the smallest slope, {options.min_slope:g}")
-    if outside:
-        notes.append(f"note: {outside} reaches drain less or more than the "
-                     f"data behind the hydraulic geometry ({low / 1e6:g} to "
-                     f"{high / 1e6:g} km2); their size is extrapolated")
+    beyond = [f"{number} drain {what}" for number, what in (
+        (int((area < low).sum()), "less"), (int((area > high).sum()), "more"))
+        if number]
+    if beyond:
+        notes.append(f"note: of the {len(area)} reaches "
+                     f"{' and '.join(beyond)} than the streams that were "
+                     "measured for the hydraulic geometry, "
+                     f"{low / 1e6:g} to {high / 1e6:g} km2; their size is "
+                     "extrapolated")
     return notes
 
 

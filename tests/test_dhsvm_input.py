@@ -1241,7 +1241,7 @@ def test_build_writes_the_case_and_the_input_of_dhsvm(tmp_path, capsys):
     assert f"wrote {folder / 'standard_case'}" in out
     assert f"wrote {folder / 'dhsvm'}" in out
     assert sorted(p.name for p in folder.iterdir()) == [
-        "dhsvm", "standard_case"]
+        "build.sha256", "build.txt", "build.yaml", "dhsvm", "standard_case"]
     made = folder / "dhsvm"
     assert sorted(p.name for p in made.iterdir()) == sorted([
         INPUT, MAPS, FORCING_FOLDER, STATE, OUTPUT])
@@ -1281,8 +1281,8 @@ def test_build_for_dhsvm_without_its_settings(tmp_path, capsys):
     out = capsys.readouterr().out
     assert ("dhsvm: models.dhsvm has no settings, so its input files are not "
             "written") in out
-    assert [p.name for p in (tmp_path / "out").iterdir()] == [
-        "standard_case"]
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == [
+        "build.txt", "build.yaml", "standard_case"]
 
 
 def test_unequal_cells_are_refused(built, tmp_path):

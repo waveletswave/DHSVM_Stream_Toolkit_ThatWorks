@@ -1,0 +1,17 @@
+basin,run,pass,against,point,all_pct,nov_mar_pct
+chiwawa,pyflwdir_tables,first,second,outlet,-5.14,-45.1
+chiwawa,pyflwdir_tables,first,second,259 km2,-4.59,-43.38
+chiwawa,pyflwdir_tables,first,second,113 km2,-3.97,-34.46
+chiwawa,pyflwdir_tables,first,second,30 km2,-5.51,-77.97
+chiwawa,grass_tables,first,second,outlet,-5.14,-45.22
+chiwawa,grass_tables,first,second,259 km2,-4.64,-43.63
+chiwawa,grass_tables,first,second,113 km2,-4.0,-34.66
+chiwawa,grass_tables,first,second,30 km2,-5.67,-78.37
+camp_branch,pyflwdir_tables,first,second,outlet,-9.51,-18.12
+camp_branch,pyflwdir_tables,first,second,2.90 km2,-9.51,-18.1
+camp_branch,pyflwdir_tables,first,second,1.22 km2,-9.22,-17.46
+camp_branch,pyflwdir_tables,first,second,0.28 km2,-8.94,-16.7
+camp_branch,grass_tables,first,second,outlet,-9.53,-18.15
+camp_branch,grass_tables,first,second,2.90 km2,-9.53,-18.14
+camp_branch,grass_tables,first,second,1.22 km2,-9.22,-17.48
+camp_branch,grass_tables,first,second,0.28 km2,-8.94,-16.7

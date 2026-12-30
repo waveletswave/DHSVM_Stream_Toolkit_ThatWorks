@@ -1,0 +1,19 @@
+class,what,Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec
+deciduous_forest,"leaves, from the data",0.0,0.0,0.0,1.0,3.1,4.7,4.6,4.5,4.0,2.5,0.8,0.1
+deciduous_forest,"leaves, in the package",0.0,0.0,0.0,1.0,3.1,4.7,4.6,4.5,4.0,2.5,0.8,0.1
+deciduous_forest,"leaves, Noah-MP",0.0,0.0,0.3,1.2,3.0,4.7,4.5,3.4,1.2,0.3,0.0,0.0
+deciduous_forest,"stems, Noah-MP",0.4,0.4,0.4,0.4,0.4,0.4,0.9,1.2,1.6,1.4,0.6,0.4
+deciduous_forest,in the table,0.4,0.4,0.4,1.0,3.1,4.7,4.6,4.5,4.0,2.5,0.8,0.4
+deciduous_forest,in the table with Noah-MP's months,0.4,0.4,0.4,1.2,3.0,4.7,4.5,3.4,1.6,1.4,0.6,0.4
+mixed_forest,"leaves, from the data",2.0,2.0,2.0,2.5,3.6,4.4,4.3,4.3,4.0,3.3,2.4,2.1
+mixed_forest,"leaves, in the package",2.0,2.0,2.0,2.5,3.6,4.4,4.3,4.3,4.0,3.3,2.4,2.1
+mixed_forest,"leaves, Noah-MP",2.0,2.0,2.2,2.6,3.5,4.3,4.3,3.7,2.6,2.2,2.0,2.0
+mixed_forest,"stems, Noah-MP",0.4,0.4,0.4,0.4,0.4,0.4,0.7,0.8,1.0,1.0,0.5,0.4
+mixed_forest,in the table,2.0,2.0,2.0,2.5,3.6,4.4,4.3,4.3,4.0,3.3,2.4,2.1
+mixed_forest,in the table with Noah-MP's months,2.0,2.0,2.2,2.6,3.5,4.3,4.3,3.7,2.6,2.2,2.0,2.0
+woody_wetland,"leaves, from the data",0.0,0.0,0.0,0.7,2.3,3.5,3.4,3.4,3.0,1.9,0.6,0.1
+woody_wetland,"leaves, in the package",0.0,0.0,0.0,0.7,2.3,3.5,3.4,3.4,3.0,1.9,0.6,0.1
+woody_wetland,"leaves, Noah-MP",0.2,0.3,0.3,0.5,1.5,2.9,3.5,2.7,1.2,0.3,0.3,0.2
+woody_wetland,"stems, Noah-MP",0.3,0.3,0.3,0.3,0.3,0.4,0.6,0.9,0.9,0.6,0.4,0.3
+woody_wetland,in the table,0.3,0.3,0.3,0.7,2.3,3.5,3.4,3.4,3.0,1.9,0.6,0.3
+woody_wetland,in the table with Noah-MP's months,0.3,0.3,0.3,0.5,1.5,2.9,3.5,2.7,1.2,0.6,0.4,0.3

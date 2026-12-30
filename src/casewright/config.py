@@ -56,9 +56,13 @@ STAMPS = ("start", "end")
 CACHE = "cache"             # beside the configuration, for what is fetched
 SNOW = NO_SNOW, SNOW17 = "none", "snow17"           # what EF5 does with it
 ROUGHEST = 5.0              # s m-1/3, Manning's n of the ground
+LEAVE_OUT = 5               # days of a run that a comparison leaves out
+FLOW_KINDS = ("model", "gauge")
+FLOW_FORMS = ("dhsvm", "table")
 
 _SOURCE = ("source", "version", "licence")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+_RULE = re.compile(r"[A-Z0-9]+(-[A-Z0-9]+)+")       # of wader: DHSVM-NET-014
 
 
 class ConfigError(Exception):
@@ -284,6 +288,52 @@ class Ef5Options:
 
 
 @dataclass(frozen=True)
+class Expected:
+    """What a rule of wader is known to find in the input of DHSVM."""
+
+    rule: str                   # such as DHSVM-NET-014
+    errors: int
+    warnings: int
+    reason: str                 # why it is accepted
+    says: str                   # what wader says of it, in its words
+
+
+@dataclass(frozen=True)
+class Point:
+    """A place where the flow is compared with another one."""
+
+    reach: int | None           # of the case; None for its outlet
+    column: str                 # of the other flow
+    area: float | None = None   # km2, what drains through the place there
+    limit: float | None = None  # %, how far the volumes may be apart
+
+
+@dataclass(frozen=True)
+class OtherFlow:
+    """A flow that is set beside that of the case."""
+
+    name: str
+    kind: str                   # "model" or "gauge"
+    form: str                   # "dhsvm", its Streamflow.Only, or "table"
+    path: Path
+    clock: timedelta            # how far that of the file is ahead of UTC
+    points: tuple               # Point
+    stamp: str = STAMPS[0]      # what a time stands for, the start of its
+    #                             step or the end
+    described: tuple = ("", "", "")     # its title, version and licence
+
+
+@dataclass(frozen=True)
+class ReportOptions:
+    """What `casewright report` takes besides the case; see report/."""
+
+    wader: Path | None = None   # the answer of wader, as JSON
+    expected: tuple = ()        # Expected
+    leave_out: int = LEAVE_OUT  # days at the start of a comparison
+    flows: tuple = ()           # OtherFlow
+
+
+@dataclass(frozen=True)
 class Config:
     """A checked configuration. Paths are absolute."""
 
@@ -307,6 +357,7 @@ class Config:
     # standard case
     dhsvm: DhsvmOptions | None = None
     ef5: Ef5Options | None = None
+    report: ReportOptions = ReportOptions()
 
 
 def template_text():
@@ -348,7 +399,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     check.known_keys("", data, ("schema_version", "case", "basin", "grid",
                                 "dem", "routing", "channels", "soil",
                                 "vegetation", "forcing", "period",
-                                "models"))
+                                "models", "report"))
     case = check.section(data, "case", ("name", "output_dir", "cache_dir"))
     basin = check.section(data, "basin", ("polygon", "huc", *_SOURCE))
     grid = check.section(data, "grid", ("crs", "resolution", "discretization",
@@ -410,6 +461,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
                               "depth is a part of the soil depth of its cell")
     values["dhsvm"] = check.dhsvm(data, values)
     values["ef5"] = check.ef5(data, values)
+    values["report"] = check.report(data)
     if check_files:
         check.files(values)
     if check.problems:
@@ -900,23 +952,28 @@ class _Checker:
     def file_clock(self, section):
         """What the configuration says of the user's own forcing files."""
         # the first two have no default: the time stamps do not say them
-        hours = self._get(section, "forcing.utc_offset_hours")
-        if hours is not None and not (
-                type(hours) in (int, float) and -12 <= hours <= 14
-                and (hours * 60) % 1 == 0):
-            self.problem("forcing.utc_offset_hours", "must be the hours that "
-                         "the clock of the time stamps is ahead of UTC, from "
-                         "-12 to 14, such as -5 for Eastern Standard Time; "
-                         f"got {hours!r}")
-            hours = None
+        offset = self.offset(section, "forcing.utc_offset_hours")
         if self._get(section, "forcing.stamp") is not None:
             self.choice(section, "forcing.stamp", STAMPS)
         return dict(
-            utc_offset=None if hours is None else timedelta(hours=hours),
+            utc_offset=offset,
             stamp=section.get("stamp"),
             wind_height=None if section.get("wind_height_m") is None
             else self.positive(section, "forcing.wind_height_m"),
             described=self.source(section, "forcing"))
+
+    def offset(self, section, key):
+        """How far the clock of a file is ahead of UTC."""
+        hours = self._get(section, key)
+        if hours is None:
+            return None
+        if type(hours) not in (int, float) or not -12 <= hours <= 14 \
+                or (hours * 60) % 1:
+            self.problem(key, "must be the hours that the clock of the time "
+                         "stamps is ahead of UTC, from -12 to 14, such as -5 "
+                         f"for Eastern Standard Time; got {hours!r}")
+            return None
+        return timedelta(hours=hours)
 
     def stations(self, section, described):
         """The stations of the forcing, or None."""
@@ -1567,6 +1624,109 @@ class _Checker:
             self.problem(key, "the evapotranspiration for EF5 needs the wind "
                               "at 2 m, so forcing.wind_height_m has to say "
                               "how high above ground it was measured")
+
+    def report(self, data):
+        """What the report gets besides the case."""
+        if data.get("report") is None:
+            return ReportOptions()
+        section = self.section(data, "report", (
+            "wader", "expected_findings", "leave_out_days", "flows"))
+        days = section.get("leave_out_days", LEAVE_OUT)
+        if type(days) is not int or not 0 <= days <= 366:
+            self.problem("report.leave_out_days", "must be a whole number of "
+                         f"days, from 0 to 366; got {days!r}")
+        return ReportOptions(
+            wader=None if section.get("wader") is None
+            else self.path(section, "report.wader"),
+            expected=self.expected(section, "report.expected_findings"),
+            leave_out=days, flows=self.flows(section, "report.flows"))
+
+    def expected(self, section, key):
+        """The findings of wader that are known, each with its reason."""
+        made = []
+        for number, item in enumerate(self.items(
+                section, key, "{rule: DHSVM-NET-014, warnings: 8, says: "
+                "it ends in 8 places, reason: flats of the DEM}"), start=1):
+            place = f"{key}.{number}"
+            self.known_keys(f"{place}.", item, ("rule", "errors", "warnings",
+                                                "says", "reason"))
+            rule = self._text(item, f"{place}.rule")
+            if rule and not _RULE.fullmatch(rule):
+                self.problem(f"{place}.rule", "must be a rule of wader, such "
+                             f"as DHSVM-NET-014; got {rule!r}")
+            elif rule in [known.rule for known in made]:
+                self.problem(key, f"{rule} is there twice")
+            counts = [self.count(item, f"{place}.{kind}")
+                      for kind in ("errors", "warnings")]
+            if counts == [0, 0]:
+                self.problem(place, "expects neither errors nor warnings")
+            made.append(Expected(rule, *counts, *(
+                self._text(item, f"{place}.{part}")
+                for part in ("reason", "says"))))
+        return tuple(made)
+
+    def flows(self, section, key):
+        """The flows that are set beside that of the case."""
+        made = []
+        for number, item in enumerate(self.items(
+                section, key, "{name: gauge, kind: gauge, form: table, ...}"),
+                start=1):
+            name = self._text(item, f"{key}.{number}.name")
+            if name and name in [flow.name for flow in made]:
+                self.problem(key, f"{name!r} is there twice")
+                continue
+            if name and name.upper() in ("DHSVM", "EF5"):
+                self.problem(f"{key}.{number}.name", f"{name} stands for the "
+                             "model of the case in the report; give the "
+                             "other flow a name of its own, such as DHSVM of "
+                             "2024")
+            place = f"{key}.{number}"
+            self.known_keys(f"{place}.", item, (
+                "name", "kind", "form", "path", "utc_offset_hours", "stamp",
+                "points", *_SOURCE))
+            for what, known in (("kind", FLOW_KINDS), ("form", FLOW_FORMS)):
+                if self._get(item, f"{place}.{what}") is not None:
+                    self.choice(item, f"{place}.{what}", known)
+            form, stamp = item.get("form"), item.get("stamp")
+            if form == "dhsvm" and stamp not in (None, STAMPS[0]):
+                self.problem(f"{place}.stamp", "DHSVM names a step by its "
+                             "start")
+            elif form == "table" and self._get(
+                    item, f"{place}.stamp") is not None:
+                self.choice(item, f"{place}.stamp", STAMPS)
+            made.append(OtherFlow(
+                name, item.get("kind"), form,
+                self.path(item, f"{place}.path"),
+                self.offset(item, f"{place}.utc_offset_hours"),
+                self.points(item, f"{place}.points"), stamp or STAMPS[0],
+                self.source(item, place)))
+        return tuple(made)
+
+    def points(self, section, key):
+        """Where a flow is compared."""
+        made = []
+        for number, item in enumerate(self.items(
+                section, key, "{reach: outlet, column: outlet_1}"), start=1):
+            place = f"{key}.{number}"
+            self.known_keys(f"{place}.", item, (
+                "reach", "column", "drainage_area_km2", "limit_pct"))
+            reach = self._get(item, f"{place}.reach")
+            if reach != "outlet" and type(reach) is not int:
+                if reach is not None:
+                    self.problem(f"{place}.reach", "must be outlet or the "
+                                 f"number of a reach; got {reach!r}")
+                continue
+            reach = None if reach == "outlet" else reach
+            if reach in [point.reach for point in made]:
+                self.problem(key, f"{reach or 'outlet'} is there twice")
+            made.append(Point(reach, self._text(item, f"{place}.column"), *(
+                None if item.get(name) is None
+                else self.positive(item, f"{place}.{name}")
+                for name in ("drainage_area_km2", "limit_pct"))))
+        if not section.get("points"):
+            self.problem(key, "names no place, such as {reach: outlet, "
+                         "column: outlet_1}")
+        return tuple(made)
 
     def items(self, section, key, example):
         """A list of mappings; () when the key is absent or not usable."""

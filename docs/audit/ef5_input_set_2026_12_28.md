@@ -239,6 +239,8 @@ One configuration names both models, and one build writes the input of both.
 Each model runs twice, the second time from its own state at the end, and the
 second runs are compared without their first five days. There is no limit: no
 parameter of EF5 is calibrated, DHSVM is not the truth, and no gauge is used.
+Since 2026-12-29 three forests of the case `aorc` have other leaves, and DHSVM
+less flow: `leaf_area_2026_12_29.md`.
 
 - `aorc`: the cases above, water year 2017, with the example's constants for
   DHSVM.

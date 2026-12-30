@@ -1,0 +1,33 @@
+variant,engine,place,against,ef5_mm,all_pct,nov_mar_pct,low_flow_day_pct,highest_1pct_steps_pct,nse_daily
+leaki_1,pyflwdir,outlet,dhsvm,648.0,16.26,18.84,-47.75,162.92,0.349
+leaki_1,pyflwdir,outlet,ef5 as derived,648.0,0.18,4.59,-37.4,79.67,0.856
+leaki_1,pyflwdir,2.90 km2,dhsvm,647.4,16.74,19.9,-46.97,163.25,0.3476
+leaki_1,pyflwdir,2.90 km2,ef5 as derived,647.4,0.18,4.48,-35.1,78.48,0.8615
+leaki_1,pyflwdir,1.22 km2,dhsvm,656.5,16.12,20.46,-46.23,151.03,0.4082
+leaki_1,pyflwdir,1.22 km2,ef5 as derived,656.5,0.18,4.01,-33.76,73.02,0.8836
+leaki_1,pyflwdir,0.28 km2,dhsvm,646.9,15.33,12.95,-43.98,98.35,0.5132
+leaki_1,pyflwdir,0.28 km2,ef5 as derived,646.9,0.18,4.62,-31.47,69.93,0.9073
+leaki_1,grass,outlet,dhsvm,647.8,16.3,19.79,-20.89,235.53,0.0932
+leaki_1,grass,outlet,ef5 as derived,647.8,0.25,5.42,-31.94,159.88,0.5252
+leaki_1,grass,2.90 km2,dhsvm,647.4,17.18,21.86,-25.15,244.42,0.0404
+leaki_1,grass,2.90 km2,ef5 as derived,647.4,0.25,5.55,-33.59,161.5,0.5185
+leaki_1,grass,1.22 km2,dhsvm,656.6,17.31,23.06,-38.78,256.84,0.012
+leaki_1,grass,1.22 km2,ef5 as derived,656.6,0.24,5.44,-41.61,164.92,0.5344
+leaki_1,grass,0.28 km2,dhsvm,647.4,11.22,13.76,-41.08,206.03,0.2178
+leaki_1,grass,0.28 km2,ef5 as derived,647.4,0.28,6.04,-40.04,164.92,0.5517
+slower,pyflwdir,outlet,dhsvm,644.5,15.64,17.51,128.36,39.84,0.4376
+slower,pyflwdir,outlet,ef5 as derived,644.5,-0.36,3.42,173.57,-4.44,0.792
+slower,pyflwdir,2.90 km2,dhsvm,644.0,16.13,18.02,126.56,41.12,0.458
+slower,pyflwdir,2.90 km2,ef5 as derived,644.0,-0.35,2.85,177.27,-4.32,0.8009
+slower,pyflwdir,1.22 km2,dhsvm,653.1,15.52,17.15,121.3,39.61,0.541
+slower,pyflwdir,1.22 km2,ef5 as derived,653.1,-0.34,1.15,172.6,-3.78,0.8244
+slower,pyflwdir,0.28 km2,dhsvm,643.4,14.71,12.13,133.71,10.55,0.274
+slower,pyflwdir,0.28 km2,ef5 as derived,643.4,-0.36,3.86,185.91,-5.29,0.7113
+slower,grass,outlet,dhsvm,642.2,15.28,22.91,161.65,22.01,0.3835
+slower,grass,outlet,ef5 as derived,642.2,-0.62,8.16,125.1,-5.5,0.7823
+slower,grass,2.90 km2,dhsvm,641.7,16.16,22.9,154.41,24.73,0.4146
+slower,grass,2.90 km2,ef5 as derived,641.7,-0.63,6.46,125.72,-5.3,0.7976
+slower,grass,1.22 km2,dhsvm,651.5,16.41,20.5,160.15,27.98,0.4855
+slower,grass,1.22 km2,ef5 as derived,651.5,-0.54,3.24,148.1,-4.99,0.8144
+slower,grass,0.28 km2,dhsvm,640.8,10.09,10.81,137.82,9.48,0.3993
+slower,grass,0.28 km2,ef5 as derived,640.8,-0.74,3.29,142.01,-5.23,0.7771

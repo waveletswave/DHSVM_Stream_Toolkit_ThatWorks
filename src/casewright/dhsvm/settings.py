@@ -162,12 +162,13 @@ CONSTANTS = {
         above=True),
     "snow_roughness": Constant(
         "Snow Roughness", "m", "roughness length of snow", 0, 1, above=True),
+    # DHSVM keeps them as MIN_RAIN_TEMP and MAX_SNOW_TEMP (constants.h:74, 77)
     "rain_threshold": Constant(
-        "Rain Threshold", "degC", "at or below it all falls as snow", -10,
-        10),
+        "Rain Threshold", "degC", "the lowest with rain, at or below it all "
+        "is snow", -10, 10),
     "snow_threshold": Constant(
-        "Snow Threshold", "degC", "at or above it all falls as rain", -10,
-        10),
+        "Snow Threshold", "degC", "the highest with snow, at or above it all "
+        "is rain", -10, 10),
     "temperature_lapse_rate": Constant(
         "Temperature Lapse Rate", "degC/m", "change with elevation", -0.02,
         0.02),
@@ -199,6 +200,25 @@ CONSTANTS = {
     "albedo_melting_min": Constant(
         "Albedo Melting Min", "1", "where it stops", 0, 1),
 }
+
+
+# Those of PNNL's Chiwawa example, TestCase/Chiwawa/INPUT.Chiwawa.Baseline at
+# e6f333d. It has none for the two that are not here, and there DHSVM takes
+# DHSVMS_OWN (InitConstants.c:127, 600).
+CHIWAWA = {
+    "reference_height": 75, "ground_roughness": 0.01, "snow_roughness": 0.03,
+    "rain_threshold": -0.450848, "snow_threshold": 0.455319,
+    "temperature_lapse_rate": -0.0065, "precipitation_lapse_rate": 3e-6,
+    "rain_lai_multiplier": 0.0001, "min_intercepted_snow": 0.005,
+    "snow_water_capacity": 0.06, "albedo_accumulation_lambda": 0.95,
+    "albedo_melting_lambda": 0.7, "albedo_accumulation_min": 0.4,
+    "albedo_melting_min": 0.3}
+DHSVMS_OWN = {"max_surface_snow_layer": 0.125, "fresh_snow_albedo": 0.85}
+# What the example has for the numbers that this package writes by itself.
+CHIWAWA_FIXED = {"Impervious Fraction": 0, "Snow LAI Multiplier": 0.0005,
+                 "Outside Basin Value": 0}
+# Its map: EPSG code, and west, south, east and north, m.
+CHIWAWA_MAP = 32610, (651368.6, 5300372.1, 678368.6, 5338622.1)
 
 
 @dataclass(frozen=True)
@@ -254,6 +274,13 @@ def canopy_layers(classes):
     """The most canopy layers that one of the vegetation ``classes`` has;
     DHSVM keeps as many for every cell (InitTables.c:374-375)."""
     return max(len(item.canopy) for item in classes)
+
+
+def of_chiwawa(constants):
+    """The names of the ``constants`` that PNNL's Chiwawa example has with the
+    same number."""
+    return [name for name, value in constants.items()
+            if CHIWAWA.get(name) == value]
 
 
 def constant_problems(constants):

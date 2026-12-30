@@ -1,0 +1,5 @@
+run,pass,initial_snow_mm,initial_storage_mm,final_storage_mm,final_snow_mm,final_soil_moisture_mm,final_surface_mm,et_mm,to_channels_mm,mass_error_mm
+pyflwdir_tables,first,0.0,290.525,337.448,6.135,327.673,3.64,512.957,946.623,-0.432
+pyflwdir_tables,second,6.135,337.484,341.291,6.145,327.695,7.452,502.812,1000.233,0.017
+grass_tables,first,0.0,290.576,348.484,6.123,327.912,14.449,513.893,934.573,-0.439
+grass_tables,second,6.123,348.519,363.881,6.135,327.934,29.811,503.815,987.55,0.015

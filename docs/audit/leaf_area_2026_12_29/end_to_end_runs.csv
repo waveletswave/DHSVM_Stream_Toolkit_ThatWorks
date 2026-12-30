@@ -1,0 +1,8 @@
+basin,run,pass,steps,from_the_first_to_the_last,files_with_nan,mass_error_mm
+chiwawa,pyflwdir_tables,first,2920,yes,0,-0.432
+chiwawa,pyflwdir_tables,second,2920,yes,0,0.017
+chiwawa,grass_tables,first,2920,yes,0,-0.439
+chiwawa,grass_tables,second,2920,yes,0,0.015
+camp_branch,pyflwdir_tables,second,26280,yes,0,-0.027
+camp_branch,grass_tables,first,26280,yes,0,-0.021
+camp_branch,grass_tables,second,26280,yes,0,-0.037

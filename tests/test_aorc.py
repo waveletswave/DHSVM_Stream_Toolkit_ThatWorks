@@ -902,6 +902,8 @@ def test_build_from_aorc(server, tmp_path, capsys):
     out = capsys.readouterr().out
     assert "cells of AORC v1.1 serve the basin" in out
     assert "8 files" in out
+    # what was said during the download is kept as well
+    assert (tmp_path / "out" / "build.txt").read_text() == out
     folder = tmp_path / "out" / "standard_case"
     built = read_case(folder)
     server.asked, server.busy = [], 10**6

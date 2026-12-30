@@ -1,0 +1,37 @@
+# Check reports of two cases
+
+What `casewright report` writes, for someone who has not seen how the case was
+made. Each report is one file with its maps and charts inside. GitHub shows
+the source of such a file and not the page: open the file there, take
+"Download raw file", and open the copy in a browser. It needs no network, and
+it prints on A4 and Letter.
+
+| file | case |
+|---|---|
+| `camp_branch_aorc.html` | Camp Branch in North Carolina, 3.4 km2, from October 2016 to September 2017, for DHSVM and EF5. The weather is AORC's. Neither flow is compared with another run or a gauge |
+| `chiwawa.html` | The Chiwawa in Washington, 446 km2, from October 1970 to September 1971, for DHSVM, with the weather, the soil depth and the numbers of PNNL's example. Its flow stands beside that of PNNL's own input, without the old snow of its first state and with it |
+
+Both show the second run of the case, which starts from the states at the end
+of the first, with the network of pyflwdir. casewright calibrated nothing for
+them, and no flow in them was measured. A small difference in `chiwawa.html`
+says that two runs of DHSVM agree, and not that one of them is right.
+
+The first page of `chiwawa.html` has a check that is not passed. PNNL's example
+gets its weather three hours late, and this case does the same on purpose, so
+that the flows of the two can be compared. Another one is not done: the basin
+touches the edge of PNNL's elevation map with 22 of its cells, and nobody knows
+from that map what lies beyond.
+
+The reports were made by
+
+    python scripts/acceptance/t19_report.py EF5 WORK --browser CHROMIUM \
+        --reports docs/reports
+
+and the same script checks them: `docs/audit/check_report_2026_12_29.md`.
+
+**Data.** The maps and tables of `chiwawa.html` are made from PNNL's Chiwawa
+example, `TestCase/Chiwawa` of DHSVM-PNNL at `e6f333d`, Copyright Battelle
+Memorial Institute 2020, BSD 2-clause (`LICENSES/DHSVM-PNNL.txt`). Those of
+`camp_branch_aorc.html` come from the elevation of USGS 3DEP, SOLUS100, Annual
+NLCD and AORC. Part 8 of each report has the version, the address, the terms
+and the checksum of each data set.

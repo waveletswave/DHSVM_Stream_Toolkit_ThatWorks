@@ -5,6 +5,7 @@ A small program that prints EF5's lines stands in for it.
 """
 
 import sys
+from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
@@ -12,7 +13,9 @@ from test_routing import configuration
 
 from casewright.config import load_config
 from casewright.ef5.check import (EF5_STEPS, check_inputs, check_log,
-                                  forcing_names, read_control, run_ef5)
+                                  forcing_names, length, moment,
+                                  read_control, run_ef5, states_in_log,
+                                  version_in_log)
 from casewright.ef5.terrain import (EF5Error, count_reaching, read_ascii,
                                     write_terrain)
 from casewright.ef5.uniform_rain import run_uniform_rain, write_uniform_rain
@@ -156,6 +159,17 @@ def test_files_carry_the_end_of_their_interval():
         forcing_names("YYYY", "1y", "2023", "2024")
 
 
+def test_times_and_steps_of_a_control_file():
+    assert length("h") == length("1H") == timedelta(hours=1)
+    assert length("30u") == timedelta(minutes=30)
+    assert moment("20161001") == datetime(2016, 10, 1)
+    assert moment("201610010630") == datetime(2016, 10, 1, 6, 30)
+    for read, text in ((length, "1 h"), (length, "1hour"), (length, ""),
+                       (moment, "2016-10-01"), (moment, "20161301")):
+        with pytest.raises(EF5Error, match=f"{text} is no time"):
+            read(text)
+
+
 def test_a_control_file_that_makes_no_sense(tmp_path):
     path = tmp_path / "control.txt"
     path.write_text("[Basic]\nDEM=a # a note\nnonsense\n")
@@ -175,8 +189,31 @@ def test_the_log_is_read():
                       * 2 + " Missing PET file(b)... Assuming zeros."
                       + " Missing Temp file(c)... Assuming zeros." * 3)
     assert found == ["2 steps without a precip file, read as zeros",
-                     "1 steps without a PET file, read as zeros",
+                     "1 step without a PET file, read as zeros",
                      "3 steps without a Temp file, read as zeros"]
+
+
+def test_the_log_says_from_which_state_ef5_began():
+    """A line for each grid, as EF5 prints it at ac5b513. One that is not
+    there is no fault by itself: every cold start has four."""
+    read = "Using CREST SM State Grid states/crest_SM_20161001_0500.tif\n"
+    lost = ("Kinematic Wave Routing pCQ State Grid "
+            "states/kwr_pCQ_20161001_0500.tif not found!\n")
+    assert states_in_log(GOOD_LOG) == ([], [])
+    assert states_in_log(GOOD_LOG + read + lost) == (
+        ["states/crest_SM_20161001_0500.tif"],
+        ["states/kwr_pCQ_20161001_0500.tif"])
+    assert check_log(GOOD_LOG + lost) == []
+
+
+def test_the_log_begins_with_the_version_of_ef5():
+    """In a box of asterisks (EF5.cpp:55-62 at ac5b513)."""
+    line = "*" * 56 + "\n"
+    log = (f"{line}**   Ensemble Framework For Flash Flood Forecasting   **\n"
+           f"**{' ' * 19}Version 1.3.3{' ' * 20}**\n"
+           f"**{' ' * 9}Last modified date: 2023-02-14{' ' * 13}**\n{line}")
+    assert version_in_log(log + GOOD_LOG) == "1.3.3 of 2023-02-14"
+    assert version_in_log(GOOD_LOG) is None
 
 
 def test_runs(case, tmp_path):
