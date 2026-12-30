@@ -20,10 +20,11 @@ from casewright.forcing import CLOCK_LIMIT, LIKELY, RAIN_DAYS
 from casewright.report import wader
 from casewright.report.look import (MODELS, WHOLE, WINTER, at_the_edge,
                                     beside_the_build, names_of)
-from casewright.report.outcome import as_it_should, start_of
+from casewright.report.outcome import (LOST, ROUNDED, as_it_should,
+                                       in_the_channels, start_of)
 from casewright.report.page import (NOTHING, SQUARE, count, number, plain,
                                     signed)
-from casewright.report.rain import LEAST as ROUNDED
+from casewright.report.rain import LEAST as LEAST_RAIN
 from casewright.report.rain import SHARE, for_dhsvm, near
 from casewright.report.runs import (ERROR, LEAST, MASS_ERROR, NEGATIVE, RAIN,
                                     RESULTS, allowed, number_of, odd_lines)
@@ -313,7 +314,8 @@ def _dhsvm(found):
     run, made = _run(found, "dhsvm", "balance after the last one")
     if run is None:
         return made
-    return [*made, *_balance(run), *_rain(found, run)]
+    return [*made, *_balance(run), *_rain(found, run),
+            *_channels(found, run)]
 
 
 def _balance(run):
@@ -353,7 +355,7 @@ def _rain(found, run):
     asked = for_dhsvm(found.case, number_of(own,
                                             "Precipitation Lapse Rate"))
     what = "DHSVM got the precipitation of the case"
-    limit = (f"within {SHARE:g}% or {ROUNDED:g} mm, whichever is more, "
+    limit = (f"within {SHARE:g}% or {LEAST_RAIN:g} mm, whichever is more, "
              "with its change by the elevation")
     if asked is None:
         return [Check(what, limit, "the lapse rate of the input takes more "
@@ -362,6 +364,23 @@ def _rain(found, run):
     return [Check(what, limit, f"{number(got, 2)} mm, and the case has "
                   f"{number(asked, 2)} mm",
                   _word(near(got, asked)), "runs")]
+
+
+def _channels(found, run):
+    """Whether what runs into the channels leaves them. No other line shows
+    water that a network loses, or a flow that is not that of this run."""
+    water = in_the_channels(found, run)
+    if water is None:
+        return []
+    what = "What runs into the channels of DHSVM leaves them at the outlet"
+    limit = (f"within {LOST:g}% or {ROUNDED:g} mm, whichever is more, but for "
+             "the first step and what the channels hold more at the end")
+    if water.unknown:
+        return [Check(what, limit, f"nobody can say: {water.unknown}", OPEN,
+                      "runs")]
+    return [Check(what, limit, f"{number(water.out, 2)} mm leave them, and by "
+                  f"the balance it is {number(water.due, 2)} mm",
+                  _word(not water.lost), "runs")]
 
 
 def _ef5(found):

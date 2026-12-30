@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from report_case import (AHEAD, BALANCE, HOUR, START, STEPS, WAVE, build,
-                         run_dhsvm, run_ef5, streamflow)
+                         run_dhsvm, run_ef5, square_metres, streamflow)
 from test_ef5 import GOOD_LOG
 
 from casewright.report import runs
@@ -64,6 +64,56 @@ def test_a_run_of_dhsvm(folder):
     assert run.of_balance("Final Surface") == 0.008
     assert run.of_balance("nothing") is None
     assert len(run.balance) == 16
+
+
+def test_the_water_in_the_channels_of_dhsvm(folder):
+    """What Streamflow.Only does not say: the first line of Stream.Flow has
+    the first step of all outlets together, and the states have the rest."""
+    dhsvm = folder / "dhsvm"
+    run_dhsvm(dhsvm, {"outlet_1": WAVE, "reach_4": 5 * WAVE,
+                      "outlet_2": 2 * WAVE})
+    run = of_dhsvm(folder)
+    assert run.first == pytest.approx(300)
+    into = 0.000835 * square_metres(dhsvm)
+    assert run.more == pytest.approx(into - 3 * WAVE.sum(), abs=1e-2)
+    start, end = (sum(float(line.split()[1]) for line in next(
+        (dhsvm / place).glob("Channel.State.*")).read_text().splitlines())
+        for place in ("state", "output"))
+    assert run.more == pytest.approx(end - start) and end != start
+    # the state of another time is none of these
+    later_, = (dhsvm / "output").glob("Channel.State.*")
+    (later_.parent / "Channel.State.06.03.2016.00.00.00").write_text("1 9e9")
+    assert of_dhsvm(folder).more == run.more
+    later_.unlink()
+    assert (of_dhsvm(folder).first, of_dhsvm(folder).more) == (run.first,
+                                                               None)
+
+
+@pytest.mark.parametrize("text", [
+    None, "", "\n", "05.31.2016-19:00:00          1            0         12.5"
+    '         11.5            1   "reach_1"\n',
+    '05.31.2016-19:00:00 0 7000 many 0 0 6900 "Totals"\n', "\xff\n"])
+def test_a_first_step_that_nobody_wrote(folder, text):
+    run_dhsvm(folder / "dhsvm")
+    path = folder / "dhsvm" / "output" / "Stream.Flow"
+    path.unlink()
+    if text is not None:
+        path.write_bytes(text.encode("latin-1"))
+    run = of_dhsvm(folder)
+    assert run.first is None and run.more is not None and run.finished
+
+
+@pytest.mark.parametrize("place", ["state", "output"])
+@pytest.mark.parametrize("text", [None, "", "1 2.5 3\n", "1 much\n",
+                                  "1 2.5\n\n2 3.5\n", "\xff 1\n\xff"])
+def test_a_state_of_the_channels_that_is_none(folder, place, text):
+    run_dhsvm(folder / "dhsvm")
+    path, = (folder / "dhsvm" / place).glob("Channel.State.*")
+    path.unlink()
+    if text is not None:
+        path.write_bytes(text.encode("latin-1"))
+    run = of_dhsvm(folder)
+    assert run.more is None and run.first is not None and run.finished
 
 
 @pytest.mark.parametrize("cut", ["06.01.2016-06:0", "06.01.2016-06:00:00",

@@ -272,6 +272,14 @@ class Paths:
             people.add(getpass.getuser())
         except (ImportError, KeyError, OSError):
             pass                        # a user without a name
+        # A user can be called "data", and so can a folder of the case. That
+        # one stays: it tells nobody the name of a user, and without it the
+        # path of a file is a wrong one.
+        for name in tuple(people):
+            if any((place / name).is_dir() and place / name != Path.home()
+                   for place in (base, folder, folder / "dhsvm",
+                                 folder / "ef5")):
+                people.remove(name)
         return cls(known, people)
 
     def __call__(self, text):

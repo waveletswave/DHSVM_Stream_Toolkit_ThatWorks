@@ -144,7 +144,7 @@ def test_the_command(case, capsys):
            "allow that: part 8 has them\n")
     assert main(["report", str(path)]) == 0
     assert capsys.readouterr().out == (
-        "Nothing that was looked at is out of order: 27 checks passed.\n"
+        "Nothing that was looked at is out of order: 28 checks passed.\n"
         + end)
     # what is not in order is told on the screen too
     (case / "wader.json").unlink()
@@ -154,7 +154,7 @@ def test_the_command(case, capsys):
         "not done: Errors in the input of DHSVM that nobody expected: there "
         "is no file wader.json\n"
         "not passed: The mass error of DHSVM: 33.3333%, 1.500 mm of 4.50 "
-        "mm\n1 of 25 checks is not passed. 1 check was not done.\n" + end)
+        "mm\n1 of 26 checks is not passed. 1 check was not done.\n" + end)
 
 
 def test_a_model_that_the_case_is_not_for(tmp_path, capsys):
@@ -748,7 +748,7 @@ def test_how_to_make_it_again(made, page):
         "https://github.com/chrimerss/EF5 at ac5b513"
     assert programs["wader, whose answer is in part 5"] == \
         "https://github.com/waveletswave/wader, 0.1.0. The answer does " \
-        "not name the commit; its 40 rules are those of commit 94c5b3c"
+        "not name the commit; its 40 rules are those of commit ca3fdf2"
     # the log of this run does not begin with a version
     assert "EF5, the one that ran, by its log" not in programs
     assert "Each of these repositories says in its README how the program " \

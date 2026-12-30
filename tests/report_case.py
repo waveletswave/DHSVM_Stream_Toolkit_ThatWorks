@@ -4,6 +4,7 @@ form. No model runs here."""
 
 import json
 import os
+import re
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -20,6 +21,7 @@ START = datetime(2016, 5, 31, 19)       # on DHSVM's clock, UTC-5
 AHEAD = timedelta(hours=-5)
 WAVE = 100 + 40 * np.sin(np.arange(STEPS) / 4)      # m3 in an hour, outlet
 RAIN = np.where(np.arange(STEPS) < 9, 0.5, 0.0)     # mm in an hour
+INTO = 0.835                    # mm, the ChannelInt of the balance below
 BALANCE = """
   ********************************               Depth
   Runoff Final Mass Balance                        mm
@@ -78,16 +80,50 @@ def streamflow(path, flows, start=START, step=HOUR):
     path.write_text("\n".join(lines) + "\n")
 
 
-def run_dhsvm(folder, flows=None, rain=RAIN.sum(), error=0.001):
+def run_dhsvm(folder, flows=None, rain=RAIN.sum(), error=0.001, lost=0.0):
     """What DHSVM leaves in ``folder``/output when it comes to its end. The
-    lines of the balance hang together as DHSVM's do."""
+    lines of the balance hang together as DHSVM's do, and so does the water
+    of the channels, but for ``lost``, mm."""
     change = rain - 3.189 + error
-    output = folder / "output"
-    streamflow(output / "Streamflow.Only", flows or {"outlet_1": WAVE})
+    output, flows = folder / "output", flows or {"outlet_1": WAVE}
+    streamflow(output / "Streamflow.Only", flows)
+    channels(folder, {name: flow for name, flow in flows.items()
+                      if name.startswith("outlet")}, lost)
     (output / "Mass.Final.Balance").write_text(
         BALANCE.format(rain=rain, change=change, final=618.599 + change,
                        soil=618.591 + change, error=error))
     later(output, folder)
+
+
+def channels(folder, outlets, lost=0.0):
+    """What DHSVM leaves of the water in its channels: in the first line of
+    `Stream.Flow` the flow of the first step, and a state at the end. They
+    hold then what ran into them and not out of them, m3, but for ``lost``,
+    mm."""
+    first = sum(flow[0] for flow in outlets.values())
+    kept = (INTO - lost) * square_metres(folder) / 1000 - sum(
+        np.nansum(flow) for flow in outlets.values())
+    state, = (folder / "state").glob("Channel.State.*")
+    water = [line.split() for line in state.read_text().splitlines()]
+    end = START + STEPS * HOUR
+    (folder / "output" / f"Channel.State.{end:%m.%d.%Y.%H.%M.%S}").write_text(
+        "".join(f"{reach:>12s} {float(volume) + kept / len(water):12.9g}\n"
+                for reach, volume in water))
+    begins, goes_on = (f"{time:%m.%d.%Y-%H:%M:%S}"
+                       for time in (START, START + HOUR))
+    (folder / "output" / "Stream.Flow").write_text(
+        f'{begins}          0         7000 {first:12.5g}            0'
+        f'            0 {first - 7000:12.5g} "Totals"\n'
+        f'{goes_on}          1            0         12.5         11.5'
+        '            1   "reach_1"\n')
+
+
+def square_metres(folder):
+    """The area of the basin by the input of DHSVM."""
+    size = re.search(r"(?m)^Grid Spacing = (\S+)", (
+        folder / "INPUT").read_text())[1]
+    return float(size) ** 2 * int(np.fromfile(
+        folder / "input" / "mask.bin", "u1").sum())
 
 
 def run_ef5(folder, flows=None, missing=0, log=GOOD_LOG):

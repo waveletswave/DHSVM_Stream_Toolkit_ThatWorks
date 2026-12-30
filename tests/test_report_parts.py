@@ -463,6 +463,17 @@ def test_an_answer_about_another_input(found):
     assert "This answer is not" not in read(outcome.wader(found))[0]
 
 
+def test_what_wader_saw_is_printed_without_its_folders(found):
+    """The answer is a text of another program (P5 of the third review)."""
+    assert "wader 0.1.0 looked at 40 rules." in answered(found)[0]
+    found.answer = replace(found.answer, context={
+        "grid": "76 rows x 84 columns",
+        "input": "/home/anna/my case/dhsvm/INPUT"})
+    assert "wader 0.1.0 looked at 40 rules (grid: 76 rows x 84 columns; " \
+        "input: \N{HORIZONTAL ELLIPSIS}/INPUT)." in \
+        read(outcome.wader(found))[0]
+
+
 def test_rules_that_an_answer_lacks_are_named(found):
     text = answered(found)[0]
     assert "The answer lacks" not in text
@@ -673,26 +684,87 @@ def test_two_ways_to_count_the_first_water(found):
     assert said not in read(outcome.runs(found))[0]
 
 
+INTO = "ChannelInt, 0.835 mm, is what runs into the channels, and what " \
+    "leaves them at the outlet is 0.682 mm by Streamflow.Only. "
+FIRST = "the flow of the first step, which DHSVM does not write there, " \
+    "0.029 mm, and the change of the water in the channels from the start " \
+    "to the end, {} mm"
+
+
 def test_what_runs_into_the_channels_and_out_of_them(found):
-    area = float(found.case.network.outlets.drainage_area.max())
+    said = INTO + f"Between the two lie {FIRST.format('+0.124')}."
+    text = read(outcome.runs(found))[0]
+    assert said in text and "do not go together" not in text
+    # what the numbers come to, as a reader adds them up
+    assert 0.682 + 0.029 + 0.124 == pytest.approx(0.835)
+    # a run that stopped, and one without the flow of the outlet
     run = found.runs["dhsvm"]
-    into = run.of_balance("ChannelInt")
-    said = f"ChannelInt, {into:.3f} mm, is what runs into the channels, and " \
-        "what leaves them at the outlet is " \
-        f"{1000 * WAVE[1:].sum() / area:.3f} mm by Streamflow.Only. " \
-        "Between the two lies the flow of the first step, which DHSVM does " \
-        "not write there, and the change of the water in the channels from " \
-        "the start to the end."
-    assert said in read(outcome.runs(found))[0]
-    # a run that stopped, and a basin with a second outlet
     run.finished = False
     assert "is what runs into the channels" not in \
         read(outcome.runs(found))[0]
-    run.finished, network = True, found.case.network
-    found.case.network = replace(network, outlets=pd.concat(
-        [network.outlets, network.outlets], ignore_index=True))
+    run.finished = True
+    run.flow = Series(run.flow.values.rename(
+        columns={"outlet_1": "reach_1"}), HOUR)
     assert "is what runs into the channels" not in \
         read(outcome.runs(found))[0]
+
+
+@pytest.mark.parametrize("more, said", [
+    # less leaves than has to, and more
+    (-0.5, "1.306"), (0.4, "0.406")])
+def test_what_runs_into_the_channels_and_does_not_leave_them(found, more,
+                                                             said):
+    """Then no word explains the difference: something is wrong."""
+    run = found.runs["dhsvm"]
+    run.more = more * float(
+        found.case.network.outlets.drainage_area.max()) / 1000
+    page = "".join(outcome.runs(found))
+    assert "<strong>These two numbers do not go together.</strong>" in page
+    text = read(page)[0]
+    assert INTO + "These two numbers do not go together. With " \
+        f"{FIRST.format(f'{more:+.3f}')}, {said} mm have to leave. So water " \
+        "is lost or made on its way through the channels, or one of these " \
+        "files is not the one that this run wrote." in text
+    assert "Between the two" not in text
+
+
+def test_what_runs_into_the_channels_and_nobody_knows_how_it_leaves(found):
+    run = found.runs["dhsvm"]
+    run.first = None
+    text = read(outcome.runs(found))[0]
+    assert INTO + "Nobody can say whether the two go together: Stream.Flow " \
+        "does not have the flow of the first step." in text
+    assert "Between the two" not in text
+    assert "do not go together" not in text
+
+
+def test_the_water_of_two_outlets(found):
+    """The balance is that of both."""
+    network, run = found.case.network, found.runs["dhsvm"]
+    reaches, outlets = network.reaches, network.outlets
+    other = reaches.reach_id[reaches.downstream_id != 0].iloc[0]
+    found.case.network = replace(
+        network, reaches=reaches.assign(
+            downstream_id=reaches.downstream_id.where(
+                reaches.reach_id != other, 0)),
+        outlets=pd.concat([outlets, outlets.assign(
+            reach_id=other, drainage_area=1e5)], ignore_index=True))
+    flow = run.flow.values.outlet_1
+    run.flow = Series(pd.DataFrame({"outlet_1": flow / 2,
+                                    "outlet_2": flow / 2}), HOUR)
+    assert INTO.replace("outlet", "outlets") + "Between the two lie" in \
+        read(outcome.runs(found))[0]
+
+
+@pytest.mark.parametrize("into, out, lost", [
+    # 0.05 mm, and 0.01% of what runs in where that is more
+    (100, 99.451, False), (100, 99.449, True), (100, 99.549, False),
+    (100, 99.551, True), (3000, 2999.201, False), (3000, 2999.199, True),
+    (3000, 2999.799, False), (3000, 2999.801, True), (0, -0.5, False),
+    (np.nan, 0, True), (100, np.nan, True)])
+def test_how_far_the_water_of_the_channels_may_be_apart(into, out, lost):
+    water = outcome.Channels(into, out, 0.7, -0.2)
+    assert water.unknown == "" and water.lost is lost
 
 
 # --------------------------------- flow --------------------------------
@@ -1219,6 +1291,15 @@ def test_from_which_commit_the_case_is(found, known, said):
         assert dict(read(origin.again(found))[1]["software"][1:]) == rows
 
 
+def test_a_program_that_is_no_package_is_named_too(found):
+    """GRASS draws the channels of some cases, and no row of the packages
+    tells its version."""
+    assert "GRASS" not in dict(read(origin.again(found))[1]["software"][1:])
+    found.manifest["other_software"] = {"GRASS": "8.3.2"}
+    assert dict(read(origin.again(found))[1]["software"][1:])["GRASS"] == \
+        "8.3.2"
+
+
 def test_the_wader_that_was_asked(found):
     rules = tuple(Rule(name, "", "pass", "", ()) for name in RULES)
     found.answer = Answer("0.1.0.dev0", Path("INPUT"), {}, rules, 0.0)
@@ -1228,11 +1309,11 @@ def test_the_wader_that_was_asked(found):
             "wader, whose answer is in part 5"]
     begin = "https://github.com/waveletswave/wader, 0.1.0.dev0. The " \
         "answer does not name the commit; its "
-    assert said() == begin + "40 rules are those of commit 94c5b3c"
+    assert said() == begin + "40 rules are those of commit ca3fdf2"
     new = replace(rules[0], id="DHSVM-X-001")
     for others in (rules[1:], (*rules, new), (*rules[1:], new)):
         found.answer = replace(found.answer, rules=others)
-        assert said() == begin + "rules are not the 40 of commit 94c5b3c"
+        assert said() == begin + "rules are not the 40 of commit ca3fdf2"
 
 
 def test_the_rules_are_those_of_the_wader_that_the_acceptance_takes():

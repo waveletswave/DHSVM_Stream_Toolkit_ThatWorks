@@ -1,10 +1,12 @@
 """The parts of the report on what became of the case: what wader found in
 the input of DHSVM, how far the models came, and their flow."""
 
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import pandas as pd
 
+from casewright.dhsvm.states import CHANNEL
 from casewright.ef5.check import LOG
 from casewright.forcing import clock_name
 from casewright.report import figures
@@ -14,11 +16,11 @@ from casewright.report.look import (MEASURED, MODEL, MODELS,
                                     beside_the_build, names_of)
 from casewright.report.page import (NOTHING, SQUARE, count, items, join,
                                     number, para, plain, signed, table, tag)
-from casewright.report.runs import (BALANCE, ERROR, LEAST, MASS_ERROR, RAIN,
-                                    STREAMFLOW, allowed, odd_lines)
+from casewright.report.runs import (BALANCE, ERROR, FLOWS, INTO, LEAST,
+                                    MASS_ERROR, RAIN, STREAMFLOW, allowed,
+                                    odd_lines)
 
-INTO = "ChannelInt"             # lines of DHSVM's balance
-AT_FIRST = "Initial Storage"
+AT_FIRST = "Initial Storage"    # a line of DHSVM's balance
 FIRST = {"DHSVM-STA-003", "DHSVM-STA-004"}      # wader's of the first state
 ASK = "wader check dhsvm INPUT --json > {}"
 ANSWER = "../wader.json"        # if the configuration names no file
@@ -27,6 +29,10 @@ OUTCOMES = {rules.PASSED: "in order", rules.IDLE: "does not apply"}
 SHOWN = 5                       # messages of a rule that nobody expected
 TOGETHER = 0.01                 # of the highest day: one curve hides the other
 MOSTLY = 0.95                   # of the days, that a reader looks for it
+# What runs into the channels of DHSVM and what leaves them: how far the two
+# may be apart by its rounding, %, or mm if that is more. In 35 runs of 1 day
+# to 3 years it was 0.0004% or 0.0005 mm at most.
+LOST, ROUNDED = 0.01, 0.05
 # What DHSVM means by the lines of its balance (source: FinalMassBalance.c).
 TERMS = {
     "Total Inflow": "what comes in",
@@ -69,11 +75,11 @@ def wader(found):
         yield para(tag("strong", "This answer is not about the input that is "
                        "there now: "), found.clean(found.no_answer), ".")
     judged, lost = found.judged, rules.lacking(answer)
+    saw = "; ".join(f"{key}: {value}" for key, value
+                    in answer.context.items())
     yield para(
         f"wader {answer.version} looked at {count(len(answer.rules), 'rule')}"
-        + (" (" + "; ".join(f"{key}: {value}" for key, value
-                            in answer.context.items()) + ")"
-           if answer.context else "") + ".")
+        + (f" ({found.clean(saw)})" if saw else "") + ".")
     if lost:
         yield para(
             tag("strong", f"The answer lacks {len(lost)} of the "
@@ -278,9 +284,8 @@ def _balance(found, run):
                    "a little from the sum in part 4: DHSVM changes it with "
                    "the elevation of each cell, and it takes each place of "
                    "the weather to lie on the middle of its cell.")
-    said = " ".join([*_two_ways(found, run), *_at_the_end(found, run)])
-    if said:
-        yield para(said)
+    yield from _two_ways(found, run)
+    yield from _through_the_channels(found, run)
     error = run.of_balance(ERROR)
     if error is not None:
         part = f", {number(100 * abs(error) / rain, 4)}% of the " \
@@ -314,30 +319,90 @@ def _two_ways(found, run):
             rule.id for rule in found.answer.rules
             if rule.outcome in (rules.PASSED, rules.FOUND)}:
         return
-    yield (f"{AT_FIRST} is less than what wader finds in the files of the "
-           f"first state (part 5, {' and '.join(sorted(FIRST))}), and neither "
-           "is wrong: a channel takes a part of the soil of its cell away. "
-           "DHSVM leaves the water of that part out, and wader counts it. "
-           "What is left between the two is rounding: DHSVM adds up the "
-           "cells of the basin with seven digits, and over many cells that "
-           "can come to some tenths of a mm.")
+    yield para(
+        f"{AT_FIRST} is less than what wader finds in the files of the first "
+        f"state (part 5, {' and '.join(sorted(FIRST))}), and neither is "
+        "wrong: a channel takes a part of the soil of its cell away. DHSVM "
+        "leaves the water of that part out, and wader counts it. What is "
+        "left between the two is rounding: DHSVM adds up the cells of the "
+        "basin with seven digits, and over many cells that can come to some "
+        "tenths of a mm.")
 
 
-def _at_the_end(found, run):
+@dataclass(frozen=True)
+class Channels:
+    """The water in the channels of DHSVM over a whole run, mm over the
+    basin; None where no file says it."""
+
+    into: float                 # what runs into them, by the balance
+    out: float | None           # what leaves them at the outlets, by
+    #                             STREAMFLOW, which lacks the first step
+    first: float | None         # what leaves them in that step
+    more: float | None          # what they hold more at the end
+
+    @property
+    def unknown(self):
+        """The files that do not say it, in words; "" if all is there."""
+        return " and ".join(text for value, text in (
+            (self.out, f"{STREAMFLOW} lacks the flow of an outlet"),
+            (self.first, f"{FLOWS} does not have the flow of the first step"),
+            (self.more, f"{CHANNEL} of the start or of the end is not there"))
+            if value is None)
+
+    @property
+    def due(self):
+        """What has to leave them after the first step."""
+        return self.into - self.first - self.more
+
+    @property
+    def lost(self):
+        """Whether another volume leaves them than has to."""
+        return not abs(self.out - self.due) <= max(
+            ROUNDED, self.into * LOST / 100)
+
+
+def in_the_channels(found, run):
+    """The water in the channels of DHSVM; None for a run that did not come
+    to its end."""
+    if not run.finished or run.of_balance(INTO) is None:
+        return None
+    case, flow = found.case, run.flow.values
+    names = [names_of(case, reach)["dhsvm"]
+             for reach in case.network.outlets.reach_id]
+    out = flow[names].sum().sum() if {*names} <= {*flow} else None
+    area = case.grid.dx * case.grid.dy * int(
+        (case.fields["basin_mask"].values == 1).sum())
+    return Channels(run.of_balance(INTO), *(
+        None if volume is None else millimetres(volume, area)
+        for volume in (out, run.first, run.more)))
+
+
+def _through_the_channels(found, run):
     """How the water that runs into the channels is another number than the
-    flow at the outlet."""
-    volume, into = at_the_outlet(found, "dhsvm"), run.of_balance(INTO)
-    outlets = found.case.network.outlets
-    if volume is None or into is None or not run.finished \
-            or len(outlets) > 1:
+    flow at the outlet, or that the two do not go together."""
+    water = in_the_channels(found, run)
+    if water is None or water.out is None:
         return
-    area = float(outlets.drainage_area.max())
-    yield (f"{INTO}, {number(into, 3)} mm, is what runs into the channels, "
-           "and what leaves them at the outlet is "
-           f"{number(millimetres(volume.sum(), area), 3)} mm by {STREAMFLOW}. "
-           "Between the two lies the flow of the first step, which DHSVM "
-           "does not write there, and the change of the water in the "
-           "channels from the start to the end.")
+    outlet = "outlet" if len(found.case.network.outlets) == 1 else "outlets"
+    said = (f"{INTO}, {number(water.into, 3)} mm, is what runs into the "
+            f"channels, and what leaves them at the {outlet} is "
+            f"{number(water.out, 3)} mm by {STREAMFLOW}. ")
+    if water.unknown:
+        yield para(said, "Nobody can say whether the two go together: "
+                   f"{water.unknown}.")
+        return
+    first = "the flow of the first step, which DHSVM does not write there, " \
+        f"{number(water.first, 3)} mm"
+    change = "the change of the water in the channels from the start to the " \
+        f"end, {signed(water.more, 3)} mm"
+    if not water.lost:
+        yield para(said, f"Between the two lie {first}, and {change}.")
+        return
+    yield para(
+        said, tag("strong", "These two numbers do not go together."),
+        f" With {first}, and {change}, {number(water.due, 3)} mm have to "
+        "leave. So water is lost or made on its way through the channels, or "
+        "one of these files is not the one that this run wrote.")
 
 
 def _of_ef5(found, run):

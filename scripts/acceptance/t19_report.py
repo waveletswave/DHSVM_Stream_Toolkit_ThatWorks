@@ -125,7 +125,9 @@ PNNL = {"version": "commit e6f333d of https://github.com/pnnl/DHSVM-PNNL",
         "licence": "BSD 2-clause, Copyright Battelle Memorial Institute 2020, "
         "that of the whole repository: the file may be used and passed on, "
         "changed or not, if this notice, the conditions and the disclaimer "
-        "stay with it. The example names no other terms"}
+        "stay with it. They stand in LICENSE.txt, which was added to the "
+        "repository at d9a7d10 on 2026-12-19, so e6f333d does not have it "
+        "yet. The example names no other terms"}
 SCRIPT = "scripts/acceptance/{}.py of casewright"
 PREPARED = {    # how the files of a case were made, and the run before it
     "chiwawa": "scripts/acceptance/t19_report.py in the repository of "
@@ -781,6 +783,21 @@ def below_nothing(folder, ef5):
               r"(\s)\S+(?=\s*\Z)", "-1")
 
 
+def _times(factor, words):
+    def made_(folder, ef5):
+        path = folder / "out" / "dhsvm" / "output" / "Streamflow.Only"
+        times = path.stat()
+        head, *lines = path.read_text().splitlines()
+        for i, (stamp, *numbers) in enumerate(map(str.split, lines)):
+            lines[i] = " ".join([stamp, *(
+                f"{factor * float(number):.5g}" for number in numbers)])
+        path.write_text("\n".join([head, *lines]) + "\n")
+        os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+    made_.__doc__ = (f"{words} leaves DHSVM in each step. The numbers are "
+                     "changed in its file.")
+    return made_
+
+
 def without_water(folder, ef5):
     """The flow of EF5 is 0 in every step. The numbers are changed in its
     file."""
@@ -920,6 +937,7 @@ ERRORS = "Errors in the input of DHSVM that nobody expected"
 FINDINGS = "The known findings of wader are unchanged"
 AS_BUILT = "The input of {} is the one that the build wrote"
 BEGAN = "EF5 began as the configuration says"
+THROUGH = "What runs into the channels of DHSVM leaves them at the outlet"
 BESIDE = "The volume of the flow of DHSVM beside {}, the outlet ({} " \
     "km\N{SUPERSCRIPT TWO})"
 TEN, YEAR = "chiwawa_ten_days", "chiwawa_year"
@@ -954,8 +972,11 @@ MISTAKES = {            # with the line of the first page, its word and, where
         (no_flow, FLOWS, OPEN),
         (other_settings, "The configuration is the one of the build",
          FAILED)),
+    # This flow is not compared with another one.
     AORC: ((state_was_away, BEGAN, FAILED,
-            "it did not find 4 of the 4 grids"),),
+            "it did not find 4 of the 4 grids"),
+           (_times(0.5, "Half of the water"), THROUGH, FAILED),
+           (_times(100, "A hundred times the water"), THROUGH, FAILED)),
     TEN: ((wrong_clock, FINDINGS, FAILED, "DHSVM-CFG-001"),),
     # A limit of the volume cannot see the first. So the row has to show it.
     YEAR: ((at_another_time, BESIDE.format(SAID_OF["no_old_snow"][0], 445.95),

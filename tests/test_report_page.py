@@ -219,6 +219,44 @@ def test_no_name_of_the_user_is_printed(tmp_path, monkeypatch, text, said):
         "*", "\N{HORIZONTAL ELLIPSIS}"))
 
 
+def test_a_user_with_the_name_of_a_folder_of_the_case(tmp_path, monkeypatch):
+    """As "data" in a container (P4 of the third review). The path of a file
+    is the right one, and says nothing of a user."""
+    said = "given/dem.tif, input/dem.bin and precip/a.tif"
+    for home, login in (("given", "input"), ("a.maria", "precip")):
+        monkeypatch.setattr(Path, "home", lambda: tmp_path / "home" / home)
+        monkeypatch.setattr("getpass.getuser", lambda: login)
+        clean = Paths.of(tmp_path / "out", tmp_path)
+        assert clean(said) == said.replace(f"{home}/", "~/").replace(
+            f"{login}/", "~/")
+        folders = ("given", "out/dhsvm/input", "out/ef5/precip")
+        for folder in folders:
+            (tmp_path / folder).mkdir(parents=True)
+        clean = Paths.of(tmp_path / "out", tmp_path)
+        assert clean(said) == said
+        assert clean("a.maria/x, runs/given/x") == (
+            "a.maria/x, runs/given/x" if home == "given" else
+            "~/x, runs/given/x")
+        for folder in folders:
+            (tmp_path / folder).rmdir()
+    # a folder of the case that is another one's too
+    monkeypatch.setattr("getpass.getuser", lambda: "dhsvm")
+    said = "../first/out/dhsvm/output"
+    assert Paths.of(tmp_path / "out", tmp_path)(said) == said
+    (tmp_path / "out" / "dhsvm").rmdir()
+    assert Paths.of(tmp_path / "out", tmp_path)(said) == \
+        "../first/out/~/output"
+    # a file is no folder, and a path never begins with it
+    (tmp_path / "out" / "dhsvm").touch()
+    assert Paths.of(tmp_path / "out", tmp_path)(said) == \
+        "../first/out/~/output"
+    # a configuration beside the home folder of its user
+    home = tmp_path / "anna"
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", lambda: home)
+    assert Paths.of(tmp_path / "out", tmp_path)("anna/dem.tif") == "~/dem.tif"
+
+
 def test_a_user_without_a_name(tmp_path, monkeypatch):
     """As in a container that knows only a number."""
     def nobody():

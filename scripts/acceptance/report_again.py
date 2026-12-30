@@ -123,9 +123,10 @@ GOOD, BAD, OPEN = "passed", "not passed", "not done"
 MOST, LEAST = 0.001, 0.5    # of the mass error: of the precipitation, mm
 ROUNDED = 0.05              # mm, by which DHSVM may get more or less of that
 ENDS_AT = 0.01              # mm, by which the lines of the balance may be off
-APART = 0.01, 0.02          # mm, that nothing explains between two numbers
-#                             for the water at the start, and between what
-#                             runs into the channels and out of them
+APART = 0.01                # mm, that nothing explains between two numbers
+#                             for the water at the start
+STAYED = 0.0001, 0.05       # of what runs into the channels, and mm, that
+#                             may seem to be lost in them
 TOGETHER = "lie on each other"          # what the page says of two curves
 
 
@@ -891,24 +892,25 @@ class Case:
             self.out / "dhsvm" / path).read_text().splitlines()
             if line.strip() and line[0] != "#"]
 
-    def at_the_outlet(self):
-        """What runs into the channels and what leaves them at the outlet by
-        Streamflow.Only, mm, and what lies between the two: the flow of the
-        first step, which Stream.Flow has in its first line, and the change
-        of the water in the channels."""
-        folder = self.out / "dhsvm"
-
-        def stored(path):
-            return sum(float(line.split()[1])
-                       for line in path.read_text().splitlines() if line)
+    def through_the_channels(self):
+        """What runs into the channels, what leaves them at the outlets by
+        Streamflow.Only, what leaves them in the first step, which has no
+        number there and stands in the first line of Stream.Flow, and how much
+        more they hold at the end than at the start, mm; and whether nothing
+        is left of all that."""
+        folder, held = self.out / "dhsvm", []
+        for where in "output", "state":
+            path, = (folder / where).glob("Channel.State.*")
+            held.append(np.loadtxt(path)[:, 1].sum())
         with open(folder / "output" / "Stream.Flow") as file:
-            between = float(file.readline().split()[3])
-        for where, sign in (("output", 1), ("state", -1)):
-            for path in (folder / where).glob("Channel.State.*"):
-                between += sign * stored(path)
-        area = next(self.outlets())[-1] * 1e3           # m3 in a mm
-        return self.of_balance()["ChannelInt"], np.nansum(
-            self.own_flow("dhsvm", "outlet")[1]) / area, between / area
+            first = float(file.readline().split()[3])
+        out = sum(np.nansum(self.own_flow("dhsvm", reach)[1])
+                  for reach in self.ends()[0])
+        out, first, more = (volume / self.inside.sum() / self.size ** 2 * 1000
+                            for volume in (out, first, held[0] - held[1]))
+        into = self.of_balance()["ChannelInt"]
+        return into, out, first, more, abs(into - out - first - more) \
+            <= max(STAYED[0] * into, STAYED[1])
 
     def balance(self):
         found = self.of_balance()
@@ -1667,6 +1669,12 @@ class Case:
                "0.05 mm, whichever is more, with its change by the elevation",
                ("{} mm, and the case has {} mm", rain, asked),
                word(abs(rain - asked) <= max(ROUNDED, MOST * asked)), "6"]
+        into, out, first, more, whole = self.through_the_channels()
+        yield ["What runs into the channels of DHSVM leaves them at the "
+               "outlet", "within 0.01% or 0.05 mm, whichever is more, but for "
+               "the first step and what the channels hold more at the end",
+               ("{} mm leave them, and by the balance it is {} mm", out,
+                into - first - more), word(whole), "6"]
 
     def of_ef5(self, folder):
         missing = json.loads((folder / "results.json").read_text())[
@@ -1885,7 +1893,7 @@ class Case:
         whether the reason that the page gives for that is the right one."""
         there = self.at_the_start()
         if there is not None:
-            near = all(abs(one - other) <= APART[0] for one, other in there)
+            near = all(abs(one - other) <= APART for one, other in there)
             yield "runs", (
                 "Initial Storage is less than what wader finds in the files "
                 "of the first state (part 5, DHSVM-STA-003 and "
@@ -1895,14 +1903,18 @@ class Case:
                 "is rounding: DHSVM adds up the cells of the basin with seven "
                 "digits" if near else
                 f"another reason for {there} mm of the first water")
-        if len(self.rows("reach_id", "outlets")) == 1:
-            into, out, between = self.at_the_outlet()
-            yield "runs", (
-                "ChannelInt, {} mm, is what runs into the channels, and what "
-                "leaves them at the outlet is {} mm by Streamflow.Only. "
-                "Between the two lies the flow of the first step"
-                if abs(into - out - between) <= APART[1] else "another reason "
-                f"for {into - out:.3f} mm between {{}} and {{}}"), into, out
+        into, out, first, more, whole = self.through_the_channels()
+        yield "runs", (
+            "ChannelInt, {} mm, is what runs into the channels, and what "
+            f"leaves them at the outlet{'s' * (len(self.ends()[0]) > 1)} is "
+            "{} mm by Streamflow.Only. "
+            + ("Between the two lie" if whole else
+               "These two numbers do not go together. With")
+            + " the flow of the first step, which DHSVM does not write there, "
+            "{} mm, and the change of the water in the channels from the "
+            "start to the end, {} mm" + ("." if whole else
+                                         ", {} mm have to leave.")), \
+            into, out, first, more, *[into - first - more] * (not whole)
 
     def of_the_numbers(self):
         """How many constants are those of PNNL's example, and whether they
