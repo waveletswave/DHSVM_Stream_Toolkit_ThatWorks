@@ -97,6 +97,11 @@ WHOLE = (FIRST, LAST),
 STEP = timedelta(hours=3)
 CLOCK = -8                          # Pacific Standard Time, hours from UTC
 LAND_COVER = 2002
+# hours. AORC has four holes from October 1990 to September 2013, each in one
+# variable and in every cell around the basin, and a build over them stops
+# without this: no longwave from July 25 to 28, 1996, on February 12, 1998, and
+# from September 13 to 15, 2006, and no wind from December 9 to 12, 1998
+LONGEST_GAP = 97
 CELL_KM2 = 0.0081
 # the site of the USGS, and the parameter and the statistic: daily mean flow
 GAUGE = "USGS-12456500", "00060", "00003"
@@ -203,6 +208,7 @@ class Chiwawa(t16.Chiwawa):
                 **self.depth_map, "missing_in_basin": "nearest"}}
             data["vegetation"] = self.vegetation
             models = data["models"]["dhsvm"] = self.settings()
+        data["forcing"]["fill_gaps_up_to"] = LONGEST_GAP
         if run.weather == "pnnl":
             data["forcing"] = t15.station_section(
                 self.by_rows, utc_offset_hours=CLOCK, stamp="end",
