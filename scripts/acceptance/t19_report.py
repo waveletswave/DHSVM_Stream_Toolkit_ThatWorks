@@ -22,7 +22,7 @@ builds it: DHSVM, EF5, wader and PNNL's example; and it lists the packages of
 Ubuntu that it needs, GRASS among them. DHSVM and the example are taken from
 where setup.sh leaves them, CHI_WORK or else ~/chiwawa_ef5, and CB_DHSVM can
 name another DHSVM. wader has to be installed beside casewright, with pip. Then
-this makes chiwawa, which starts no EF5, in 11 minutes:
+this makes chiwawa, which starts no EF5, in about 10 minutes:
 
     python scripts/acceptance/t19_report.py none ~/chiwawa_again chiwawa
 
@@ -59,11 +59,13 @@ one is looked at. The criteria are those of issue #76:
 
 Criterion 8, a reader who has nothing but the report, is no matter for a
 program: docs/audit/check_report_2026_12_29.md has the questions. But one can
-do what the report says: for camp_branch_aorc the commands of part 10 are
-typed once in empty folders, with the configurations of that part and, where
-it says that they have to be, the files that they name. Every file that a model
-reads or writes, and every line of the report but for its times, has to come
-out as it was (`by_its_report`).
+do what the report says: the commands of part 10 are typed once in empty
+folders, with the configurations of that part and, where it says that they
+have to be, the files that they name. Every file that a model reads or writes,
+and every line of the report but for its times, has to come out as it was
+(`by_its_report`). That is done for camp_branch_aorc, and for a day of Chiwawa
+after a run whose output somebody has moved or given another name, or that
+starts from a state itself (MOVED).
 
 The limit of the mass error is not only the 0.1% of the precipitation of the
 issue, but 0.5 mm where that is more. Sixteen runs of 1, 10 and 30 days on Camp
@@ -77,10 +79,10 @@ repository and are not public. So there is no report of them, and the tables
 have neither rain nor flow of them, and not how many checks are passed. Which
 ones are not is printed for the owner of the files.
 
-26 runs of DHSVM of one to three years and 16 of 1 to 30 days, four at a time,
-in about 23 minutes; --look takes 4. No other script may use CB_WORK, CHI_WORK
-or AR_WORK meanwhile. Exit status 1 if a criterion fails; the script stops if a
-build or a run does not end well.
+26 runs of DHSVM of one to three years, 16 of 1 to 30 days and 25 of a day,
+four at a time, in about 23 minutes; --look takes 4. No other script may use
+CB_WORK, CHI_WORK or AR_WORK meanwhile. Exit status 1 if a criterion fails; the
+script stops if a build or a run does not end well.
 """
 
 import argparse
@@ -175,7 +177,7 @@ PREPARED = {    # how the files of a case were made, and its runs
         TYPED + "none ~/chiwawa_again chiwawa",
         "setup.sh fetches the example, DHSVM at e6f333d and wader at {wader}, "
         "with which this case was made, and builds DHSVM, in about 3 minutes. "
-        "The last line takes about 11 minutes on four cores. " + VERSIONS,
+        "The last line takes about 10 minutes on four cores. " + VERSIONS,
         "The case lies in ~/chiwawa_again/t19/chiwawa/pyflwdir/second then. "
         "The other script that parts 2, 4 and 8 name, t18_end_to_end.py, is "
         "called by this one, and nobody has to start it."),
@@ -190,7 +192,7 @@ PREPARED = {    # how the files of a case were made, and its runs
         "camp_branch_aorc",
         "setup.sh fetches DHSVM at e6f333d, EF5 at ac5b513 and wader at "
         "{wader}, with which this case was made, and builds the first two, in "
-        "about 3 minutes. The last line takes about 8 minutes on four cores. "
+        "about 3 minutes. The last line takes about 10 minutes on four cores. "
         + VERSIONS, "The case lies in ~/camp_branch_again/t19/"
         "camp_branch_aorc/pyflwdir/second then."),
     "camp_branch": (
@@ -359,14 +361,16 @@ def run(folder, ef5, *models):
 
 
 def of_this_code():
-    """The commit of this repository, and whether a file of the package is
-    another one than there: what a build has to say of itself."""
+    """The commit of this repository, whether a file of the package is
+    another one than there, and whether the commit was pushed: what a build
+    has to say of itself."""
     def git(*arguments):
         return subprocess.run(["git", "-C", HERE.parents[1], *arguments],
                               capture_output=True, text=True,
                               check=True).stdout.strip()
     return {"id": git("rev-parse", "HEAD"), "changed": bool(
-        git("status", "--porcelain", "--", "src/casewright"))}
+        git("status", "--porcelain", "--", "src/casewright")),
+        "public": bool(git("branch", "--remotes", "--contains", "HEAD"))}
 
 
 def made(folder, data, ef5):
@@ -590,73 +594,175 @@ def flow_rows(name, engine, basin, page):
 
 
 def by_its_report(folder, ef5):
-    """Make the case at ``folder`` again with nothing but its report and the
-    files that the configuration names: type what part 10 says, in empty
-    folders. Returns a row, and what does not come out as it was."""
-    page = Page((folder / "out" / "report.html").read_text(encoding="utf-8"))
-    there = t18.t16.empty(folder.parents[1] / "by_its_report")  # as deep
-    (there / "bin").mkdir()
+    """Make the case at ``folder`` again with nothing but its report, the
+    files that the configuration names, and the state from which the run
+    before starts, if the page says that it does not tell how to make that
+    one: type what part 10 says, in empty folders. Returns a row, and what
+    does not come out as it was."""
+    config = yaml.safe_load((folder / "case.yaml").read_text())
+    out = config["case"]["output_dir"]
+    begin = next(Path(model["start"]["folder"]) for model
+                 in config["models"].values() if "start" in model)
+    page = Page((folder / out / "report.html").read_text(encoding="utf-8"))
+    said, (run,) = page.parts["again"], of_the_runs_before(page)
+    first, then, text = page.files
+    root = t18.t16.empty(folder.parent.with_name(
+        f"{folder.parent.name}_by_its_report"))         # as deep
+    programs = root / "bin"
+    programs.mkdir()
     for name, program in (("casewright", f"{sys.executable} -m casewright"),
                           ("wader", f"{sys.executable} -m wader"),
                           ("DHSVM", os.environ["CB_DHSVM"]), ("ef5", ef5)):
-        path = there / "bin" / name
-        path.write_text(f'#!/bin/sh\nexec {program} "$@"\n')
-        path.chmod(0o755)
-    (place, before), = of_the_runs_before(page)
-    first, then, configuration_ = page.files
-    ways = {name: os.path.normpath(Path(folder.name, way)) for name, way in (
-        ("before_case.yaml", place), ("case.yaml", "."))}
-    needs = [re.search(said, page.parts["again"])[1] for said in (
-        r"looks for its files from there, so (\S+) has to be there too",
-        r"with all of these files in the folder (\S+) beside it\.")]
-    for (name, way), text, typed, needed in zip(ways.items(), (
-            yaml.safe_dump(before, sort_keys=False), configuration_), (
-            first, then), needs):
-        shutil.copytree(folder.parent / way / needed, there / way / needed)
-        (there / way / name).write_text(text)
+        (programs / name).write_text(f'#!/bin/sh\nexec {program} "$@"\n')
+        (programs / name).chmod(0o755)
+
+    home = root / folder.name
+    own_ = home / run["place"] if run["place"] else root / "of its own"
+    needed = re.search(r"with all of these files in the folder (.+?) beside "
+                       r"it\.", said)[1]
+    for name, place in (needed, home), (run["needs"], own_):
+        if name:
+            shutil.copytree(folder / name, place / name)
+    if run["lacks"]:
+        shutil.copytree(folder / run["place"] / run["lacks"],
+                        own_ / run["lacks"])
+    if not run["place"]:
+        left = re.search("The commands leave the state in (.+?), seen from "
+                         "that folder", said)[1]
+        text = text.replace(f"folder: \N{HORIZONTAL ELLIPSIS}/{begin.name}",
+                            f"folder: {own_ / left}")
+    for name, place, text_, typed in (
+            ("before_case.yaml", own_,
+             yaml.safe_dump(run["data"], sort_keys=False), first),
+            ("case.yaml", home, text, then)):
+        (place / name).write_text(text_)
         done = subprocess.run(
-            ["bash", "-e", "-c", typed], cwd=there / way, capture_output=True,
+            ["bash", "-e", "-c", typed], cwd=place, capture_output=True,
             text=True, env=os.environ | {"OMP_NUM_THREADS": "1", "PATH":
-                                         f"{there / 'bin'}:/usr/bin:/bin"})
+                                         f"{programs}:/usr/bin:/bin"})
         if done.returncode:
-            raise SystemExit(f"{there / way}: {typed}\n{done.stderr}")
+            return {}, [f"{folder}, by its report: {place}: {typed}\n"
+                        f"{done.stderr}"]
 
-    def read(root):
+    cases = {"the run before": [
+        Path(os.path.normpath(place / begin)).parents[1]
+        for place in (folder, home)], "the case": [folder / out, home / out]}
+    if not run["place"]:
+        cases["the run before"][1] = own_ / run["data"]["case"]["output_dir"]
+
+    def read(which):
         """{name: checksum} of the files that the models read."""
-        return {f"{way}/{name}": total for way in ways.values()
+        return {f"{case}, {name}": total for case, there in cases.items()
                 for total, name in (line.split("  ", 1) for line in (
-                    root / way / "out" / "build.sha256"
-                ).read_text().splitlines())}
+                    there[which] / "build.sha256").read_text().splitlines())}
 
-    def written(root):
+    def written(which):
         """{name: checksum} of the files that they wrote, but for the seconds
         that EF5 took."""
-        return {f"{way}/{path.relative_to(root / way)}": hashlib.sha256(re.sub(
-            rb'"runTimeSeconds": [\d.]+', b"", path.read_bytes())).hexdigest()
-            for way in ways.values()
+        return {f"{case}, {path.relative_to(there[which])}": hashlib.sha256(
+            re.sub(rb'"runTimeSeconds": [\d.]+', b"", path.read_bytes())
+            ).hexdigest() for case, there in cases.items()
             for part in ("dhsvm/output", "ef5/output", "ef5/states")
-            for path in (root / way / "out" / part).rglob("*")
-            if path.is_file()}
+            for path in (there[which] / part).rglob("*") if path.is_file()}
 
-    def lines(root):
+    def lines(which):
         """Those of the report, but for the times of the build and of the
         output."""
-        text = (root / ways["case.yaml"] / "out" / "report.html").read_text(
+        text_ = (cases["the case"][which] / "report.html").read_text(
             encoding="utf-8")
         return dict(enumerate(re.sub(
-            r"(?<=built on )[-\d]+|[-\d]+ [:\d]+ UTC", "", text
+            r"(?<=built on )[-\d]+|[-\d]+ [:\d]+ UTC", "", text_
             ).splitlines(), start=1))
-    row, wrong = {"case": folder.parents[1].name}, []
+    row, wrong = {}, []
     for what, look in (("files_that_the_models_read", read),
                        ("files_that_they_wrote", written),
                        ("lines_of_the_report", lines)):
-        old, new = look(folder.parent), look(there)
+        old, new = look(0), look(1)
         unlike = sorted(name for name in old.keys() | new.keys()
                         if old.get(name) != new.get(name))
         row |= {what: len(old), f"{what}_that_differ": len(unlike)}
-        wrong += [f"{row['case']}, by its report: {what}: {name} is another "
-                  "one" for name in unlike]
-    return [row], wrong
+        wrong += [f"{folder}, by its report: {what}: {name} is another one"
+                  for name in unlike]
+    return row, wrong
+
+
+def looked_at_again(folder):
+    """What report_again.py says of the report at ``folder``. It is a process
+    of its own, for the library behind the maps does not go with threads."""
+    return subprocess.run(
+        [sys.executable, HERE / "report_again.py", "case.yaml", BASELINE],
+        cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True)
+
+
+LAST_OF_THREE = "a run that starts from a state too"
+MOVED = {               # what became of the run before, a day of Chiwawa: the
+    #                     folder that it was made in and its output there, the
+    #                     name that this case has for that, {} for the folder
+    #                     above both, and the output of this case
+    "its output got another name": ("case", "out", "warm", "out"),
+    "its output got another name, in another folder": (
+        "first", "out", "../first/spinup", "out"),
+    "its output went to another folder": ("first", "out", "../warm", "out"),
+    "names with a space": (
+        "case", "my runs/first", "my runs/warm", "my runs/second"),
+    "a whole path in the configuration": (
+        "first", "out", "{}/first/out", "out"),
+    LAST_OF_THREE: ("first", "out", "../first/out", "out")}
+
+
+def moved(work, ef5, data):
+    """Make a case for each of MOVED, look at its report as at the others,
+    and make it again from there. ``data`` is the configuration of Chiwawa.
+    Returns rows and what is not as expected."""
+    begin = datetime.fromisoformat(SHORT["chiwawa"]["wet"])
+    data["period"] |= {"start": begin.isoformat(), "end": (
+        begin + timedelta(days=1)).isoformat()}
+
+    def one(job):
+        number, (what, (place, output, name, own_)) = job
+        root = work / "t19" / "moved" / str(number)
+        name = name.format(root)
+
+        def make(folder, output, start="cold"):
+            """Make the case that writes into ``output``; return its folder
+            and the date in the names of its last state."""
+            new = yaml.safe_load(yaml.safe_dump(data))
+            new["models"]["dhsvm"]["start"] = start
+            new["case"]["output_dir"] = output
+            shutil.rmtree(root / folder / "given", ignore_errors=True)
+            (root / folder).mkdir(parents=True, exist_ok=True)
+            (root / folder / "case.yaml").write_text(yaml.safe_dump(
+                gathered(root / folder, new), sort_keys=False))
+            told(root / folder, "build", "case.yaml")
+            dhsvm = root / folder / output / "dhsvm"
+            (root / folder / "wader.json").write_text(subprocess.run(
+                [sys.executable, "-m", "wader", "check", "dhsvm", "INPUT",
+                 "--json"], cwd=dhsvm, capture_output=True, text=True).stdout)
+            subprocess.run([os.environ["CB_DHSVM"], "INPUT"], cwd=dhsvm,
+                           check=True, stdout=subprocess.DEVNULL)
+            state, = (dhsvm / "output").glob("Soil.State.*")
+            return dhsvm.parent, state.name[len("Soil.State."):-4]
+        t18.t16.empty(root)
+        start = "cold"
+        if what == LAST_OF_THREE:
+            start = {"folder": "../zero/out/dhsvm/output",
+                     "stamp": make("zero", "out")[1]}
+        left, stamp = make(place, output, start)
+        now = Path(os.path.normpath(root / "case" / name))
+        if left != now:
+            shutil.move(left, now)
+        folder = root / "case"
+        make("case", own_, {"folder": f"{name}/dhsvm/output", "stamp": stamp})
+        configured(folder, {"wader": "wader.json"})
+        told(folder, "report", "case.yaml")
+        again_ = looked_at_again(folder)
+        row, wrong = by_its_report(folder, ef5)
+        return {"case": "chiwawa", "the_run_before": what, **row}, wrong + (
+            [f"{folder}: {again_.stdout}"] if again_.returncode else [])
+    with ThreadPoolExecutor(4) as pool:
+        rows, wrong = zip(*pool.map(one, enumerate(MOVED.items(), start=1)))
+    return [*rows], [text for texts in wrong for text in texts]
 
 
 def printed(browser, text, size, width, height):
@@ -1144,12 +1250,9 @@ def short_runs(work, ef5, settings, look):
         rain, error = (float(re.search(
             rf"(?m)^\s*{re.escape(key)}\s*\.+\s+(\S+)", said)[1])
             for key in ("Precip/Inflow", "Mass Error (mm)"))
-        again_ = subprocess.run(
-            [sys.executable, Path(__file__).with_name("report_again.py"),
-             "case.yaml", BASELINE], cwd=folder, capture_output=True,
-            text=True)
+        again_ = looked_at_again(folder)
         if again_.returncode:
-            print(f"{folder.name}: {again_.stdout}{again_.stderr}")
+            print(f"{folder.name}: {again_.stdout}")
         return {"case": name, "weather": kind, "days": days,
                 "start": "a state" if warm else "cold",
                 "precipitation_mm": rain, "mass_error_mm": error,
@@ -1244,7 +1347,7 @@ def main():
         made_cases(names, work, ef5, basins)
         if AORC in names:
             wet_days(work, ef5)
-    tables, wrong = {"reports": [], "flows": []}, []
+    tables, wrong = {"reports": [], "flows": [], "by_its_report": []}, []
     if {*RULES} != wader_rules.rules():
         wrong.append("the report does not know the rules that wader has")
     for name in names:
@@ -1267,8 +1370,15 @@ def main():
                 shutil.copy(folder / "out" / "report.html",
                             args.reports / f"{name}.html")
     if AORC in names and not args.look:
-        tables["by_its_report"], unlike = by_its_report(
+        row, unlike = by_its_report(
             work / "t19" / AORC / ENGINES[0] / "second", ef5)
+        tables["by_its_report"].append(
+            {"case": AORC, "the_run_before": "as it was left", **row})
+        wrong += unlike
+    if "chiwawa" in names and not args.look:
+        rows, unlike = moved(work, ef5, configuration(basins["chiwawa"],
+                                                      ENGINES[0]))
+        tables["by_its_report"] += rows
         wrong += unlike
     settings = {name: against.aorc(work, ENGINES[0])[1] if name == AORC
                 else configuration(basins[name], ENGINES[0])

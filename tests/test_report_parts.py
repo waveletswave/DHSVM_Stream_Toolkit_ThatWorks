@@ -30,7 +30,7 @@ from casewright.report import figures, land, origin, outcome, whole
 from casewright.report.checks import FAILED, OPEN, PASSED, Check, checks
 from casewright.report.flow import Pair, Series
 from casewright.report.look import Compared, Place, _with_others, look
-from casewright.report.page import NOTHING
+from casewright.report.page import NOTHING, Paths
 from casewright.report.wader import KNOWN_AT, RULES, Answer, Rule
 from casewright.standard_case import checksum
 
@@ -475,6 +475,26 @@ def test_what_wader_saw_is_printed_without_its_folders(found):
         read(outcome.wader(found))[0]
 
 
+def test_what_another_program_calls_itself_and_its_rules(found):
+    """All of the answer is its text, and not only what a rule says (review
+    of #79)."""
+    here = "in /home/anna/my case/dhsvm"
+    odd = Rule(f"X-1 {here}", f"a title {here}", "fail", "lost", (
+        ("error", "one"),))
+    known = Rule(CLOCK, f"the clock {here}", "fail", "late", (
+        ("error", "one"),))
+    text, tables = answered(found, odd, known, expected=[
+        Expected(CLOCK, 1, 0, "read late", "late")])
+    there = "in \N{HORIZONTAL ELLIPSIS}/dhsvm"
+    assert tables["unexpected"][1][:2] == [f"X-1 {there}", f"a title {there}"]
+    assert tables["expected"][1][:2] == [CLOCK, f"the clock {there}"]
+    assert tables["rules"][1][:2] == [f"X-1 {there}", f"a title {there}"]
+    found.answer = replace(found.answer, version=f"0.1.0 {here}")
+    assert f"wader 0.1.0 {there} looked at" in read(outcome.wader(found))[0]
+    assert "anna" not in "".join((*outcome.wader(found),
+                                  *origin.again(found)))
+
+
 def test_rules_that_an_answer_lacks_are_named(found):
     text = answered(found)[0]
     assert "The answer lacks" not in text
@@ -758,11 +778,13 @@ def test_the_water_of_two_outlets(found):
 
 
 @pytest.mark.parametrize("into, out, lost", [
-    # 0.05 mm, and 0.01% of what runs in where that is more
-    (100, 99.451, False), (100, 99.449, True), (100, 99.549, False),
-    (100, 99.551, True), (3000, 2999.201, False), (3000, 2999.199, True),
+    # 0.005 mm, and 0.01% of what runs in where that is more
+    (10, 9.4951, False), (10, 9.4949, True), (10, 9.5049, False),
+    (10, 9.5051, True), (3000, 2999.201, False), (3000, 2999.199, True),
     (3000, 2999.799, False), (3000, 2999.801, True), (0, -0.5, False),
-    (np.nan, 0, True), (100, np.nan, True)])
+    (0, -0.51, True), (np.nan, 0, True), (100, np.nan, True),
+    # a day after a cold start: 0.022 mm have to leave, and none does
+    (0.522, 0, True), (0.522, 0.02, False)])
 def test_how_far_the_water_of_the_channels_may_be_apart(into, out, lost):
     water = outcome.Channels(into, out, 0.7, -0.2)
     assert water.unknown == "" and water.lost is lost
@@ -1039,6 +1061,29 @@ def test_a_case_beside_its_configuration_and_elsewhere(found, tmp_path):
     assert "cd out" not in text and str(tmp_path) not in text
 
 
+def test_names_with_spaces_in_the_commands(found, tmp_path):
+    """Without quotes a shell takes them for two names (review of #79)."""
+    found.path = tmp_path / "my case.yaml"
+    found.config = replace(
+        found.config, output_dir=shutil.copytree(
+            found.folder, tmp_path / "my out"), report=replace(
+            found.config.report, wader=tmp_path / "what it said.json"))
+    assert pasted(origin.again(found))[0].splitlines() == [
+        "casewright build 'my case.yaml'", "cd 'my out/dhsvm'",
+        "wader check dhsvm INPUT --json > '../../what it said.json'",
+        "DHSVM INPUT", "cd -", "cd 'my out/ef5'",
+        "ef5 control.txt > ef5.log", "cd -",
+        "casewright report 'my case.yaml'"]
+    # what stands for the folders above is no name, and ~ none for a shell
+    found.path = tmp_path / "elsewhere" / "case.yaml"
+    assert "cd \N{HORIZONTAL ELLIPSIS}/'my out/dhsvm'" in \
+        pasted(origin.again(found))[0].splitlines()
+    assert origin._typed("~/my runs/a") == "~/'my runs/a'"
+    assert origin._typed("~/runs/a") == "~/runs/a"
+    assert origin._typed("~a/b") == "'~a/b'" and origin._typed("~") == "~"
+    assert origin._typed("../a b/c") == "'../a b/c'"
+
+
 def pasted(made):
     """The blocks of a part that are to be copied, in their order."""
     return [html.unescape(block) for block in re.findall(
@@ -1086,14 +1131,21 @@ def test_the_run_that_comes_first_is_the_first_that_is_told(found, tmp_path):
     # the build of that run kept its configuration, two folders up
     kept = states.parents[1] / "build.yaml"
     named("../first/out/dhsvm/output")
-    kept.write_text(found.read + "report:\n  flows: [{path: flow.csv}]\n")
+    then = yaml.safe_load(found.read)
+    then["models"]["dhsvm"]["start"] = "cold"
+    kept.write_text(yaml.safe_dump(
+        then | {"report": {"flows": [{"path": "flow.csv"}]}}))
     text = read(origin.again(found))[0]
-    assert said.format("../first/out/dhsvm/output") + (
-        "Its configuration, called before_case.yaml here, is the one at the "
-        "end of this part. It lies in ../first, seen from the folder of "
-        "case.yaml, and looks for its files from there, so valley.txt has to "
-        "be there too, as a copy or a link. The commands, in the folder of "
-        "before_case.yaml and in this order:") in text
+    changed = ("Its configuration, called before_case.yaml here, is the one "
+               "at the end of this part with this change: "
+               "models.dhsvm.start: cold. models.dhsvm.start is one line "
+               "there, in the place of folder, which case.yaml has below it. "
+               "Save before_case.yaml in ../first, ")
+    assert said.format("../first/out/dhsvm/output") + changed + (
+        "seen from the folder of case.yaml. It looks for its files from "
+        "there, so valley.txt has to be there too, as a copy or a link. The "
+        "commands, in the folder of before_case.yaml and in this order:"
+        ) in text
     assert "files that the models read, the states at the start among them." \
         in text
     first, second, _ = pasted(origin.again(found))
@@ -1110,8 +1162,7 @@ def test_the_run_that_comes_first_is_the_first_that_is_told(found, tmp_path):
 
     # what this case says of its report is no change
     found.read += "report:\n  leave_out_days: 3\n"
-    assert "is the one at the end of this part. It lies in ../first" in \
-        read(origin.again(found))[0]
+    assert changed in read(origin.again(found))[0]
 
 
 def test_the_run_before_can_have_other_files(found, tmp_path):
@@ -1269,7 +1320,7 @@ def test_a_value_in_the_place_of_a_section(found, tmp_path):
     text = begin(dhsvm=(this, "cold"))
     assert "with this change: models.dhsvm.start: cold. models.dhsvm.start " \
         "is one line there, in the place of folder and stamp, which " \
-        "case.yaml has below it. It lies in ../first" in text
+        "case.yaml has below it. Save before_case.yaml in ../first" in text
     text = begin(dhsvm=(this, "cold"), ef5=(this, "cold"))
     assert "models.dhsvm.start and models.ef5.start are one line each " \
         "there, in the place of folder and stamp, which case.yaml has below " \
@@ -1362,76 +1413,208 @@ def test_what_has_to_come_out(found, tmp_path):
         "case has no such input." in told()[0]
 
 
+@pytest.fixture
+def after(found, tmp_path):
+    """Lets the case begin where a run of DHSVM ended: with ``name`` for the
+    folder of the state, which lies ``where`` in that of its case. Returns
+    the text of part 10 and the commands of the run before."""
+    alone = found.read
+
+    def said(name, output, where="dhsvm/output", **then):
+        case = tmp_path / "first" / "out"
+        states = case / where
+        states.mkdir(parents=True, exist_ok=True)
+        data = yaml.safe_load(alone)
+        data["case"]["output_dir"] = output
+        data["models"]["dhsvm"] |= then
+        (case / "build.yaml").write_text(yaml.safe_dump(data))
+        found.config = replace(found.config, dhsvm=replace(
+            found.config.dhsvm, start=GivenStates(states, None)))
+        data = yaml.safe_load(alone)
+        data["models"]["dhsvm"]["start"] = {"folder": name}
+        found.read = yaml.safe_dump(data)
+        made = "".join(origin.again(found))
+        return read(made)[0], pasted(made)[0].splitlines()
+    return said
+
+
+SEEN = ", seen from the folder of case.yaml. It looks for its files from " \
+    "there, so valley.txt has to be there too, as a copy or a link. "
+
+
 @pytest.mark.parametrize("name, output, there", [
-    ("../first/out/dhsvm/output", "./out", "It lies in ../first, seen"),
-    ("../a/b/dhsvm/output", "a/b", "It lies in .., seen"),
-    ("out/dhsvm/output", "out", "It lies beside case.yaml. The commands"),
-    ("cases/one/out/dhsvm/output", "out", "It lies in cases/one, seen"),
-    # but for the name of a user
-    (f"../{Path.home().name}/out/dhsvm/output", "out", "It lies in "),
-    # what cannot be seen from the name is not said
-    ("../out/dhsvm/output", "../out", None),
-    ("../a/b/out/dhsvm/output", "../out", None),
-    ("../first/out/x/../dhsvm/output", "out", None),
-    ("../dhsvm/output", "a/b", None), ("~/a/out/dhsvm/output", "out", None),
-    ("/data/Jane Doe/a/out/dhsvm/output", "out", None),
-    ("../a/out/dhsvm/output", "/data/Jane Doe/out", None),
-    ("../a/b/c/d/out/dhsvm/output", "/data/Jane Doe/out", None)])
-def test_where_the_configuration_of_the_run_before_lies(
-        found, tmp_path, name, output, there):
-    states = tmp_path / "first" / "out" / "dhsvm" / "output"
-    states.mkdir(parents=True)
-    then = yaml.safe_load(found.read)
-    then["case"]["output_dir"] = output
-    (states.parents[1] / "build.yaml").write_text(yaml.safe_dump(then))
-    found.config = replace(found.config, dhsvm=replace(
-        found.config.dhsvm, start=GivenStates(states, None)))
-    now = yaml.safe_load(found.read)
-    now["models"]["dhsvm"]["start"] = {"folder": name}
-    found.read = yaml.safe_dump(now)
+    ("../first/out/dhsvm/output", "./out", f"in ../first{SEEN}"),
+    ("../a/b/dhsvm/output", "a/b", f"in ..{SEEN}"),
+    ("out/dhsvm/output", "out", "beside case.yaml. "),
+    ("cases/one/out/dhsvm/output", "out", f"in cases/one{SEEN}"),
+    ("../runs/one/dhsvm/output", "../runs/one", "beside case.yaml. "),
+    ("~/a/out/dhsvm/output", "out", "in ~/a. It looks for its files from ")])
+def test_where_the_configuration_of_the_run_before_has_to_lie(
+        after, name, output, there):
+    text, commands = after(name, output)
+    assert f"Save before_case.yaml {there}" in text
+    assert "The commands, in the folder of before_case.yaml and in this " \
+        "order: casewright build before_case.yaml" in text
+    assert commands[-1] == "cd -"
+    assert "in a folder of its own" not in text
+
+
+@pytest.mark.parametrize("name, output, there, last", [
+    # in the folder of this case, in that of the other one, and out of it
+    ("warm/dhsvm/output", "out", "beside case.yaml. ", "mv out warm"),
+    ("../first/spinup/dhsvm/output", "./out", f"in ../first{SEEN}",
+     "mv out spinup"),
+    ("../warm/dhsvm/output", "out", f"in ..{SEEN}", "mv out warm"),
+    ("../../a/warm/dhsvm/output", "out", f"in ../../a{SEEN}", "mv out warm"),
+    # a folder of folders stays where the new name has it too
+    ("runs/b/dhsvm/output", "runs/a", "beside case.yaml. ",
+     "mv runs/a runs/b"),
+    ("../x/runs/b/dhsvm/output", "runs/a", f"in ../x{SEEN}",
+     "mv runs/a runs/b"),
+    ("warm/dhsvm/output", "runs/a", "beside case.yaml. ", "mv runs/a warm"),
+    ("old/b/dhsvm/output", "runs/a", f"in old{SEEN}", "mv runs/a b"),
+    ("~/b/dhsvm/output", "a", "in ~. It looks for its files from there",
+     "mv a b"),
+    ("my runs/b/dhsvm/output", "my runs/a", "beside case.yaml. ",
+     "mv 'my runs/a' 'my runs/b'")])
+def test_an_output_that_has_another_name_now(after, name, output, there,
+                                             last):
+    """A build writes into no folder that is there, so who runs a case twice
+    in one place gives the first output another name. The commands left the
+    old one, and the second build found no state (review of #79)."""
+    text, commands = after(name, output)
+    assert f"Save before_case.yaml {there}" in text
+    assert "The commands, in the folder of before_case.yaml and in this " \
+        "order. The last one gives the output the name under which " \
+        "case.yaml looks for it: casewright build before_case.yaml" in text
+    assert commands[-2:] == ["cd -", last]
+
+
+@pytest.mark.parametrize("name, output, where, left, now", [
+    ("/data/Jane Doe/a/out/dhsvm/output", "out", "dhsvm/output",
+     "out/dhsvm/output", "\N{HORIZONTAL ELLIPSIS}/output"),
+    ("../a/out/dhsvm/output", "/data/Jane Doe/a/out", "dhsvm/output",
+     "\N{HORIZONTAL ELLIPSIS}/out/dhsvm/output", "../a/out/dhsvm/output"),
+    ("/data/Jane Doe/out/dhsvm/output", "/data/Jane Doe/out", "dhsvm/output",
+     "\N{HORIZONTAL ELLIPSIS}/out/dhsvm/output",
+     "\N{HORIZONTAL ELLIPSIS}/output"),
+    # the folder of the run before can have the name of a user
+    ("../anna/out/dhsvm/output", "out", "dhsvm/output", "out/dhsvm/output",
+     "../~/out/dhsvm/output"),
+    # the state was put elsewhere in the folder of its case
+    ("../first/out/states", "out", "states", "out/dhsvm/output",
+     "../first/out/states"),
+    ("../first/out", "out", ".", "out/dhsvm/output", "../first/out"),
+    ("../first/out/dhsvm/end", "out", "dhsvm/end", "out/dhsvm/output",
+     "../first/out/dhsvm/end"),
+    ("../first/dhsvm/output", "dhsvm", "output", "dhsvm/dhsvm/output",
+     "../first/dhsvm/output"),
+    # what the names do not say
+    ("../a/b/out/dhsvm/output", "../out", "dhsvm/output",
+     "../out/dhsvm/output", "../a/b/out/dhsvm/output"),
+    ("../dhsvm/output", "a/b", "dhsvm/output", "a/b/dhsvm/output",
+     "../dhsvm/output"),
+    ("dhsvm/output", "out", "dhsvm/output", "out/dhsvm/output",
+     "dhsvm/output"),
+    ("~/dhsvm/output", "out", "dhsvm/output", "out/dhsvm/output",
+     "~/dhsvm/output"),
+    ("output", "out", "dhsvm/output", "out/dhsvm/output", "output"),
+    ("../first/dhsvm/output", ".", "dhsvm/output", "./dhsvm/output",
+     "../first/dhsvm/output"),
+    # no folder can be moved into the place of the one that it lies in
+    ("../a/dhsvm/output", "a/b", "dhsvm/output", "a/b/dhsvm/output",
+     "../a/dhsvm/output")])
+def test_a_state_that_is_not_where_the_commands_leave_it(
+        found, after, name, output, where, left, now):
+    """Somebody has to write its place into the configuration then."""
+    found.clean = Paths({}, ["anna"])
+    text, commands = after(name, output, where)
+    assert "Save before_case.yaml in a folder of its own. It looks for its " \
+        "files from there, so valley.txt has to be there too, as a copy or " \
+        f"a link. The commands leave the state in {left}, seen from that " \
+        "folder. " \
+        f"case.yaml looks for it in {now}, so write the place where it is " \
+        "now into case.yaml, as models.dhsvm.start.folder. The commands, in " \
+        "the folder of before_case.yaml and in this order: " in text
+    assert commands[-1] == "cd -"
+    assert "Jane" not in text and "anna" not in text
+
+
+def test_a_run_before_that_starts_from_a_state_too(after):
+    """The page tells the last one alone, and has to say what it lacks
+    (review of #79)."""
+    name = "../first/out/dhsvm/output"
+    assert "That run starts from" not in after(name, "out", start="cold")[0]
+    assert "That run starts from" not in after(name, "out")[0]
+    zero = {"folder": "../zero/out/dhsvm/output", "stamp": "10.01.2015"}
+    text, commands = after(name, "out", start=zero)
+    assert "as a copy or a link. That run starts from a state too, the one " \
+        "in ../zero/out/dhsvm/output, seen from the folder of " \
+        "before_case.yaml. This page does not tell how to make that one. " \
+        "The commands, in the folder of" in text
+    assert "zero" not in "".join(commands)
+    text, _ = after(name, "out", start={"folder": "/data/Jane Doe/a/output"})
+    assert "the one in \N{HORIZONTAL ELLIPSIS}/output. This page does" in text
+
+
+def test_a_run_before_that_starts_from_two_states(after, found, tmp_path):
+    after("../first/out/dhsvm/output", "out")
+    kept = tmp_path / "first" / "out" / "build.yaml"
+    then = yaml.safe_load(kept.read_text())
+    for key, part in (("dhsvm", "output"), ("ef5", "states")):
+        then["models"][key]["start"] = {
+            "folder": f"../zero/out/{key}/{part}"}
+    kept.write_text(yaml.safe_dump(then))
     text = read(origin.again(found))[0]
-    assert "Jane" not in text
-    if there is None:
-        assert "It lies" not in text
-        return
-    assert there in text
-    assert Path.home().name not in re.search(
-        "It lies (.*?)[.,] (?:seen|The)", text)[1]
-
-
-def test_states_that_lie_in_the_folder_of_their_case(found, tmp_path):
-    states = tmp_path / "first" / "out" / "states"
-    states.mkdir(parents=True)
-    (states.parent / "build.yaml").write_text(found.read)
-    found.config = replace(found.config, dhsvm=replace(
-        found.config.dhsvm, start=GivenStates(states, None)))
-    now = yaml.safe_load(found.read)
-    now["models"]["dhsvm"]["start"] = {"folder": "../first/out/states"}
-    found.read = yaml.safe_dump(now)
-    assert "It lies in ../first, seen" in read(origin.again(found))[0]
+    assert "That run starts from states too, those in ../zero/out/dhsvm/" \
+        "output and ../zero/out/ef5/states, seen from the folder of " \
+        "before_case.yaml. This page does not tell how to make these. The " \
+        "commands" in text
 
 
 def test_two_models_that_start_from_one_run_or_from_two(found, tmp_path):
     def begin(key, folder):
-        states = tmp_path / folder / key / "states"
+        part = {"dhsvm": "output", "ef5": "states"}[key]
+        states = tmp_path / folder / key / part
         states.mkdir(parents=True)
         (tmp_path / folder / "build.yaml").write_text(found.read)
         found.config = replace(found.config, **{key: replace(
             getattr(found.config, key), start=GivenStates(states, None))})
         data = yaml.safe_load(found.read)
-        data["models"][key]["start"] = {"folder": f"../{folder}/{key}/states"}
+        data["models"][key]["start"] = {"folder": f"../{folder}/{key}/{part}"}
         return data
     data = begin("dhsvm", "one/out")
     data["models"]["ef5"] = begin("ef5", "one/out")["models"]["ef5"]
     before, found.read = found.read, yaml.safe_dump(data)
     text = read(origin.again(found))[0]
     assert "DHSVM and EF5 start from the states that another run left at " \
-        "its end, in ../one/out/dhsvm/states and ../one/out/ef5/states. " \
+        "its end, in ../one/out/dhsvm/output and ../one/out/ef5/states. " \
         "That run comes first." in text
+    assert "Save before_case.yaml in ../one, seen" in text
     first, *_ = made = pasted(origin.again(found))
     assert len(made) == 3 and first == (
         "casewright build before_case.yaml\ncd out/dhsvm\nDHSVM INPUT\n"
         "cd -\ncd out/ef5\nef5 control.txt > ef5.log\ncd -")
+    # both were in the output that has another name now
+    names = {key: data["models"][key]["start"]["folder"] for key
+             in ("dhsvm", "ef5")}
+    for key, name in names.items():
+        data["models"][key]["start"]["folder"] = name.replace("out", "warm",
+                                                              1)
+    found.read = yaml.safe_dump(data)
+    assert pasted(origin.again(found))[0] == f"{first}\nmv out warm"
+    # and one of them was put elsewhere
+    data["models"]["dhsvm"]["start"]["folder"] = names["dhsvm"]
+    found.read = yaml.safe_dump(data)
+    text = read(origin.again(found))[0]
+    assert "Save before_case.yaml in a folder of its own. " in text and (
+        "The commands leave the states in out/dhsvm/output and "
+        "out/ef5/states, seen from that folder. case.yaml looks for them in "
+        "../one/out/dhsvm/output and ../one/warm/ef5/states, so write the "
+        "places where they are now into case.yaml, as "
+        "models.dhsvm.start.folder and models.ef5.start.folder. The commands"
+        ) in text
+    assert pasted(origin.again(found))[0] == first
     # each from a run of its own
     found.read = before
     data["models"]["ef5"] = begin("ef5", "two/out")["models"]["ef5"]
@@ -1467,7 +1650,7 @@ def test_how_the_run_before_was_another_one(found, tmp_path):
     assert "case.output_dir: \N{HORIZONTAL ELLIPSIS}/first out; " in text
     assert "later: 1; models.dhsvm.start: warm; nothing: None; " \
         "no vegetation. " in text
-    assert "cd \N{HORIZONTAL ELLIPSIS}/first out/dhsvm" in \
+    assert "cd \N{HORIZONTAL ELLIPSIS}/'first out/dhsvm'" in \
         pasted(origin.again(found))[0]
     alone = yaml.safe_load(found.read)
     alone["models"]["dhsvm"]["start"] = "cold"
@@ -1570,17 +1753,27 @@ report:
 
 
 @pytest.mark.parametrize("known, said", [
-    ({"id": "0123456789" * 4, "changed": False}, " at 0123456, 0.1"),
-    ({"id": "0123456789" * 4, "changed": True},
-     " at 0123456 and changes that are in no commit, 0.1"),
-    (None, ", 0.1. manifest.json does not name the commit")])
+    ({"changed": False, "public": True}, "{} at 0123456, 0.1"),
+    ({"changed": True, "public": True},
+     "{} at 0123456 and changes that are in no commit, 0.1"),
+    # a case from before the manifest had the last one
+    ({"changed": False}, "{} at 0123456, 0.1"),
+    ({"changed": False, "public": False},
+     "commit 0123456, 0.1. It is not known to be in {}: it can be one of a "
+     "fork, or somebody's own"),
+    ({"changed": True, "public": False},
+     "commit 0123456 and changes that are in no commit, 0.1. It is not known "
+     "to be in {}: it can be one of a fork, or somebody's own"),
+    (None, "{}, 0.1. manifest.json does not name the commit")])
 def test_from_which_commit_the_case_is(found, known, said):
-    """The number of a version that is not out yet holds for many."""
-    found.manifest["software"] |= {"casewright": "0.1",
-                                   "casewright_commit": known}
+    """The number of a version that is not out yet holds for many. And who
+    looks for a commit where it is not has lost it (review of #79)."""
+    found.manifest["software"] |= {
+        "casewright": "0.1", "casewright_commit": known and {
+            "id": "0123456789" * 4, **known}}
     rows = dict(read(origin.again(found))[1]["software"][1:])
-    assert rows["casewright"] == \
-        f"https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks{said}"
+    assert rows["casewright"] == said.format(
+        "https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks")
     assert "casewright_commit" not in rows
     # a case from before the manifest had it
     if known is None:
@@ -1605,12 +1798,14 @@ def test_the_wader_that_was_asked(found):
         return dict(read(origin.again(found))[1]["software"][1:])[
             "wader, whose answer is in part 5"]
     begin = "https://github.com/waveletswave/wader, 0.1.0.dev0. The " \
-        "answer does not name the commit; its "
-    assert said() == begin + "40 rules are those of commit ca3fdf2"
+        "answer does not name the commit; its rules have "
+    # which is not that they are the same rules (review of #79)
+    assert said() == begin + "the numbers of the 40 at commit ca3fdf2"
     new = replace(rules[0], id="DHSVM-X-001")
     for others in (rules[1:], (*rules, new), (*rules[1:], new)):
         found.answer = replace(found.answer, rules=others)
-        assert said() == begin + "rules are not the 40 of commit ca3fdf2"
+        assert said() == begin + \
+            "other numbers than the 40 at commit ca3fdf2"
 
 
 def test_the_rules_are_those_of_the_wader_that_the_acceptance_takes():

@@ -378,8 +378,8 @@ def _channels(found, run):
     if water.unknown:
         return [Check(what, limit, f"nobody can say: {water.unknown}", OPEN,
                       "runs")]
-    return [Check(what, limit, f"{number(water.out, 2)} mm leave them, and by "
-                  f"the balance it is {number(water.due, 2)} mm",
+    return [Check(what, limit, f"{number(water.out, 3)} mm leave them, and by "
+                  f"the balance it is {number(water.due, 3)} mm",
                   _word(not water.lost), "runs")]
 
 

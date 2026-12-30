@@ -739,16 +739,22 @@ def test_how_to_make_it_again(made, page):
     assert shown["dem"]["path"] == "\N{HORIZONTAL ELLIPSIS}/dem.tif"
     assert shown["report"]["flows"][0]["name"] == "the run before"
     programs = dict(page.tables["software"][1:])
-    assert re.fullmatch(re.escape(ADDRESS) + "( at [0-9a-f]{7}.*)?, "
-                        + re.escape(__version__) + r"(\. manifest.json does "
-                        "not name the commit)?", programs["casewright"])
+    # the code of this test can be in a clone, and its commit in none but it
+    code = "[0-9a-f]{7}( and changes that are in no commit)?"
+    there, number = re.escape(ADDRESS), re.escape(__version__)
+    assert re.fullmatch(
+        f"{there} at {code}, {number}"
+        fr"|{there}, {number}\. manifest.json does not name the commit"
+        fr"|commit {code}, {number}\. It is not known to be in {there}: it "
+        "can be one of a fork, or somebody's own", programs["casewright"])
     assert programs["DHSVM, the one that the input is written for"] == \
         "https://github.com/pnnl/DHSVM-PNNL at e6f333d"
     assert programs["EF5, the one that the input is written for"] == \
         "https://github.com/chrimerss/EF5 at ac5b513"
     assert programs["wader, whose answer is in part 5"] == \
         "https://github.com/waveletswave/wader, 0.1.0. The answer does " \
-        "not name the commit; its 40 rules are those of commit ca3fdf2"
+        "not name the commit; its rules have the numbers of the 40 at " \
+        "commit ca3fdf2"
     # the log of this run does not begin with a version
     assert "EF5, the one that ran, by its log" not in programs
     assert "Each of these repositories says in its README how the program " \

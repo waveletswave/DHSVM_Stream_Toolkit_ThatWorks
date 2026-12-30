@@ -134,12 +134,13 @@ def test_everything_is_in_order(case):
     # the station is lower than the basin, and it rains more above it
     assert said[GOT] == "4.50 mm, and the case has 4.51 mm"
     assert said[THROUGH] == \
-        "0.68 mm leave them, and by the balance it is 0.68 mm"
+        "0.682 mm leave them, and by the balance it is 0.682 mm"
     limits = {check.what: check.limit for check in made}
     assert limits[GOT] == "within 0.1% or 0.05 mm, whichever is more, with " \
         "its change by the elevation"
-    assert limits[THROUGH] == "within 0.01% or 0.05 mm, whichever is more, " \
-        "but for the first step and what the channels hold more at the end"
+    assert limits[THROUGH] == "within 0.01% or 0.005 mm, whichever is " \
+        "more, but for the first step and what the channels hold more at " \
+        "the end"
 
 
 # ------------------------------- the runs ------------------------------
@@ -472,8 +473,9 @@ def test_a_flow_that_is_not_that_of_the_outlet(case):
 
 
 @pytest.mark.parametrize("times, word, leaves", [
-    (0.5, FAILED, "0.34"), (100, FAILED, "68.19"), (1.05, PASSED, "0.72"),
-    (0.9, FAILED, "0.61")])
+    (0.5, FAILED, "0.341"), (100, FAILED, "68.193"),
+    (1.005, PASSED, "0.685"), (1.01, FAILED, "0.689"),
+    (0.99, FAILED, "0.675")])
 def test_a_flow_that_does_not_go_with_the_balance(case, times, word, leaves):
     """Half of the water, or a hundred times as much, leaves by the file from
     which the report takes the flow: the other lines have nothing against it
@@ -483,13 +485,23 @@ def test_a_flow_that_does_not_go_with_the_balance(case, times, word, leaves):
     later(output, output.parent)
     said = found(case)
     assert said[THROUGH] == (word, f"{leaves} mm leave them, and by the "
-                             "balance it is 0.68 mm")
+                             "balance it is 0.682 mm")
     assert {said[key][0] for key in (LEAVES, MASS, SAYS, GOT, ENDS)} == {
         PASSED}
 
 
+def test_a_flow_of_nothing_in_a_run_of_little_water(case):
+    """The limit has to be less than all of that water (review of #79)."""
+    dhsvm = case / "out" / "dhsvm"
+    streamflow(dhsvm / "output" / "Streamflow.Only", {"outlet_1": 0 * WAVE})
+    later(dhsvm / "output", dhsvm)
+    assert found(case)[THROUGH] == (
+        FAILED, "0.000 mm leave them, and by the balance it is 0.682 mm")
+
+
 @pytest.mark.parametrize("lost, word", [
-    (0.049, PASSED), (0.051, FAILED), (-0.049, PASSED), (-0.051, FAILED)])
+    (0.0049, PASSED), (0.0051, FAILED), (-0.0049, PASSED),
+    (-0.0051, FAILED)])
 def test_water_that_a_network_loses_or_makes(case, lost, word):
     run_dhsvm(case / "out" / "dhsvm", lost=lost)
     said = found(case)
@@ -513,7 +525,7 @@ def test_the_water_of_all_outlets(case, monkeypatch):
     dhsvm = case / "out" / "dhsvm"
     run_dhsvm(dhsvm, {"outlet_1": 0.2 * WAVE, "outlet_2": WAVE})
     assert found(case)[THROUGH] == (
-        PASSED, "0.82 mm leave them, and by the balance it is 0.82 mm")
+        PASSED, "0.818 mm leave them, and by the balance it is 0.818 mm")
     # one of them alone is not all, and nobody knows of the other
     run_dhsvm(dhsvm, {"outlet_2": WAVE})
     assert found(case)[THROUGH] == (
