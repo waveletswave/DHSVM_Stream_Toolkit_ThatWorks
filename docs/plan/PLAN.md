@@ -270,6 +270,27 @@ bucket on.
   stores are written again; these files are still those of December 2023. In
   374 hours from 2016 to 2022, 315 of them in 2018, the first week of January
   among them, the pressure is that of a grid of 12 km.
+- *Too little precipitation on Chiwawa.* In the water years 1992 to 2013 AORC
+  has 1,288 mm a year there, and 1,076 mm left the basin at the gauge. That
+  leaves 211 mm to evaporate, where basins and forests nearby evaporate 400 to
+  600 mm (*reported*). Until 2015 AORC is made with PRISM's mean of 1981 to
+  2010 (Fall et al. 2023, sections 2.2 and 2.4.1, *reported*), and that is the
+  lowest of three: 1,305 mm there, where the means of 1971 to 2000 and of 1991
+  to 2020 have 1,603 and 1,398 mm. The one station in the basin speaks for the
+  highest. So AORC lacks 110 to 315 mm a year, in the valley behind the crest
+  of the Cascades. The build cannot see that. A user can: the EPA has PRISM's
+  means for every reach of a river (NHDPlus, StreamCat), and where one has a
+  gauge, the precipitation less the flow of many years is what is left to
+  evaporate (`docs/audit/chiwawa_gauge_2026_12_30.md`).
+- *Its precipitation in mountains is not the same in all years.* From 2016 on
+  it is no longer held to a climate (Fall et al. 2023, section 2.4.1,
+  *reported*). In the cell of the snow station Trinity on Chiwawa AORC has 60%
+  of what the station measured in 2011 to 2015, 75% in 2016 to 2019 and 102% in
+  2020 to 2024. At Camp Branch it has 98% of NOAA's nClimGrid in 1980 to 2015
+  and 79% in 2016 to 2022 (by hand, `docs/audit/chiwawa_gauge_2026_12_30.md`).
+  So years before and after 2016 are not to be compared with AORC alone where a
+  fifth of the precipitation matters, for instance before and after the fire of
+  that year.
 
 **For DHSVM** both forms become stations, one entry and one file for each,
 with `Outside = TRUE`. In that mode the elevation is the one in the input
@@ -730,7 +751,10 @@ runs from such a cell to the next one until it has filled up.
   PNNL's first state; the daily flow has a Nash-Sutcliffe efficiency of 0.81
   against the case with them. Where each run begins with the state at its own
   end, as the cases of this package do, these are 4% more, 13% less, 29% more
-  and 0.78 (`docs/audit/check_report_2026_12_29.md`).
+  and 0.78 (`docs/audit/check_report_2026_12_29.md`). That is the water year
+  1971 alone. In the mean of the water years 1992 to 2013 the year has 1% less
+  without them and the highest 1% of the days 45% more
+  (`docs/audit/chiwawa_gauge_2026_12_30.md`).
 - All three reference basins, from the boundary and the DEM on with one command
   and with either routing engine, run in DHSVM from the first to the last step.
   wader finds what was listed beforehand and nothing else (section 2.4).
@@ -750,7 +774,10 @@ runs from such a cell to the next one until it has filled up.
 - A cold start is seen for 7 months on Chiwawa and for 13 on Camp Branch: so
   long until the flow of every later month is within 5% of a run that starts
   from the state at the end of the first one. The second and the third pass of
-  Chiwawa differ by 0.5% in a month at most.
+  Chiwawa differ by 0.5% in a month at most. One year is not always enough:
+  with the default values the flow of a year that begins a year after a cold
+  start is up to 0.9% below that of a run without a stop
+  (`docs/audit/chiwawa_gauge_2026_12_30.md`).
 - A run in two parts is not the run in one: two things are not in the state
   files (section 4). Parted at the step with the most rain of a month, the
   second part has 5% less flow in its first two weeks on Camp Branch; at the
@@ -963,8 +990,8 @@ h with both engines, and on Camp Branch with the weather made 10 degC colder:
 
 ### 2.12 The check report
 
-Issue #76. Record: `docs/audit/check_report_2026_12_29.md`. The reports of two
-cases are in `docs/reports/`.
+Issue #76. Record: `docs/audit/check_report_2026_12_29.md`. The reports of three
+cases are in `docs/reports/`, one of them with a gauge.
 
 `casewright report` writes `report.html` into the folder of the case: one file
 with its maps and charts inside, for any browser and for paper. It is made for
@@ -1308,7 +1335,7 @@ means consecutive runs linked by state files; that is left for v0.2.
 | basin | role |
 |---|---|
 | Camp Branch (CA) and Arrowwood (AR), North Carolina | small, rain-dominated, observed; regression against earlier results |
-| Chiwawa, Washington | large, snow-dominated, with PNNL's network and run, and USGS gauge 12456500 about 0.1 km from the model outlet (440 km2 against 446 km2) |
+| Chiwawa, Washington | large, snow-dominated, with PNNL's network and run, and USGS gauge 12456500 about 0.1 km from the model outlet (440 km2 against 446 km2); compared with it in the water years 1992 to 2013 (`docs/audit/chiwawa_gauge_2026_12_30.md`) |
 
 A flat basin is left for v0.2. For gauge data use `api.waterdata.usgs.gov`;
 the old WaterServices interface ends on 2027-02-22.
@@ -1328,22 +1355,25 @@ public descriptions, not on a systematic review.
 |---|---|
 | Forcing and DHSVM input file of Camp Branch and Arrowwood: not in the repository; the maintainer has them | T09, T18, T20 |
 | `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
-| The table for the classes of Annual NLCD is put together from the tables of two other models, three papers and one example case. Only the season of three forests was compared with measurements, and it was changed for that; a class has the same season everywhere. The leaf area of shrub, grass, pasture, crops and wetlands without trees was not compared. The largest month of deciduous forest, 4.7, and of woody wetland, 3.5, is still that of Noah-MP and was not chosen again; mixed forest is the mean of evergreen and deciduous forest and went from 4.3 to 4.4. The understory of a forest has 3.0 all year, where the photographs of 14 sites have 1.0 to 1.3 in summer and about 0.1 in November and March, with next to none taken between; to lower it alone would leave the forest floor without its evaporation. The light under the trees does not follow the leaves, because `light_extinction` has the same number in every month; with `variable_light_transmittance: false` it does, and then, over that understory of 3.0, the leafless months need the area of the wood, 1.0, and not 0.4 (`docs/audit/leaf_area_2026_12_29.md`) | any use of the default values beyond a first run; T23 |
+| The table for the classes of Annual NLCD is put together from the tables of two other models, three papers and one example case. Only the season of three forests was compared with measurements, and it was changed for that; a class has the same season everywhere. The leaf area of shrub, grass, pasture, crops and wetlands without trees was not compared. The largest month of deciduous forest, 4.7, and of woody wetland, 3.5, is still that of Noah-MP and was not chosen again; mixed forest is the mean of evergreen and deciduous forest and went from 4.3 to 4.4. The understory of a forest has 3.0 all year, where the photographs of 14 sites have 1.0 to 1.3 in summer and about 0.1 in November and March, with next to none taken between; to lower it alone would leave the forest floor without its evaporation. The light under the trees does not follow the leaves, because `light_extinction` has the same number in every month; with `variable_light_transmittance: false` it does, and then, over that understory of 3.0, the leafless months need the area of the wood, 1.0, and not 0.4 (`docs/audit/leaf_area_2026_12_29.md`) | any use of the default values beyond a first run |
 | October of deciduous forest, 2.5, is an upper limit. The photographs count leaves that have turned, and DHSVM lets every leaf transpire. The leafless months were chosen by the water that they give off, and October by the area that was measured, because no data here say how many of its leaves still transpire. With October as it was before, 1.4 and in mixed forest 2.2, Camp Branch with the weather of AORC has 0.8% more flow in the water year 2017 and 3.4% more from November to March (`docs/audit/leaf_area_2026_12_29.md`) | the flow of the fall in deciduous forest |
 | The leaf area of mixed forest in winter, 45% of that in summer, follows from taking half of it for evergreen forest with 4.0 all year. It was not measured: the four mixed forests of the data have 10 to 45%, 30% in the mean, and that in April, before the other trees have leaves. None was visited in winter. With a third of conifers, which gives 30%, the same case has 1.3% more flow; with a sixth 2.6%, and 5.4% more from November to March. What is needed is the share of conifers in the basin (`docs/audit/leaf_area_2026_12_29.md`) | a basin with much mixed forest |
-| The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run; T23 |
-| The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run; T23 |
+| The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run |
+| The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run |
+| The default conifers transpire much. On Chiwawa, three quarters evergreen forest, the trees of the default values transpire 325 mm a year with the weather of AORC and 405 mm with PNNL's, and all that evaporates is 559 and 683 mm; basins and forests nearby have 400 to 600 mm in all, and three stands of pine east of the Cascades transpired 100 to 112 mm in a growing season (Irvine et al. 2004) (*reported*). Their least resistance is Noah's, 140 s/m, where Kelliher et al. (1995) have 175, and they cover 95% of a cell. In the water year 1992, with PNNL's weather, they evaporate 720 mm in all; with the resistance of PNNL's trees, 666 s/m, alone it is 519 mm, with their cover of 15% alone 412 mm, with PNNL's soil 638 mm, with PNNL's whole vegetation 381 mm and with all of PNNL's values 326 mm. The gauge chooses none of them, because the precipitation there is less certain than that (`docs/audit/chiwawa_gauge_2026_12_30.md`). A value is to be chosen by what was measured for the class, as the leaf area was | any use of the default values in conifers |
 | Terms of the EF5 parameter data sets. EF5-US-Parameters v1.0.0 states none (its page, read on 2026-12-28). It is not used here; its authors could be asked | a comparison with published parameters |
 | `ke`, `im` and the overland roughness of EF5 have no data behind them in this package | any use of EF5 beyond a first run |
 | EF5 has one speed for the interflow of a cell, and the derived one is that of a soil full of water. DHSVM's is 0.2 to 0.5 times as fast while the water table is deeper than 0.5 m. With the slower one the flow of the whole time was 0.4 to 2.5% lower, and that of days of low flow 62 to 174% higher (`docs/audit/ef5_input_set_2026_12_28.md`) | the low flow of EF5; a calibration of `under` and `leaki` |
-| EF5's interflow stays on the hillsides too long, because its store has no upper limit. With the derived `fc`, `under` and `leaki` it holds back about half of Chiwawa's runoff of a first year, and the flow of the melt comes months late. The snow melts later than DHSVM's too, even with the published season (`docs/audit/ef5_snow_2026_12_29.md`). Both have to be mended, the melt first: with a late melt a faster interflow looks better, and one error makes up for the other. An `fc` that is no more than what the slope below can carry with a full soil keeps every cell within its soil and helps on Chiwawa, but on Camp Branch a storm then runs off at once | any use of EF5's flow where it rains or thaws for long; T23 with EF5; a calibration of the melt factors, and then of `fc`, `under` and `leaki` |
+| EF5's interflow stays on the hillsides too long, because its store has no upper limit. With the derived `fc`, `under` and `leaki` it holds back about half of Chiwawa's runoff of a first year, and the flow of the melt comes months late. The snow melts later than DHSVM's too, even with the published season (`docs/audit/ef5_snow_2026_12_29.md`). Both have to be mended, the melt first: with a late melt a faster interflow looks better, and one error makes up for the other. An `fc` that is no more than what the slope below can carry with a full soil keeps every cell within its soil and helps on Chiwawa, but on Camp Branch a storm then runs off at once | any use of EF5's flow where it rains or thaws for long; EF5 beside the gauge of Chiwawa, which T23 did not try; a calibration of the melt factors, and then of `fc`, `under` and `leaki` |
 | The slope in EF5's `under`, `leaki` and `alpha0` jumps between a level cell and one that falls by a few mm: the first has the slope of the way down, the second its own small one, and its water hardly moves. On Chiwawa that is 19 cells with pyflwdir and 76 with GRASS, and the 19 are worth 0.07% of the flow (`docs/audit/ef5_snow_2026_12_29.md`). Not tried on a flat basin | EF5 on gentle land |
-| The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.5% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two (`docs/audit/aorc_2026_12_27.md`, and with the leaves of the forests as they are now `docs/audit/leaf_area_2026_12_29.md`) | a comparison of years before and after 2016; any snow basin after 2015, T23 |
+| The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.5% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two (`docs/audit/aorc_2026_12_27.md`, and with the leaves of the forests as they are now `docs/audit/leaf_area_2026_12_29.md`) | a comparison of years before and after 2016; any snow basin after 2015 |
 | Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
-| The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.2% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`, and `docs/audit/leaf_area_2026_12_29.md` for the numbers) | use of AORC with DHSVM, T23 |
+| The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.2% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`, and `docs/audit/leaf_area_2026_12_29.md` for the numbers). The gauge of Chiwawa cannot make it: 2.5% is little beside what the precipitation of AORC is short of there (`docs/audit/chiwawa_gauge_2026_12_30.md`) | use of AORC with DHSVM |
+| The precipitation of AORC is too low on Chiwawa, by 8% against PRISM's newest mean and by 20% against its oldest (section 2.5), and the build says nothing of it. It could set the mean of the case beside PRISM's and tell. It could also mend it: DHSVM multiplies the precipitation by a map, `Precipitation Multiplier Map` (section 4), and PRISM's mean over AORC's would be one. But the means of PRISM do not agree there either, so a station has to choose between them. Not tried | the user guide, T24; any use of AORC behind the crest of a mountain range |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
 | How a user repairs a DEM that stops the build for water that reaches no channel. A fill alone does not: it leaves flats | the user guide, T24 |
 | Shading. DHSVM reads maps of the shadows for each month and hour and one of the visible sky; its repository has programs that make them (`DHSVM/program/make_shade_maps_bin.c`). v0.1 leaves them out, and on Chiwawa that is worth 4 to 7% of the flow of the year and more than a quarter of its highest flows (section 2.9) | a basin with deep valleys, after v0.1 |
+| The shadows over many years. In the mean of 22 years PNNL's example of Chiwawa has without them 22% more flow in May, 45% more on the highest 1% of the days and 1% less in a year, and its daily NSE beside the gauge falls from 0.77 to 0.51 (`docs/audit/chiwawa_gauge_2026_12_30.md`). So they are worth more for the days, and less for the year, than the 4 to 7% of the one year above, which is what the page of the report gives | the maps of the shadows, after v0.1; the next change of the report |
 | Authorship and acknowledgements | T25 |
 | Package name; `casewright` is a working name | T25 |
 
@@ -1357,8 +1387,8 @@ measured in it and not repeated here.
 | Water that has no way out can get one without a change of the DEM: one more record in `stream.map` for a cell of each loop, to the nearest reach. With 6, 8 and 12 of them, for the three networks of Chiwawa, no cell is left without a way. In a year with GRASS's network the water on the ground at the end falls from 48.21 to 0.15 mm, the flow at the outlet rises by 3.8%, and the mass error is -0.028 mm. The water enters a reach 90 to 382 m away, and once 726 m (review). The package only checks (section 2.3); this could be offered to users | the user guide, T24 |
 | The first state of PNNL's Chiwawa example has 57.9 mm of water on the ground, 25.8 million m3, of which 99.9% is in 34 cells, up to 433 m deep. They are the cells that have no way out with four neighbours, so the state was probably made with four; the example runs with eight, and 53 mm leave in the first five days, most of the flow of the first month (review). In 3,130 of the 55,046 cells of the basin the same state has less than no water in the layer under the root zones, down to -548 m3 for each m3 of soil. DHSVM takes that for 0 without a word. In these and in 8,980 more the layer has to fill up to field capacity before the cell gives water to the next one. Were it full from the start, the outlet would have 1.6% more in the year and 6.0% more from November to March; after the year it is full in all but 5 cells (`docs/audit/soil_state_2026_12_28.md`). So T18 compares runs from their own states after a full year | T18 |
 | A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point | T24; any use of the default values |
-| A gap that begins and ends at midnight UTC has the afternoon on both sides in the west of the United States, and the straight line between them gives the nights the longwave radiation of the afternoon. In three gaps of AORC on Chiwawa that is 18 to 62 W/m2 more than in the four days before and after (T23). A line through the same hour of the days on both sides would keep the course of the day | a period with a long gap in the melt |
 | A gap in the rain is filled by a straight line, as one in the temperature is, and that adds rain. After an hour of 5 mm and before a dry one, a gap of 25 hours gets 62.5 mm. The build says how many hours it filled, and should say how many mm | the first use of `fill_gaps_up_to` with rain |
+| A gap that begins and ends at midnight UTC has the afternoon on both sides in the west of the United States, and the straight line between them gives the nights the longwave radiation of the afternoon. In three gaps of AORC on Chiwawa that is 18 to 62 W/m2 more than in the four days before and after (`docs/audit/chiwawa_gauge_2026_12_30.md`). A line through the same hour of the days on both sides would keep the course of the day | a period with a long gap in the melt |
 
 **From the second review**, of the same evening. It found nothing left to
 change before the merge, and these points for later:
@@ -1372,7 +1402,9 @@ change before the merge, and these points for later:
 | point | needed for |
 |---|---|
 | The precipitation that EF5 used. The report compares that of DHSVM with the weather of the case, and not that of EF5, which writes it into `output/ts.outlet.crest.csv`: 1,187.44 mm beside the 1,187.42 mm of the case on Camp Branch with AORC. An EF5 whose library cannot unpack a file takes every cell for dry and says nothing (section 3.4). The first page then has a flow of 0, not done, and no row that names the precipitation. If the files were others only while EF5 ran, it has nothing (review) | the next change of the report |
-| A comparison of flows whose daily NSE is below 0, or whose drainage area is not that of the place, is passed if the volumes are within the limit. Both numbers stand beside it, and the reader has to see them | T23, the first comparison with a gauge |
+| A comparison of flows whose daily NSE is below 0, or whose drainage area is not that of the place, is passed if the volumes are within the limit. Both numbers stand beside it, and the reader has to see them. The first report with a gauge sets no limit for the flow, so this did not come up there (`docs/audit/chiwawa_gauge_2026_12_30.md`) | the first limit for a flow beside a gauge |
+| The first page of a report says that nothing is out of order also where the flow is far from that of a gauge, if nobody gave a limit: that of Chiwawa in 2013 is 47% too low (`docs/audit/chiwawa_gauge_2026_12_30.md`). The table below says so, and the bold line does not | the next change of the report |
+| Part 4 of a report lists every place of the weather. With AORC on Chiwawa these are 865 rows, half of the page. A map and the lowest, the middle and the highest number would do where there are many | the next change of the report |
 | What wader says of the input of EF5. It has three rules for it at `ca3fdf2`, for the directions of the water, the files of the weather and the parameters, and the report takes its answer about DHSVM alone. Asked by hand, the three have nothing against any input of T20's cases, and they find 7 of the 21 mistakes that T20 made on purpose (`docs/audit/ef5_snow_2026_12_29.md`). The build finds all 21, and the report repeats what the build found | more rules of wader for EF5, T21 |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.

@@ -410,8 +410,9 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   instead, and the checksums say whether the files are still the ones that the
   build wrote. DHSVM puts the reaches into classes, so its channels have other
   widths by a few percent, and part 3 says by how much.
-- The reports of Camp Branch with AORC and of Chiwawa are in `docs/reports/`.
-  Those of the two cases with the files of stations are for their owner.
+- The reports of Camp Branch with AORC and of Chiwawa are in `docs/reports/`,
+  and T23 added one of Chiwawa with AORC and a gauge. Those of the two cases
+  with the files of stations are for their owner.
 - Sums over `Aggregated.Values` or the file of a pixel leave out the last
   line: it is the last step once more (PLAN.md, section 4).
 - Result: all of it is met. A reader who had seen neither the work nor the
@@ -506,6 +507,22 @@ only.
   mixed with them. With its 865 stations a year of Chiwawa takes DHSVM about 30
   minutes and the build 0.8 GB of memory, so many years are built and run in
   parts.
+- Settled in issue #83 before any flow was compared: the 22 water years 1992 to
+  2013, all that the gauge and both weathers have; six runs, AORC and PNNL's
+  weather each with the default values and with those of PNNL's example, that
+  example as it is, and AORC with GRASS; every measure and every check.
+- AORC lacks the longwave radiation or a part of the wind there for one to four
+  days at a time, four times in these years. The runs fill that with a line
+  (`fill_gaps_up_to: 97`), which was also settled before.
+- Result: with AORC and every default the flow is 33% too low in the mean of
+  the 22 years, 719 mm a year where the gauge has 1,076. The single days have a
+  Nash-Sutcliffe efficiency of 0.55, and the mean of the other years on the
+  same day has 0.63. PNNL's example is within 1% and has 0.77, without its
+  shadows 0.51. AORC lacks 110 to 315 mm of precipitation a year there, and the
+  default conifers use more water than is left for them.
+- Status: done, `docs/audit/chiwawa_gauge_2026_12_30.md`. Two of the nine
+  criteria are not met, each by a little, and the record says why. The page of
+  the check report with the gauge is `docs/reports/chiwawa_gauge.html`.
 
 **T24 Documentation: quick start, adding a model.**
 - Accepted when: a new environment gets through the quick start by following
