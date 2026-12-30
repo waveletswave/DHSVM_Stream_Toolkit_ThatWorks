@@ -9,8 +9,9 @@ gets
                            precipitation above it, and the summed difference
     flow_shares.png        the days sorted by their flow, and the mean flow of
                            each month with its difference from the gauge
-    precipitation_map.png  the mean precipitation of PRISM and of AORC, and
-                           the second in percent of the first
+    precipitation_map.png  the mean precipitation of PRISM, its oldest and its
+                           newest, and of AORC, and how much AORC has of the
+                           newest
 
 Every number in them is one of these tables. Needs matplotlib, which the
 package itself does not.
@@ -49,7 +50,7 @@ DAY = pd.Timedelta(days=1)
 # SNOTEL: latitude and longitude, and where its name begins or ends, points
 STATIONS = {"Trinity": (48.07471, -120.84989, "left", (5, 0)),
             "Lyman Lake": (48.19798, -120.91678, "left", (5, 0)),
-            "Pope Ridge": (47.9909, -120.56622, "right", (4, 8))}
+            "Pope Ridge": (47.9909, -120.56622, "right", (8, 9))}
 WET = LinearSegmentedColormap.from_list("wet", [
     "#F3F6FB", RAIN, "#3F6FA8", "#142B4D"])
 LESS = LinearSegmentedColormap.from_list("less", [
@@ -223,8 +224,8 @@ def flow_shares(data):
 
 
 def precipitation_map(folder):
-    """PRISM and AORC in the cells of AORC, and how much the second has of
-    the first."""
+    """Two means of PRISM and AORC in the cells of AORC, and how much AORC
+    has of the newer one."""
     cells = pd.read_csv(folder / "prism.csv")
     mean = pd.read_csv(folder / "prism_places.csv", index_col="place").loc[
         "basin"]
@@ -233,36 +234,44 @@ def precipitation_map(folder):
                 for name in ("latitude", "longitude"))
     edges = [np.arange(v.min(), v.max() + 2) / 120 - 1 / 240
              for v in (col, row)]
-    prism, aorc = cells["prism_mm"], cells["aorc_mm"]
-    amount = 250 * np.array([np.floor(min(prism.min(), aorc.min()) / 250),
-                             np.ceil(max(prism.max(), aorc.max()) / 250)])
-    fig, axes = plt.subplots(1, 3, figsize=(7.2, 4.1), layout="constrained")
-    fig.get_layout_engine().set(w_pad=0.02, wspace=0.03)
-    for ax, values, limits, colours, title, unit in zip(
-            axes, (prism, aorc, 100 * aorc / prism),
-            (amount, amount, (40, 160)), (WET, WET, LESS),
-            (f"a   PRISM, 1971 to 2000: {mean['prism_mm']:,.0f} mm",
-             f"b   AORC, 1992 to 2013: {mean['aorc_mm']:,.0f} mm",
-             f"c   AORC has {mean['aorc_of_prism_pct']:.0f}% of PRISM"),
-            ("mm a year", "mm a year", "AORC, % of PRISM")):
+    amounts = ["prism_1971_2000_mm", "prism_1991_2020_mm", "aorc_mm"]
+    limits = (250 * np.floor(cells[amounts].min(axis=None) / 250),
+              250 * np.ceil(cells[amounts].max(axis=None) / 250))
+    of_newest = 100 * cells["aorc_mm"] / cells["prism_1991_2020_mm"]
+    fig, axes = plt.subplots(1, 4, figsize=(7.2, 3.6), layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.02, wspace=0.02)
+    for ax, values, (low, high), colours, title in zip(
+            axes, [*(cells[name] for name in amounts), of_newest],
+            [limits] * 3 + [(40, 160)], [WET] * 3 + [LESS],
+            (f"a   PRISM, 1971 to 2000\n     {mean[amounts[0]]:,.0f} mm",
+             f"b   PRISM, 1991 to 2020\n     {mean[amounts[1]]:,.0f} mm",
+             f"c   AORC, 1992 to 2013\n     {mean[amounts[2]]:,.0f} mm",
+             "d   AORC, % of map b\n"
+             f"     {mean['aorc_of_1991_2020_pct']:.0f}% in the mean")):
         table = np.full((len(edges[1]) - 1, len(edges[0]) - 1), np.nan)
         table[row - row.min(), col - col.min()] = values
-        drawn = ax.pcolormesh(*edges, table, cmap=colours, vmin=limits[0],
-                              vmax=limits[1])
+        drawn = ax.pcolormesh(*edges, table, cmap=colours, vmin=low,
+                              vmax=high)
         for name, (lat, lon, side, away) in STATIONS.items():
-            ax.plot(lon, lat, "^", ms=5, mfc="white", mec=INK, mew=0.9)
-            ax.annotate(name, (lon, lat), xytext=away, ha=side, va="center",
-                        textcoords="offset points", fontsize=7, color=INK,
-                        path_effects=[withStroke(linewidth=2,
-                                                 foreground="white")])
+            ax.plot(lon, lat, "^", ms=4.5, mfc="white", mec=INK, mew=0.9)
+            if ax is axes[0]:
+                ax.annotate(name, (lon, lat), xytext=away, ha=side,
+                            va="center", textcoords="offset points",
+                            fontsize=7, color=INK, path_effects=[
+                                withStroke(linewidth=2, foreground="white")])
         ax.set_title(title)
         ax.set_aspect(1 / np.cos(np.radians(48)))
         ax.set_xlim(edges[0][0] - 0.01, STATIONS["Pope Ridge"][1] + 0.015)
         ax.set_ylim(edges[1][0] - 0.02, STATIONS["Lyman Lake"][0] + 0.015)
         ax.set_axis_off()
-        fig.colorbar(drawn, ax=ax, orientation="horizontal", shrink=0.86,
-                     aspect=22, pad=0.02, label=unit, extend="max" if
-                     values.max() > limits[1] else "neither")
+        if ax in axes[2:]:
+            wide = ax is axes[2]
+            fig.colorbar(
+                drawn, ax=axes[:3] if wide else ax, orientation="horizontal",
+                pad=0.02, shrink=0.55 if wide else 0.9,
+                aspect=30 if wide else 16, format="{x:,.0f}",
+                label="mm a year" if wide else "AORC, % of PRISM",
+                extend="max" if values.max() > high else "neither")
     wide = 10 / (111.32 * np.cos(np.radians(48)))
     left, low = axes[0].get_xlim()[0] + 0.01, axes[0].get_ylim()[0] + 0.02
     axes[0].plot([left, left + wide], [low, low], color=INK, lw=1.2)
