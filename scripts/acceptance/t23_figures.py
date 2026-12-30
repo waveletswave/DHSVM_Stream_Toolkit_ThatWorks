@@ -1,15 +1,18 @@
-"""The two figures of T23, from the files of the days.
+"""The figures of T23, from the files of the days and of PRISM.
 
     python scripts/acceptance/t23_figures.py FOLDER
 
-FOLDER has the days and the tables of t23_gauge.py. It gets
+FOLDER has the days, the tables of t23_gauge.py and those of t23_prism.py. It
+gets
 
-    daily_flow.png     the flow of every day beside the gauge, with the
-                       precipitation above it, and the summed difference
-    flow_shares.png    the days sorted by their flow, and the mean flow of
-                       each month with its difference from the gauge
+    daily_flow.png         the flow of every day beside the gauge, with the
+                           precipitation above it, and the summed difference
+    flow_shares.png        the days sorted by their flow, and the mean flow of
+                           each month with its difference from the gauge
+    precipitation_map.png  the mean precipitation of PRISM and of AORC, and
+                           the second in percent of the first
 
-Every number in them is one of t23_gauge.py. Needs matplotlib, which the
+Every number in them is one of these tables. Needs matplotlib, which the
 package itself does not.
 """
 
@@ -22,7 +25,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patheffects import withStroke  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from t23_gauge import (ALL, MONTHS, Days, parts_of,  # noqa: E402
@@ -41,6 +46,14 @@ DAILY = "A", "D"                        # at most three lines with the gauge
 STRIPS = (1992, 1998), (1999, 2005), (2006, 2013)
 YEARS_WIDE = 8
 DAY = pd.Timedelta(days=1)
+# SNOTEL: latitude and longitude, and where its name begins or ends, points
+STATIONS = {"Trinity": (48.07471, -120.84989, "left", (5, 0)),
+            "Lyman Lake": (48.19798, -120.91678, "left", (5, 0)),
+            "Pope Ridge": (47.9909, -120.56622, "right", (4, 8))}
+WET = LinearSegmentedColormap.from_list("wet", [
+    "#F3F6FB", RAIN, "#3F6FA8", "#142B4D"])
+LESS = LinearSegmentedColormap.from_list("less", [
+    "#6B3A06", "#C98A3C", "#F5F5F5", "#6FA3CF", "#1D4E86"])
 
 
 def style():
@@ -209,15 +222,66 @@ def flow_shares(data):
     return fig
 
 
+def precipitation_map(folder):
+    """PRISM and AORC in the cells of AORC, and how much the second has of
+    the first."""
+    cells = pd.read_csv(folder / "prism.csv")
+    mean = pd.read_csv(folder / "prism_places.csv", index_col="place").loc[
+        "basin"]
+    # AORC has 120 cells to a degree
+    row, col = (np.rint(cells[name] * 120).astype(int)
+                for name in ("latitude", "longitude"))
+    edges = [np.arange(v.min(), v.max() + 2) / 120 - 1 / 240
+             for v in (col, row)]
+    prism, aorc = cells["prism_mm"], cells["aorc_mm"]
+    amount = 250 * np.array([np.floor(min(prism.min(), aorc.min()) / 250),
+                             np.ceil(max(prism.max(), aorc.max()) / 250)])
+    fig, axes = plt.subplots(1, 3, figsize=(7.2, 4.1), layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.02, wspace=0.03)
+    for ax, values, limits, colours, title, unit in zip(
+            axes, (prism, aorc, 100 * aorc / prism),
+            (amount, amount, (40, 160)), (WET, WET, LESS),
+            (f"a   PRISM, 1971 to 2000: {mean['prism_mm']:,.0f} mm",
+             f"b   AORC, 1992 to 2013: {mean['aorc_mm']:,.0f} mm",
+             f"c   AORC has {mean['aorc_of_prism_pct']:.0f}% of PRISM"),
+            ("mm a year", "mm a year", "AORC, % of PRISM")):
+        table = np.full((len(edges[1]) - 1, len(edges[0]) - 1), np.nan)
+        table[row - row.min(), col - col.min()] = values
+        drawn = ax.pcolormesh(*edges, table, cmap=colours, vmin=limits[0],
+                              vmax=limits[1])
+        for name, (lat, lon, side, away) in STATIONS.items():
+            ax.plot(lon, lat, "^", ms=5, mfc="white", mec=INK, mew=0.9)
+            ax.annotate(name, (lon, lat), xytext=away, ha=side, va="center",
+                        textcoords="offset points", fontsize=7, color=INK,
+                        path_effects=[withStroke(linewidth=2,
+                                                 foreground="white")])
+        ax.set_title(title)
+        ax.set_aspect(1 / np.cos(np.radians(48)))
+        ax.set_xlim(edges[0][0] - 0.01, STATIONS["Pope Ridge"][1] + 0.015)
+        ax.set_ylim(edges[1][0] - 0.02, STATIONS["Lyman Lake"][0] + 0.015)
+        ax.set_axis_off()
+        fig.colorbar(drawn, ax=ax, orientation="horizontal", shrink=0.86,
+                     aspect=22, pad=0.02, label=unit, extend="max" if
+                     values.max() > limits[1] else "neither")
+    wide = 10 / (111.32 * np.cos(np.radians(48)))
+    left, low = axes[0].get_xlim()[0] + 0.01, axes[0].get_ylim()[0] + 0.02
+    axes[0].plot([left, left + wide], [low, low], color=INK, lw=1.2)
+    axes[0].text(left + wide / 2, low + 0.006, "10 km", ha="center",
+                 va="bottom", fontsize=7)
+    return fig
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     folder = Path(sys.argv[1])
     style()
     data = Days(folder)
-    for name, draw in (("daily_flow", daily_flow),
-                       ("flow_shares", flow_shares)):
-        fig = draw(data)
+    for name, draw, given in (
+            ("daily_flow", daily_flow, data),
+            ("flow_shares", flow_shares, data),
+            ("precipitation_map", precipitation_map, folder)):
+        fig = draw(given)
         fig.savefig(folder / f"{name}.png")
         plt.close(fig)
         print(folder / f"{name}.png")
