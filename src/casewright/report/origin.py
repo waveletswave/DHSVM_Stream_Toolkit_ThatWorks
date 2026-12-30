@@ -4,27 +4,30 @@ parameters, how to make it again, and what it does not show."""
 import os
 import re
 from pathlib import Path, PurePath
+from textwrap import dedent
 
 import numpy as np
 import rasterio
 import yaml
 
 from casewright import ADDRESS, dhsvm, ef5
-from casewright.dhsvm.input_set import at_the_example
+from casewright.dhsvm.input_set import OUTPUT, at_the_example
 from casewright.dhsvm.settings import (CHIWAWA, CHIWAWA_FIXED, CONSTANTS,
                                        DHSVMS_OWN)
 from casewright.ef5.check import LOG
-from casewright.ef5.input_set import CONTROL
+from casewright.ef5.input_set import CONTROL, DISCHARGE
 from casewright.report.look import (MEASURED, MODELS, leaves,
                                     without_report)
 from casewright.report.outcome import ANSWER, ASK, start_of
-from casewright.report.page import (BREAK, GONE, NOTHING, count, items, join,
-                                    para, plain, table, tag)
-from casewright.report.runs import ResultError, number_of
+from casewright.report.page import (BREAK, NOTHING, count, items, join, para,
+                                    plain, seen_from, table, tag)
+from casewright.report.runs import (BALANCE, STREAMFLOW, ResultError,
+                                    number_of)
 from casewright.report.wader import ADDRESS as WADER
 from casewright.report.wader import KNOWN_AT, RULES
 from casewright.standard_case import (CANOPY_LAYERS, MANIFEST, READ, SAID,
-                                      SOIL_VALUES, checksum, layer_values)
+                                      SOIL_VALUES, SUMS, checksum,
+                                      layer_values)
 from casewright.vegetation import CONFIGURATION
 
 NOT_STATED = "not stated"
@@ -32,6 +35,11 @@ SAME = "as the one above"       # of two data sets with the same words
 NOTE = "note: "                 # begins a warning of the build
 FAR = 2                         # folders from a state up to its case
 BEFORE = "before_"              # the configuration of the run before
+FILES = "path", "polygon"       # keys of a configuration that name a file
+MANY = 4                        # names in a sentence
+RESULTS = {                     # of a model, what parts 6 and 7 are made of
+    "dhsvm": (f"{OUTPUT}/{STREAMFLOW}", f"{OUTPUT}/{BALANCE}"),
+    "ef5": (DISCHARGE,)}
 # Options of DHSVM that the user sets, and the key of each.
 CHOSEN = {"Gradient": "models.dhsvm.gradient",
           "Interpolation": "forcing.interpolation",
@@ -361,9 +369,11 @@ def _three(values):
 
 # ------------------------------ once again -----------------------------
 def again(found):
-    """How to make the case again: with what, the runs that come first, the
-    commands, and the configuration."""
+    """How to make the case again: what has to be there, the runs that come
+    first, the commands, what has to come out, and the configuration."""
     config, manifest = Path(found.path).name, found.manifest
+    yield tag("h3", "What has to be there first")
+    yield from _there_first(found)
     yield table(
         "software", ["Program", "Version"],
         [*_made_with(manifest["software"]),
@@ -371,7 +381,8 @@ def again(found):
         "What the case was made with, on "
         f"{manifest['created'][:16].replace('T', ' ')} UTC, and the programs "
         "for its input. Each of these repositories says in its README how "
-        "the program is installed." + (
+        "the program is installed. The commands below call it by its name, so "
+        "it has to be on the PATH." + (
             " DHSVM writes its version into none of its files, so this "
             "report cannot say which one ran." if "dhsvm" in found.runs
             else ""))
@@ -380,15 +391,87 @@ def again(found):
         yield tag("h3", "First the run that leaves the state")
         yield from run
     yield tag("h3", "Then this case" if before else "The commands")
-    base, folder = (path.resolve() for path in (found.path.parent,
-                                                found.folder))
+    folder = seen_from(Path(found.path).parent, found.folder)
     yield para("The commands, in the folder of ", tag("code", config), " and "
-               "in this order. A build writes into no folder that is there "
-               "already, so remove it or name another.")
-    yield _commands(
-        config, folder.relative_to(base) if folder.is_relative_to(base)
-        else Path(GONE, folder.name), found.runs, _answer(found))
+               "in this order:")
+    yield _commands(config, folder, found.runs, _answer(found))
+    yield tag("h3", "What has to come out")
+    yield from _comes_out(found, folder, before)
+    yield tag("h3", "The configuration")
     yield from _configuration(found)
+
+
+def _there_first(found):
+    """The files that the configuration names, how these were made, and where
+    they have to lie for the commands. The second can be a script that makes
+    all of the case, and who has that needs no more."""
+    config, how = Path(found.path).name, found.config.report.preparation
+    names = [] if found.read is None else [*named(_shown(found))]
+    these, were = ("this file", "it was") if len(names) == 1 else (
+        "all of these files", "they were")
+    yield para(
+        "Which files the build read this report cannot say: the configuration "
+        "was not kept." if found.read is None else
+        "The configuration at the end of this part names "
+        f"{count(len(names), 'file')}, which this report does not have.",
+        f" How {were} made", (
+            ", in the words of the user (report.preparation):" if how else
+            " the configuration does not say (report.preparation)."))
+    if how:
+        yield tag("blockquote", *_blocks(found.clean(how)))
+    if found.read is None:
+        return
+    places = {_place(name) for name in names}
+    cache = leaves(_shown(found)).get("case.cache_dir")
+    yield para(
+        "For the commands below, save that configuration as ",
+        tag("code", config), f", with {these} ", *(
+            ["in the folder ", _code(found, *places), " beside it"]
+            if len(places) == 1 and None not in places
+            and not places & {str(PurePath(name)) for name in names}
+            else ["where it says"]), ". Part 8 says where the data and the "
+        "flows come from, and has the checksum of each. A build writes into "
+        "no folder that is there already, so move an output folder from "
+        "before away first.", *(
+            [" What it downloads it keeps in ",
+             tag("code", found.clean(cache)), " (case.cache_dir), and any "
+             "other folder does as well."]
+            if cache else []))
+
+
+def named(data):
+    """The files that a configuration names, as it names them."""
+    if isinstance(data, dict):
+        yield from (value for key, value in data.items() if key in FILES
+                    and isinstance(value, str))
+        data = data.values()
+    if not isinstance(data, str) and hasattr(data, "__iter__"):
+        for item in data:
+            yield from named(item)
+
+
+def _place(name):
+    """What lies beside a configuration and is or has the file of this
+    ``name``; None for a file that lies elsewhere."""
+    path = PurePath(name)
+    return None if name.startswith("~") or path.is_absolute() \
+        or ".." in path.parts else path.parts[0]
+
+
+def _code(found, place):
+    """The name of a folder or a file beside the configuration, without that
+    of a user, which only a path shows."""
+    return tag("code", found.clean(f"{place}/").rstrip("/"))
+
+
+def _blocks(text):
+    """A text of the user as HTML. An empty line ends a paragraph, and lines
+    that all begin with a space are there to be copied."""
+    for block in re.split(r"\n\s*\n", text.strip("\n")):
+        lines = block.splitlines()
+        yield tag("pre", dedent(block)) \
+            if all(line[:1].isspace() for line in lines) \
+            else para(" ".join(line.strip() for line in lines))
 
 
 def _commands(config, folder, models, answer=None):
@@ -406,9 +489,57 @@ def _commands(config, folder, models, answer=None):
     return tag("pre", "\n".join(steps))
 
 
+def _comes_out(found, folder, before):
+    """By which files somebody can tell that the case is the same."""
+    if found.built is None:
+        yield para(f"This report cannot say it: {SUMS} is missing. The build "
+                   "keeps the checksums of the input there." if found.runs
+                   else "The build keeps the checksums of the input of a "
+                   "model, and this case has no such input.")
+        return
+    files = sum(item.files for item in found.built.values())
+    names, without = [SUMS], []
+    for key, run in found.runs.items():
+        if run.finished and not run.newer and not run.wrong \
+                and key in found.built and found.built[key].same:
+            names += [f"{key}/{name}" for name in RESULTS[key]]
+        else:
+            without.append(run.model)
+    fetched = any(item["retrieved"]
+                  for item in found.manifest["sources"].values())
+    yield para(
+        "Made with the same programs, each of these files comes out as it "
+        "was, byte for byte, and the report says the same but for the times "
+        f"of the build{', of the downloads' if fetched else ''} and of the "
+        "runs. The first file is the list of the checksums of all "
+        f"{count(files, 'file')} that the models read"
+        f"{', the states at the start among them' if before else ''}."
+        + (f" The other{'s are' if names[2:] else ' is'} the output that "
+           "parts 6 and 7 are about." if names[1:] else "") + (
+            f" The output of {' and '.join(without)} is not in the table: "
+            "part 6 does not show that it is that of a whole run with this "
+            "input." if without else ""))
+    yield table("results", ["File", "SHA-256"], [
+        [f"{folder}/{name}", tag("span", checksum(found.folder / name),
+                                 class_="sum")] for name in names])
+    yield para(
+        "Another version of a program can make another map, and another "
+        "compiler or another processor can round in another way. Where a "
+        "checksum is another one, compare the balance in part 6 and the flow "
+        "in part 7 with those of the new report. They say how far the two "
+        "cases are apart.")
+
+
+def _shown(found):
+    """What the configuration of the build says, with the section `report` of
+    now."""
+    section = (yaml.safe_load(found.now) or {}).get("report")
+    return without_report(found.read) | ({"report": section} if section
+                                         else {})
+
+
 def _configuration(found):
     """That of the build, with the section `report` of now, as one file."""
-    yield tag("h3", "The configuration")
     if found.read is None:
         yield para("The one that the build read was not kept.")
         return
@@ -416,20 +547,13 @@ def _configuration(found):
         yield para(tag("strong", "The configuration was changed since: "),
                    ", ".join(found.changed) + ". The case is that of the one "
                    "below.")
-    section = (yaml.safe_load(found.now) or {}).get("report")
-    how = found.config.report.preparation
+    shown = _shown(found)
     yield para(
         tag("code", Path(found.path).name), " as the build read it, without "
-        "its comments, and without the folders of absolute paths. " + (
-            "The last section, report, is as it is now: no build reads it. "
-            if section else "") + "The files that it names are not in this "
-        "report. Part 8 says where the data and the flows come from, and has "
-        "the checksum of each. How they were made before the build it " + (
-            f"says in report.preparation: {found.clean(how)}"
-            f"{'' if how.rstrip().endswith('.') else '.'}" if how else
-            "does not say (report.preparation)."))
-    yield tag("pre", written(without_report(found.read) | (
-        {"report": section} if section else {}), found.clean), class_="two")
+        "its comments, and without the folders of absolute paths." + (
+            " The last section, report, is as it is now: no build reads it."
+            if "report" in shown else ""))
+    yield tag("pre", written(shown, found.clean), class_="two")
 
 
 def _made_with(programs):
@@ -499,28 +623,67 @@ def _run_before(found, case, states):
             "found there." if up is None else ""))
     if up is None or found.read is None:
         return
-    then, now = (leaves(without_report(text)) for text in (
-        (case / READ).read_text(encoding="utf-8"), found.read))
+    told = without_report((case / READ).read_text(encoding="utf-8"))
+    then, now = leaves(told), leaves(without_report(found.read))
     others = [f"{key}: {said(value)}" for key, value in then.items()
               if now.get(key, leaves) != value] + [
         f"no {key}" for key in _without(then, now)]
     folder = str(then.get("case.output_dir"))
     home = _above(name, up, folder)
-    first = tag("code", BEFORE + config)
+    first, this = tag("code", BEFORE + config), tag("code", config)
     yield para(
         "Its configuration, called ", first, " here, is the one at the end of "
         "this part", *([
             f" with {'this change' if len(others) == 1 else 'these changes'}"
             ": ", join(*(tag("code", found.clean(text)) for text in others),
                        by="; ")] if others else []), ".", *(
-            [] if home is None else
-            [" It lies beside ", tag("code", config), "."] if home == "." else
-            [" It lies in ", tag("code", found.clean(home)), ", seen from the "
-             "folder of ", tag("code", config), ", and the files that it "
-             "names are looked for from there."]),
-        " The commands, in the folder of ", first, " and in this order:")
+            join(" ", _codes(keys), " is one line there" if len(keys) == 1
+                 else " are one line each there", ", in the place of ",
+                 _codes(lines), ", which ", this, " has below "
+                 f"{'it' if len(keys) == 1 else 'them'}.")
+            for lines, keys in _in_one_line(then, now).items()))
+    if home == ".":
+        yield para("It lies beside ", this, ".")
+    elif home is not None:
+        yield para(
+            "It lies in ", tag("code", found.clean(home)), ", seen from the "
+            "folder of ", this, ", and looks for its files from there",
+            _there_too(found, named(told)), ".")
+    yield para("The commands, in the folder of ", first, " and in this "
+               "order:")
     yield _commands(BEFORE + config, found.clean(PurePath(folder)),
                     [key for key, *_ in states])
+
+
+def _codes(names):
+    """Some keys in a sentence."""
+    return join(*(tag("code", name) for name in names), by=" and ")
+
+
+def _in_one_line(then, now):
+    """The keys that have a value of their own in ``then`` and lines below
+    them in ``now``, by these lines."""
+    found = {}
+    for key in then:
+        lines = tuple(dict.fromkeys(
+            name[len(key) + 1:].partition(".")[0] for name in now
+            if name.startswith(f"{key}.")))
+        if lines:
+            found.setdefault(lines, []).append(key)
+    return found
+
+
+def _there_too(found, names):
+    """What has to lie beside a configuration of another folder as well."""
+    places = list(dict.fromkeys(filter(None, map(_place, names))))
+    if not places:
+        return ""
+    more = len(places) - MANY
+    return join(
+        ", so ", join(*(_code(found, place) for place in places[:MANY]),
+                      by=", "), f" and {more} more" if more > 0 else "",
+        f" {'has' if len(places) == 1 else 'have'} to be there too, as "
+        f"{'a copy or a link' if len(places) == 1 else 'copies or links'}")
 
 
 def _above(name, up, folder):
@@ -553,12 +716,15 @@ def _without(then, now):
 
 
 class _Dumper(yaml.SafeDumper):
-    """Writes a list of numbers or names into one line."""
+    """Writes a list of numbers or names into one line, and a text of several
+    lines as they are."""
 
 
 _Dumper.add_representer(list, lambda dumper, items: dumper.represent_sequence(
     "tag:yaml.org,2002:seq", items, flow_style=not any(
         isinstance(item, dict) for item in items)))
+_Dumper.add_representer(str, lambda dumper, text: dumper.represent_scalar(
+    "tag:yaml.org,2002:str", text, style="|" if "\n" in text else None))
 
 
 def written(data, clean):

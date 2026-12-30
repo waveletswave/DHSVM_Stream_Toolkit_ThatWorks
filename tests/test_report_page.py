@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from casewright.report.page import (NOTHING, Html, Paths, count, join,
-                                    number, page, para, plain, share, signed,
-                                    table, tag)
+                                    number, page, para, plain, seen_from,
+                                    share, signed, table, tag)
 
 
 def test_what_comes_from_a_file_is_escaped():
@@ -271,7 +271,7 @@ def test_the_home_of_somebody_is_not_printed(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: Path("/home/anna"))
     clean = Paths.of(tmp_path / "out", tmp_path)
     assert clean("/home/anna/dem.tif") == "~/dem.tif"
-    assert clean(f"{tmp_path}/out/dhsvm") == "./dhsvm"
+    assert clean(f"{tmp_path}/out/dhsvm") == "./out/dhsvm"
     assert clean("/home/annabel/dem.tif") == \
         "\N{HORIZONTAL ELLIPSIS}/dem.tif"
 
@@ -285,6 +285,8 @@ def test_folders_of_the_configuration_with_a_space(tmp_path):
     gone = "\N{HORIZONTAL ELLIPSIS}"
     assert clean("from /data/Anna Maria/runs/states, and") == \
         f"from {gone}/states, and"
+    assert clean("no /data/Anna Maria/runs/states/a/Soil.State") == \
+        f"no {gone}/states/a/Soil.State"
     assert clean(f"{tmp_path.parent}/Anna Maria/a.txt has 3 lines") == \
         f"{gone}/a.txt has 3 lines"
     assert clean(f"{tmp_path}/b.txt") == "./b.txt"
@@ -299,7 +301,7 @@ def test_a_source_that_looks_like_a_path_stays(tmp_path, monkeypatch):
                                   "path": "../Anna Maria/dem.tif"})
     assert clean("pnnl/DHSVM, input/dem.bin") == "pnnl/DHSVM, input/dem.bin"
     assert clean(f"{tmp_path}/out/dhsvm and {tmp_path}/dem.tif") == \
-        "./dhsvm and ./dem.tif"
+        "./out/dhsvm and ./dem.tif"
     assert clean(f"{tmp_path.parent}/Anna Maria/dem.tif") == \
         "\N{HORIZONTAL ELLIPSIS}/dem.tif"
 
@@ -312,7 +314,32 @@ def test_a_folder_that_is_reached_by_a_link(tmp_path):
     clean = Paths.of(link / "out", link)
     for folder in (real, link):
         assert clean(f"{folder}/out/dhsvm, {folder}/a.tif") == \
-            "./dhsvm, ./a.tif"
+            "./out/dhsvm, ./a.tif"
+        assert seen_from(link, folder / "out") == Path("out")
+    # and where only the output is
+    clean = Paths.of(link / "out", tmp_path / "case")
+    for folder in (real, link):
+        assert clean(f"{folder}/out/dhsvm") == \
+            "\N{HORIZONTAL ELLIPSIS}/out/dhsvm"
+
+
+@pytest.mark.parametrize("folder, said", [
+    ("out", "./out"), ("runs/one/out", "./runs/one/out"),
+    ("../out", "\N{HORIZONTAL ELLIPSIS}/out"),
+    ("../../Anna Maria/first out", "\N{HORIZONTAL ELLIPSIS}/first out")])
+def test_the_output_is_told_as_it_is_seen_from_the_configuration(
+        tmp_path, folder, said):
+    """It was called ".", as the folder of the configuration is. A reader of
+    ./dhsvm/output, who had just gone into out/dhsvm, looked for it there
+    (T19, the third reader)."""
+    base = tmp_path / "cases" / "Jane Doe"
+    base.mkdir(parents=True)
+    there = (base / folder).resolve()
+    clean = Paths.of(base / folder, base)
+    assert clean(f"the output directory {there}/dhsvm/output exists") == \
+        f"the output directory {said}/dhsvm/output exists"
+    assert clean(f"{base}/given/dem.tif") == "./given/dem.tif"
+    assert str(seen_from(base, there)) == said.removeprefix("./")
 
 
 def test_a_case_in_the_root_of_a_disk():

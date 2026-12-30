@@ -32,6 +32,7 @@ from casewright.report.flow import Pair, Series
 from casewright.report.look import Compared, Place, _with_others, look
 from casewright.report.page import NOTHING
 from casewright.report.wader import KNOWN_AT, RULES, Answer, Rule
+from casewright.standard_case import checksum
 
 WEST = timedelta(hours=-5)
 
@@ -1051,9 +1052,10 @@ def test_the_run_that_comes_first_is_the_first_that_is_told(found, tmp_path):
     text = read(origin.again(found))[0]
     assert "That run comes first" not in text and len(
         pasted(origin.again(found))) == 2
+    assert "states at the start among them" not in text
     assert "Then this case" not in text and "The commands" in re.findall(
         "<h3>(.*?)</h3>", "".join(origin.again(found)))
-    assert "The commands, in the folder of case.yaml and in this order." \
+    assert "The commands, in the folder of case.yaml and in this order:" \
         in text
     states = tmp_path / "Jane Doe" / "first" / "out" / "dhsvm" / "output"
     states.mkdir(parents=True)
@@ -1084,14 +1086,16 @@ def test_the_run_that_comes_first_is_the_first_that_is_told(found, tmp_path):
     # the build of that run kept its configuration, two folders up
     kept = states.parents[1] / "build.yaml"
     named("../first/out/dhsvm/output")
-    kept.write_text(found.read + "report:\n  leave_out_days: 3\n")
+    kept.write_text(found.read + "report:\n  flows: [{path: flow.csv}]\n")
     text = read(origin.again(found))[0]
     assert said.format("../first/out/dhsvm/output") + (
         "Its configuration, called before_case.yaml here, is the one at the "
         "end of this part. It lies in ../first, seen from the folder of "
-        "case.yaml, and the files that it names are looked for from there. "
-        "The commands, in the folder of before_case.yaml and in this "
-        "order:") in text
+        "case.yaml, and looks for its files from there, so valley.txt has to "
+        "be there too, as a copy or a link. The commands, in the folder of "
+        "before_case.yaml and in this order:") in text
+    assert "files that the models read, the states at the start among them." \
+        in text
     first, second, _ = pasted(origin.again(found))
     assert first == ("casewright build before_case.yaml\ncd out/dhsvm\n"
                      "DHSVM INPUT\ncd -")
@@ -1103,6 +1107,259 @@ def test_the_run_that_comes_first_is_the_first_that_is_told(found, tmp_path):
         < text.index("casewright build before_case.yaml") \
         < text.index("Then this case") \
         < text.index("casewright build case.yaml")
+
+    # what this case says of its report is no change
+    found.read += "report:\n  leave_out_days: 3\n"
+    assert "is the one at the end of this part. It lies in ../first" in \
+        read(origin.again(found))[0]
+
+
+def test_the_run_before_can_have_other_files(found, tmp_path):
+    """Those have to lie beside it, and not the ones of this case."""
+    states = tmp_path / "first" / "out" / "dhsvm" / "output"
+    states.mkdir(parents=True)
+    now, then = yaml.safe_load(found.read), yaml.safe_load(found.read)
+    now["models"]["dhsvm"]["start"] = {"folder": "../first/out/dhsvm/output"}
+    now["dem"]["path"], then["dem"]["path"] = "maps/a.tif", "coarse/b.tif"
+    (states.parents[1] / "build.yaml").write_text(yaml.safe_dump(then))
+    found.read = yaml.safe_dump(now)
+    found.config = replace(found.config, dhsvm=replace(
+        found.config.dhsvm, start=GivenStates(states, None)))
+    assert "so coarse, valley.txt have to be there too, as copies or links" \
+        in read(origin.again(found))[0]
+
+
+def test_what_somebody_needs_is_told_before_the_first_command(found):
+    """A reader typed the commands, and only behind them stood that the files
+    are not in the report, and that a script makes them (T19, the third
+    reader)."""
+    found.config = replace(found.config, report=replace(
+        found.config.report, preparation="make.py writes them"))
+    made = "".join(origin.again(found))
+    assert re.findall("<h3>(.*?)</h3>", made) == [
+        "What has to be there first", "The commands", "What has to come out",
+        "The configuration"]
+    text = read(made)[0]
+    assert text.index("which this report does not have. How they were made, "
+                      "in the words of the user") \
+        < text.index("make.py writes them") \
+        < text.index("For the commands below, save that configuration") \
+        < text.index("What the case was made with") \
+        < text.index("so it has to be on the PATH") \
+        < text.index("casewright build case.yaml")
+
+
+def test_where_the_files_of_the_configuration_have_to_lie(found, tmp_path):
+    """The configuration of the small case names three, two of them by the
+    whole path."""
+    said = ("The configuration at the end of this part names {}, which this "
+            "report does not have. How they were made the configuration does "
+            "not say (report.preparation). For the commands below, save that "
+            "configuration as case.yaml, with all of these files {}. Part 8 "
+            "says where the data and the flows come from, and has the "
+            "checksum of each. A build writes into no folder that is there "
+            "already, so move an output folder from before away first.")
+
+    def told(dem, polygon, station, more=None):
+        data = yaml.safe_load(found.read)
+        data["dem"]["path"], data["basin"]["polygon"] = dem, polygon
+        data["forcing"]["stations"][0]["path"] = station
+        found.read = yaml.safe_dump(data)
+        found.now = yaml.safe_dump(
+            data | ({"report": more} if more else {}))
+        return read(origin.again(found))[0]
+    each = said.format("3 files", "where it says")
+    assert said.format("3 files", "in the folder given beside it") in told(
+        "given/dem.tif", "./given/basin.gpkg", "given/met/valley.txt")
+    # the section `report` of now belongs to it
+    assert said.format("4 files", "in the folder given beside it") in told(
+        "given/dem.tif", "given/basin.gpkg", "given/valley.txt",
+        {"wader": "wader.json", "flows": [{"path": "given/gauge.csv"}]})
+    for others in (("given/dem.tif", "maps/basin.gpkg", "given/valley.txt"),
+                   ("given/dem.tif", "../given/basin.gpkg", "given/a.txt"),
+                   ("given/dem.tif", "~/given/basin.gpkg", "given/a.txt"),
+                   ("given/dem.tif", f"{tmp_path}/basin.gpkg", "given/a.txt"),
+                   ("../given/dem.tif", "../given/basin.gpkg", "../given/a"),
+                   ("given/dem.tif", "basin.gpkg", "given/a.txt"),
+                   ("./dem.tif",) * 3):
+        assert each in told(*others)
+    # the folder that this case keeps its downloads in may be far away
+    data = yaml.safe_load(found.read)
+    assert "downloads" not in told("dem.tif", "basin.gpkg", "a.txt")
+    for cache, name in (("../../cache", "../../cache"),
+                        (f"{Path.home()}/cache", "~/cache"),
+                        ("/data/Jane/cache", "\N{HORIZONTAL ELLIPSIS}/cache")):
+        data["case"]["cache_dir"] = cache
+        found.read = yaml.safe_dump(data)
+        assert (f"{each} What it downloads it keeps in {name} "
+                "(case.cache_dir), and any other folder does as well.") in \
+            told("dem.tif", "basin.gpkg", "a.txt")
+    found.now = found.now.replace("/data/Jane/cache", "elsewhere")
+    assert "elsewhere" not in read(origin.again(found))[0]
+    # a folder can have the name of a user
+    text = told(*(f"{Path.home().name}/{name}" for name in "abc"))
+    assert "in the folder ~ beside it" in text
+    found.read = "dem: {path: given/dem.tif}"
+    text = read(origin._there_first(found))[0]
+    assert "names 1 file, which this report does not have. How it was made " \
+        "the configuration" in text
+    assert "with this file in the folder given beside it. Part 8" in text
+    found.read = None
+    text = read(origin.again(found))[0]
+    assert "Which files the build read this report cannot say: the " \
+        "configuration was not kept. How they were made the configuration " \
+        "does not say" in text and "save that" not in text
+
+
+@pytest.mark.parametrize("names, said", [
+    (("given/a.tif", "given/b.gpkg", "given/met/c.txt"),
+     ", so given has to be there too, as a copy or a link"),
+    (("a.tif", "given/b.gpkg", "given/c.txt"),
+     ", so a.tif, given have to be there too, as copies or links"),
+    ([f"{name}.txt" for name in "abcd"],
+     ", so a.txt, b.txt, c.txt, d.txt have to be there too, as copies or "
+     "links"),
+    ([f"{name}.txt" for name in "abcdefg"],
+     ", so a.txt, b.txt, c.txt, d.txt and 3 more have to be there too, as "
+     "copies or links"),
+    # what lies elsewhere is found there, or this report does not know it
+    (("/data/a.tif", "../b.gpkg", "~/c.txt"), ""),
+    (("/data/a.tif", "given/b.gpkg", "~/c.txt"),
+     ", so given has to be there too, as a copy or a link"),
+    ((f"{Path.home().name}/a.tif",),
+     ", so ~ has to be there too, as a copy or a link")])
+def test_what_the_run_before_needs_beside_it(found, names, said):
+    """Its configuration has the same names, and it lies in another folder."""
+    assert html.unescape(re.sub(
+        "<.*?>", "", origin._there_too(found, names))) == said
+
+
+def test_every_file_that_a_configuration_names():
+    assert [*origin.named({
+        "dem": {"path": "dem.tif", "source": "a/b"},
+        "basin": {"polygon": "basin.gpkg"}, "case": {"output_dir": "out"},
+        "soil": {"path": None, "depth": {"path": "depth.tif"}},
+        "forcing": {"stations": [{"name": "a", "path": "a.txt"},
+                                 {"name": "b", "path": "b.txt"}]},
+        "models": {"dhsvm": {"start": {"folder": "states"}}, "ef5": {
+            "parameters": {"wm": {"path": "wm.tif"}, "ke": 1}}}})] == [
+        "dem.tif", "basin.gpkg", "depth.tif", "a.txt", "b.txt", "wm.tif"]
+
+
+def test_a_value_in_the_place_of_a_section(found, tmp_path):
+    """`start: cold` goes in for the folder and the stamp below `start`. Who
+    adds it to them has a configuration that nothing reads (T19, the third
+    reader)."""
+    def begin(**models):
+        """This case starts from states, and the run before was so."""
+        states = tmp_path / "first" / "out" / "dhsvm" / "output"
+        states.mkdir(parents=True, exist_ok=True)
+        now = yaml.safe_load(before)
+        then = yaml.safe_load(before)
+        for key, (this, that) in models.items():
+            now["models"][key]["start"] = this
+            then["models"][key]["start"] = that
+        (states.parents[1] / "build.yaml").write_text(yaml.safe_dump(then))
+        found.read = yaml.safe_dump(now)
+        found.config = replace(found.config, dhsvm=replace(
+            found.config.dhsvm, start=GivenStates(states, None)))
+        return read(origin.again(found))[0]
+    before = found.read
+    this = {"folder": "../first/out/dhsvm/output", "stamp": "10.01.1971"}
+    text = begin(dhsvm=(this, "cold"))
+    assert "with this change: models.dhsvm.start: cold. models.dhsvm.start " \
+        "is one line there, in the place of folder and stamp, which " \
+        "case.yaml has below it. It lies in ../first" in text
+    text = begin(dhsvm=(this, "cold"), ef5=(this, "cold"))
+    assert "models.dhsvm.start and models.ef5.start are one line each " \
+        "there, in the place of folder and stamp, which case.yaml has below " \
+        "them." in text
+    text = begin(dhsvm=(this, "cold"), ef5=({"folder": "a"}, "cold"))
+    assert "models.dhsvm.start is one line there, in the place of folder " \
+        "and stamp, which case.yaml has below it. models.ef5.start is one " \
+        "line there, in the place of folder, which case.yaml has below it." \
+        in text
+    # a section that is one in both, and one in the place of a value
+    assert "one line" not in begin(dhsvm=(this, {"folder": "../zero"}))
+    assert "one line" not in begin(dhsvm=(this, this), ef5=(
+        "cold", {"folder": "../zero"}))
+    # of what is below it only the lines right below, once each
+    assert origin._in_one_line({"a.b": 1, "c": 2}, {
+        "a.b.d.x": 3, "a.b.d.y": 4, "a.b.e": 5, "a.bc.f": 6, "c": 2}) == {
+        ("d", "e"): ["a.b"]}
+
+
+def test_what_has_to_come_out(found, tmp_path):
+    """Nothing said when a case that was made again is the same one (T19,
+    the third reader)."""
+    def told(before=()):
+        return read(origin._comes_out(found, Path("out"), before))
+    text, tables = told()
+    out, names = found.folder, (
+        "build.sha256", "dhsvm/output/Streamflow.Only",
+        "dhsvm/output/Mass.Final.Balance", "ef5/output/discharge.csv")
+    assert tables["results"] == [["File", "SHA-256"], *(
+        [f"out/{name}", checksum(out / name)] for name in names)]
+    lines = (out / "build.sha256").read_text().splitlines()
+    assert "Made with the same programs, each of these files comes out as " \
+        "it was, byte for byte, and the report says the same but for the " \
+        "times of the build and of the runs. The first file is the list of " \
+        f"the checksums of all {len(lines)} files that the models read. " \
+        "The others are the output that parts 6 and 7 are about." in text
+    assert "not in the table" not in text
+    assert text.endswith(
+        "Another version of a program can make another map, and another "
+        "compiler or another processor can round in another way. Where a "
+        "checksum is another one, compare the balance in part 6 and the flow "
+        "in part 7 with those of the new report. They say how far the two "
+        "cases are apart.")
+    assert "that the models read, the states at the start among them." in \
+        told(["a run"])[0]
+    # part 8 has the day on which something was fetched
+    for item in found.manifest["sources"].values():
+        assert not item["retrieved"]
+    item["retrieved"] = "2026-12-30"
+    assert "the report says the same but for the times of the build, of " \
+        "the downloads and of the runs. The first file" in told()[0]
+    item["retrieved"] = ""
+    assert tables["results"] == read(origin.again(found))[1]["results"]
+    both, found.runs = found.runs, {"dhsvm": found.runs["dhsvm"]}
+    text, tables = told()
+    assert "The others are the output" in text and len(tables["results"]) == 4
+    found.runs = both
+
+    def without(**changes):
+        """DHSVM was another one; the files that are left."""
+        kept = found.runs["dhsvm"]
+        found.runs["dhsvm"] = replace(kept, **changes)
+        text, tables = told()
+        found.runs["dhsvm"] = kept
+        assert ("The other is the output that parts 6 and 7 are about. The "
+                "output of DHSVM is not in the table: part 6 does not show "
+                "that it is that of a whole run with this input.") in text
+        return [row[0] for row in tables["results"][1:]]
+    left = ["out/build.sha256", "out/ef5/output/discharge.csv"]
+    for change in ({"finished": False}, {"newer": ["INPUT"]},
+                   {"wrong": ["a flow below 0"]}):
+        assert without(**change) == left
+    kept = found.built
+    for changed in ({"dhsvm": AsBuilt(3, ("INPUT",)), "ef5": kept["ef5"]},
+                    {"ef5": kept["ef5"]}):
+        found.built = changed
+        assert without() == left
+    found.runs["ef5"].finished = False
+    text, tables = told()
+    assert "that the models read. The output of DHSVM and EF5 is not in the " \
+        "table: part 6 does not show" in text and "The others" not in text
+    assert [row[0] for row in tables["results"][1:]] == left[:1]
+    # a build from before the checksums, and one of no model
+    found.built = None
+    text, tables = told()
+    assert text == "This report cannot say it: build.sha256 is missing. The " \
+        "build keeps the checksums of the input there." and not tables
+    found.runs = {}
+    assert "The build keeps the checksums of the input of a model, and this " \
+        "case has no such input." in told()[0]
 
 
 @pytest.mark.parametrize("name, output, there", [
@@ -1258,18 +1515,58 @@ def test_the_configuration_is_one_block_to_copy(found):
 def test_how_the_files_were_made(found):
     """A reader has the names and the checksums of the files, and not what
     made them. Only the user knows it."""
-    assert "How they were made before the build it does not say " \
+    assert "How they were made the configuration does not say " \
         "(report.preparation)." in read(origin.again(found))[0]
-    found.config = replace(found.config, report=replace(
-        found.config.report, preparation="make.py in /home/me/tools writes "
-        "them"))
-    assert "How they were made before the build it says in " \
-        "report.preparation: make.py in \N{HORIZONTAL ELLIPSIS}/tools " \
-        "writes them." in read(origin.again(found))[0]
-    found.config = replace(found.config, report=replace(
-        found.config.report, preparation="With make.py.\n"))
-    assert "report.preparation: With make.py. basin:" in \
-        read(origin.again(found))[0]
+    assert "<blockquote>" not in "".join(origin.again(found))
+
+    def quoted(text):
+        found.config = replace(found.config, report=replace(
+            found.config.report, preparation=text))
+        made = "".join(origin.again(found))
+        assert "does not say (report.preparation)" not in made
+        return re.search(
+            r"How they were made, in the words of the user "
+            r"\(report.preparation\):</p>\s*<blockquote>(.*?)</blockquote>",
+            made, re.S)[1]
+    assert quoted("make.py in /home/me/tools writes\nthem & more\n") == \
+        "<p>make.py in \N{HORIZONTAL ELLIPSIS}/tools writes them &amp; " \
+        "more</p>"
+    # paragraphs, and lines to be copied, which stay as they are
+    assert quoted("""\
+One script makes
+  all of it:
+
+
+    git clone there
+      and here
+
+    make > ~/log
+
+It takes an hour.""") == (
+        "<p>One script makes all of it:</p><pre>git clone there\n  and here"
+        "</pre><pre>make &gt; ~/log</pre><p>It takes an hour.</p>")
+    # empty lines around it are no paragraphs, a command can come first, and
+    # one line farther in makes none
+    assert quoted("\n\n  make\n    it\n\n") == "<pre>make\n  it</pre>"
+    assert quoted("  One script\nmakes it") == "<p>One script makes it</p>"
+
+
+def test_a_text_of_several_lines_in_the_configuration(found):
+    """Between quotes it has an empty line for each end of a line, and a
+    command in it cannot be read."""
+    text = "One script makes all:\n\n    make it\n    and it\n\nThat is all."
+    found.now = found.read + yaml.safe_dump({"report": {"preparation": text}})
+    shown = pasted(origin.again(found))[-1]
+    assert yaml.safe_load(shown)["report"]["preparation"] == text
+    assert shown.endswith("""\
+report:
+  preparation: |-
+    One script makes all:
+
+        make it
+        and it
+
+    That is all.""")
 
 
 @pytest.mark.parametrize("known, said", [

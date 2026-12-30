@@ -47,6 +47,8 @@ code, pre { font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; }
 pre { white-space: pre-wrap; border: 1px solid var(--line);
   padding: 8px 10px; margin: 8px 0; }
 pre.two { columns: 2; }
+blockquote { margin: 8px 0 14px; padding-left: 14px;
+  border-left: 3px solid var(--line); }
 .word { font-weight: 600; }
 .good { color: var(--good); } .bad { color: var(--bad); }
 .open { color: var(--open); } .none { color: var(--soft); }
@@ -193,6 +195,14 @@ def count(number_, one, more=None):
     return f"{number_:,} {one if number_ == 1 else more or one + 's'}"
 
 
+def seen_from(base, folder):
+    """The name that a ``folder`` has in the folder ``base``. Where it does
+    not lie below that, the folders above it are left out."""
+    base, folder = Path(base).resolve(), Path(folder).resolve()
+    return folder.relative_to(base) if folder.is_relative_to(base) \
+        else Path(GONE, folder.name)
+
+
 class Paths:
     """Takes out of a text what names a person or a machine or opens a door:
     the folders of absolute paths, the names of users, and the passwords and
@@ -205,7 +215,8 @@ class Paths:
     AND = rf"(?:(?!\S*\.(?:[A-Za-z]\w{{0,4}})?[ ]){WORD}[ ])"
     PLAIN = rf"(?:{AND}{{0,2}}{WORD}[\\/]+)"
     SPACED = rf"(?:{AND}*{WORD}[\\/]+)"
-    BEFORE = r"(?<![\w./\\~-])"         # what cannot be a part of a path
+    # What cannot be a part of a path. Behind GONE one was cut before.
+    BEFORE = rf"(?<![\w./\\~{GONE[0]}-])"
     ROOT = r"(?:(?<!:)//+|/(?!/))"      # and not the // of an address
     PEOPLE = r"(?:Users|home|Volumes|mnt|media)"
     LAST = r"""(?:[^\\/:*?"'<>|,;()\n]|\([^()\\/\n]*\))++(?![\\/])"""
@@ -251,8 +262,9 @@ class Paths:
     @classmethod
     def of(cls, folder, base, *settings):
         """Those of a case in ``folder`` whose configuration is in ``base``.
-        ``settings`` are configurations as they were read: a folder that they
-        name is known then, whatever is in its name."""
+        A path is told as it is seen from there. ``settings`` are
+        configurations as they were read: a folder that they name is known
+        then, whatever is in its name."""
         # "pnnl/dem.bin" as the source of a map is no path below "."
         folder, base = Path(folder).absolute(), Path(base).absolute()
         known = {Path.home(): "~"}
@@ -265,8 +277,10 @@ class Paths:
                     continue            # no path after all
                 for form in forms:
                     known[form.parent] = GONE.rstrip("/")
-        for path in (base, folder):
-            known |= {path: ".", path.resolve(): "."}
+        said = str(seen_from(base, folder))
+        if said.startswith(GONE):
+            known |= {folder: said, folder.resolve(): said}
+        known |= {base: ".", base.resolve(): "."}
         people = {Path.home().name}
         try:
             people.add(getpass.getuser())

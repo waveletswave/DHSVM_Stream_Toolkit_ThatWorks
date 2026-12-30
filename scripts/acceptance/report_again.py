@@ -11,9 +11,10 @@ with html.parser, the standard case with netCDF4 and, because a GeoPackage is
 a database, with sqlite3, and what the models read and wrote with re, csv and
 numpy. From these files it computes what stands in each cell of each table,
 the numbers of the sentences on the first page and in the parts, and whether
-the configuration is printed as it was read. It writes down the commands that
-make the case by itself, and it changes the printed configuration as the page
-says to see whether that gives the one of the run that comes first.
+the configuration is printed as it was read, and the words of the user on how
+its files were made as they are there. It writes down the commands that make
+the case by itself, and it changes the printed configuration as the page says
+to see whether that gives the one of the run that comes first.
 
 A number is right if it is the one that is computed here, rounded to the
 digits that are printed. A cell with a digit in it of which this program says
@@ -132,14 +133,16 @@ TOGETHER = "lie on each other"          # what the page says of two curves
 
 # ------------------------------- the page ------------------------------
 class Page(HTMLParser):
-    """The tables of a page, {id: rows of texts}, the text of each part, and
-    what is printed as it is in a file. A cell that goes over several rows
-    stands in each of them."""
+    """The tables of a page, {id: rows of texts}, the text of each part, what
+    is printed as it is in a file, and what is quoted: each paragraph and
+    each piece to be copied. A cell that goes over several rows stands in
+    each of them."""
 
     def __init__(self, text):
         super().__init__(convert_charrefs=True)
         self.tables, self.parts, self.titles = {}, {"": ""}, []
         self.files, self.in_file = [], False
+        self.quoted, self.in_quote = [], False
         self.rows = self.over = None
         self.part, self.quiet = "", None
         self.feed(text)
@@ -165,6 +168,10 @@ class Page(HTMLParser):
                 self.over[len(self.rows[-1]) - 1] = int(said["rowspan"])
         elif tag in ("br", "li") and self.rows and self.rows[-1][-1]:
             self.rows[-1][-1] += "\n"
+        elif tag == "blockquote":
+            self.in_quote = True
+        elif self.in_quote:
+            self.quoted.append([tag, ""])
         elif tag == "pre":
             self.files.append("")
             self.in_file = True
@@ -172,6 +179,8 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag == self.quiet:
             self.quiet = None
+        elif tag == "blockquote":
+            self.in_quote = False
         elif tag in ("td", "th"):
             self._carry()
         elif tag == "table":
@@ -188,6 +197,8 @@ class Page(HTMLParser):
             return
         if self.in_file:
             self.files[-1] += data
+        if self.in_quote:
+            self.quoted[-1][1] += data
         if self.rows:
             self.rows[-1][-1] += data
         elif self.rows is None:
@@ -365,7 +376,7 @@ class Case:
             ("flows", self.given_flows), ("settings", self.settings),
             ("constants", self.constants), ("fixed", self.fixed),
             ("options", self.options), ("ef5", self.ef5),
-            ("software", self.software))}
+            ("software", self.software), ("results", self.results))}
         made |= self.flows() | self.soils() | self.plants()
         return {name: rows for name, rows in made.items() if rows}
 
@@ -692,8 +703,8 @@ class Case:
             or OUTCOMES.get(result["outcome"], "not evaluated")
 
     def inner(self, text):
-        """A message without the folder of the case."""
-        return text.replace(f"{self.out.resolve()}/", "./")
+        """A message without the folders above that of the configuration."""
+        return text.replace(f"{self.path.parent.resolve()}/", "./")
 
     def beside_the_known(self):
         """{rule: (errors and warnings that the configuration does not list,
@@ -1430,9 +1441,52 @@ class Case:
                   os.path.relpath(self.path.parent / self.report["wader"],
                                   self.out / "dhsvm"))]
 
+    def results(self):
+        """The files that come out again, of a case that has run."""
+        for name in ("build.sha256", "dhsvm/output/Streamflow.Only",
+                     "dhsvm/output/Mass.Final.Balance",
+                     "ef5/output/discharge.csv"):
+            if name.split("/")[0] in ("build.sha256", *self.models):
+                yield [f"{self.given('case.output_dir')}/{name}",
+                       digest(self.out / name)]
+
+    def of_what_is_there_first(self):
+        """How many files the configuration names, and in which folder they
+        lie; and how many the models read. This program knows no case with
+        its files in more than one folder."""
+        names = files_in(self.read) + files_in(self.report)
+        (folder,), number = {name.split("/")[0] for name in names}, len(names)
+        yield "again", (
+            "The configuration at the end of this part names {} files, which "
+            "this report does not have. How they were made") + (
+            ", in the words of the user (report.preparation):"
+            if self.report.get("preparation") else
+            " the configuration does not say (report.preparation)."), number
+        yield "again", (
+            "For the commands below, save that configuration as "
+            f"{self.path.name}, with all of these files in the folder "
+            f"{folder} beside it.")
+        cache = self.given("case.cache_dir")
+        if cache:
+            yield "again", (f"What it downloads it keeps in {cache} "
+                            "(case.cache_dir), and any other folder does as "
+                            "well.")
+        yield "again", (
+            "the report says the same but for the times of the build"
+            + ", of the downloads" * any(
+                "retrieved" in item and item["retrieved"] != ""
+                for item in self.manifest["sources"].values())
+            + " and of the runs. "
+            "The first file is the list of the checksums of all {} files that "
+            "the models read" + ", the states at the start among them"
+            * bool(self.before()) + ". The others are the output that parts "
+            "6 and 7 are about."), len(
+            (self.out / "build.sha256").read_text().splitlines())
+
     def of_the_runs_before(self):
         """That they come first, and where the configuration of each lies:
-        above the folder of the case that it names."""
+        above the folder of the case that it names. What is one value there
+        and a section here is named as well, and what it needs beside it."""
         for case, states in self.before().items():
             yield "again", (
                 " and ".join(model.upper() for model, _ in states)
@@ -1445,11 +1499,24 @@ class Case:
             own = yaml.safe_load((case / "build.yaml").read_text())
             there = Path(*case.parts[:-len(Path(
                 own["case"]["output_dir"]).parts)])
+            short = [f"models.{name}.start" for name, part
+                     in own["models"].items() if name in dict(states)
+                     and isinstance(part["start"], str)]
+            if short:
+                begin = self.given(short[0])
+                yield "again", " and ".join(short) + (
+                    " is one line there" if len(short) == 1
+                    else " are one line each there") + (
+                    f", in the place of {' and '.join(begin)}, which "
+                    f"{self.path.name} has below ") + (
+                    "it." if len(short) == 1 else "them.")
             if not Path(states[0][1]).is_absolute():
+                (folder,) = {name.split("/")[0] for name in files_in(own)}
                 yield "again", (
                     f"It lies in {os.path.relpath(there, self.path.parent)}, "
-                    f"seen from the folder of {self.path.name}, and the files "
-                    "that it names are looked for from there.")
+                    f"seen from the folder of {self.path.name}, and looks for "
+                    f"its files from there, so {folder} has to be there too, "
+                    "as a copy or a link.")
 
     # ------------------------- the first page --------------------------
     def polygon(self):
@@ -1792,6 +1859,7 @@ class Case:
             yield "runs", ("The flow at the outlet is {} mm over the basin "
                            "in the whole run."), flow[-1]
         yield from self.of_the_numbers()
+        yield from self.of_what_is_there_first()
         yield from self.of_the_runs_before()
         yield from self.of_low_and_high()
         for one, other, apart in self.together():
@@ -2082,6 +2150,27 @@ def differing(old, new):
                   if key not in a or key not in b or a[key] != b[key])
 
 
+def files_in(data):
+    """The files that a configuration names, by the lines of its text."""
+    return re.findall(r"(?m)^[ -]*(?:path|polygon): (.+)$", yaml.safe_dump(
+        data, default_flow_style=False, width=float("inf")))
+
+
+def pieces(text):
+    """The paragraphs of a text of the user, each as one line, and the lines
+    that are to be copied, four spaces farther in, as they are."""
+    made = [["p", ""]]
+    for line in text.splitlines():
+        kind = "pre" if line.startswith("    ") else "p"
+        if not line.strip():
+            made.append(["p", ""])
+        elif made[-1] == ["p", ""]:
+            made[-1] = [kind, line[4:] if kind == "pre" else line]
+        else:
+            made[-1][1] += f"\n{line[4:]}" if kind == "pre" else f" {line}"
+    return [piece for piece in made if piece[1]]
+
+
 def shared(times, new, others, old):
     """The times that both flows have, with a number in each."""
     _, i, j = np.intersect1d(times, others, return_indices=True)
@@ -2113,8 +2202,9 @@ def of_the_runs_before(page):
     found = []
     for changes, folder in re.findall(
             r"is the one at the end of this part(?: with th(?:is change|ese "
-            r"changes): (.*?))?\.(?: It lies in (\S+), seen from .*?\.)? The "
-            r"commands, in the folder of", page.parts["again"]):
+            r"changes): (.*?))?\.(?: \S+(?: and \S+)* (?:is|are) one line "
+            r".*? has below (?:it|them)\.)*(?: It lies in (\S+), seen from "
+            r".*?\.)? The commands, in the folder of", page.parts["again"]):
         data = yaml.safe_load(page.files[-1])
         for change in changes.split("; ") if changes else ():
             gone, key, value = re.fullmatch(
@@ -2180,6 +2270,11 @@ def compared(page, case):
                  "numbers": 0, "wrong": differs(printed, case.read) + [
                      "has another section report"]
                  * bool(as_read(printed["report"], case.report))})
+    own = pieces(case.report.get("preparation", ""))
+    made.append({"table": "preparation", "rows": len(page.quoted),
+                 "cells": len(own), "numbers": 0,
+                 "wrong": [] if page.quoted == own else [
+                     f"{page.quoted} are {own}"]})
     there, before = of_the_runs_before(page), case.before()
     made.append({"table": "the runs before", "rows": len(there),
                  "cells": 0, "numbers": 0, "wrong": [

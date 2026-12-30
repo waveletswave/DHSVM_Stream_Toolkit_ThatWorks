@@ -1,10 +1,10 @@
 """The check report of four cases, each with both routing engines (T19).
 
-    (the environment of t18_end_to_end.py: CB_*, CHI_WORK, AR_*)
     python scripts/acceptance/t19_report.py EF5 WORK [CASE ...]
         [--browser CHROMIUM] [--look] [--write FOLDER] [--reports FOLDER]
 
-EF5 and WORK are those of t20_ef5.py, which fetches the data. The cases:
+EF5 is the program built from chrimerss/EF5 at ac5b513, and WORK a folder for
+the cases and for the data that they fetch, as for t20_ef5.py. The cases:
 
 - `camp_branch_aorc`: Camp Branch in the water year 2017 with the weather of
   AORC, for DHSVM and EF5, that of t20_against_dhsvm.py. The only one that
@@ -16,9 +16,18 @@ EF5 and WORK are those of t20_ef5.py, which fetches the data. The cases:
 - `camp_branch` and `arrowwood`: with the station files, `values` in
   t18_end_to_end.py, beside the present case.
 
-Without a CASE it takes them all. arrowwood alone needs what begins with AR.
-chiwawa alone needs GRASS and nothing that is not public, and it starts no
-EF5: EF5, CB_MET and CB_GDAL_PYTHON can then be any word (10 minutes).
+Without a CASE it takes them all. camp_branch_aorc and chiwawa need nothing
+that is not public. scripts/diagnostics/chiwawa_ef5/setup.sh fetches and
+builds it: DHSVM, EF5, wader and PNNL's example; and it lists the packages of
+Ubuntu that it needs, GRASS among them. DHSVM and the example are taken from
+where setup.sh leaves them, CHI_WORK or else ~/chiwawa_ef5, and CB_DHSVM can
+name another DHSVM. wader has to be installed beside casewright, with pip. Then
+this makes chiwawa, which starts no EF5, in 11 minutes:
+
+    python scripts/acceptance/t19_report.py none ~/chiwawa_again chiwawa
+
+camp_branch needs CB_MET and CB_GDAL_PYTHON besides, and arrowwood what begins
+with AR: see t18_end_to_end.py.
 
 Each case is made as somebody makes it who has the README: its files lie in
 its folder, `casewright build` runs there, wader is asked and its answer is
@@ -51,9 +60,10 @@ one is looked at. The criteria are those of issue #76:
 Criterion 8, a reader who has nothing but the report, is no matter for a
 program: docs/audit/check_report_2026_12_29.md has the questions. But one can
 do what the report says: for camp_branch_aorc the commands of part 10 are
-typed once in empty folders, with the configurations of that part and the
-files that they name. Every file that a model reads or writes, and every table
-of the report, has to come out as it was (`by_its_report`).
+typed once in empty folders, with the configurations of that part and, where
+it says that they have to be, the files that they name. Every file that a model
+reads or writes, and every line of the report but for its times, has to come
+out as it was (`by_its_report`).
 
 The limit of the mass error is not only the 0.1% of the precipitation of the
 issue, but 0.5 mm where that is more. Sixteen runs of 1, 10 and 30 days on Camp
@@ -92,17 +102,30 @@ import pandas as pd
 import yaml
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "diagnostics" / "chiwawa_ef5"))
 sys.path.insert(0, str(HERE))
+
+from common import BASELINE, DHSVM  # noqa: E402
+from common import WORK as CHI_WORK  # noqa: E402
+
+# What two of the cases need of the owner of their files. The scripts below ask
+# for a part of it at once, also where neither of the two is wanted.
+OWNED = {"camp_branch": ("CB_MET", "CB_GDAL_PYTHON"),
+         "arrowwood": ("AR_INPUT", "AR_CASE", "AR_MET", "AR_WORK")}
+MISSING = {name: [key for key in keys if key not in os.environ]
+           for name, keys in OWNED.items()}
+for key, value in (("CB_DHSVM", DHSVM), ("CB_WORK", CHI_WORK / "camp_branch"),
+                   ("CB_MET", "none"), ("CB_GDAL_PYTHON", "none")):
+    os.environ.setdefault(key, str(value))
 
 import t18_end_to_end as t18  # noqa: E402  (looks at the environment)
 import t20_against_dhsvm as against  # noqa: E402
 import t20_ef5 as t20  # noqa: E402
 import wader_rules  # noqa: E402
-from common import BASELINE  # noqa: E402
 from report_again import (Case, Page, compared,  # noqa: E402
                           of_the_runs_before)
 
-from casewright.report.wader import RULES  # noqa: E402
+from casewright.report.wader import KNOWN_AT, RULES  # noqa: E402
 
 RECORD = HERE.parents[1] / "docs" / "audit" / "end_to_end_2026_12_28"
 ENGINES, PASSES = ("pyflwdir", "grass"), ("first", "second")
@@ -129,31 +152,63 @@ PNNL = {"version": "commit e6f333d of https://github.com/pnnl/DHSVM-PNNL",
         "repository at d9a7d10 on 2026-12-19, so e6f333d does not have it "
         "yet. The example names no other terms"}
 SCRIPT = "scripts/acceptance/{}.py of casewright"
-PREPARED = {    # how the files of a case were made, and the run before it
-    "chiwawa": "scripts/acceptance/t19_report.py in the repository of "
-    "casewright makes all of it from PNNL's example: the files in given/, the "
-    "run before, this case and the two flows of part 7. Its first lines say "
-    "how to start it for chiwawa alone; that takes 10 minutes and needs "
-    "nothing that is not public. scripts/diagnostics/chiwawa_ef5/setup.sh "
-    "there fetches the example, and fetches and builds DHSVM and wader",
-    AORC: "The two files in given/ are those of tests/fixtures/camp_branch in "
-    "the repository of casewright. The README there says how they were made: "
-    "two commands of GDAL cut the DEM out of a tile of 3DEP, and the polygon "
-    "is the outline of the basin in an earlier DEM. "
-    "scripts/acceptance/t19_report.py there makes the run before and this "
-    "case",
-    "camp_branch": "The DEM and the polygon in given/ are those of "
-    "tests/fixtures/camp_branch in the repository of casewright, and the "
-    "README there says how they were made. The station file is the user's "
-    "own, and so is the input of the case as it is now. "
-    "scripts/acceptance/t19_report.py there makes the run before, this case "
-    "and the flow of part 7",
-    "arrowwood": "The DEM in given/ is that of tests/fixtures/arrowwood in "
-    "the repository of casewright, and the README there says how it was made. "
-    "The polygon is the outline of the basin in the case as it is now. That "
-    "case and the station file are the user's own. "
-    "scripts/acceptance/t19_report.py there makes the run before, this case "
-    "and the flow of part 7"}
+TYPED = """\
+    git clone https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks
+    cd DHSVM_Stream_Toolkit_ThatWorks
+    git checkout {commit}
+    bash scripts/diagnostics/chiwawa_ef5/setup.sh
+    python3.12 -m venv ~/casewright
+    ~/casewright/bin/pip install -e ".[dev]" ~/chiwawa_ef5/wader
+    ~/casewright/bin/python scripts/acceptance/t19_report.py \\
+      """
+THEN = ("On Ubuntu 24.04, with the packages that the head of "
+        "scripts/diagnostics/chiwawa_ef5/setup.sh lists, these lines start "
+        "it. Whoever types them needs none of the commands further down:")
+VERSIONS = ("pip takes the newest numpy and the like, and the table below has "
+            "the versions of this case. Nothing of it needs a file that is "
+            "not public.")
+PREPARED = {    # how the files of a case were made, and its runs
+    "chiwawa": (
+        "One script makes all of this case from PNNL's example: the files in "
+        "given/, the run before, this case, the two flows of part 7 and this "
+        f"page. {THEN}",
+        TYPED + "none ~/chiwawa_again chiwawa",
+        "setup.sh fetches the example, DHSVM at e6f333d and wader at {wader}, "
+        "with which this case was made, and builds DHSVM, in about 3 minutes. "
+        "The last line takes about 11 minutes on four cores. " + VERSIONS,
+        "The case lies in ~/chiwawa_again/t19/chiwawa/pyflwdir/second then. "
+        "The other script that parts 2, 4 and 8 name, t18_end_to_end.py, is "
+        "called by this one, and nobody has to start it."),
+    AORC: (
+        "The two files in given/ are those of tests/fixtures/camp_branch in "
+        "the repository of casewright. The README there says how they were "
+        "made: two commands of GDAL cut the DEM out of a tile of 3DEP, and "
+        "the polygon is the outline of the basin in an earlier DEM. The build "
+        "fetches the soil, the vegetation and the weather by itself.",
+        f"One script makes the run before, this case and this page. {THEN}",
+        TYPED + "~/chiwawa_ef5/ef5_fork/bin/ef5 ~/camp_branch_again "
+        "camp_branch_aorc",
+        "setup.sh fetches DHSVM at e6f333d, EF5 at ac5b513 and wader at "
+        "{wader}, with which this case was made, and builds the first two, in "
+        "about 3 minutes. The last line takes about 8 minutes on four cores. "
+        + VERSIONS, "The case lies in ~/camp_branch_again/t19/"
+        "camp_branch_aorc/pyflwdir/second then."),
+    "camp_branch": (
+        "The DEM and the polygon in given/ are those of "
+        "tests/fixtures/camp_branch in the repository of casewright, and the "
+        "README there says how they were made. The station file is the user's "
+        "own, and so is the input of the case as it is now.",
+        "scripts/acceptance/t19_report.py there makes the run before, this "
+        "case, the flow of part 7 and this page. Its head says how to start "
+        "it."),
+    "arrowwood": (
+        "The DEM in given/ is that of tests/fixtures/arrowwood in the "
+        "repository of casewright, and the README there says how it was made. "
+        "The polygon is the outline of the basin in the case as it is now. "
+        "That case and the station file are the user's own.",
+        "scripts/acceptance/t19_report.py there makes the run before, this "
+        "case, the flow of part 7 and this page. Its head says how to start "
+        "it.")}
 OWN = ("passed", "not_passed", "not_done",      # for the owner of the files
        "does_not_apply", "tables")
 COLUMNS = {"all_pct": "All, %", "nov_mar_pct": "Nov to Mar, %",
@@ -320,10 +375,9 @@ def made(folder, data, ef5):
     (folder / "case.yaml").write_text(f"# {NOTE}\n" + yaml.safe_dump(
         gathered(folder, data), sort_keys=False))
     (folder / "said.txt").write_text(told(folder, "build", "case.yaml"))
-    of = json.loads((folder / "out" / "standard_case" / "manifest.json"
-                     ).read_text())["software"]["casewright_commit"]
-    if of != of_this_code():
-        raise SystemExit(f"{folder}: the manifest names the commit {of}")
+    if built_by(folder) != of_this_code():
+        raise SystemExit(f"{folder}: the manifest names the commit "
+                         f"{built_by(folder)}")
     ask(folder, folder / "wader.json")
     run(folder, ef5)
     return folder
@@ -368,11 +422,19 @@ def known_findings(basin, engine, says):
             and item.stamp in (None, "start")]
 
 
+def built_by(folder):
+    """What the build of the case at ``folder`` says of its own code."""
+    return json.loads((folder / "out" / "standard_case" / "manifest.json"
+                       ).read_text())["software"]["casewright_commit"]
+
+
 def section(folder, basin, engine, others):
     """The section `report` of the configuration. ``others`` are the folders
     of the other runs, whose flow is copied into that of the case."""
-    made_ = {"preparation": PREPARED[basin.name if basin else AORC],
-             "wader": "wader.json"}
+    made_ = {"preparation": "\n\n".join(
+        PREPARED[basin.name if basin else AORC]).format(
+            commit=built_by(folder)["id"][:7], wader=KNOWN_AT),
+        "wader": "wader.json"}
     if basin is None:
         return made_
     names = basin.names()
@@ -544,9 +606,13 @@ def by_its_report(folder, ef5):
     first, then, configuration_ = page.files
     ways = {name: os.path.normpath(Path(folder.name, way)) for name, way in (
         ("before_case.yaml", place), ("case.yaml", "."))}
-    for (name, way), text, typed in zip(ways.items(), (
-            yaml.safe_dump(before), configuration_), (first, then)):
-        shutil.copytree(folder.parent / way / "given", there / way / "given")
+    needs = [re.search(said, page.parts["again"])[1] for said in (
+        r"looks for its files from there, so (\S+) has to be there too",
+        r"with all of these files in the folder (\S+) beside it\.")]
+    for (name, way), text, typed, needed in zip(ways.items(), (
+            yaml.safe_dump(before, sort_keys=False), configuration_), (
+            first, then), needs):
+        shutil.copytree(folder.parent / way / needed, there / way / needed)
         (there / way / name).write_text(text)
         done = subprocess.run(
             ["bash", "-e", "-c", typed], cwd=there / way, capture_output=True,
@@ -572,23 +638,24 @@ def by_its_report(folder, ef5):
             for path in (root / way / "out" / part).rglob("*")
             if path.is_file()}
 
-    def tables(root):
-        """Those of the report, but for the time of the output."""
-        found = Page((root / ways["case.yaml"] / "out" / "report.html"
-                      ).read_text(encoding="utf-8")).tables
-        found["steps"] = [row for row in found["steps"]
-                          if row[0] != "Output written"]
-        return found
+    def lines(root):
+        """Those of the report, but for the times of the build and of the
+        output."""
+        text = (root / ways["case.yaml"] / "out" / "report.html").read_text(
+            encoding="utf-8")
+        return dict(enumerate(re.sub(
+            r"(?<=built on )[-\d]+|[-\d]+ [:\d]+ UTC", "", text
+            ).splitlines(), start=1))
     row, wrong = {"case": folder.parents[1].name}, []
     for what, look in (("files_that_the_models_read", read),
                        ("files_that_they_wrote", written),
-                       ("tables_of_the_report", tables)):
+                       ("lines_of_the_report", lines)):
         old, new = look(folder.parent), look(there)
         unlike = sorted(name for name in old.keys() | new.keys()
                         if old.get(name) != new.get(name))
         row |= {what: len(old), f"{what}_that_differ": len(unlike)}
-        wrong += [f"{row['case']}, by its report: {name} is another one"
-                  for name in unlike]
+        wrong += [f"{row['case']}, by its report: {what}: {name} is another "
+                  "one" for name in unlike]
     return [row], wrong
 
 
@@ -1162,6 +1229,15 @@ def main():
         parser.error(f"the cases are {', '.join(known)}")
     ef5, work = args.ef5.resolve(), args.work.resolve()
     names = [name for name in known if name in (args.cases or known)]
+    for name in names:
+        if MISSING.get(name):
+            parser.error(f"{name} needs {', '.join(MISSING[name])}: see the "
+                         "head of t18_end_to_end.py. These need no file of "
+                         f"somebody's own: {', '.join(PUBLIC)}")
+    for program in [Path(os.environ["CB_DHSVM"]), *[ef5] * (AORC in names)]:
+        if not program.is_file():
+            parser.error(f"there is no {program}: scripts/diagnostics/"
+                         "chiwawa_ef5/setup.sh builds it")
     basins = {name: own(BASINS[name]) for name in names if name in BASINS}
 
     if not args.look:
