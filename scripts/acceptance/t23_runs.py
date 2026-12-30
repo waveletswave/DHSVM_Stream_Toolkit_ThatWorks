@@ -478,9 +478,13 @@ def means_of(folder):
     roots = sum(cells("Vegetation", "Root Zone Depths", i) for i in range(3))
     # the first number of a class with trees is theirs
     leaves, resistance = "Monthly LAI", "Minimum Resistance"
+    numbers, which = classes("Vegetation")
+    ice = [entries[f"Vegetation Description {i}"] == "ice_snow"
+           for i in numbers]
     return {
         **{f"classes_of_{kind.lower()}": len(classes(kind)[0])
            for kind in ("Vegetation", "Soil")},
+        "ice_and_lasting_snow_pct": 100 * np.array(ice)[which].mean(),
         "covered_by_trees_pct": 100 * trees.mean(),
         **{f"leaf_area_of_trees_{month}": np.average(cells(
             "Vegetation", f"Overstory {leaves}", i), weights=trees)
