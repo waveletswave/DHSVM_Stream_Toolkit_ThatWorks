@@ -150,7 +150,10 @@ first year does not count.
 **The programs.** The inputs of A to F were built by the package at `4055ec8`
 and `a4881d4`, which differ in a comment only. This branch has taken in what
 came to `main` after that. The merged code, `45c4bad`, writes the same input
-for A in 2013. All 76 pieces of the runs took 26 hours of one core.
+for A in 2013, but for the words of two comments in DHSVM's `INPUT`. From a new
+clone of this branch, with the soil and the land cover downloaded again, one of
+the short runs, `C_cover`, gave its output and its last state once more, each
+file byte for byte. All 76 pieces of the runs took 26 hours of one core.
 
 ## Whether the comparison is right
 
@@ -666,8 +669,9 @@ one, which is half of the page.
 The heads of the scripts name the programs, the folders and the variables that
 they need. Everything they read is public. With four runs side by side `run`
 takes less than 7 hours, with the two runs that were added; it can be stopped
-and given again. The three programs that compare need neither DHSVM nor a
-network, only the files of the days in this folder.
+and given again. `run C_cover` alone takes about 7 minutes, and what it prints
+has to be in its row of `runs.csv`. The three programs that compare need
+neither DHSVM nor a network, only the files of the days in this folder.
 
 ```bash
 # the data: the gauge, the snow stations and AORC
