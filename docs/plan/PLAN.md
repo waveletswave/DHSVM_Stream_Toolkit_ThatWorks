@@ -55,8 +55,8 @@ source of each value, and soil depth; a vegetation class for every cell with
 the day from which the map holds, and the table of the classes with the
 source of each value; forcing; PET and how it was computed; and a
 manifest with data versions, download dates, checksums, licences, software
-versions, parameter values and the reason for each. Rasters and forcing are
-NetCDF; the network is a vector file with tables.
+versions, the commit of this package, parameter values and the reason for each.
+Rasters and forcing are NetCDF; the network is a vector file with tables.
 
 Room to leave now, because it is costly to add later:
 
@@ -986,6 +986,7 @@ changed since.
 
 | `report`, which may be left out | what it says |
 |---|---|
+| `preparation` | how the files that the configuration names were made. Nobody else knows that |
 | `wader` | the file with the answer of `wader check dhsvm INPUT --json`. The package neither imports nor starts wader (section 2.4) |
 | `expected_findings` | what wader is known to find: the rule, how many errors and warnings, the words that wader has for it, and why it is accepted |
 | `leave_out_days` | the days at the start of a run that no comparison of flows counts, 5 if nothing is said |
@@ -1012,6 +1013,12 @@ the input, and has no rule of its own for a value there. What it asks itself:
   spread over the cells as DHSVM does it and with its change by the elevation:
   within 0.1% or 0.05 mm, whichever is more (0.0012% at most in the runs of T19
   of a year or more);
+- whether what runs into the channels of DHSVM leaves them at the outlets, but
+  for the flow of the first step and for what they hold more at the end
+  (section 4): within 0.01% or 0.05 mm, whichever is more. In 35 runs of 1 day
+  to 3 years it was 0.0004% or 0.0005 mm at most. Before that the page gave
+  these two as the reason for any difference, and nothing on it was against a
+  flow that is a hundred times too large (third review);
 - what EF5 did not find, and whether it began with the state that the
   configuration names, or with none. It goes on without a grid of the state
   that is not there and says so in its log alone;
@@ -1021,7 +1028,7 @@ the input, and has no rule of its own for a value there. What it asks itself:
 wader has to be asked after the build and before the run, because a run leaves
 output that `DHSVM-RUN-003` warns of. Its answer counts if it is about this
 folder and no file of the input is newer. The report knows the 40 rules for
-DHSVM that wader has at `94c5b3c`. What an answer lacks of them was not looked
+DHSVM that wader has at `ca3fdf2`. What an answer lacks of them was not looked
 at, and that is not done. An error that is not listed is not passed, and a
 warning that is not listed is not done. The first page counts those that are
 listed too, and names their rules. A finding is the one that is listed if wader
@@ -1050,6 +1057,18 @@ DHSVM has no limit, because neither is the truth. A flow of the configuration
 cannot be called DHSVM or EF5, for these names stand for the models of the
 case.
 
+**How to make the case again** begins with what comes first. A case that starts
+from a state needs the run that left it, so part 10 has that run before this
+one: its commands, its configuration as the changes to the one that is printed,
+and its folder as it is seen from that of this case. It finds them through the
+`build.yaml` that lies above the state. At first that run stood behind the
+commands of this one, and whoever typed those had no state to begin with. A
+version that is not out yet has one number for many commits, so the manifest
+keeps the commit of the code (`commit.py`). git says it in a clone, and pip
+where it took the package from a repository; where neither can, the page says
+that it is not known. The acceptance takes a page and the files that its
+configuration names, types what part 10 says, and compares every file.
+
 **What it leaves out.** No path from the root of a disk, no name of a user, and
 no password or key in an address, because they name a person or a machine or
 open a door. As names of users it knows that of the folder in `/home` or
@@ -1062,15 +1081,15 @@ the places of the weather, the precipitation and the flow. The command says so
 each time: whoever passes a report on has to know that the terms of the data
 allow it.
 
-**Measured** on four cases, each with both engines: a page has 127 to 317 kB
-and prints on 19 to 23 sheets of A4. A second program reads the files of the
-models itself and computed each of the 1,097 to 1,611 numbers in the tables of
-a page again; none is another. The differences of flow are those of T18. Thirty
-mistakes were made on purpose, such as a run that is stopped, a grid that EF5
-does not find, or an input that somebody changed between the build and the run.
-The first page tells 29 of them by the word of a check. A flow that is moved by
-30 days stays passed, for the limits are on volumes, and the efficiency of the
-daily flow beside the word tells it.
+**Measured** on four cases, each with both engines: a page has 129 to 320 kB
+and prints on 19 to 24 sheets of A4. A second program reads the files of the
+models itself and computed each of the 1,114 to 1,755 numbers in the tables of
+a page again; none is another. The differences of flow are those of T18.
+Thirty-two mistakes were made on purpose, such as a run that is stopped, a grid
+that EF5 does not find, or an input that somebody changed between the build and
+the run. The first page tells 31 of them by the word of a check. A flow that is
+moved by 30 days stays passed, for the limits are on volumes, and the
+efficiency of the daily flow beside the word tells it.
 
 ## 3. Measurements behind the plan
 
@@ -1255,7 +1274,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | `Model End` is the start of the last step: the loop runs while the time is before or equal to it. `period.end` is the end of that step, so `period.end` minus one step is written | source: `MainDHSVM.c:266-267`; reported: exactly eight 3-hour records and the end of the day as `Model End` stop DHSVM with status 23 |
 | `Precipitation Multiplier` in `[CONSTANTS]` is not a key of DHSVM. It reads `Precipitation Multiplier Map`, a number or a map; without it no correction is made. `CA.dhs.template` has the first, from PNNL's input file, so its 0.00015 does nothing. Under the name that is read, 0.00015 raised the rain of a month on Chiwawa from 65.8 to 73.6 mm | source: `InitConstants.c:605`, `730-735`, `LapseT.c:73-74`; run: with `CA.dhs.template` the log of the Camp Branch runs of T09 says "No input of precipitation multiplier map - no correction is made"; reported: the Chiwawa numbers, review of #41 to #48 |
 | The stores in `Mass.Final.Balance`, such as `Initial Storage`, are without the water in the part of the soil that a channel takes away. The moisture in the state files, over the depth of the whole soil, comes to more, and wader sums it so (`DHSVM-STA-003`, `DHSVM-STA-004`): 335.76 mm beside 332.15 mm on Chiwawa, 601.24 beside 596.47 mm on Camp Branch. DHSVM also adds up all cells in numbers of 4 bytes, which is up to 0.2 mm of that on Chiwawa's 55,000 cells | source: `Aggregate.c:148-153`, `CutBankGeometry.c:93-122`, `MainDHSVM.c:250-257`; calculation: `docs/audit/check_report_2026_12_29.md` |
-| `ChannelInt` in `Mass.Final.Balance` is what runs into the channels and not the flow at the outlet. Between the two lie the flow of the first step, which no file has by reach, and the change of the water in the channels from the first state to the last | calculation: within 0.012 mm in 16 runs, `docs/audit/check_report_2026_12_29.md` |
+| `ChannelInt` in `Mass.Final.Balance` is what runs into the channels and not the flow at the outlet. Between the two lie the flow of the first step, which no file has by reach (the first line of `Stream.Flow` has the sum of all outlets), and the change of the water in the channels from the first state to the last. So a flow that is not that of the run shows (section 2.12) | calculation: within 0.012 mm in 35 runs of 1 day to 3 years, `docs/audit/check_report_2026_12_29.md` |
 | A forcing record carries the time at which its step starts. DHSVM takes the record with the date of the step, passes over earlier ones, and stops when that date is missing. It pairs the record with the sun of the interval that starts there | source: `ReadMetRecord.c:60-82`, `InitNewMonth.c:270-277`, `CalcSolar.c:136-190`; run: an hour of rain, and a missing record, which ends the run with status 23, `docs/audit/forcing_2026_12_27.md` |
 | A forcing record has six numbers after its date: air temperature in degC, wind in m/s, relative humidity in %, shortwave and longwave radiation in W/m2, precipitation in m. That holds with `Precipitation Source = STATION`, `Wind Source = STATION`, `Sensible Heat Flux = FALSE`, `Precipitation Separation = FALSE` and neither lapse rate `VARIABLE`; with others DHSVM takes more or fewer | source: `ReadMetRecord.c:84-151` |
 | No number of a forcing record stands for a missing value. DHSVM cuts relative humidity to 0 to 100, shortwave to 0 to 1380 and negative precipitation to 0, with a warning in its log. A longwave outside 0 to 1800 gets the warning alone, and temperature and wind are not looked at. Of a -999 in one record only that in the temperature stops it | source: `ReadMetRecord.c:87-118`; run: `docs/audit/forcing_2026_12_27.md` |
@@ -1346,7 +1365,7 @@ change before the merge, and these points for later:
 |---|---|
 | The precipitation that EF5 used. The report compares that of DHSVM with the weather of the case, and not that of EF5, which writes it into `output/ts.outlet.crest.csv`: 1,187.44 mm beside the 1,187.42 mm of the case on Camp Branch with AORC. An EF5 whose library cannot unpack a file takes every cell for dry and says nothing (section 3.4). The first page then has a flow of 0, not done, and no row that names the precipitation. If the files were others only while EF5 ran, it has nothing (review) | the next change of the report |
 | A comparison of flows whose daily NSE is below 0, or whose drainage area is not that of the place, is passed if the volumes are within the limit. Both numbers stand beside it, and the reader has to see them | T23, the first comparison with a gauge |
-| Whether the flow at the outlet goes with `ChannelInt`. A `Streamflow.Only` with every number a hundred times as large is not noticed (review). Section 4 has what lies between the two, so a limit can be small | the next change of the report |
+| What wader says of the input of EF5. It has three rules for it at `ca3fdf2`, for the directions of the water, the files of the weather and the parameters, and the report takes its answer about DHSVM alone. Asked by hand, the three have nothing against any input of T20's cases, and they find 7 of the 21 mistakes that T20 made on purpose (`docs/audit/ef5_snow_2026_12_29.md`). The build finds all 21, and the report repeats what the build found | more rules of wader for EF5, T21 |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
 Results made with the earlier pipeline stay reproducible from the tag

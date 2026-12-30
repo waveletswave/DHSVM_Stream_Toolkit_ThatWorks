@@ -44,7 +44,7 @@ cd output/dhsvm
 wader check dhsvm INPUT --json > ../../wader.json
 ```
 
-The section `report` of the configuration names that file, the findings that are accepted and why, and flows to compare with, of another run or of a gauge. The reports of two test cases are in [`docs/reports/`](./docs/reports/).
+The section `report` of the configuration names that file, the findings that are accepted and why, and flows to compare with, of another run or of a gauge. It also has a place for how the files that you give were made (`preparation`); the page tells how to make the case again, and that is the one thing that only you know. The reports of two test cases are in [`docs/reports/`](./docs/reports/).
 
 What to know before the first run:
 

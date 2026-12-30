@@ -389,11 +389,11 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
 - Four cases with both routing engines: Camp Branch with AORC, for DHSVM and
   EF5; Chiwawa; Camp Branch and Arrowwood with the files of their stations.
   A second program computes every number of the reports again, and their
-  differences of flow are those of T18. Of 30 mistakes that are made on purpose
-  the first page tells 29 by the word of a check. The last one, a flow that is
+  differences of flow are those of T18. Of 32 mistakes that are made on purpose
+  the first page tells 31 by the word of a check. The last one, a flow that is
   moved by 30 days, stays passed, because the limit holds for volumes, and the
   daily NSE beside it tells it. (Issue #76 names ten mistakes. The first form
-  of the pull request had 14, and its two reviews tried others that the first
+  of the pull request had 14, and its three reviews tried others that the first
   page did not tell.)
 - Chiwawa is compared with PNNL's case without its shadows and with no snow in
   its first state, `no_old_snow` in `t18_end_to_end.py`. That old snow alone is
@@ -414,14 +414,19 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   Those of the two cases with the files of stations are for their owner.
 - Sums over `Aggregated.Values` or the file of a pixel leave out the last
   line: it is the last step once more (PLAN.md, section 4).
-- Result: all of it is met, but for the reader. One who had seen neither the
-  work nor the answers got `chiwawa.html` alone and could answer 14 of the 18
-  questions in full and 4 in part: the terms of the elevation map, the year of
-  the vegetation, the constants from another basin, and how to make it again.
-  The report says these now, and most of what the reader found hard or easy to
-  misread is changed.
-- Status: written, `docs/audit/check_report_2026_12_29.md`. Open: the four
-  questions, to be asked of a reader who has not seen the answers.
+- Result: all of it is met. A reader who had seen neither the work nor the
+  answers got `chiwawa.html` alone and could answer 14 of the 18 questions in
+  full and 4 in part: the terms of the elevation map, the year of the
+  vegetation, the constants from another basin, and how to make it again. The
+  report was changed, and another such reader answered all four of these
+  rightly. For the last they lacked the commits and how the files were made,
+  and the run that has to come first stood behind the commands. The report has
+  all of that now. The acceptance types what the page says, in empty folders,
+  and gets every file as it was.
+- Status: done, `docs/audit/check_report_2026_12_29.md`: PR #78. What its third
+  review asked for, and how to make a case again, came after it, with the
+  second part of T20. Open: that last question is asked once more of a reader
+  who has not seen the answer.
 
 ## M4
 
@@ -483,6 +488,9 @@ written before the first run on Chiwawa.
 
 **T21 wader: first EF5 rules.**
 - Accepted when: the three silent mistakes of section 3.4 are found.
+- wader has three rules at `ca3fdf2`: for the directions of the water, the
+  files of the weather and the parameters. What they say of the inputs of T20,
+  and of its 21 mistakes, is in `docs/audit/ef5_snow_2026_12_29.md`.
 
 **T22 wflow_sbm, if time is left.** HydroMT-wflow serves as a comparison, run
 only.
