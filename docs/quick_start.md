@@ -225,8 +225,8 @@ wrote /home/you/first/output/report.html
 Open `output/report.html` in a browser. It is one file and can be copied to
 another computer. It begins with a table of what was looked at, then shows
 the basin and its channels, the soil, the vegetation, the weather and the
-flow, and ends with where every number comes from. Two such reports are in
-[`docs/reports/`](./reports/).
+flow, and ends with where every number comes from. Reports of other cases are
+in [`docs/reports/`](./reports/).
 
 The flow itself is in `output/dhsvm/output/Streamflow.Only`: for every hour
 the water that left the outlet, in m3. The time in front is that at which the
@@ -300,7 +300,9 @@ sum       862.0   890.0
 In October the cold start gave less than half of the flow, and from January on
 the two runs agree. Here three months were enough; with other weather it was
 13 on this basin, and 7 on the Chiwawa. So let the first run begin a year or
-more before the time that you want to look at.
+more before the time that you want to look at. Two years are safer: on the
+Chiwawa up to 0.9% of the flow of the next year was still missing after one,
+and less than 0.1% after two.
 
 ## 6. The same case for EF5
 
@@ -562,7 +564,7 @@ to change. These are the common ones:
 | `the channel network breaks the outlet rule` | the channels do not leave the basin where the polygon ends, or leave it at more than one place. Most often the DEM is cut at the boundary; take one that reaches beyond it. The message names the settings that allow more |
 | `DHSVM would leave water on the ground` | section 7, "The DEM needs a repair" |
 | `Set soil.missing_in_basin to nearest`, and the same for the vegetation | section 7, "The soil map has holes" |
-| `the forcing has gaps` | the weather lacks some hours. AORC has none for June 18, 2024. `forcing.fill_gaps_up_to` fills gaps up to a length that you give, by straight lines; a line through a gap in the rain adds rain |
+| `the forcing has gaps` | the weather lacks some hours. AORC has none for June 18, 2024, and in some places it lacks one variable for one to four days, as around the Chiwawa in July 1996, February and December 1998 and September 2006. `forcing.fill_gaps_up_to` fills gaps up to a length that you give, by straight lines: 25 is enough for that day in 2024, and 97 for four days. A line through a gap in the rain adds rain |
 | `is the most that can be written` | DHSVM can take 1,000 stations, and each cell of AORC is one. That is a basin of 500 to 650 km2 |
 | `cannot be metres` | the DEM is in another unit, or it has a value for missing data that the file does not declare |
 | `the basin holds no channel cell` | `routing.channel_area_m2` is larger than the basin |
@@ -577,27 +579,49 @@ the measurements behind these points, and the report on your case says which
 of them it knows to hold there.
 
 - **Let the start be forgotten.** Take nothing from the first year of a cold
-  start.
-- **Check the precipitation.** The build prints its sum for a year. In
-  mountains, hold it against a gauge or a map of the mean precipitation, such
-  as that of PRISM, before you look at the flow. No parameter gives back what
-  the weather lacks. How far AORC can be trusted for this is being measured on
-  the Chiwawa basin (issue #83), and the numbers will be added here.
+  start, and better nothing from the first two.
+- **Check the precipitation.** Behind a mountain range AORC can have far too
+  little of it, and the build does not see that. On the Chiwawa, just east of
+  the crest of the Cascades, it lacks 110 to 315 mm a year in the water years
+  1992 to 2013
+  ([issue #83](https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks/issues/83)).
+  A case with every default has a third less flow there than the gauge, and
+  this is likely the larger part of the reason. No parameter gives back what
+  the weather lacks. So before you look at the flow, take the sum for a year,
+  which the build prints, and hold it against the
+  [newest mean of PRISM](https://prism.oregonstate.edu/normals) and against a
+  station in the basin. PRISM alone does not settle it: on the Chiwawa its last
+  three means differ by 300 mm a year. Where there is a gauge, take its flow of
+  many years from the precipitation. What is left has to be what such land
+  evaporates. Where AORC is wrong, give the case the weather of stations or a
+  grid of your own (`forcing.form`).
 - **Do not compare years before and after 2016 with AORC.** Its terrain, and
-  with it its temperature, changed there.
+  with it its temperature, changed there. In mountains its precipitation
+  changed too, then and again about 2020. At Trinity, a snow station on the
+  Chiwawa, it has 60% of what was measured in 2011 to 2015, 75% in 2016 to 2019
+  and 102% in 2020 to 2024. On Camp Branch it has 98% of NOAA's grid nClimGrid
+  in 1980 to 2015 and 79% in 2016 to 2022.
 - **Nothing is calibrated.** The values of a soil and of a vegetation class
   come from tables, papers and one example of PNNL. A first case shows whether
-  the input is in order, not how much water the basin has.
+  the input is in order, not how much water the basin has. The rest of what is
+  missing on the Chiwawa is likely what the default conifers use too much: 559
+  mm evaporate in a year, and the precipitation of PRISM less the flow of the
+  gauge leaves 526 at most.
 - **Look at the moisture threshold of the trees.** In soil that is drier than
   this number the stomata begin to close. The package has 0.3 m3/m3 for every
   overstory, from PNNL's example. Sandy loam holds 0.222 at field capacity and
   0.099 at the wilting point, so there trees never have more than 61% of their
   stomata open for long. The build says so only where the threshold is no
   higher than the wilting point. The case with which Camp Branch was studied
-  has 0.15 (`vegetation.classes`, `moisture_threshold`).
+  has 0.15 (`vegetation.classes`, `moisture_threshold`). With a lower number
+  the trees use more water.
 - **The shadows of the terrain are left out.** On the Chiwawa, a basin with
-  deep valleys and much snow, that adds 4 to 7% to the flow of a year and more
-  than a quarter to its highest flows.
+  deep valleys, the snow then melts too early and too fast. In the mean of 22
+  years PNNL's example has without its shadows 22% more flow in May, 45% more
+  on the highest 1% of the days and 1% less in a year, and the Nash-Sutcliffe
+  efficiency of its daily flow beside the gauge falls from 0.77 to 0.51. The 4
+  and 7% more flow that the report on a case names are those of the water year
+  1971 alone.
 - **A land cover map does not show a fire.** Use `vegetation.burn` with a map
   of the burn severity and values of your own.
 - **EF5 needs a calibration before its flow means anything**, most of all

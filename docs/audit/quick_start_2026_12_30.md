@@ -153,7 +153,10 @@ Neither matters for the two models that are there.
 - The two services that the page names for a boundary, StreamStats and the
   NLDI. What it says of them is from their own pages (reported). Neither was
   used here.
-- How far the precipitation of AORC can be trusted. Issue #83 measures that,
-  and section 9 of the page has the place for it.
+- The numbers of the Chiwawa in sections 5, 8 and 9 of the page: what AORC
+  lacks there, how long the start is seen, and what the shadows do. They are
+  those of T23 (issue #83) and were not measured again here. Each was looked up
+  in the record of T23, and those of the flow were computed again from its
+  tables (by hand).
 - Whether a reader understands the page. The script types what is there; it
   does not get lost.

@@ -517,8 +517,8 @@ only.
   line comes out, on Ubuntu 24.04 and 26.04.
 - The page on models has a whole small model. `tests/test_docs.py` puts it
   into a copy of the package, runs its tests, builds a case and lets it run.
-- Open: how much of the precipitation AORC lacks in mountains. Section 9 of
-  the quick start has the place for T23's numbers.
+- What sections 5, 8 and 9 of the quick start say of the precipitation of AORC
+  and its gaps, of the warm-up and of the shadows has the numbers of T23.
 - Status: `docs/audit/quick_start_2026_12_30.md`.
 
 **T25 Release v0.1.0.**
