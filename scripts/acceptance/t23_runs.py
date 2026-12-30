@@ -11,6 +11,7 @@
     python scripts/acceptance/t23_runs.py fetch [gauge] [stations] [aorc]
     python scripts/acceptance/t23_runs.py run [RUN ...] [--look] [--jobs N]
     python scripts/acceptance/t23_runs.py again
+    python scripts/acceptance/t23_runs.py holes
     python scripts/acceptance/t23_runs.py days FOLDER
 
 `fetch.py --no-trim` gets PNNL's Chiwawa example with all years of its
@@ -34,6 +35,9 @@ counts. Several rows go side by side, four at a time.
   break. `--look` builds the first year of each row and asks wader, no more.
 - `again` builds one year of A, B, C and F a second time without a network.
   Each file has to be the one that the first build wrote.
+- `holes` lists the hours for which AORC has no value in the cells that the
+  runs have read, and looks whether the eight pieces of NOAA's store around
+  theirs have one.
 - `days` writes the files of the days into a folder, with the tables of the
   checks. t23_gauge.py makes all other tables from them.
 
@@ -70,9 +74,11 @@ for needed in ("CB_MET", "CB_DHSVM", "CB_GDAL_PYTHON", "CB_WORK",
     if needed not in os.environ:
         raise SystemExit(f"set {needed}; see the head of this file")
 
+import netCDF4  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import yaml  # noqa: E402
+import zstandard  # noqa: E402
 from pyproj import Transformer  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -87,7 +93,9 @@ import t23_gauge as gauge  # noqa: E402
 import wader_rules  # noqa: E402
 from common import BASELINE, CASE, CHI  # noqa: E402
 
+from casewright import aorc  # noqa: E402
 from casewright.config import template_text  # noqa: E402
+from casewright.downloads import RECORD, bucket_file  # noqa: E402
 
 WORK = Path(os.environ["T23_WORK"]).resolve()
 FIRST, LAST = 1992, 2013            # water years that are compared
@@ -97,10 +105,10 @@ WHOLE = (FIRST, LAST),
 STEP = timedelta(hours=3)
 CLOCK = -8                          # Pacific Standard Time, hours from UTC
 LAND_COVER = 2002
-# hours. AORC has four holes from October 1990 to September 2013, each in one
-# variable and in every cell around the basin, and a build over them stops
-# without this: no longwave from July 25 to 28, 1996, on February 12, 1998, and
-# from September 13 to 15, 2006, and no wind from December 9 to 12, 1998
+# hours. NOAA's store of AORC has four holes in the piece of Chiwawa from
+# October 1990 to September 2013, and a build over them stops without this: no
+# longwave from July 25 to 28, 1996, on February 12, 1998, and from September
+# 13 to 15, 2006, and no wind from December 9 to 12, 1998
 LONGEST_GAP = 97
 CELL_KM2 = 0.0081
 # the site of the USGS, and the parameter and the statistic: daily mean flow
@@ -556,6 +564,49 @@ def aorc_days(basin, jobs):
     return table.groupby(table.index.normalize()).sum()
 
 
+def without_a_value(address, hours):
+    """The share of the cells of a piece of AORC's store that have no value
+    in some of its hours, percent, and the day it was written."""
+    content, said = bucket_file(f"{aorc.ADDRESS}/{address}")
+    numbers = np.frombuffer(zstandard.ZstdDecompressor().decompress(
+        content, max_output_size=2 * int(np.prod(aorc.PIECE))), "<i2")
+    none = numbers.reshape(aorc.PIECE)[hours] == aorc.NO_VALUE
+    return 100 * none.mean(), said["changed"][:10]
+
+
+def find_holes(jobs):
+    """The hours for which AORC has no value of a variable in a cell that the
+    runs have read, and what the store has around these cells."""
+    rows = []
+    for path in sorted((WORK / "downloads").glob(f"aorc-*/{aorc.KEPT}")):
+        asked = json.loads((path.parent / RECORD).read_text())["request"]
+        number, row, col = (asked[key][0] // size for key, size in zip(
+            ("hours", "rows", "columns"), aorc.PIECE))
+        with netCDF4.Dataset(path) as nc:
+            nc.set_auto_maskandscale(False)
+            when = nc["time"][:].astype("datetime64[h]")
+            none = {name: np.flatnonzero((nc[name][:] == aorc.NO_VALUE).any(
+                axis=(1, 2))) for name in aorc.VARIABLES}
+        for name, hours in none.items():
+            if not len(hours):
+                continue
+            pieces_of = [f"{asked['year']}.zarr/{name}/{number}.{row + i}."
+                         f"{col + j}" for i in (0, -1, 1) for j in (0, -1, 1)]
+            with ThreadPoolExecutor(jobs) as pool:
+                (own, day), *others = pool.map(
+                    lambda piece: without_a_value(piece, hours), pieces_of)
+            rows.append({
+                "variable": name, "first_hour_utc": str(when[hours[0]]),
+                "last_hour_utc": str(when[hours[-1]]), "hours": len(hours),
+                "piece": pieces_of[0], "written": day,
+                "without_a_value_pct": round(float(own), 1),
+                "in_the_8_around_it_pct": round(float(max(
+                    share for share, _ in others)), 1)})
+            say(rows[-1])
+    pd.DataFrame(rows).sort_values("first_hour_utc").to_csv(
+        WORK / "holes.csv", index=False, lineterminator="\n")
+
+
 def fetch(names, jobs):
     if "gauge" in names:
         fetch_gauge()
@@ -732,7 +783,8 @@ def write_days(folder):
     for name, rows in check_rows().items():
         pd.DataFrame(rows).to_csv(folder / f"{name}.csv", index=False,
                                   lineterminator="\n")
-    shutil.copy(WORK / "second_build.csv", folder)
+    for name in ("second_build.csv", "holes.csv"):
+        shutil.copy(WORK / name, folder)
     pd.DataFrame([{"station": name, "table_of_pnnl": table, "km": apart}
                   for name, (table, apart, _) in nearest_tables(
                       basin).items()]).to_csv(
@@ -743,6 +795,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     todo = parser.add_subparsers(dest="todo", required=True)
     todo.add_parser("again")
+    todo.add_parser("holes")
     data = todo.add_parser("fetch")
     data.add_argument("names", nargs="*", default=["gauge", "stations",
                                                    "aorc"])
@@ -756,6 +809,8 @@ def main():
     WORK.mkdir(parents=True, exist_ok=True)
     if args.todo == "fetch":
         return fetch(args.names, args.jobs)
+    if args.todo == "holes":
+        return find_holes(8)
     if args.todo == "days":
         return write_days(args.folder)
     with open(WORK / "lock", "w") as lock:

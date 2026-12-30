@@ -260,8 +260,15 @@ bucket on.
   what it is worth.
 - *Hours without data and hours from a coarser grid.* AORC has no value of any
   variable on June 18, 2024. A period over it stops, unless `fill_gaps_up_to`
-  is 25. In 374 hours from 2016 to 2022, 315 of them in 2018, the first week of
-  January among them, the pressure is that of a grid of 12 km.
+  is 25. Single variables are missing in single pieces of the store. That of
+  Chiwawa, searched from October 1990 to September 2013, has no longwave
+  radiation from July 25 to 28, 1996, on February 12, 1998, and from September
+  13 to 15, 2006, and no northward wind from December 9 to 12, 1998. The
+  longest of these need 97. The eight pieces around it have all of them. NOAA
+  announced in April 2026 that values had been masked by mistake and that the
+  stores are written again; these files are still those of December 2023. In
+  374 hours from 2016 to 2022, 315 of them in 2018, the first week of January
+  among them, the pressure is that of a grid of 12 km.
 
 **For DHSVM** both forms become stations, one entry and one file for each,
 with `Outside = TRUE`. In that mode the elevation is the one in the input
@@ -1127,6 +1134,7 @@ measured in it and not repeated here.
 | Water that has no way out can get one without a change of the DEM: one more record in `stream.map` for a cell of each loop, to the nearest reach. With 6, 8 and 12 of them, for the three networks of Chiwawa, no cell is left without a way. In a year with GRASS's network the water on the ground at the end falls from 48.21 to 0.15 mm, the flow at the outlet rises by 3.8%, and the mass error is -0.028 mm. The water enters a reach 90 to 382 m away, and once 726 m (review). The package only checks (section 2.3); this could be offered to users | the user guide, T24 |
 | The first state of PNNL's Chiwawa example has 57.9 mm of water on the ground, 25.8 million m3, of which 99.9% is in 34 cells, up to 433 m deep. They are the cells that have no way out with four neighbours, so the state was probably made with four; the example runs with eight, and 53 mm leave in the first five days, most of the flow of the first month (review). In 3,130 of the 55,046 cells of the basin the same state has less than no water in the layer under the root zones, down to -548 m3 for each m3 of soil. DHSVM takes that for 0 without a word. In these and in 8,980 more the layer has to fill up to field capacity before the cell gives water to the next one. Were it full from the start, the outlet would have 1.6% more in the year and 6.0% more from November to March; after the year it is full in all but 5 cells (`docs/audit/soil_state_2026_12_28.md`). So T18 compares runs from their own states after a full year | T18 |
 | A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point | T24; any use of the default values |
+| A gap that begins and ends at midnight UTC has the afternoon on both sides in the west of the United States, and the straight line between them gives the nights the longwave radiation of the afternoon. In three gaps of AORC on Chiwawa that is 18 to 62 W/m2 more than in the four days before and after (T23). A line through the same hour of the days on both sides would keep the course of the day | a period with a long gap in the melt |
 | A gap in the rain is filled by a straight line, as one in the temperature is, and that adds rain. After an hour of 5 mm and before a dry one, a gap of 25 hours gets 62.5 mm. The build says how many hours it filled, and should say how many mm | the first use of `fill_gaps_up_to` with rain |
 | The notes of a build are on the screen alone. A text file beside the case would keep them | T19 |
 

@@ -298,7 +298,9 @@ forcing:
   # of dem.path over it. From 2016 on the terrain of AORC is smoother than
   # the land, and the build says how far the two differ; so do not compare
   # the years before 2016 with those after. AORC has no data on June 18,
-  # 2024: a period over that day needs fill_gaps_up_to: 25, below.
+  # 2024: a period over that day needs fill_gaps_up_to: 25, below. In some
+  # places a variable is missing for up to four days; the build stops there
+  # and says which.
   form: aorc                # or stations or grid, below
   # missing_in_basin: stop  # or nearest: cells of the basin that lie where
   #                         # AORC has no data, such as at sea, take the
