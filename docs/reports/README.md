@@ -22,7 +22,11 @@ flow is 47% below the measured one. A report checks how a case was made, and a
 gauge has no limit there unless the user gives one. In the mean of 22 years the
 flow of such a case is a third too low: the weather has too little precipitation
 in this basin, and the default trees use much water
-(`docs/audit/chiwawa_gauge_2026_12_30.md`).
+(`docs/audit/chiwawa_gauge_2026_12_30.md`). This report was made and checked by
+a script of its own, the other two by the one that is named below:
+
+    python scripts/acceptance/t23_report.py --browser CHROMIUM \
+        --reports docs/reports
 
 The first page of `chiwawa.html` has a check that is not passed. PNNL's example
 gets its weather three hours late, and this case does the same on purpose, so
@@ -35,11 +39,7 @@ The reports were made by
     python scripts/acceptance/t19_report.py EF5 WORK --browser CHROMIUM \
         --reports docs/reports
 
-and the same script checks them: `docs/audit/check_report_2026_12_29.md`. That
-with the gauge was made and checked by
-
-    python scripts/acceptance/t23_report.py --browser CHROMIUM \
-        --reports docs/reports
+and the same script checks them: `docs/audit/check_report_2026_12_29.md`.
 
 **Data.** The maps and tables of `chiwawa.html` are made from PNNL's Chiwawa
 example, `TestCase/Chiwawa` of DHSVM-PNNL at `e6f333d`, Copyright Battelle
