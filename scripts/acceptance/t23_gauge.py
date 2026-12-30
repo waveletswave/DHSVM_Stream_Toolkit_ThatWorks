@@ -7,7 +7,7 @@ FOLDER has the files of the days, which `t23_runs.py days FOLDER` writes:
     gauge_days.csv       USGS 12456500, daily mean flow, ft3/s as it was sent
     days_RUN.csv         the runs A to F of issue #83, and C_in_rows
     weather_months.csv   the precipitation of AORC and of PNNL's tables
-    station_days.csv     three SNOTEL stations, inches as they were sent
+    station_days.csv     three SNOTEL stations, inches
     trinity_days.csv     the snow of A, C and D in the cell of one of them
 
 This script makes every table of the record from them, without a run and
@@ -121,19 +121,28 @@ def gauge_table(content, days):
 
 
 def station_table(text, name):
-    """The days of a SNOTEL station from what the NRCS sends: the snow at the
-    start of the day and the precipitation of the day, in inches."""
-    lines = [line for line in text.splitlines() if not line.startswith("#")]
-    table = pd.read_csv(io.StringIO("\n".join(lines)), index_col=0,
-                        parse_dates=True)
-    found = {}
-    for key, words in (("snow", "Snow Water Equivalent"),
-                       ("precipitation", "Precipitation Increment")):
-        column, = [head for head in table.columns if words in head]
-        if "(in)" not in column:
-            raise SystemExit(f"{name}: {column} is not in inches")
-        found[f"{name}_{key}_in"] = table[column]
-    return pd.DataFrame(found).rename_axis("day")
+    """The days of a SNOTEL station from what NOAA's GHCN-Daily has of it:
+    the snow at the end of the day and the precipitation of the day, and the
+    values that NOAA's checks doubt. The station measures tenths of an inch.
+    GHCN-Daily has them in tenths of mm without the rest, and here they are
+    inches again. A doubted value stays: the gauge of these stations adds up,
+    and what it holds back on one day it has on another."""
+    table = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
+    table["day"] = pd.to_datetime(table["DATE"], format="%Y%m%d")
+    found, doubted = {}, []
+    for key, element in (("snow", "WESD"), ("precipitation", "PRCP")):
+        rows = table[table["ELEMENT"] == element].set_index("day")
+        if set(rows["S_FLAG"]) != {"T"}:
+            raise SystemExit(f"{name}: {element} is not from SNOTEL alone")
+        exact = rows["DATA_VALUE"].astype(float) / 254
+        inches = exact.round(1)
+        if (abs(exact - inches) > 0.003).any():
+            raise SystemExit(f"{name}: {element} is not in tenths of an inch")
+        found[f"{name}_{key}_in"] = inches
+        doubted += [{"station": name, "day": day, "what": key,
+                     "inches": inches[day], "flag": flag}
+                    for day, flag in rows["Q_FLAG"].items() if flag]
+    return pd.DataFrame(found), doubted
 
 
 def read(path, years=None):
@@ -420,18 +429,17 @@ def station_gaps(data):
 
 
 def station_snow(data):
-    """The snow at Trinity: the largest amount and the first day after it
-    without snow. The station is read when the day begins, so the end of a
-    day in a run is the next day there."""
+    """The snow at Trinity at the end of the day: the largest amount and the
+    first day after it without snow."""
     series = {"measured": data.stations["trinity_snow_in"] * INCH}
     for name, snow in data.trinity.items():
-        series[name[0]] = snow.shift(1)
+        series[name[0]] = snow
     rows = []
     for year in range(OF_TRINITY[0], OF_TRINITY[1] + 1):
         days = period(year, year)
         for name, snow in series.items():
             snow = snow[days]
-            if snow[1:].isna().any():
+            if snow.isna().any():
                 raise SystemExit(f"{name}: no snow for a day of {year}")
             top = snow.idxmax()
             gone = snow.index[(snow.index > top) & (snow < 0.5)]

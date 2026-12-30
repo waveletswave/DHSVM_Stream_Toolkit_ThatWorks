@@ -327,24 +327,33 @@ def test_another_answer_of_the_gauge_is_refused(t23, answer, said):
         t23.gauge_table(answer, THREE)
 
 
-STATION = """# SNOTEL
-#
-Date,Trinity Mtn (1171) Snow Water Equivalent (in) Start of Day Values,\
-Trinity Mtn (1171) Precipitation Increment (in)
-2011-01-01,20.5,0.3
-2011-01-02,20.9,
+# 20.5 and 20.9 inches of snow, 0.3 of precipitation, in tenths of mm
+STATION = """ID,DATE,ELEMENT,DATA_VALUE,M_FLAG,Q_FLAG,S_FLAG,OBS_TIME
+USS0020A46S,20110101,PRCP,76,,I,T,
+USS0020A46S,20110101,TMAX,-10,,,T,
+USS0020A46S,20110102,WESD,5308,,,T,
+USS0020A46S,20110101,WESD,5207,,,T,
 """
 
 
 def test_the_days_of_a_station(t23):
-    found = t23.station_table(STATION, "trinity")
-    assert list(found["trinity_snow_in"]) == [20.5, 20.9]
-    assert found["trinity_precipitation_in"].isna().tolist() == [False, True]
+    found, doubted = t23.station_table(STATION, "trinity")
+    days = list(pd.date_range("2011-01-01", "2011-01-02"))
+    assert list(found["trinity_snow_in"][days]) == [20.5, 20.9]
+    rain = found["trinity_precipitation_in"][days]
+    assert rain.iloc[0] == 0.3 and np.isnan(rain.iloc[1])
+    assert doubted == [{"station": "trinity", "day": days[0], "inches": 0.3,
+                        "what": "precipitation", "flag": "I"}]
 
 
-def test_a_station_in_mm_is_refused(t23):
-    with pytest.raises(SystemExit, match="not in inches"):
-        t23.station_table(STATION.replace("(in)", "(mm)"), "trinity")
+@pytest.mark.parametrize("old, new, said", [
+    ("PRCP,76,,I,T", "PRCP,76,,I,N", "PRCP is not from SNOTEL alone"),
+    ("PRCP,76", "PRCP,79", "PRCP is not in tenths of an inch"),
+    # mm where tenths of mm belong
+    ("WESD,5308", "WESD,531", "WESD is not in tenths of an inch")])
+def test_other_days_of_a_station_are_refused(t23, old, new, said):
+    with pytest.raises(SystemExit, match=said):
+        t23.station_table(STATION.replace(old, new), "trinity")
 
 
 def test_a_year_with_a_gap_is_left_out_and_named(right):
@@ -356,14 +365,12 @@ def test_a_year_with_a_gap_is_left_out_and_named(right):
                  water_year="mean")["number"] == "3"
 
 
-def test_the_snow_of_a_run_belongs_to_the_next_morning(right):
-    """Both have the same made-up snow on the same date, but the run has it
-    at the end of the day and the station at the start."""
+def test_the_snow_of_a_run_and_of_the_station_belong_to_the_same_day(right):
+    """Both have the same made-up snow, each at the end of the day."""
     days = {name: table(right, "station_snow", water_year="2012", series=name)
             for name in ("measured", "C")}
     for column in ("largest_day", "gone_day"):
-        assert date.fromisoformat(days["C"][column]) - date.fromisoformat(
-            days["measured"][column]) == timedelta(1)
+        assert days["C"][column] == days["measured"][column]
 
 
 def test_snow_that_never_goes_stops_the_tables(t23, folder):

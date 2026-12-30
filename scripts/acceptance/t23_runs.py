@@ -27,7 +27,8 @@ counts. Several rows go side by side, four at a time.
 
 - `fetch` gets the days of the gauge and of three snow stations, and reads
   AORC again with GDAL alone: the mean over the basin and the cells of the
-  stations, by day.
+  stations, by day. The stations are SNOTEL of the NRCS, taken from NOAA's
+  GHCN-Daily, which has them.
 - `run` builds each year, asks wader, runs DHSVM and checks how it ended. A
   finding of wader that wader_rules.py does not expect stops the row before
   DHSVM starts, and so does each thing that is wrong after it. What is needed
@@ -125,13 +126,13 @@ PARTS = {"transpired_by_trees_mm": ("ActTransp.Story0",),
 # the site of the USGS, and the parameter and the statistic: daily mean flow
 GAUGE = "USGS-12456500", "00060", "00003"
 USGS = "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/items"
-NRCS = ("https://wcc.sc.egov.usda.gov/reportGenerator/view_csv/"
-        "customSingleStationReport/daily")
-# SNOTEL: number, latitude, longitude (as the NRCS gives them). Trinity is
-# in the basin, Lyman Lake north of it and Pope Ridge east of it.
-STATIONS = {"trinity": (1171, 48.07471, -120.84989),
-            "lyman_lake": (606, 48.19798, -120.91678),
-            "pope_ridge": (699, 47.9909, -120.56622)}
+NOAA = "https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_station"
+# SNOTEL 1171, 606 and 699: the name in GHCN-Daily, latitude, longitude (as
+# the NRCS gives them). Trinity is in the basin, Lyman Lake north of it and
+# Pope Ridge east of it.
+STATIONS = {"trinity": ("USS0020A46S", 48.07471, -120.84989),
+            "lyman_lake": ("USS0020A23S", 48.19798, -120.91678),
+            "pope_ridge": ("USS0020B24S", 47.9909, -120.56622)}
 PIXEL = {"name": "Trinity", "x": 660169.6, "y": 5325946.1}
 ERROR = 0.1, 0.5            # of the precipitation, percent; mm
 RAIN = 0.1                  # percent, against AORC by GDAL
@@ -575,13 +576,9 @@ def fetch_gauge():
 
 
 def fetch_stations():
-    """The snow at the start of each day and the precipitation of the day at
-    the three stations, as the NRCS sends them."""
-    start, end = period(FIRST, LAST)
+    """All that NOAA has of the three stations, day by day."""
     for name, (number, _, _) in STATIONS.items():
-        saved(f"{name}.csv", f"{NRCS}/{number}:WA:SNTL%7Cid=%22%22%7Cname/"
-              f"{start:%Y-%m-%d},{end - timedelta(days=1):%Y-%m-%d}/"
-              "WTEQ::value,PREC::value,PRCP::value")
+        saved(f"{name}.csv", f"{NOAA}/{number}.csv")
 
 
 def basin_cells(basin):
@@ -901,11 +898,17 @@ def write_days(folder):
     written("weather_months.csv", weather_months(basin), "%.2f")
     stations = [name for name in STATIONS if (WORK / f"{name}.csv").exists()]
     if len(stations) == len(STATIONS):
-        found = pd.concat([gauge.station_table(
-            (WORK / f"{name}.csv").read_text(), name) for name in stations],
-            axis=1).reindex(gauge.period(FIRST, LAST))
-        written("station_days.csv", found.drop(columns=[
+        days, tables, doubted = gauge.period(FIRST, LAST), [], []
+        for name in stations:
+            found, flags = gauge.station_table(
+                (WORK / f"{name}.csv").read_text(), name)
+            tables.append(found.reindex(days))
+            doubted += [row for row in flags if row["day"] in days]
+        written("station_days.csv", pd.concat(tables, axis=1).drop(columns=[
             f"{name}_snow_in" for name in stations if name != "trinity"]))
+        pd.DataFrame(doubted).to_csv(
+            folder / "station_flags.csv", index=False,
+            date_format="%Y-%m-%d", lineterminator="\n")
         written("trinity_days.csv", trinity_days(), "%.1f")
     pd.DataFrame([json.loads(path.read_text()) for path in sorted(
         WORK.glob("*.source"))]).to_csv(folder / "sources.csv", index=False,

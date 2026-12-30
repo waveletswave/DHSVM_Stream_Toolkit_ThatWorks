@@ -384,11 +384,10 @@ def station_gaps(files):
 
 
 def station_snow(files):
-    """A run has the snow at the end of a day, the station at the start: the
-    end of one day is the start of the next."""
+    """The station and the runs have the snow at the end of a day."""
     series = {"measured": dict(files.stations["trinity_snow_in"])}
     for name in "ACD":
-        series[name] = {day + ONE_DAY: mm for day, mm in numbers(
+        series[name] = {day: mm for day, mm in numbers(
             files.folder / "trinity_days.csv", f"{name}_snow_mm",
             (2010, 10, 1), (2013, 9, 30))}
     found = {}
