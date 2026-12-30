@@ -1,9 +1,9 @@
 case,engine,kB,passed,not_passed,not_done,does_not_apply,lines_of_the_build,tables,cells_again,numbers_again,that_differ,constants_of_pnnl,pages_A4,pages_Letter
-camp_branch_aorc,pyflwdir,130,26,0,1,0,53,27,1335,1258,0,13,22,22
-camp_branch_aorc,grass,129,26,0,1,0,53,27,1335,1254,0,13,22,22
-chiwawa,pyflwdir,320,22,1,1,1,39,28,1329,1725,0,14,23,25
-chiwawa,grass,306,22,1,1,1,42,28,1352,1755,0,14,24,25
-camp_branch,pyflwdir,140,,,,,29,,1257,1115,0,12,19,20
-camp_branch,grass,139,,,,,29,,1257,1115,0,12,19,20
-arrowwood,pyflwdir,133,,,,,29,,1257,1114,0,12,19,20
-arrowwood,grass,134,,,,,29,,1257,1114,0,12,19,20
+camp_branch_aorc,pyflwdir,134,26,0,1,0,53,28,1354,1329,0,13,23,24
+camp_branch_aorc,grass,133,26,0,1,0,53,28,1354,1315,0,13,23,24
+chiwawa,pyflwdir,324,22,1,1,1,39,29,1344,1776,0,14,24,26
+chiwawa,grass,309,22,1,1,1,42,29,1367,1805,0,14,25,26
+camp_branch,pyflwdir,142,,,,,29,,1270,1155,0,12,20,21
+camp_branch,grass,141,,,,,29,,1270,1163,0,12,20,21
+arrowwood,pyflwdir,135,,,,,29,,1270,1160,0,12,20,21
+arrowwood,grass,136,,,,,29,,1270,1159,0,12,20,21

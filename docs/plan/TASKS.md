@@ -420,13 +420,15 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   vegetation, the constants from another basin, and how to make it again. The
   report was changed, and another such reader answered all four of these
   rightly. For the last they lacked the commits and how the files were made,
-  and the run that has to come first stood behind the commands. The report has
-  all of that now. The acceptance types what the page says, in empty folders,
-  and gets every file as it was.
+  and the run that has to come first stood behind the commands. That was put
+  in, and a third such reader found the answer to that question too. What they
+  could not find or understand in part 10 is in the report now. The acceptance
+  types what the page says, in empty folders, and gets every file as it was,
+  also where the run before was moved since.
 - Status: done, `docs/audit/check_report_2026_12_29.md`: PR #78. What its third
-  review asked for, and how to make a case again, came after it, with the
-  second part of T20. Open: that last question is asked once more of a reader
-  who has not seen the answer.
+  review asked for, and how to make a case again, came with the second part of
+  T20 (PR #79). What the last reader and the fourth review asked for came in a
+  pull request of its own after that.
 
 ## M4
 
