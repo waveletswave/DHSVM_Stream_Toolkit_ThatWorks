@@ -1,0 +1,227 @@
+"""The two figures of T23, from the files of the days.
+
+    python scripts/acceptance/t23_figures.py FOLDER
+
+FOLDER has the days and the tables of t23_gauge.py. It gets
+
+    daily_flow.png     the flow of every day beside the gauge, with the
+                       precipitation above it, and the summed difference
+    flow_shares.png    the days sorted by their flow, and the mean flow of
+                       each month with its difference from the gauge
+
+Every number in them is one of t23_gauge.py. Needs matplotlib, which the
+package itself does not.
+"""
+
+import sys
+from pathlib import Path
+from statistics import NormalDist
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from t23_gauge import (ALL, MONTHS, Days, parts_of,  # noqa: E402
+                       percent, period)
+
+INK, SOFT, GRID, RAIN = "#1F2328", "#6B6B6B", "#E8E8EA", "#8FB3DC"
+DASH = (0, (3.2, 1.2))
+# run: words in the key, colour, colour of its numbers, width, dash, marker
+LINES = {
+    "A": ("A: AORC, defaults", "#5B3FC8", "#5B3FC8", 1.3, "-", "o"),
+    "C": ("C: PNNL's weather, defaults", "#E5533D", "#C43D28", 0.9, "-",
+          "s"),
+    "D": ("D: PNNL's weather and values", "#2FA084", "#1F7A64", 1.1, DASH,
+          "^")}
+DAILY = "A", "D"                        # at most three lines with the gauge
+STRIPS = (1992, 1998), (1999, 2005), (2006, 2013)
+YEARS_WIDE = 8
+DAY = pd.Timedelta(days=1)
+
+
+def style():
+    plt.rcParams.update({
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Inter", "Helvetica", "Arial", "DejaVu Sans"],
+        "font.size": 8, "axes.labelsize": 8, "axes.titlesize": 8,
+        "axes.titlelocation": "left", "legend.fontsize": 8,
+        "legend.frameon": False, "xtick.labelsize": 7, "ytick.labelsize": 7,
+        "axes.linewidth": 0.6, "xtick.major.width": 0.6,
+        "ytick.major.width": 0.6, "xtick.major.size": 3,
+        "ytick.major.size": 3, "axes.spines.top": False,
+        "axes.spines.right": False, "savefig.dpi": 250,
+        "savefig.bbox": "tight", "savefig.pad_inches": 0.03})
+
+
+def signed(text):
+    return text.replace("-", "\N{MINUS SIGN}")
+
+
+def key(fig, runs, x, y, marker=False):
+    """Which line is which, above the panels."""
+    lines = [Line2D([], [], color=INK, lw=1.4)] + [
+        Line2D([], [], color=LINES[run][1], lw=LINES[run][3] + 0.4,
+               ls=LINES[run][4], marker=LINES[run][5] if marker else "",
+               ms=3.5) for run in runs]
+    fig.legend(lines, ["Gauge", *(LINES[run][0] for run in runs)],
+               loc="upper left", bbox_to_anchor=(x, y), ncols=len(lines),
+               handlelength=2.2, columnspacing=1.5, handletextpad=0.6,
+               borderpad=0)
+
+
+def log_flow(ax, low, high):
+    ticks = [t for t in (0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50)
+             if low <= t <= high]
+    ax.set_yscale("log")
+    ax.set_ylim(low, high)
+    ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
+    ax.minorticks_off()
+    ax.set_ylabel("Flow (mm/day)")
+
+
+def grid(ax):
+    ax.grid(color=GRID, lw=0.6)
+    ax.set_axisbelow(True)
+
+
+def water_years(ax, first, last, every=1):
+    """A tick at each October 1, and the water year between two of them."""
+    starts = pd.date_range(f"{first - 1}-10-01", periods=last - first + 2,
+                           freq=pd.DateOffset(years=1))
+    ax.set_xticks(starts, [""] * len(starts))
+    for year in range(first, last + 1, every):
+        ax.annotate(str(year), (pd.Timestamp(year, 4, 1), 0),
+                    xycoords=("data", "axes fraction"), xytext=(0, -4),
+                    textcoords="offset points", ha="center", va="top",
+                    fontsize=7)
+
+
+def daily_flow(data):
+    """Every day of the 22 years in three strips, and below them how much
+    water a run has more or less than the gauge up to a day."""
+    gauge, rain = data.gauge, data.runs["A"]["precipitation_mm"]
+    flows = {run: data.flows[run] for run in LINES}
+    shown = pd.concat([gauge, *(flows[run] for run in DAILY)])
+    low, high = 0.8 * shown.min(), 1.25 * shown.max()
+    fig = plt.figure(figsize=(7.2, 8.6))
+    rows = fig.add_gridspec(
+        11, 1, height_ratios=[0.42, 1.5, 0.26] * 3 + [0.12, 1.25],
+        left=0.085, right=0.985, top=0.955, bottom=0.04, hspace=0.06)
+    for i, (first, last) in enumerate(STRIPS):
+        days = period(first, last)
+        above, flow = (fig.add_subplot(rows[3 * i + j]) for j in (0, 1))
+        above.bar(days + DAY / 2, rain[days], width=1.0, color=RAIN, lw=0)
+        above.set_ylim(1.05 * rain.max(), 0)
+        above.set_yticks([0, 50])
+        above.set_ylabel("Precip.\n(mm/day)")
+        for side in ("top", "bottom"):
+            above.spines[side].set_visible(False)
+        for run in DAILY:
+            _, colour, _, width, dash, _ = LINES[run]
+            flow.plot(days + DAY / 2, flows[run][days], color=colour,
+                      lw=width, ls=dash, zorder=3)
+        flow.plot(days + DAY / 2, gauge[days], color=INK, lw=0.9, zorder=4)
+        log_flow(flow, low, high)
+        begin = days[0]
+        for ax in (above, flow):
+            ax.set_xlim(begin, begin + pd.DateOffset(years=YEARS_WIDE))
+            grid(ax)
+        water_years(flow, first, last)
+        above.set_xticks(flow.get_xticks(), [""] * len(flow.get_xticks()))
+        above.tick_params(axis="x", length=0)
+    ax = fig.add_subplot(rows[10])
+    ax.axhline(0, color=INK, lw=0.9)
+    ends = {}
+    for run, (_, colour, dark, width, dash, _) in LINES.items():
+        summed = (flows[run] - gauge).cumsum() / 1000
+        ax.plot(summed.index + DAY, summed, color=colour, lw=width, ls=dash)
+        ends[run] = summed.iloc[-1], dark, percent(flows[run].sum(),
+                                                   gauge.sum())
+    span = np.subtract(*ax.get_ylim()[::-1])
+    at = None
+    for run, (end, dark, share) in sorted(ends.items(),
+                                          key=lambda item: -item[1][0]):
+        at = end if at is None else min(end, at - 0.1 * span)
+        ax.text(summed.index[-1] + 60 * DAY, at, signed(
+            f"{run}  {end:+.1f} m, {share:+.0f}%"), color=dark, va="center",
+            fontsize=8)
+    low, high = ax.get_ylim()
+    ax.set_ylim(min(low, at - 0.08 * span), high)
+    ax.set_xlim(gauge.index[0], gauge.index[-1] + pd.DateOffset(months=34))
+    water_years(ax, *ALL, every=2)
+    ax.set_ylabel("Run less gauge,\nsummed (m)")
+    ax.set_xlabel("Water year, October to September", labelpad=10)
+    grid(ax)
+    key(fig, LINES, 0.076, 0.985)
+    return fig
+
+
+def flow_shares(data):
+    """The days sorted by their flow, and the months."""
+    gauge = data.gauge
+    fig = plt.figure(figsize=(7.2, 3.9))
+    halves = fig.add_gridspec(1, 2, width_ratios=[1, 1.15], left=0.07,
+                              right=0.985, top=0.86, bottom=0.115,
+                              wspace=0.24)
+    curve = fig.add_subplot(halves[0])
+    share = np.arange(1, len(gauge) + 1) / (len(gauge) + 1)
+    place = np.array([NormalDist().inv_cdf(p) for p in share])
+    series = {"gauge": (gauge, INK, 1.2, "-"), **{
+        run: (data.flows[run], line[1], line[3], line[4])
+        for run, line in LINES.items()}}
+    for name, (flow, colour, width, dash) in series.items():
+        curve.plot(place, np.sort(flow)[::-1], color=colour, lw=width,
+                   ls=dash, zorder=4 if name == "gauge" else 3)
+    every = pd.concat([flow for flow, *_ in series.values()])
+    log_flow(curve, 0.8 * every.min(), 1.25 * every.max())
+    ticks = (0.1, 1, 5, 20, 50, 80, 95, 99, 99.9)
+    curve.set_xticks([NormalDist().inv_cdf(t / 100) for t in ticks],
+                     [f"{t:g}" for t in ticks])
+    curve.set_xlabel("Days with at least this much flow (%)")
+    curve.set_title("a   All days of the 22 years, sorted")
+    parts = halves[1].subgridspec(2, 1, hspace=0.28)
+    mean, less = (fig.add_subplot(cell) for cell in parts)
+    months = np.arange(12)
+    old = np.array([parts_of(gauge, ALL)[name] for name in MONTHS])
+    mean.plot(months, old, color=INK, lw=1.2, zorder=4)
+    less.axhline(0, color=INK, lw=1.2, zorder=2)
+    for run, (_, colour, _, width, dash, marker) in LINES.items():
+        new = np.array([parts_of(data.flows[run], ALL)[name]
+                        for name in MONTHS])
+        look = dict(color=colour, lw=width, ls=dash, marker=marker, ms=3.5,
+                    zorder=3)
+        mean.plot(months, new, **look)
+        less.plot(months, new - old, **look)
+    mean.set_title("b   Mean flow of each month")
+    less.set_title("c   Run less gauge")
+    for ax in (mean, less):
+        ax.set_xlim(-0.4, 11.4)
+        ax.set_xticks(months, [name[0] for name in MONTHS])
+        ax.set_ylabel("mm a month")
+    mean.set_ylim(bottom=0)
+    for ax in (curve, mean, less):
+        grid(ax)
+    key(fig, LINES, 0.062, 0.985, marker=True)
+    return fig
+
+
+def main():
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    folder = Path(sys.argv[1])
+    style()
+    data = Days(folder)
+    for name, draw in (("daily_flow", daily_flow),
+                       ("flow_shares", flow_shares)):
+        fig = draw(data)
+        fig.savefig(folder / f"{name}.png")
+        plt.close(fig)
+        print(folder / f"{name}.png")
+
+
+if __name__ == "__main__":
+    main()
