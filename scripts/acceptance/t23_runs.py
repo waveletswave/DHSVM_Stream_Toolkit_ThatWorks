@@ -25,6 +25,12 @@ AORC each water year is a run of its own, from the state that the year before
 left on October 1. A row of years begins cold one year before the first that
 counts. Several rows go side by side, four at a time.
 
+Two more were added after the flow had been compared, to find the reason of
+what it showed. They change none of the others. `A_goes_on` is A for 2004 and
+2009, where rows of it begin, from the state in which the row before ended; it
+needs A. `E_no_shadows` is E without the shadows of the terrain, which only
+PNNL's example has.
+
 - `fetch` gets the days of the gauge and of three snow stations, and reads
   AORC again with GDAL alone: the mean over the basin and the cells of the
   stations, by day. The stations are SNOTEL of the NRCS, taken from NOAA's
@@ -50,8 +56,8 @@ Pacific Standard Time. DHSVM writes no flow for the first step of a run, so
 the first of October is the mean of the other seven steps in a year that is a
 run of its own.
 
-About 26 hours of one core; 7 hours on four. 1.3 GB of memory for each run
-with AORC.
+About 26 hours of one core; less than 7 hours on four. 1.3 GB of memory for
+each run with AORC.
 
 Exit status 1 if one of the checks fails.
 """
@@ -152,6 +158,8 @@ class Run(NamedTuple):
     engine: str
     rows: tuple             # the water years that count, in rows
     by_year: bool           # each water year a run of its own
+    after: str = ""         # the run whose row before it goes on from
+    bare: bool = False      # the example without the shadows of its terrain
 
 
 RUNS = {
@@ -170,12 +178,24 @@ RUNS |= {f"C_{what}": Run("pnnl", what, "pyflwdir", ((ONE_YEAR,) * 2,), False)
          for what in SINGLE}
 FORESTS = ("evergreen_forest", "deciduous_forest", "mixed_forest",
            "woody_wetland")
+# Two that were added after the comparison, to find the reason of what it
+# showed: A in the two years that the rows change most in C, from the state
+# in which the row before them ended, and E without shadows, as A to D are
+RUNS |= {
+    "A_goes_on": Run("aorc", "defaults", "pyflwdir",
+                     tuple((first, first) for first, _ in ROWS[2:]), True,
+                     after="A"),
+    "E_no_shadows": Run("pnnl", "example", "pnnl", WHOLE, False,
+                        bare=True)}
 
 
 def pieces(run, row):
     """The runs of DHSVM of a row, as (first, last) water year. The first
-    year of a row is the one before those that count."""
+    year of a row is the one before those that count, unless the row goes on
+    from another."""
     first, last = row
+    if run.after:
+        return [(year, year) for year in range(first, last + 1)]
     if run.by_year:
         return [(year, year) for year in range(first - 1, last + 1)]
     return [(first - 1, last)]
@@ -189,6 +209,19 @@ def period(first, last):
 def folder_of(kind, name, row, piece):
     return WORK.joinpath(kind, name, *("_".join(map(str, years))
                                        for years in (row, piece)))
+
+
+def beginning(name, row):
+    """The folder of the state that a row starts from: that in which the row
+    before it ended if it goes on from one, else none."""
+    other = RUNS[name].after
+    if not other:
+        return None
+    before, = (years for years in RUNS[other].rows if years[1] == row[0] - 1)
+    kept = folder_of("kept", other, before, pieces(RUNS[other], before)[-1])
+    if not (kept / "done.json").exists():
+        raise SystemExit(f"{name} {row[0]}: {other} has not come to its end")
+    return kept / "state"
 
 
 def say(*words):
@@ -255,9 +288,10 @@ class Chiwawa(t16.Chiwawa):
         return data
 
 
-def example(basin, folder, first, last):
+def example(basin, folder, first, last, bare=False):
     """PNNL's INPUT file as it is, for other years: the start, the end, and
-    the section [OUTPUT]. It begins with the state that comes with it."""
+    the section [OUTPUT]. It begins with the state that comes with it. If it
+    is bare, the shadows of the terrain are switched off."""
     text = BASELINE.read_text()
     start, end = period(first, last)
     head, foot = t12.section(text, "OUTPUT")
@@ -271,6 +305,8 @@ def example(basin, folder, first, last):
         ""]) + text[foot:]
     for key, moment in (("Model Start", start), ("Model End", end - STEP)):
         text = t12.set_entry(text, "TIME", key, f"{moment:%m/%d/%Y-%H}")
+    if bare:
+        text = t12.set_entry(text, "OPTIONS", "Shading", "FALSE")
     (folder / "output").mkdir()
     (folder / "state").mkdir()
     old = basin.tag(basin.start)
@@ -288,7 +324,7 @@ def made(basin, name, folder, first, last, state):
     if run.values == "example":
         # its INPUT file names its files from two folders below the case
         folder = t16.empty(CASE / "run" / f"t23_{name}")
-        return example(basin, folder, first, last), folder
+        return example(basin, folder, first, last, run.bare), folder
     path = folder / "case.yaml"
     path.write_text(yaml.safe_dump(basin.configuration_of(
         run, folder, first, last, state), sort_keys=False))
@@ -440,8 +476,9 @@ def run_all(names, jobs, look):
 
     def whole_row(item):
         """What stopped a row, or nothing. The other rows go on."""
-        (name, row), state = item, None
+        name, row = item
         try:
+            state = beginning(name, row)
             for first, last in pieces(RUNS[name], row):
                 state = piece_of(basin, name, row, first, last, state, look)
                 if look:
@@ -743,7 +780,7 @@ def days_of(name):
                            for piece in pieces(RUNS[name], row)])
         days = steps.groupby(steps.index.normalize())
         start, end = period(*row)
-        wanted = pd.date_range(period(row[0] - 1, row[0])[0], end,
+        wanted = pd.date_range(period(*pieces(RUNS[name], row)[0])[0], end,
                                inclusive="left")
         if not (days["snow"].count().reindex(wanted) == 8).all():
             raise SystemExit(f"{name} {row}: a day without its 8 steps")
@@ -887,13 +924,13 @@ def write_days(folder):
     found = gauge.gauge_table((WORK / "gauge.json").read_bytes(),
                               gauge.period(FIRST, LAST))
     written("gauge_days.csv", found)
-    for name in (*gauge.RUNS, "C_in_rows"):
+    for name in (*gauge.RUNS, "C_in_rows", "A_goes_on"):
         table = days_of(name)
         for column, decimals in (("flow_m3s", 3), ("precipitation_mm", 2),
                                  ("evapotranspiration_mm", 2),
                                  ("snow_mm", 1), ("storage_change_mm", 2)):
             table[column] = table[column].map(f"{{:.{decimals}f}}".format)
-        written(f"days_{name}.csv", table if name != "C_in_rows"
+        written(f"days_{name}.csv", table if name in gauge.RUNS
                 else table[["flow_m3s"]])
     written("weather_months.csv", weather_months(basin), "%.2f")
     stations = [name for name in STATIONS if (WORK / f"{name}.csv").exists()]

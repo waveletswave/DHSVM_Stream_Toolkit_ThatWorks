@@ -130,7 +130,7 @@ def daily_flow(data):
         above, flow = (fig.add_subplot(rows[3 * i + j]) for j in (0, 1))
         above.bar(days + DAY / 2, rain[days], width=1.0, color=RAIN, lw=0)
         above.set_ylim(1.05 * rain.max(), 0)
-        above.set_yticks([0, 50])
+        above.set_yticks([0, 100])
         above.set_ylabel("Precip.\n(mm/day)")
         for side in ("top", "bottom"):
             above.spines[side].set_visible(False)
@@ -148,7 +148,7 @@ def daily_flow(data):
         above.set_xticks(flow.get_xticks(), [""] * len(flow.get_xticks()))
         above.tick_params(axis="x", length=0)
     ax = fig.add_subplot(rows[10])
-    ax.axhline(0, color=INK, lw=0.9)
+    ax.plot(gauge.index[[0, -1]], [0, 0], color=INK, lw=0.9)
     ends = {}
     for run, (_, colour, dark, width, dash, _) in LINES.items():
         summed = (flows[run] - gauge).cumsum() / 1000
@@ -162,7 +162,7 @@ def daily_flow(data):
         at = end if at is None else min(end, at - 0.1 * span)
         ax.text(summed.index[-1] + 60 * DAY, at, signed(
             f"{run}  {end:+.1f} m, {share:+.0f}%"), color=dark, va="center",
-            fontsize=8)
+            fontsize=8, bbox={"fc": "white", "ec": "none", "pad": 0.8})
     low, high = ax.get_ylim()
     ax.set_ylim(min(low, at - 0.08 * span), high)
     ax.set_xlim(gauge.index[0], gauge.index[-1] + pd.DateOffset(months=34))

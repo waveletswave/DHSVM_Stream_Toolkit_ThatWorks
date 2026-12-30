@@ -28,7 +28,9 @@ NAMES = ("January February March April May June July August September "
          "October November December").split()
 COLD = {"January", "February", "March", "November", "December"}
 LONG, SHORT = "1992-2013", "1998-2003"
-WITH = {LONG: "ACDE", SHORT: "ABCDEF"}
+EVERY = [*"ABCDEF", "E_no_shadows"]
+WITH = {LONG: [name for name in EVERY if name not in ("B", "F")],
+        SHORT: EVERY}
 PLACES = "trinity", "lyman_lake", "pope_ridge"
 
 
@@ -77,8 +79,19 @@ class Files:
         self.guessed = {date.fromisoformat(row["day"]) for row in rows_in(
             folder / "gauge_days.csv") if row["estimated"]}
         self.flow = {name: self.of(name, "flow_m3s", SECONDS / AREA_OF_BASIN
-                                   * 1000) for name in [*"ABCDEF",
-                                                        "C_in_rows"]}
+                                   * 1000) for name in [*EVERY, "C_in_rows"]}
+        # two water years with a gap between them
+        path = folder / "days_A_goes_on.csv"
+        lines = [(date.fromisoformat(row["day"]), float(row["flow_m3s"]))
+                 for row in rows_in(path)]
+        if [day for day, _ in lines] != [
+                date(year - 1, 10, 1) + i * ONE_DAY
+                for year, many in ((2004, 366), (2009, 365))
+                for i in range(many)]:
+            raise Wrong(f"{path.name}: not the days of two water years")
+        self.flow["A_goes_on"] = [
+            (day, flow * SECONDS / AREA_OF_BASIN * 1000)
+            for day, flow in lines]
         self.flow["calendar"] = self.of_the_calendar()
         self.stations = {}
         if (folder / "station_days.csv").exists():
@@ -218,7 +231,7 @@ def fit(files):
 
 def years(files):
     found = {}
-    for name in [*"ABCDEF", "calendar"]:
+    for name in [*EVERY, "calendar"]:
         for year in range(1992, 2014):
             lines = files.pair(name, year=year)
             if not lines:
@@ -286,7 +299,7 @@ def time(files):
 def water(files):
     found = {}
     gauge = dict(files.gauge)
-    for name in "ABCDEF":
+    for name in EVERY:
         parts = {column: files.of(name, column) for column in (
             "precipitation_mm", "evapotranspiration_mm", "storage_change_mm")}
         parts["flow_mm"] = files.flow[name]
@@ -329,15 +342,20 @@ def rain_check(files):
     return found
 
 
-def rows_check(files):
+def rows_check(files, without="C", within="C_in_rows",
+               years=range(1992, 2014)):
     found = {}
-    for year in range(1992, 2014):
+    for year in years:
         whole, rows = (math.fsum(mm for day, mm in files.flow[name]
                                  if year_of(day) == year)
-                       for name in ("C", "C_in_rows"))
+                       for name in (without, within))
         found[str(year), ] = {"without_a_stop_mm": whole, "in_rows_mm": rows,
                               "changed_pct": more(rows, whole)}
     return found
+
+
+def rows_of_a(files):
+    return rows_check(files, "A_goes_on", "A", (2004, 2009))
 
 
 def station_rain(files):
@@ -410,7 +428,8 @@ TABLES = {
     "time": (("run", "years"), time),
     "water": (("run", "water_year"), water),
     "rain_check": (("run", "water_year"), rain_check),
-    "rows_check": (("water_year",), rows_check)}
+    "rows_check": (("water_year",), rows_check),
+    "rows_of_a": (("water_year",), rows_of_a)}
 OF_THE_STATIONS = {
     "station_rain": (("station", "part", "water_year"), station_rain),
     "station_snow": (("water_year", "series"), station_snow),

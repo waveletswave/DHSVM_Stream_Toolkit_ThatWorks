@@ -8,6 +8,7 @@ import json
 import shutil
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -77,6 +78,11 @@ def right(t23, tmp_path_factory):
     flow = pd.read_csv(folder / "days_C.csv", index_col="day",
                        parse_dates=True)[["flow_m3s"]]
     written(flow * 1.0002, folder / "days_C_in_rows.csv", 5)
+    flow = pd.read_csv(folder / "days_A.csv", index_col="day",
+                       parse_dates=True)[["flow_m3s"]]
+    written(pd.concat([1.004 * flow["2003-10-01":"2004-09-30"],
+                       1.01 * flow["2008-10-01":"2009-09-30"]]),
+            folder / "days_A_goes_on.csv", 5)
     months = pd.date_range("1991-10-01", "2013-09-01", freq="MS")
     weather = pd.DataFrame(random.gamma(2, 50, (len(months), 7)), months, [
         "aorc_basin_mm", *(f"{key}_{name}_mm" for key in ("aorc", "pnnl")
@@ -128,7 +134,8 @@ def test_the_second_program_makes_the_same_tables(again, right):
     ("INCH", 1.0, {"station_rain", "station_snow"}),
     # the area of the gauge taken for that of the basin
     ("BASIN_KM2", 170 * 1.609344 ** 2, {
-        "volume", "fit", "years", "low_high", "water", "rows_check"}),
+        "volume", "fit", "years", "low_high", "water", "rows_check",
+        "rows_of_a"}),
     # November left out of the winter
     ("WINTER", (12, 1, 2, 3), {"volume", "station_rain"})])
 def test_a_wrong_number_is_found_by_the_second_program(
@@ -386,8 +393,10 @@ def test_snow_that_never_goes_stops_the_tables(t23, folder):
 def test_every_run_has_each_of_its_years_once(t23, runs):
     short = {f"C_{what}": (1992, 1992) for what in runs.SINGLE}
     wanted = {**t23.RUNS, "C_in_rows": t23.ALL, **short}
-    assert set(runs.RUNS) == set(wanted)
+    assert set(runs.RUNS) == {*wanted, "A_goes_on"}
     for name, run in runs.RUNS.items():
+        if run.after:
+            continue
         first, last = wanted[name]
         years = [year for row in run.rows
                  for year in range(row[0], row[1] + 1)]
@@ -399,6 +408,53 @@ def test_every_run_has_each_of_its_years_once(t23, runs):
             for one, two in zip(parts, parts[1:]):
                 assert two[0] == one[1] + 1
             assert (len(parts) > 1) == run.by_year
+
+
+def test_a_row_that_goes_on_starts_where_the_one_before_ended(
+        t23, runs, tmp_path, monkeypatch):
+    monkeypatch.setattr(runs, "WORK", tmp_path)
+    run = runs.RUNS["A_goes_on"]
+    assert run[:3] == runs.RUNS["A"][:3]
+    assert run.rows == tuple((year, year) for year in t23.GOES_ON)
+    # both begin a row of A, so A comes to them from a cold start
+    assert {first for first, _ in run.rows} <= {
+        first for first, _ in runs.RUNS["A"].rows}
+    for row, before in ((2004, 2004), (1998, 2003)), ((2009, 2009),
+                                                      (2004, 2008)):
+        assert runs.pieces(run, row) == [row]       # no year to warm up
+        with pytest.raises(SystemExit, match="A has not come to its end"):
+            runs.beginning("A_goes_on", row)
+        kept = runs.folder_of("kept", "A", before, (before[1],) * 2)
+        kept.mkdir(parents=True)
+        (kept / "done.json").write_text("{}")
+        assert runs.beginning("A_goes_on", row) == kept / "state"
+    assert runs.beginning("A", (2004, 2008)) is None
+
+
+def test_the_example_without_shadows_is_the_example_otherwise(
+        runs, tmp_path, monkeypatch):
+    text = ("[OPTIONS]\nShading = TRUE   # TRUE or FALSE\n"
+            "Shading data path = shadow\n\n[TIME]\n"
+            "Model Start = 10/01/1970-00\nModel End = 09/30/1971-21\n\n"
+            "[OUTPUT]\nOutput Directory = there/\n")
+    (tmp_path / "INPUT").write_text(text)
+    (tmp_path / "modelstate").mkdir()
+    monkeypatch.setattr(runs, "BASELINE", tmp_path / "INPUT")
+    monkeypatch.setattr(runs, "CHI", tmp_path)
+    basin = SimpleNamespace(tag=lambda day: f"{day:%m.%d.%Y}", start=datetime(
+        1970, 10, 1))
+    said = {}
+    for bare in (False, True):
+        folder = tmp_path / str(bare)
+        folder.mkdir()
+        runs.example(basin, folder, 1992, 1992, bare)
+        said[bare] = (folder / "INPUT").read_text().splitlines()
+    assert "Shading = TRUE   # TRUE or FALSE" in said[False]
+    changed = [pair for pair in zip(said[False], said[True])
+               if pair[0] != pair[1]]
+    assert len(said[False]) == len(said[True]) and len(changed) == 1
+    assert changed[0][1].split("#")[0].split() == ["Shading", "=", "FALSE"]
+    assert runs.RUNS["E_no_shadows"] == runs.RUNS["E"]._replace(bare=True)
 
 
 HEAD = ("Date NetWaterIn1(mm) Precip(m) IExcess(m) Swq TotalET CanopyInt "
@@ -453,6 +509,18 @@ def test_the_days_of_a_run(runs, tmp_path, monkeypatch):
     assert found["snow_mm"].to_numpy() == pytest.approx(50)
     # also over the end of a piece and of a row
     assert found["storage_change_mm"].to_numpy() == pytest.approx(0.08)
+
+
+def test_the_days_of_a_row_that_goes_on(runs, tmp_path, monkeypatch):
+    monkeypatch.setattr(runs, "WORK", tmp_path)
+    row = 2004, 2004
+    monkeypatch.setitem(runs.RUNS, "A_goes_on", runs.RUNS[
+        "A_goes_on"]._replace(rows=(row,)))
+    kept(runs.folder_of("kept", "A_goes_on", row, row), *row)
+    found = runs.days_of("A_goes_on")
+    assert list(found.index) == list(pd.date_range("2003-10-01",
+                                                   "2004-09-30"))
+    assert found["flow_m3s"].to_numpy() == pytest.approx(2)
 
 
 PARTS = ("ActTransp.Story0", "ActTransp.Story1", "EvapCanopyInt.Story0",

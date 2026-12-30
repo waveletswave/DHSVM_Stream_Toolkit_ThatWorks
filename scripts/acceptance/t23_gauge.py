@@ -5,7 +5,8 @@
 FOLDER has the files of the days, which `t23_runs.py days FOLDER` writes:
 
     gauge_days.csv       USGS 12456500, daily mean flow, ft3/s as it was sent
-    days_RUN.csv         the runs A to F of issue #83, and C_in_rows
+    days_RUN.csv         the runs A to F of issue #83, C_in_rows, and the two
+                         that were added after the comparison
     weather_months.csv   the precipitation of AORC and of PNNL's tables
     station_days.csv     three SNOTEL stations, inches
     trinity_days.csv     the snow of A, C and D in the cell of one of them
@@ -22,6 +23,8 @@ without a network, and writes them into the same folder:
     rain_check.csv       the precipitation of A, B and F against AORC, read
                          with GDAL alone
     rows_check.csv       C in the pieces of A against C without a stop
+    rows_of_a.csv        A in two years that begin a row against A_goes_on,
+                         which begins them where the row before ended
     station_rain.csv     the weather beside what the stations measured
     station_snow.csv     the snow at Trinity
     station_gaps.csv     the water years that a station does not have whole
@@ -67,8 +70,11 @@ WINTER = 11, 12, 1, 2, 3
 MONTHS = ("October", "November", "December", "January", "February", "March",
           "April", "May", "June", "July", "August", "September")
 ALL, SIX = (1992, 2013), (1998, 2003)
-RUNS = {"A": ALL, "B": SIX, "C": ALL, "D": ALL, "E": ALL, "F": SIX}
-SPANS = {ALL: ("A", "C", "D", "E"), SIX: tuple(RUNS)}
+RUNS = {"A": ALL, "B": SIX, "C": ALL, "D": ALL, "E": ALL, "F": SIX,
+        "E_no_shadows": ALL}
+SPANS = {ALL: tuple(name for name in RUNS if RUNS[name] == ALL),
+         SIX: tuple(RUNS)}
+GOES_ON = 2004, 2009                    # the years of A_goes_on
 STATIONS = "trinity", "lyman_lake", "pope_ridge"
 OF_TRINITY = 2011, 2013                 # it measures since August 2010
 FARTHEST = 60                           # days, for the best shift
@@ -169,6 +175,10 @@ class Days:
         self.measured = gauge["estimated"] != "yes"
         self.runs = {name: read(folder / f"days_{name}.csv", years)
                      for name, years in {**RUNS, "C_in_rows": ALL}.items()}
+        path = folder / "days_A_goes_on.csv"
+        self.runs["A_goes_on"] = checked(read(path), pd.DatetimeIndex(
+            np.concatenate([period(year, year) for year in GOES_ON])),
+            path.name)
         for table in self.runs.values():
             table["flow_mm"] = mm(table["flow_m3s"], BASIN_KM2)
         for name, table in (("the gauge", self.gauge), *self.runs.items()):
@@ -377,14 +387,24 @@ def rain_check(data):
     return rows
 
 
-def rows_check(data):
-    """What the rows and the pieces of A do to the flow of C."""
-    whole, rows = (data.runs[name]["flow_mm"].groupby(
-        water_year(data.gauge.index)).sum() for name in ("C", "C_in_rows"))
+def in_rows(data, without, within):
+    """What the rows do to the flow of each year of the first run."""
+    whole, rows = (flow.groupby(water_year(flow.index)).sum() for flow in (
+        data.runs[name]["flow_mm"] for name in (without, within)))
     return [{"water_year": year, "without_a_stop_mm": whole[year],
              "in_rows_mm": rows[year],
              "changed_pct": percent(rows[year], whole[year])}
             for year in whole.index]
+
+
+def rows_check(data):
+    """What the rows and the pieces of A do to the flow of C."""
+    return in_rows(data, "C", "C_in_rows")
+
+
+def rows_of_a(data):
+    """What they do to A itself, in two years that begin a row."""
+    return in_rows(data, "A_goes_on", "A")
 
 
 def station_rain(data):
@@ -454,7 +474,8 @@ def station_snow(data):
 
 TABLES = {"volume": volume, "fit": fit, "years": each_year,
           "low_high": low_high, "time": times, "water": water,
-          "rain_check": rain_check, "rows_check": rows_check}
+          "rain_check": rain_check, "rows_check": rows_check,
+          "rows_of_a": rows_of_a}
 OF_THE_STATIONS = {"station_rain": station_rain,
                    "station_snow": station_snow,
                    "station_gaps": station_gaps}
