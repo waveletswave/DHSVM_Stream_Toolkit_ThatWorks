@@ -57,16 +57,17 @@ been made with a slightly larger DEM. No command failed.
 | system | CMake | GCC | DHSVM as it is written | EF5 as it is written |
 |---|---|---|---|---|
 | Ubuntu 24.04 | 3.28.3 | 13.3.0 | builds | builds |
+| Ubuntu 24.04 with its package `gcc-14` | 3.28.3 | 14.2.0 | GCC stops at a function without a type and at one that is not declared (`DHSVM/program/fixroads.c:18`, `:48`), and where a pointer is set from a number (`DHSVM/sourcecode/DHSVMChannel.c:107`, the classes of roads, the misplaced parenthesis in PLAN.md section 4) | not tried |
 | Ubuntu 26.04 | 4.2.3 | 15.2.0 | CMake stops: "Compatibility with CMake < 3.5 has been removed". With `CMAKE_POLICY_VERSION_MINIMUM=3.5` GCC stops at a function without a type and at one that is not declared (`DHSVM/program/fixroads.c:18`, `:48`) | builds |
 | conda-forge on Ubuntu 24.04 | 4.5.1 | 16.2.0 | the same | GCC stops at `-Werror=unused-but-set-variable` (`CRESTModel.cpp:287`, `CRESTPhysModel.cpp:354`) |
 
 The page therefore sets `CMAKE_POLICY_VERSION_MINIMUM=3.5` and
 `CFLAGS="-std=gnu17 -fpermissive"` before DHSVM is built and
-`CXXFLAGS="-g -O2 -Wno-error"` before EF5 is. With them both build on all
-three. Where they are not needed they change nothing: on Ubuntu 24.04 the
-program of DHSVM is the same byte for byte with and without them, and that of
-EF5 has the same machine code (run). `-Wno-implicit-function-declaration`, of
-which the script of wader speaks, is not enough for GCC 15.
+`CXXFLAGS="-g -O2 -Wno-error"` before EF5 is. With them each builds wherever
+it was tried. Where they are not needed they change nothing: on Ubuntu 24.04
+the program of DHSVM is the same byte for byte with and without them, and that
+of EF5 has the same machine code (run). `-Wno-implicit-function-declaration`,
+of which the script of wader speaks, is not enough for GCC 14 and 15.
 
 ## A basin of one's own
 
