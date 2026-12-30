@@ -15,10 +15,11 @@ is the one whose measured flow, 1,094 mm, is nearest to their mean, 1,077 mm.
 
 The report has to be what t19_report.py asks of a report (`looked_at`), which
 includes that report_again.py finds each of its numbers again. And what it
-says of the gauge has to be what the days of the record say of run A in 2013:
-the volumes within 0.1 percentage points and the daily NSE within 0.001. The
-two do not agree to the last digit, because the state of the record comes from
-a longer run.
+says of the gauge has to be what t23_gauge.py finds, to the digits of the page,
+from the flow of the same run and the days of the gauge that the record has.
+
+Run A of the record is set beside it, without a limit. It is not the same run:
+A has gone on for five years when 2013 begins, and this one for one.
 
 --look looks at the report of an earlier start. Two runs of DHSVM of a year
 one after the other, about an hour. Exit status 1 if a criterion fails.
@@ -38,8 +39,7 @@ sys.path.insert(0, str(HERE))
 import t19_report as t19  # noqa: E402
 import t23_gauge as gauge  # noqa: E402
 import t23_runs as t23  # noqa: E402
-
-from casewright.report import flow  # noqa: E402
+from report_again import is_same  # noqa: E402
 
 NAME, YEAR = "chiwawa_gauge", 2013
 LEFT_OUT = 5                # days at the start, as a report does by default
@@ -48,7 +48,6 @@ SCRIPT = t19.SCRIPT.format("t23_report")
 # what of the first page is neither passed nor does not apply: PNNL's map of
 # the heights ends at the basin, and the flow has no limit
 t19.KNOWN[NAME] = {t19.EDGE: t19.OPEN, t19.FLOWS: t19.OPEN}
-CLOSE = {"volume": 0.1, "winter": 0.1, "low": 0.1, "high": 0.1, "nse": 0.001}
 TITLES = {"volume": "All, %", "winter": "Nov to Mar, %",
           "low": "Low flow, %", "high": "High flow, %", "nse": "Daily NSE"}
 
@@ -100,8 +99,9 @@ def section(folder):
             "stamp": "start",
             "source": "USGS 12456500, Chiwawa River near Plain, Washington: "
             "the daily mean discharge (parameter 00060, statistic 00003) from "
-            "api.waterdata.usgs.gov, in m3/s. A day of the USGS follows "
-            "summer time, and here it is taken as one of standard time",
+            "api.waterdata.usgs.gov, turned from ft\N{SUPERSCRIPT THREE}/s "
+            "into m\N{SUPERSCRIPT THREE}/s. A day of the USGS follows summer "
+            "time, and here it is taken as one of standard time",
             "version": "as it was sent on 2026-12-30, every day approved; the "
             f"USGS estimated {guessed} of these {len(days)} days",
             "licence": "public domain",
@@ -109,36 +109,48 @@ def section(folder):
                         "drainage_area_km2": round(gauge.GAUGE_KM2, 1)}]}]}
 
 
-def of_the_record():
-    """What the days of the record say of run A in this year, by the measures
-    of a report."""
-    day = timedelta(days=1)
+def days_of(folder):
+    """The mean flow of each day of a run at the outlet, m3/s."""
+    rows = [line.split() for line in (
+        folder / "out" / "dhsvm" / "output" / "Streamflow.Only"
+        ).read_text().splitlines()[1:]]
+    # the first step has no number
+    steps = pd.Series([float(row[1]) if len(row) > 1 else float("nan")
+                       for row in rows], pd.to_datetime(
+        [row[0] for row in rows], format="%m.%d.%Y-%H:%M:%S"))
+    return steps.groupby(steps.index.normalize()).mean() \
+        / t23.STEP.total_seconds()
+
+
+def measured(run):
+    """What the measures of the page are for a run beside the gauge, by
+    t23_gauge.py, from the days of both, m3/s."""
+    river = gauge.read(RECORD / "gauge_days.csv", gauge.ALL)[
+        "flow_ft3s"] * gauge.FT3
     start, end = t23.period(YEAR, YEAR)
-    series = [flow.Series(pd.DataFrame({"outlet": 86400 * one}), day)
-              for one in (
-                  gauge.read(RECORD / "days_A.csv", gauge.ALL)["flow_m3s"],
-                  gauge.read(RECORD / "gauge_days.csv", gauge.ALL)[
-                      "flow_ft3s"] * gauge.FT3)]
-    found = flow.pair(*series, "outlet", "outlet", start + LEFT_OUT * day,
-                      end)
-    # the highest 1% are steps of a day here and in the report
-    return flow.measures(found)
+    river = river[(river.index >= start + timedelta(days=LEFT_OUT))
+                  & (river.index < end)]
+    run = run[river.index]
+    winter = river.index.month.isin(gauge.WINTER)
+    return {
+        "volume": gauge.percent(run.sum(), river.sum()),
+        "winter": gauge.percent(run[winter].sum(), river[winter].sum()),
+        "low": gauge.percent(run.quantile(0.05), river.quantile(0.05)),
+        "high": gauge.percent(gauge.high(run), gauge.high(river)),
+        "nse": gauge.nse(run, river)}
 
 
-def beside_the_record(page):
-    """What the report says of the gauge and what the record does, and what
-    does not agree."""
+def beside_the_record(page, folder):
+    """What the report says of the gauge, what t23_gauge.py says of the same
+    run and of run A of the record, and where the first two differ."""
     head, line = page.tables["flow_1"]
-    said = {key: float(line[head.index(title)].replace(",", ""))
-            for key, title in TITLES.items()}
-    known, rows = of_the_record(), []
-    for key, most in CLOSE.items():
-        rows.append({"measure": TITLES[key], "report": said[key],
-                     "record": known[key], "at_most_apart": most})
-    return rows, [f"{row['measure']}: {row['report']} in the report, "
-                  f"{row['record']} in the record" for row in rows
-                  if not abs(row["report"] - row["record"])
-                  <= row["at_most_apart"]]
+    said = {key: line[head.index(title)] for key, title in TITLES.items()}
+    same = measured(days_of(folder))
+    known = measured(gauge.read(RECORD / "days_A.csv", gauge.ALL)["flow_m3s"])
+    return [{"measure": title, "report": said[key], "same_run": same[key],
+             "run_A": known[key]} for key, title in TITLES.items()], [
+        f"{title}: {said[key]} in the report, {same[key]} by t23_gauge.py"
+        for key, title in TITLES.items() if not is_same(said[key], same[key])]
 
 
 def main():
@@ -159,7 +171,7 @@ def main():
     t19.configured(folder, section(folder))
     row, page, wrong = t19.looked_at(NAME, "pyflwdir", folder, None,
                                      args.browser)
-    rows, unlike = beside_the_record(page)
+    rows, unlike = beside_the_record(page, folder)
     for table in ([row], rows):
         print(pd.DataFrame(table).to_string(index=False), "\n")
     if args.reports:
