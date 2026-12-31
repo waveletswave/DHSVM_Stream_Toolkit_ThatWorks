@@ -527,7 +527,9 @@ the year twice, without the first five days, at the outlet:
 | the state at the end of their own first year | +3.78% | -12.86% | +28.66% | 0.784 |
 
 The cases of this package begin with a state at their own end. So the page
-gives both numbers now.
+gave both numbers then. Most of either comes from faults of PNNL's case
+(`terrain_shading_2026_12_30.md`), so the page now gives those of this
+package's own values (`chiwawa_gauge_2026_12_30.md`).
 
 ## The tests
 

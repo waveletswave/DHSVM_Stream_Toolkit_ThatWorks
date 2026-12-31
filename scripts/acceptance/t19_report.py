@@ -10,9 +10,9 @@ the cases and for the data that they fetch, as for t20_ef5.py. The cases:
   AORC, for DHSVM and EF5, that of t20_against_dhsvm.py. The only one that
   needs EF5.
 - `chiwawa`: with the weather and the values of PNNL's example, `values` in
-  t18_end_to_end.py. Its flow is compared with PNNL's case without shadows
-  and without the snow of its first state, and, without a limit, with the
-  same case with that snow.
+  t18_end_to_end.py. Its flow is compared with PNNL's case without terrain
+  shading and without the snow of its first state, and, without a limit, with
+  the same case with that snow.
 - `camp_branch` and `arrowwood`: with the station files, `values` in
   t18_end_to_end.py, beside the present case.
 
@@ -237,13 +237,13 @@ OTHERS = {      # what the flow is set beside, and whether it has a limit
     "camp_branch": (("present", True),), "arrowwood": (("present", True),)}
 SAID_OF = {
     "no_old_snow": ("PNNL's case without the snow of its first state",
-                    "DHSVM with PNNL's own input, but without the shadows of "
-                    "the mountains and without the 76.6 mm of snow of earlier "
-                    "years that its first state holds"),
+                    "DHSVM with PNNL's own input, but without terrain shading "
+                    "(slope, aspect and shadows) and without the 76.6 mm of "
+                    "snow of earlier years that its first state holds"),
     "no_shadows": ("PNNL's case with that snow",
                    "DHSVM with PNNL's own input and its first state, which "
-                   "holds 76.6 mm of snow of earlier years, but without the "
-                   "shadows of the mountains"),
+                   "holds 76.6 mm of snow of earlier years, but without "
+                   "terrain shading (slope, aspect and shadows)"),
     "present": ("the case as it is now",
                 "DHSVM with the input that the earlier pipeline made")}
 SAYS = {        # wader of the year of Chiwawa, by rule and engine

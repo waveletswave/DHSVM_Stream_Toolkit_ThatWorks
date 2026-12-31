@@ -65,8 +65,10 @@ What DHSVM does with them (source, at e6f333d):
 
 The options that are always the same:
 
-- `Shading = FALSE`: shading needs maps of the shadows for every month and
-  hour, which this package does not make yet.
+- `Shading = FALSE`: terrain shading (slope, aspect and shadows, one number
+  for all three, MakeLocalMetData.c:174-208) needs maps for every month and
+  every step of the day, which this package does not make yet. Without them
+  every cell gets the sunlight of flat, open ground.
 - `Outside = TRUE`, `Gridded Met data = FALSE`, and the six options on which
   the columns of a station file depend: forcing.py.
 - `Canopy radiation attenuation mode = FIXED`: vegetation.py.
@@ -106,7 +108,7 @@ OPTIONS = (
     ("Canopy Gapping", "FALSE", ""),
     ("Snow Sliding", "FALSE", ""),
     ("Snow Statistics", "FALSE", ""),
-    ("Shading", "FALSE", "no shadows of the terrain"),
+    ("Shading", "FALSE", "every cell gets the sunlight of flat ground"),
     ("Gridded Met data", "FALSE", "the cells of a grid are stations too"),
     ("Outside", "TRUE", "stations outside the grid count"),
     ("Precipitation Source", "STATION", ""),

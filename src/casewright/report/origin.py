@@ -878,11 +878,15 @@ def limits(found):
     said_ = {item.key: item.value for item in found.entries}
     if said_.get("Shading") == "FALSE":
         made.append(
-            "What the shadow of the mountains does. DHSVM runs without it "
-            "here. In PNNL's Chiwawa example a run without it had 7% more "
-            "flow in a year than one with it, when both began with PNNL's "
-            "first state, and 4% more when each began with the state at its "
-            "own end.")
+            "What terrain shading does (slope, aspect and shadows). DHSVM "
+            "runs without it here, so every cell gets the sunlight of flat, "
+            "open ground. On the Chiwawa, a steep basin of 446 km2, to leave "
+            "it out changed the flow of a year by at most 1.4% with the "
+            "default values, in the mean of 6 or 22 years, and took 4 to 7% "
+            "off the flow of May. A small basin can face one way as a whole: "
+            "Camp Branch, 3.4 km2 that face southeast, had 2% more flow in a "
+            "year without it, and with the light turned as if it faced north "
+            "3 to 5% less.")
     if "ef5" in found.runs and config.ef5.snow == "none":
         made.append("What snow does to the flow of EF5. It runs without a "
                     "snow model here and takes all precipitation for rain.")
