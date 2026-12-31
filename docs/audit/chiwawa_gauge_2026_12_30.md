@@ -170,11 +170,11 @@ first year does not count.
 
 **The programs.** The inputs of A to F were built by the package at `4055ec8`
 and `a4881d4`, which differ in a comment only. This branch has taken in what
-came to `main` after that. The merged code, `45c4bad`, writes the same input
-for A in 2013, but for the words of two comments in DHSVM's `INPUT`. From a new
-clone of this branch, with the soil and the land cover downloaded again, one of
-the short runs, `C_cover`, gave its output and its last state once more, each
-file byte for byte. All 89 pieces of the runs took 38 hours of one core.
+came to `main` after that. The merged code, `db09f29`, writes the same input
+for A and C in 2013, but for the words of two comments in DHSVM's `INPUT`. From
+a new clone of this branch, with the soil and the land cover downloaded again,
+one of the short runs, `C_cover`, gave its output and its last state once more,
+each file byte for byte. All 89 pieces of the runs took 38 hours of one core.
 
 ## Whether the comparison is right
 
