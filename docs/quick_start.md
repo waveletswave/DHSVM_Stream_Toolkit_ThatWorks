@@ -632,9 +632,9 @@ lowered one 0.3 and 311 mm.
 **The report asks for a look at a map.** It says `not done` of the area at which
 channels begin, here 0.1 km2. The streams at the heads drop 7 m in the mean and
 the larger ones 13 m. That can mean that channels begin too high on the slopes,
-and the test on the DEM suggests more than 0.2 km2 (part 3 has the numbers). But
-it knows the heights alone. The USGS has mapped 1.70 km of streams for each km2
-of this basin, in its
+and the report suggests more than 0.2 km2 (part 3 has the numbers). But the test
+behind that knows the heights alone. The USGS has mapped 1.70 km of streams for
+each km2 of this basin, in its
 [National Hydrography Dataset](https://www.usgs.gov/national-hydrography/national-hydrography-dataset).
 The case has 2.04 km of channels for each km2, and with 0.2 km2 it would have
 1.45, fewer than the map. Such maps leave out many small streams, so 0.1 km2

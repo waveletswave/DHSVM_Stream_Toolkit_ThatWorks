@@ -582,8 +582,8 @@ has the choices and the criteria.
 
 **T27 Does the area at which channels begin fit the terrain?** Issue #94. The
 check report says whether `routing.channel_area_m2` passes the constant drop
-test, and from which area on the test finds nothing against it. It changes no
-value of the user and no default. The maintainer asked for it on 2026-12-31.
+test, and suggests a least area. It changes no value of the user and no default.
+The maintainer asked for it on 2026-12-31.
 - Accepted when: the numbers are those of TauDEM's DropAnalysis at each of 60
   areas on Camp Branch, Cane Creek and Chiwawa; `report_again.py` gets every
   number of the page again, with the streams found in another way; the standard
@@ -592,14 +592,15 @@ value of the user and no default. The maintainer asked for it on 2026-12-31.
 - `standalone_CA/diagnostics/drop_analysis.py` is no source for it: it takes
   each link between two confluences for a stream. Its result for Camp Branch,
   0.095 km2, is wrong, and so are the documents that had it. They say so now.
-- Result: all of it is met. The area of the Camp Branch case passes, but its
-  streams are few. PNNL's area for Chiwawa, 0.405 km2, just fails, |t| 2.09,
-  and from 0.5 km2 on every area passes.
+- Result: all of it is met. The area of the Camp Branch case passes, which says
+  little there. PNNL's area for Chiwawa, 0.405 km2, just fails, |t| 2.09, and
+  from 0.5 km2 on every area that was tried passes.
 - Beside the streams that the USGS has mapped the test is no good judge. In 14
-  of 62 basins, and on Chiwawa, the area that it suggests gives too few
-  channels, and in dunes and on karst it has nothing against channels at all.
-  So an area that fails is "not done" on the first page and not "not passed", as
-  issue #94 had it at first: somebody has to look at a map.
+  of 62 basins, and on Chiwawa, the area that the report suggests gives fewer km
+  of channel, and in 6 of the 14 so does the smallest one that passes, which the
+  papers take. In dunes and on karst the test has nothing against channels at
+  all. So an area that fails is "not done" on the first page and not "not
+  passed", as issue #94 had it at first: somebody has to look at a map.
 - Status: `docs/audit/constant_drop_2026_12_31.md`.
 
 **T25 Release v0.1.0.**
@@ -623,3 +624,12 @@ asked for it on 2026-12-31.
 - The issue was written before the work. It says what a map can show and what
   not, and has first trials: what drains to the places where mapped streams
   begin, and what DHSVM does with other areas on two basins.
+
+**Before the branch for WW-DHSVM is offered.** The record of 2026-09-23
+(`docs/audit/cross_engine_comparison_2026_09_23.md`) names a branch of a fork of
+WW-DHSVM as the material for a pull request to its authors. The drop analysis in
+it takes each link between two confluences for a stream, as the old script here
+does, and one of its tests pins 120 cells for Camp Branch. Both are wrong (T27).
+They have to be corrected there, or taken out, before anybody opens that pull
+request. This is no work on this package, and nothing of that code comes here
+(`AGENTS.md`).

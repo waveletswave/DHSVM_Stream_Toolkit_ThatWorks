@@ -77,7 +77,7 @@ that its notice stays with full or partial copies; it is in
 | `qgis_CA/` and `scripts/legacy/`, files not listed above | burn severity, vegetation maps, area block, plots |
 | `scripts/diagnostics/` | `cross_engine/compare_engines.py` imports and runs a WW-DHSVM checkout (Zhi Li, UConn) |
 | `src/casewright/ef5/`, `scripts/acceptance/crest_again.py` | written from the source of chrimerss/EF5, public domain, which they cite line by line; none of its code is copied |
-| `src/casewright/constant_drop.py` | the constant drop test, written from Tarboton, Bras and Rodriguez-Iturbe (1991), Hydrological Processes 5, 81-100, doi:10.1002/hyp.3360050107, and Tarboton and Ames (2001), doi:10.1061/40569(2001)166. TauDEM, GPL-3, was run beside it as a program, and none of its code is here |
+| `src/casewright/constant_drop.py` | the constant drop test, written from Tarboton, Bras and Rodriguez-Iturbe (1991), Hydrological Processes 5, 81-100, doi:10.1002/hyp.3360050107, and Tarboton and Ames (2001), doi:10.1061/40569(2001)166. TauDEM, GPL-3, was run beside it as a program, and none of its code is here. The rule for the least area that the report suggests is this package's own |
 | `src/casewright/ef5/uniform_rain.py` | its control file follows `tests/mass_balance/basin_test.py` of chrimerss/EF5, public domain |
 | `src/casewright/`, files not listed above | `segments.py` and `dhsvm/stream_files.py` are moved from `standalone_CA/pipeline/` |
 

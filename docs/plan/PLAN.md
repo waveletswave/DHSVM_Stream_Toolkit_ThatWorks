@@ -149,14 +149,18 @@ leaves the region.
 9. **Where channels begin** is the choice of the user, `routing.channel_area_m2`,
    0.05 km2 in the example. The package chooses nothing there. The check report
    says whether the area passes the constant drop test of Tarboton, Bras and
-   Rodriguez-Iturbe (1991), doi:10.1002/hyp.3360050107, and from which area on
-   the test finds nothing against it (issue #94, section 2.12). The test knows
-   heights alone, and it is no judge of where streams are. In 14 of 62 basins of
-   25 to 60 km2, and on Chiwawa, the area that it suggests gives fewer km of
-   channel than the USGS has mapped as streams, and it has nothing against
-   channels in dunes and on karst. So the report asks for a look at a map where
-   an area fails. 0.05 km2 fails in 45 of the 62, but in 59 it gives more km of
-   channel than are mapped (`docs/audit/constant_drop_2026_12_31.md`).
+   Rodriguez-Iturbe (1991), doi:10.1002/hyp.3360050107, and suggests a least
+   area by a rule of its own (issue #94, section 2.12). The test knows heights
+   alone, and it is no judge of where streams are. In 14 of 62 basins of 25 to
+   60 km2, and on Chiwawa, the area that the report suggests gives fewer km of
+   channel than the USGS has mapped as streams. The smallest area that passes,
+   which the papers take, does so in 6 of these 14, and on Chiwawa too. And the
+   test has nothing against channels in dunes and on karst. So the report asks
+   for a look at a map where an area fails. The default of 0.05 km2 fails in 45
+   of the 62, and in 59 it gives more km of channel than are mapped. It stays
+   because the maps leave out many small streams: field surveys in the southern
+   Appalachians find about twice as many km, and channels that begin at less
+   than 0.05 km2 (`docs/audit/constant_drop_2026_12_31.md`).
 
 ### 2.4 Checks
 
@@ -1173,18 +1177,20 @@ run passes only by the 0.5 mm, the page says so.
 
 **The area at which channels begin** (issue #94). Part 3 has the constant drop
 test for the channels of the case and for other areas, 1, 1.5, 2, 3, 5 and 7
-times each power of ten, from five cells up to where a group has fewer than
-five streams. A stream is the whole way of one Strahler order. Its drop is
+times each power of ten, from five cells on, as long as each group has five
+streams. A stream is the whole way of one Strahler order. Its drop is
 taken on the surface that the flow directions follow, and the stream that
 leaves the basin does not count. The mean of order 1 is held against that of
 all higher orders with Student's t and one variance; below 2 it passes, as in
 the papers and in TauDEM. The least area that the report suggests is the place
-that parts best the areas that fail from those that pass, and not, as in
-TauDEM, the smallest one that passes, which can be a single one by chance. The
-test names no upper end. In a small basin it lets areas pass that it refuses in
-a larger one of the same land, and the page says so where the streams are few.
-What it suggests can be too large as well (section 2.3), so part 3 calls a map
-of the streams the better judge and says how to use one. With GRASS there is no
+that parts best the areas that fail from those that pass. That rule is one of
+this package. The papers and TauDEM take the smallest area that passes, which
+can be a low one that passes by chance among others that fail; the page says
+whose rule it is and gives that area beside it. The test names no upper end. In
+a small basin it lets areas pass that it refuses in a larger one of the same
+land, and what is suggested there is smaller too; the page says both. What is
+suggested can be too large as well (section 2.3), so part 3 calls a map of the
+streams the better judge and says how to use one. With GRASS there is no
 suggestion: it draws channels by an accumulation that the case does not keep.
 The report changes neither the area nor its default.
 
@@ -1568,7 +1574,7 @@ change before the merge, and these points for later:
 
 | point | needed for |
 |---|---|
-| The example lets a channel begin at 0.05 km2, chosen by eye for Camp Branch. The constant drop test refuses that in 45 of 62 basins, but what it suggests does not follow the streams that are mapped. In hills and mountains 0.05 km2 gives 1.7 times as many km of channel as are mapped, in the median of 24 basins, and field surveys find more streams than the maps have (reported). So the default stays. In dunes, on karst and between lakes it draws channels where there is no stream, as any area does. What the area is worth for the flow is open: issue #96 has first runs, one year on two basins (`docs/audit/constant_drop_2026_12_31.md`) | a default that goes by the land; T28 |
+| The example lets a channel begin at 0.05 km2, chosen by eye for Camp Branch. The constant drop test refuses that in 45 of 62 basins, but what comes out of it does not follow the streams that are mapped. In hills and mountains 0.05 km2 gives 1.7 times as many km of channel as are mapped, in the median of 24 basins, and field surveys find more streams than the maps have (reported). So the default stays. In dunes, on karst and between lakes it draws channels where there is no stream, as any area does. What the area is worth for the flow is open: issue #96 has first runs, one year on two basins (`docs/audit/constant_drop_2026_12_31.md`) | a default that goes by the land; T28 |
 | The report could hold the channels of a case in the United States against the National Hydrography Dataset itself: the km for each km2, and how much of the mapped streams has no channel near. `t27_mapped_streams.py` does that for the record | T28 |
 | With GRASS the report suggests no area. GRASS spreads what a cell drains over several lower ones and begins a channel by that count, which the case does not keep. The area along the flow directions is no stand-in: on Chiwawa the channels that GRASS draws pass from 0.3 km2 on, and those by that area from 0.5. The case could keep the count, as `accumulation` beside `drainage_area` | a suggestion for a case with GRASS |
 
