@@ -1,7 +1,8 @@
 """docs/examples/lower_dem.py on 64 basins in 16 landscapes (T24).
 
-    python scripts/acceptance/t24_landscapes.py WORK [--engine grass]
-        [--cell 10] [--write FOLDER] [REGION ...]
+    python scripts/acceptance/t24_landscapes.py WORK [REGION ...]
+        [--engine grass] [--cell 10] [--channel 500000] [--count]
+        [--write FOLDER]
 
 The program changes the user's own data, so it has to do no more than it says
 in any land, not only in the two basins of the quick start. The 16 squares of
@@ -9,9 +10,10 @@ in any land, not only in the two basins of the quick start. The 16 squares of
 each the script takes the DEM of 1 arc-second of 3DEP, for cells of 30 m, and
 the four largest basins of at most 60 km2 that lie whole in it and do not hold
 each other. With --cell 10 it takes that of 1/3 arc-second for cells of 10 m.
-On flat land the two engines draw other basins. It needs the network, 5 MB for
-a region and 45 MB with --cell 10, and keeps the DEMs in WORK. For every basin
-it asks:
+On flat land the two engines draw other basins. A channel begins where 0.1 km2
+drain to it, as in the quick start, or --channel, in m2; the basins stay the
+same. It needs the network, 5 MB for a region and 45 MB with --cell 10, and
+keeps the DEMs in WORK. For every basin it asks:
 
 1. After one run of the program the check of `casewright build` finds no water
    that stays, on the case that a build makes of the new DEM.
@@ -20,13 +22,15 @@ it asks:
 3. Or the program says that the river takes another way on the lower DEM, so
    that no build could go on with it, and writes nothing.
 
-landscapes_ENGINE_CELL.csv has a row for each basin: the share of the cells
-whose water stays without the repair, the places, those that came when these
-were open, the cells that are lower, those of them with a channel, how much the
-deepest is lower, and the volume. Then it prints for the hills and mountains
-and for the other land how many basins have more of such cells than the
-program takes for a sign, 5%, or 10% with cells of 10 m. Exit status 1 if a
-basin fails. On 4 cores 2 minutes, 6 with GRASS, and 40 with --cell 10.
+landscapes_ENGINE_CELL.csv, with --channel also its area, has a row for each
+basin: the share of the cells whose water stays without the repair, the places,
+those that came when these were open, the cells that are lower, those of them
+with a channel, how much the deepest is lower, and the volume. Then it prints
+for the hills and mountains and for the other land how many basins have more of
+such cells than the program takes for a sign. With --count it repairs nothing,
+and the table has only the cells whose water stays and the places. Exit status
+1 if a basin fails. On 4 cores 2 minutes, 6 with GRASS, and 40 with --cell 10,
+or 7 if it only counts.
 """
 
 import argparse
@@ -69,7 +73,7 @@ OTHERS = {      # plains, dunes, lakes and karst
     "lakes_mn": (-93.55, 47.25), "potholes_nd": (-99.30, 47.20),
     "sandhills_ne": (-101.40, 42.00)}
 HALF = 0.15                 # degrees, half the side of a region
-CHANNEL = 100000.0          # m2, as in the quick start
+CHANNEL = 100000            # m2, as in the quick start
 SMALL, LARGE = 25e6, 60e6   # m2
 BASINS = 4                  # in each region
 
@@ -117,27 +121,38 @@ def draw_basins(dem, crs, engine, cell):
     return found
 
 
-def configurations(work, region, engine, cell):
+def configurations(work, region, name, engine, cell, channel):
     lon, lat = {**HILLS, **OTHERS}[region]
     folder = work / region
     dem = fetch(folder, lon, lat, cell)
     crs = CRS.from_epsg(32600 + math.ceil((lon + 180) / 6))
     for number, basin in enumerate(draw_basins(dem, crs, engine, cell), 1):
-        outline = f"{number}_{engine}_{cell}m.geojson"
-        (folder / outline).write_text(json.dumps({
+        path = folder / f"{number}_{name}.yaml"
+        outline = path.with_suffix(".geojson")
+        outline.write_text(json.dumps({
             "type": "FeatureCollection", "crs": {"type": "name", "properties":
                                                  {"name": crs.to_string()}},
             "features": [{"type": "Feature", "properties": {},
                           "geometry": part} for part in basin]}))
         data = yaml.safe_load(template_text())
         data["case"]["name"] = f"{region}_{number}"
-        data["basin"]["polygon"] = outline
+        data["basin"]["polygon"] = outline.name
         data["dem"]["path"] = dem.name
         data["grid"].update(crs=crs.to_string(), resolution=cell)
-        data["routing"].update(channel_area_m2=CHANNEL, engine=engine)
-        path = folder / f"{number}_{engine}_{cell}m.yaml"
+        data["routing"].update(channel_area_m2=channel, engine=engine)
         path.write_text(yaml.safe_dump(data, sort_keys=False))
         yield path
+
+
+def count(path):
+    """The cells of one basin whose water stays; their row of the table."""
+    config = load_config(path)
+    case, _ = terrain_case(config, crop=False)
+    found = lower_dem.stuck(case)[2]
+    return {
+        "basin": config.name, "basin_cells": found["basin_cells"],
+        "stays_pct": round(100 * found["stranded_share"], 2),
+        "places": len(found["places"]), "ok": True, "says": ""}
 
 
 def look(path):
@@ -179,27 +194,31 @@ def main():
     parser.add_argument("regions", nargs="*", metavar="REGION")
     parser.add_argument("--engine", default="pyflwdir")
     parser.add_argument("--cell", type=int, default=30, choices=PRODUCT)
+    parser.add_argument("--channel", type=int, default=CHANNEL)
+    parser.add_argument("--count", action="store_true")
     parser.add_argument("--write", type=Path)
     args = parser.parse_args()
+    name = f"{args.engine}_{args.cell}m" + (
+        f"_{args.channel}" if args.channel != CHANNEL else "")
     paths = [path for region in args.regions or sorted({**HILLS, **OTHERS})
-             for path in configurations(args.work.resolve(), region,
-                                        args.engine, args.cell)]
+             for path in configurations(args.work.resolve(), region, name,
+                                        args.engine, args.cell, args.channel)]
     with ProcessPoolExecutor(4) as pool:
-        table = pd.DataFrame(pool.map(look, paths))
+        table = pd.DataFrame(pool.map(count if args.count else look, paths))
     for stopped in table[table.says != ""].itertuples():
         print(f"{stopped.basin}: {stopped.says}")
     table = table.drop(columns="says").convert_dtypes()
     print(table.to_string(index=False))
     if args.write:
-        name = f"landscapes_{args.engine}_{args.cell}m.csv"
-        table.to_csv(args.write / name, index=False, lineterminator="\n")
-    many = lower_dem.MANY[args.cell]
-    for name, regions in (("hills and mountains", HILLS),
+        table.to_csv(args.write / f"landscapes_{name}.csv", index=False,
+                     lineterminator="\n")
+    _, many = lower_dem.usual(args.cell, args.channel)
+    for land, regions in (("hills and mountains", HILLS),
                           ("plains, dunes, lakes and karst", OTHERS)):
         share = table.stays_pct[table.basin.str.rsplit("_", n=1).str[0].isin(
             regions)].dropna()
         if len(share):
-            print(f"{name}: {len(share)} basins, {(share > 100 * many).sum()} "
+            print(f"{land}: {len(share)} basins, {(share > 100 * many).sum()} "
                   f"with more than {many:.0%}, median {share.median():.2f}%, "
                   f"at most {share.max():.2f}%")
     print("ok" if table.ok.all() else "FAILED")

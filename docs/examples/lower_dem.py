@@ -39,8 +39,11 @@ from casewright.terrain import terrain_case
 STEP = np.float32(0.001)    # m, how far a cell lies below the one before it
 ROUNDS = 20                 # at most
 # The share of a basin that most basins in hills and mountains stay below, for
-# cells of 30 and of 10 m (docs/audit/quick_start_2026_12_30.md)
+# cells of 30 and of 10 m, where channels begin at 0.1 km2. It grows with the
+# root of that area, as seen from 0.05 to 1 km2
+# (docs/audit/quick_start_2026_12_30.md)
 MANY = {30: 0.05, 10: 0.10}
+CHANNELS = 1e5              # m2
 
 
 def stuck(case):
@@ -87,8 +90,8 @@ def lowered(config, leave=()):
 
     Returns the grid, the elevation before and after, what the build says at
     first and at last, and the places. Each has what the build says of it,
-    whether it was left, and how many cells are lower on the way from there,
-    and by how much at most.
+    whether the water still stays there, whether ``leave`` names it, how many
+    cells are lower on the way from there, and by how much at most.
     """
     case, _ = terrain_case(config, crop=False)
     grid, before = case.grid, case.fields["elevation"].values.ravel()
@@ -134,22 +137,30 @@ def lowered(config, leave=()):
     fall = np.nan_to_num(before - height)
     for number, place in enumerate(places, 1):
         cells = np.unique(np.array(place.pop("way"), int))
-        place.update(left=number in home[pits],
+        place.update(left=number in home[pits], named=number in home[leave],
                      lowered=int((fall[cells] > 0).sum()),
                      deepest=float(fall[cells].max(initial=0)))
     return (grid, before.reshape(grid.shape), height.reshape(grid.shape),
             first, found, places)
 
 
-def note(share, size):
-    """What to say where the water of this share of a basin stays, if there
-    is something to say; ``size`` is that of a cell in m."""
+def usual(size, area):
+    """The share that most basins in hills and mountains stay below, if a
+    channel begins where ``area`` m2 drain to it. It is known for two sizes of
+    a cell, and the one nearer to ``size``, in m, comes first."""
     known = min(MANY, key=lambda cell: abs(cell - size))
-    if share > MANY[known]:
-        return (f"note: with cells of {known} m most basins in hills and "
-                f"mountains have less than {MANY[known]:.0%}. Here water may "
-                "well stay in the field too. Look at the land before you use "
-                "the new DEM")
+    return known, round(MANY[known] * (area / CHANNELS) ** 0.5, 2)
+
+
+def note(share, size, area):
+    """What to say where the water of this share of a basin stays, if there
+    is something to say."""
+    known, most = usual(size, area)
+    if share > most:
+        return (f"note: with cells of {known} m and channels that begin at "
+                f"{area / 1e6:.3g} km2 most basins in hills and mountains "
+                f"have less than {most:.0%}. Here water may well stay in the "
+                "field too. Look at the land before you use the new DEM")
 
 
 def cell_at(grid, x, y):
@@ -181,14 +192,15 @@ def main():
         if path.exists():
             sys.exit(f"{path} exists, and no file is overwritten. Give the "
                      "new DEM another name")
-    grid, before, after, first, last, places = lowered(
-        load_config(args.configuration), args.leave)
+    config = load_config(args.configuration)
+    grid, before, after, first, last, places = lowered(config, args.leave)
     if not places:
         print("from every cell of the basin the water reaches a channel; "
               "nothing is lowered")
         return
     fall = np.nan_to_num(before - after)
-    if fall.any():
+    lower = (fall > 0).sum()
+    if lower:
         write(args.dem, grid, after)
         write(by, grid, np.where(fall > 0, fall, np.nan))
     share, count = first["stranded_share"], len(first["places"])
@@ -196,22 +208,30 @@ def main():
           f"of the basin, stayed in {count} place{'s' * (count > 1)}"
           + (f", and in {len(places) - count} more when these were open"
              if len(places) > count else ""))
-    print(f"{(fall > 0).sum()} cells are lower now. The places, the deepest "
-          "cut first:")
+    print(f"{lower} cells are lower now. The places, the deepest cut first:"
+          if lower else
+          "no cell is lower, and no file is written. The places:")
     for place in sorted(places, key=lambda p: (p["left"], -p["deepest"])):
         cells = place["cells"]
+        if place["named"]:
+            what = "left as it is" + (
+                "" if place["left"] else
+                ", and yet its water has a way now that other cells are lower")
+        elif place["left"]:
+            what = ("left as it is, because its water would pass a place that "
+                    "is left")
+        else:
+            what = (f"{place['lowered']} lower on the way from there, by "
+                    f"{place['deepest']:.3f} m at most")
         print(f"  x {place['x']:.1f} y {place['y']:.1f}: {cells} "
-              f"cell{'s' * (cells > 1)}; " + (
-                  "left as it is" if place["left"] else
-                  f"{place['lowered']} lower on the way from there, by "
-                  f"{place['deepest']:.3f} m at most"))
-    said = note(share, grid.dx)
-    if said:
+              f"cell{'s' * (cells > 1)}; {what}")
+    said = note(share, grid.dx, config.routing.channel_area)
+    if said and lower:
         print(said)
     if last["stranded_cells"]:
         print("for the places that are left give routing.max_stranded_share: "
               f"{enough(last['stranded_cells'], last['basin_cells']):g}")
-    if fall.any():
+    if lower:
         print(f"wrote {args.dem} and {by}, which has how far each cell was "
               "lowered")
 
