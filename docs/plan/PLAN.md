@@ -1260,15 +1260,15 @@ writes the same bytes. No script. What it does have are the places of the
 weather, the precipitation and the flow. The command says so each time: whoever
 passes a report on has to know that the terms of the data allow it.
 
-**Measured** on four cases, each with both engines: a page has 133 to 324 kB
-and prints on 20 to 25 sheets of A4. A second program reads the files of the
-models itself and computed each of the 1,163 to 1,813 numbers in the tables of
+**Measured** on four cases, each with both engines: a page has 137 to 336 kB
+and prints on 20 to 26 sheets of A4. A second program reads the files of the
+models itself and computed each of the 1,186 to 1,890 numbers in the tables of
 a page again; none is another. The differences of flow are those of T18.
-Thirty-two mistakes were made on purpose, such as a run that is stopped, a grid
-that EF5 does not find, or an input that somebody changed between the build and
-the run. The first page tells 31 of them by the word of a check. A flow that is
-moved by 30 days stays passed, for the limits are on volumes, and the
-efficiency of the daily flow beside the word tells it.
+Thirty-five mistakes were made on purpose, such as a run that is stopped, a
+grid that EF5 does not find, or an input that somebody changed between the
+build and the run. The first page tells 34 of them by the word of a check. A
+flow that is moved by 30 days stays passed, for the limits are on volumes, and
+the efficiency of the daily flow beside the word tells it.
 
 ## 3. Measurements behind the plan
 

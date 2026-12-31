@@ -1,17 +1,17 @@
 case,weather,days,start,precipitation_mm,mass_error_mm,without_rounding_mm,share_pct,word,only_by_the_half_mm,got_its_precipitation,numbers_again,all_as_printed
-camp_branch_aorc,dry,1,cold,0.0,-0.029,0.0,,passed,False,passed,1047,True
-camp_branch_aorc,dry,10,cold,0.0,-0.025,0.0,,passed,False,passed,1044,True
-camp_branch_aorc,dry,10,a state,0.0,0.001,0.001,,passed,True,passed,1061,True
-camp_branch_aorc,dry,30,cold,0.167,-0.026,0.001,0.599,passed,True,passed,1075,True
-camp_branch_aorc,dry,30,a state,0.167,0.003,0.0,0.0,passed,False,passed,1079,True
-camp_branch_aorc,wet,1,cold,3.705,-0.019,0.0,0.0,passed,False,passed,1064,True
-camp_branch_aorc,wet,10,cold,117.585,-0.029,0.0,0.0,passed,False,passed,1062,True
-camp_branch_aorc,wet,10,a state,117.585,-0.001,0.0,0.0,passed,False,passed,1077,True
-chiwawa,dry,1,cold,0.0,0.009,0.0,,passed,False,passed,1420,True
-chiwawa,dry,10,cold,0.0,0.257,0.0,,passed,False,passed,1433,True
-chiwawa,dry,10,a state,0.0,0.124,0.0,,passed,False,passed,1432,True
-chiwawa,dry,30,cold,1.486,0.185,0.0,0.0,passed,False,passed,1448,True
-chiwawa,dry,30,a state,1.486,0.096,0.0,0.0,passed,False,passed,1454,True
-chiwawa,wet,1,cold,10.497,0.023,0.001,0.01,passed,False,passed,1435,True
-chiwawa,wet,10,cold,156.235,0.107,0.0,0.0,passed,False,passed,1448,True
-chiwawa,wet,10,a state,156.235,0.017,0.0,0.0,passed,False,passed,1457,True
+camp_branch_aorc,dry,1,cold,0.0,-0.029,0.0,,passed,False,passed,1123,True
+camp_branch_aorc,dry,10,cold,0.0,-0.025,0.0,,passed,False,passed,1122,True
+camp_branch_aorc,dry,10,a state,0.0,0.001,0.001,,passed,True,passed,1134,True
+camp_branch_aorc,dry,30,cold,0.167,-0.026,0.001,0.599,passed,True,passed,1158,True
+camp_branch_aorc,dry,30,a state,0.167,0.003,0.0,0.0,passed,False,passed,1158,True
+camp_branch_aorc,wet,1,cold,3.705,-0.019,0.0,0.0,passed,False,passed,1138,True
+camp_branch_aorc,wet,10,cold,117.585,-0.029,0.0,0.0,passed,False,passed,1142,True
+camp_branch_aorc,wet,10,a state,117.585,-0.001,0.0,0.0,passed,False,passed,1154,True
+chiwawa,dry,1,cold,0.0,0.009,0.0,,passed,False,passed,1522,True
+chiwawa,dry,10,cold,0.0,0.257,0.0,,passed,False,passed,1539,True
+chiwawa,dry,10,a state,0.0,0.124,0.0,,passed,False,passed,1540,True
+chiwawa,dry,30,cold,1.486,0.185,0.0,0.0,passed,False,passed,1551,True
+chiwawa,dry,30,a state,1.486,0.096,0.0,0.0,passed,False,passed,1560,True
+chiwawa,wet,1,cold,10.497,0.023,0.001,0.01,passed,False,passed,1542,True
+chiwawa,wet,10,cold,156.235,0.107,0.0,0.0,passed,False,passed,1553,True
+chiwawa,wet,10,a state,156.235,0.017,0.0,0.0,passed,False,passed,1562,True
