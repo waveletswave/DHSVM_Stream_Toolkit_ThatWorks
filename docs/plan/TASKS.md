@@ -565,13 +565,18 @@ value of the user and no default. The maintainer asked for it on 2026-12-31.
   areas on Camp Branch, Cane Creek and Chiwawa; `report_again.py` gets every
   number of the page again, with the streams found in another way; the standard
   case and the input of the models are the same byte for byte as before; each
-  of the words passed, not passed and not done stands on a real case.
+  word of the first page stands on a real case.
 - `standalone_CA/diagnostics/drop_analysis.py` is no source for it: it takes
   each link between two confluences for a stream. Its result for Camp Branch,
   0.095 km2, is wrong, and so are the documents that had it. They say so now.
 - Result: all of it is met. The area of the Camp Branch case passes, but its
   streams are few. PNNL's area for Chiwawa, 0.405 km2, just fails, |t| 2.09,
   and from 0.5 km2 on every area passes.
+- Beside the streams that the USGS has mapped the test is no good judge. In 14
+  of 62 basins, and on Chiwawa, the area that it suggests gives too few
+  channels, and in dunes and on karst it has nothing against channels at all.
+  So an area that fails is "not done" on the first page and not "not passed", as
+  issue #94 had it at first: somebody has to look at a map.
 - Status: `docs/audit/constant_drop_2026_12_31.md`.
 
 **T25 Release v0.1.0.**
@@ -581,12 +586,15 @@ value of the user and no default. The maintainer asked for it on 2026-12-31.
 ## After v0.1
 
 **T28 Channel heads and drainage density beside the National Hydrography
-Dataset.** The drop test asks only whether a network fits the elevation map.
-Where streams are mapped, the channels of a case can be held against them: how
-far the heads lie apart, and how many kilometres of channel there are for each
-km2. The maintainer asked for it on 2026-12-31.
+Dataset.** The drop test knows heights alone. Where streams are mapped, the
+channels of a case can be held against them: how far the heads lie apart, and
+how many kilometres of channel there are for each km2. The maintainer asked for
+it on 2026-12-31.
 - NHD is no truth either. Its small streams were drawn by many hands and rules,
   so its density changes at the edges of maps, and it says where a stream was
   drawn and not where a channel begins. The task says first what the comparison
   can show and what not.
+- The kilometres for each km2 are in the record of T27 already, for 65 basins.
+  Open are the heads, surveys in the field, and whether the report should hold a
+  case in the United States against the map by itself.
 - Its issue comes before the work.

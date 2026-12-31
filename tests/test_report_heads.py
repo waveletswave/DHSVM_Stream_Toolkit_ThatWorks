@@ -294,6 +294,9 @@ def test_a_map_of_the_streams_is_the_better_judge(camp_branch):
             "test says." in text
         assert "it leaves out many small streams" in text
         assert "So a pass in a small basin says less." in text
+        assert '<a href="https://www.usgs.gov/national-hydrography/' \
+            'national-hydrography-dataset">National Hydrography' in "".join(
+                heads.part(found))
 
 
 def test_how_often_it_asks_for_too_much_is_that_of_the_record(camp_branch):
