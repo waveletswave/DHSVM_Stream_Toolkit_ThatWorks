@@ -77,6 +77,40 @@ def test_the_largest_outlet_comes_first(found):
     assert "no other place where water leaves" not in text
 
 
+@pytest.mark.parametrize("lower, said", [
+    ([0.004], None),            # as good as level with it
+    ([0.004, 0.006], "1 cell of the basin lies lower than the outlet, by up "
+     "to 0.01 m."),
+    ([0.5, 2.0, 0.25], "3 cells of the basin lie lower than the outlet, by "
+     "up to 2.00 m.")])
+def test_a_hollow_below_the_outlet(found, lower, said):
+    """The build fills it, so the first page says that the outlet is the
+    lowest place. In the elevation of the case it is not."""
+    network = found.case.network
+    level, = network.outlets.elevation
+    more = network.outlets.assign(reach_id=2, drainage_area=5e5,
+                                  elevation=level + 3)
+    found.case.network = replace(network, outlets=pd.concat(
+        [more, network.outlets], ignore_index=True))
+    height = found.case.fields["elevation"].values
+    inside = np.argwhere(found.case.fields["basin_mask"].values == 1)
+    assert height[tuple(inside.T)].min() == level
+    for place, less in zip(inside[100:], lower):
+        height[tuple(place)] = level - less
+    text = read(land.basin(found))[0]
+    if said is None:
+        assert "lower than the outlet" not in text
+    else:
+        assert f"{said} They are in hollows of the elevation map, which the " \
+            "build fills for the flow directions and for the height of the " \
+            "outlet on the first page." in text
+    # with a lower outlet the first page has a height, and these can be on
+    # the way there
+    found.manifest["checks"]["basin.outlets"]["found"][
+        "above_the_lowest_place"] = 1.5
+    assert "lower than the outlet" not in read(land.basin(found))[0]
+
+
 def test_a_basin_at_the_edge_of_the_map(found):
     said = "The basin touches the edge of the elevation map"
     assert said not in read(land.basin(found))[0]
@@ -909,6 +943,19 @@ def test_curves_that_lie_on_each_other(found, height, said):
             {own: 3600.0 * value}, steps), HOUR)
     text = read(outcome._chart(found))[0]
     assert text.endswith(said or "at the outlet.")
+
+
+def test_the_first_days_after_a_cold_start_have_next_to_no_flow(found):
+    """The channels lose the water that they begin with, nine tenths of it in
+    every hour, and no other follows. The report of such a first try ended
+    here with an error."""
+    steps = pd.date_range("2016-05-31T19:00", periods=60, freq=HOUR)
+    found.runs = {"dhsvm": found.runs["dhsvm"]}
+    found.runs["dhsvm"].flow = Series(pd.DataFrame(
+        {"outlet_1": 2000 * 0.1 ** np.arange(60.0)}, steps), HOUR)
+    page = "".join(outcome._chart(found))
+    assert "The mean flow of each day at the outlet." in page
+    assert ">0.00020<" in page and ">0.00000<" in page
 
 
 def test_curves_without_a_common_day():

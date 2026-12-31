@@ -1708,19 +1708,25 @@ class Case:
 
     # ------------------------- the first page --------------------------
     def polygon(self):
-        """The cells whose middle is in the polygon of the user, and its
-        area, km2."""
+        """The cells whose middle is in the polygon of the user, and how many
+        there are with those beyond the edge of the case."""
         table = pyogrio.read_dataframe(self.path.parent
                                        / self.given("basin.polygon"))
         shape = table.to_crs(self.terrain["crs"].crs_wkt).union_all()
         shapely.prepare(shape)
+        west, south, east, north = shape.bounds
+        far = [first + self.size * np.arange(
+            np.floor((least - first) / self.size),
+            np.ceil((most - first) / self.size) + 1) for first, least, most
+            in ((self.x[0], west, east), (self.y[0], south, north))]
         return shapely.contains_xy(shape, *np.meshgrid(self.x, self.y)), \
-            shape.area / 1e6
+            shapely.contains_xy(shape, *np.meshgrid(*far)).sum()
 
     def overlap(self):
         """Of the land in the basin or in the polygon the part in both."""
-        cells, _ = self.polygon()
-        return (cells & self.inside).sum() / (cells | self.inside).sum()
+        cells, every = self.polygon()
+        both = (cells & self.inside).sum()
+        return both / (every + self.inside.sum() - both)
 
     def checks(self):
         """Those of a case that was built, asked about and run: every line of
@@ -2088,9 +2094,19 @@ class Case:
                         "between {} and {} m above sea level."), \
             len(ground), self.size, len(ground) * self.size ** 2 / 1e6, \
             ground.min(), ground.max()
-        yield "basin", (f"The polygon that the user gave has {{}} {SQUARE}. "
-                        "{}% of the land that lies in one of the two lies "
-                        "in both."), self.polygon()[1], 100 * self.overlap()
+        (*_, height, _), *more = self.outlets()
+        deep = height - ground[ground <= height - 0.005]
+        if len(deep) and not more:      # else they can be on a way out
+            yield "basin", (
+                f"{{}} cell{'' if len(deep) == 1 else 's'} of the basin "
+                f"lie{'s' if len(deep) == 1 else ''} lower than the outlet, "
+                "by up to {} m. They are in hollows of the elevation map, "
+                "which the build fills"), len(deep), deep.max()
+        yield "basin", (f"The polygon that the user gave has {{}} {SQUARE} in "
+                        "cells of the grid: a cell counts if its middle lies "
+                        "in the polygon. {}% of the land that lies in one of "
+                        "the two lies in both."), \
+            self.polygon()[1] * self.size ** 2 / 1e6, 100 * self.overlap()
         edge = self.at_the_edge()
         if edge:
             yield "basin", ("The basin touches the edge of the elevation map "

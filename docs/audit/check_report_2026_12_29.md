@@ -555,6 +555,34 @@ there. So the program takes a share of the records for the same if it is right
 for a sun that is 0.1% weaker or stronger. Both programs are by the same hand;
 what they share is the reading of the models' files.
 
+## On another basin
+
+On 2026-12-31 both programs were run on a basin that none of the four cases
+has, the Cane Creek of the quick start, with cells of 30 m. The work on the DEM
+download (T26) had found the first of these there and the second on Camp
+Branch. The second program found the third:
+
+- **A flow of next to nothing stopped the report.** In the first days after a
+  cold start the channels of Cane Creek lose the water that they begin with,
+  and no other follows: the highest daily flow is 9e-22 m3/s. The report
+  rounded every number beside the axis of its chart to 0 and ended with an
+  error of Python. An axis is 0.0002 m3/s long now or more. After runs of 3,
+  24, 25, 48, 72 and 120 hours with both models the report is written (by
+  hand).
+- **The area of the polygon.** The page gives the area of the cells whose
+  middle lies in the polygon, and called it the area of the polygon. In the
+  four cases the two are the same, because their polygons follow the cells. On
+  cells of 30 m that of Camp Branch has 3.444 km2 and not 3.436. The page now
+  says what it counts.
+- **The lowest place of the basin.** The first page says that the outlet is
+  0.00 m above it. That is so once the hollows of the elevation map are filled,
+  and the rule on the outlet is about that map (`PLAN.md`, section 2). In the
+  map itself 4 cells of Cane Creek lie lower than the outlet, by up to 0.18 m.
+  Part 2 names such cells now where there are any.
+
+On the pages of the four cases one sentence is another since then, that on the
+polygon (by hand).
+
 ## Three numbers of the page that needed a reason
 
 **The water in the basin at the start.** DHSVM prints it as `Initial Storage`.
@@ -638,12 +666,12 @@ gives both numbers now.
 
 ## The tests
 
-2,817 tests pass with Python 3.12 and with 3.11, and none is skipped. 1,069 of
+2,837 tests pass with Python 3.12 and with 3.11, and none is skipped. 1,089 of
 them came with this task, 44 of these after the test with the third reader, 46
 after the third review, 18 after the test with the fourth reader, 46 after the
 fourth review, 54 after the fifth, 122 after the second look at #86, 92 after
-the review of #89 and 73 with the rounding of DHSVM's sums; 98 are those of the
-second part of T20.
+the review of #89, 73 with the rounding of DHSVM's sums and 20 after the runs
+on another basin; 98 are those of the second part of T20.
 
 To see whether the tests would notice a fault, 385 small changes were made in
 the new code, one at a time: a limit moved, a sign turned, a line left out, a
@@ -676,7 +704,8 @@ About 100 were made in what changed after that review. The tests did not notice
 16 of these at first. Five were in code that is gone, two make a long text slow
 and nothing else, and the other nine have a test now. About 100 were made in
 what takes the rounding out of the mass error. The tests did not notice 7 of
-these at first. One makes no difference, and the other six have a test now.
+these at first. One makes no difference, and the other six have a test now. Of
+32 in what the other basin led to, four were not noticed at first and are now.
 
 Three cases were found in which the command stopped with an error of Python and
 wrote no page. A model that has just begun has files that are there and still
@@ -684,7 +713,7 @@ empty, because both models write in blocks; the page now says "0 of 8,760
 steps". A line of `INPUT` or `control.txt` that somebody changed into what is
 no number or no time is now named. The third is the one of the small changes:
 DHSVM left a flow, but not that of the outlet, and EF5 stood beside it. All
-three have tests.
+three have tests, and so has a fourth that came later ("On another basin").
 
 wader was asked with two versions about all eight inputs, `38c2e60` with 37
 rules and `94c5b3c` with 40. The three new rules find nothing in them, and
