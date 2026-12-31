@@ -431,10 +431,11 @@ casewright init cane_creek.yaml
 
 **The elevations** come with the build. It takes them from the map of 3DEP
 with cells of 1/3 arc-second, about 10 m, up to 2 km beyond the boundary, and
-brings them to your grid. A larger cell gets the mean. The map is made of tiles
-of one degree, and USGS puts a new file in the place of a tile when it has a
-new survey there. Without `dem.as_of` the build takes the newest, and its first
-line has the day to write there for the same map again.
+brings them to your grid. A larger cell gets a weighted mean, which makes the
+slopes a little gentler. The map is made of tiles of one degree, and USGS puts
+a new file in the place of a tile when it has a new survey there. Without
+`dem.as_of` the build takes the newest, and its first line has the day to write
+there for the same map again.
 
 **A DEM of your own** does as well, with `map: file`; the comments under `dem`
 show how. You need one outside the conterminous United States. It has to reach

@@ -396,7 +396,8 @@ def one_run(folder, program):
     said = json.loads(subprocess.run(
         [sys.executable, "-m", "wader", "check", "dhsvm", "INPUT", "--json"],
         cwd=run, text=True, capture_output=True).stdout)
-    if not (run / balance).exists():
+    # DHSVM opens this file when it starts, and fills it when it ends
+    if not (run / balance).exists() or not (run / balance).stat().st_size:
         with open(run / "dhsvm.log", "w") as log:
             subprocess.run([program, "INPUT"], cwd=run, stdout=log,
                            stderr=subprocess.STDOUT, check=True)

@@ -21,10 +21,10 @@ grid:
 dem:
   # The elevations of the U.S. Geological Survey (3DEP) for the conterminous
   # United States, in cells of 1/3 arc-second, about 10 m. The first build
-  # downloads the part around the basin, and a cell of the grid takes the mean.
-  # USGS often puts new surveys into this map. Without as_of the first build
-  # takes the newest, and it says which day to write here to get the same map
-  # again.
+  # downloads the part around the basin, and a larger cell of the grid takes a
+  # weighted mean. USGS often puts new surveys into this map. Without as_of the
+  # first build takes the newest, and it says which day to write here to get
+  # the same map again.
   map: 3dep                 # or file, below
   # as_of: 2026-12-18       # the map as it was on that day
   # margin_m: 2000          # how far it reaches beyond the basin; the divide

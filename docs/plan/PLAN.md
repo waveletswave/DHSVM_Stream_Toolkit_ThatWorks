@@ -852,10 +852,11 @@ What is particular to the elevations (`casewright.threedep`,
 `docs/audit/dem_2026_12_31.md`):
 
 - **The map of 1/3 arc-second**, about 10 m, serves every size of a cell. A
-  larger cell gets the mean. The map of 1 arc-second is not the mean of it in
-  120 of 150 tiles, but moved. Beside 1 m maps made from lidar it lies 11.4 m
-  off in the median of 19 places and 16.4 m at most, and that of 1/3 arc-second
-  4.6 and 5.8 m (run).
+  larger cell gets a mean in which its middle counts most (bilinear, as for a
+  file of the user). The map of 1 arc-second is not the mean of it in 120 of
+  150 tiles, but moved. Beside 1 m maps made from lidar it lies 11.4 m off in
+  the median of 19 places and 16.4 m at most, and that of 1/3 arc-second 4.6
+  and 5.8 m (run).
 - **The day.** USGS puts a new file in the place of a tile when it has a new
   survey there, for half of the tiles in 2026. In the folder `current` of its
   server the file changes under the same name, so the package takes the files
@@ -1508,6 +1509,7 @@ change before the merge, and these points for later:
 | A channel cannot end in a hollow of the land. The network comes from the filled DEM, so it crosses a sinkhole, a quarry or a lake without an outlet and goes on behind it, and DHSVM lets the water that comes to it there leave the basin. `lower_dem.py --leave` keeps the DEM of such a place, but not all of its water: in 24 basins of karst, dunes, lakes, potholes and quarries, 145 of 184 hollows deeper than 5 m have a channel, and the water of 48% of the cells that drain to them stays (run). A key could name the places where channels end. The quick start says that there is no way yet | a basin with closed hollows |
 | What the size of a cell does to the flow. With the same weather and the same values 392 mm went into the channels of Cane Creek with cells of 10 m and 310 mm with cells of 30 m, in the water year 2020 and from a cold start each. As much evaporated, and the soil kept less of the water (run). The finer DEM is steeper, 0.072 in the mean for 0.061, which lets water run faster through the soil. Whether that is the whole reason, and how much of it is left in later years, is open. The quick start names the two numbers | a choice of the grid for a study, and a calibration that is taken from one grid to another |
 | The same with one map for both sizes. Since T26 the DEMs of 10 m and of 30 m come from the map of 1/3 arc-second, and 392 and 311 mm went into the channels, the numbers that the quick start has now. So the map is not the reason (`docs/audit/dem_2026_12_31.md`) | as above |
+| How the elevations are brought to larger cells. The package takes a mean in which the middle of a cell counts most, and a mean makes slopes gentler: on the Chiwawa, with cells of 90 m, 0.424 in the mean, where single points of the same map have 0.439 and PNNL's own DEM 0.437. With `Gradient = TOPOGRAPHY` DHSVM moves the water in the soil by that slope. In the first four months after a cold start the outlet has 9.8% less water than with PNNL's DEM, and with single points 0.1% less. On Cane Creek, with cells of 30 m, single points give 4.1% more water in the first year than the mean, but the water of more cells stays on the ground, 3.13% for 1.40 (run). Which of them is nearer to a real basin is open, and a key could choose (`docs/audit/dem_2026_12_31.md`) | a calibration, and a comparison of two DEMs |
 | A step between two tiles of 3DEP is told and not mended (section 2.10). What it does to a channel was seen in one basin, Cane Creek, where the tiles are 0.16 m apart in the median and the network is like that of the DEM from before. One pair of 150 is 24.7 m apart, and there a channel can follow the step. Nothing here tells which of the two tiles is right (`docs/audit/dem_2026_12_31.md`) | a basin where two surveys meet |
 | `dem.as_of` goes by the day in the name of a file, and USGS puts files into the bucket days to months later. If one comes with a day before `as_of`, a computer that has no map in its cache gets another one than before. The ETags in the manifests of the two cases show it. The bucket also says when each file came, so a key could ask for that day (`docs/audit/dem_2026_12_31.md`) | the same case on another computer, years later |
 | What newer compilers need for DHSVM and EF5 belongs in the two scripts of wader, as `CFLAGS="${CFLAGS:-} -std=gnu17 -fpermissive"` and the like, so that a setting of the user stays. Then the two lines with `export` can leave the quick start, and the commit of wader that it names moves | the next change of these scripts |
