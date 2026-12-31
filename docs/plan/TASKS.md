@@ -519,7 +519,8 @@ only.
   into a copy of the package, runs its tests, builds a case and lets it run.
 - `docs/examples/lower_dem.py` repairs a DEM where water would stay, from each
   place down to the first channel. It was tried on 64 basins in 16 regions
-  (`scripts/acceptance/t24_landscapes.py`), and every one can be built then.
+  (`scripts/acceptance/t24_landscapes.py`). Every one can be built then with
+  pyflwdir, and all but one with GRASS, where the program says why not.
 - What sections 5, 8 and 9 of the quick start say of the precipitation of AORC
   and its gaps and of the warm-up has the numbers of T23. What section 9 says
   of the sunlight on slopes has none until T23 has computed them again.

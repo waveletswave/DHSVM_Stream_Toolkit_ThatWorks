@@ -28,6 +28,7 @@ from scipy.ndimage import binary_erosion
 from test_dhsvm_input import camp_branch
 from test_routing import CAMP_BRANCH
 
+from casewright.basin import BasinError
 from casewright.cli import main
 from casewright.config import load_config, template_text
 from casewright.routing import flow_graph
@@ -377,6 +378,28 @@ def test_a_place_can_be_left_as_it_is(tmp_path, capsys):
     said = refused("lower_dem.py", path.name, "none.tif", "--leave",
                    str(grid.west + 1), str(grid.north - 1), folder=tmp_path)
     assert "no water stays at" in said
+
+
+def test_a_river_that_takes_another_way_is_told(tmp_path, lower_dem,
+                                                monkeypatch):
+    """On flat land a lower DEM can send the river out elsewhere, and the
+    build would stop at the polygon. Then nothing is written."""
+    path, _, _ = camp_branch_with(tmp_path, wall)
+    made = []
+
+    def another(config, **words):
+        if made:
+            raise BasinError("no river drains the polygon's 3.39 km2. Check")
+        made.append(terrain_case(config, **words))
+        return made[0]
+
+    monkeypatch.setattr(lower_dem, "terrain_case", another)
+    monkeypatch.setattr(sys, "argv", ["lower_dem.py", str(path),
+                                      str(tmp_path / "new.tif")])
+    with pytest.raises(SystemExit, match="river takes another way: no river "
+                       "drains the polygon's 3.39 km2. Leave"):
+        lower_dem.main()
+    assert made and not list(tmp_path.glob("new*"))
 
 
 def test_the_runoff_of_a_month(tmp_path):

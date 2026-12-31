@@ -29,6 +29,7 @@ from pathlib import Path
 import numpy as np
 import rasterio
 
+from casewright.basin import BasinError, OutletError
 from casewright.config import load_config
 from casewright.dhsvm.directions import (dhsvm_targets, enough, numbers,
                                          stranded)
@@ -113,7 +114,15 @@ def lowered(config, leave=()):
                 cut(height, cells)
                 places[home[cells[0]] - 1]["way"] += cells
             write(path, grid, height)
-            case, _ = terrain_case(replace(config, dem_path=path), crop=False)
+            try:
+                case, _ = terrain_case(replace(config, dem_path=path),
+                                       crop=False)
+            except (BasinError, OutletError) as error:
+                why, *_ = str(error).split(". ")
+                sys.exit("nothing is written: with these cells lower the "
+                         f"river takes another way: {why}. Leave some of the "
+                         "places as they are (--leave), or take the other "
+                         "routing.engine")
         else:
             sys.exit(f"water still stays after {ROUNDS} rounds")
     for cell in leave:

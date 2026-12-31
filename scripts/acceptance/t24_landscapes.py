@@ -8,20 +8,23 @@ in any land, not only in the two basins of the quick start. The 16 squares of
 0.3 degrees are those that the review of pull request #85 chose for this. In
 each the script takes the DEM of 1 arc-second of 3DEP, about 30 m, and the
 four largest basins of at most 60 km2 that lie whole in it and do not hold
-each other. It needs the network, 5 MB for a region, and keeps the DEMs in
-WORK. For every basin it asks:
+each other. On flat land the two engines draw other basins. It needs the
+network, 5 MB for a region, and keeps the DEMs in WORK. For every basin it
+asks:
 
 1. After one run of the program the check of `casewright build` finds no water
    that stays, on the case that a build makes of the new DEM.
 2. No cell is higher than before, and none is lower but on the ways from the
    places that the program names.
+3. Or the program says that the river takes another way on the lower DEM, so
+   that no build could go on with it, and writes nothing.
 
-landscapes.csv has a row for each basin: the share of the cells whose water
-stays without the repair, the places, those that came when these were open,
-the cells that are lower, those of them with a channel, how much the deepest
-is lower, and the volume. Then it prints for the hills and mountains and for
-the other land how many basins have more than 5% of such cells. Exit status 1
-if a basin fails. About 4 minutes on 4 cores.
+landscapes_ENGINE.csv has a row for each basin: the share of the cells whose
+water stays without the repair, the places, those that came when these were
+open, the cells that are lower, those of them with a channel, how much the
+deepest is lower, and the volume. Then it prints for the hills and mountains
+and for the other land how many basins have more than 5% of such cells. Exit
+status 1 if a basin fails. 2 minutes on 4 cores, and 6 with GRASS.
 """
 
 import argparse
@@ -89,10 +92,10 @@ def fetch(folder, lon, lat):
     return path
 
 
-def draw_basins(dem, crs):
+def draw_basins(dem, crs, engine):
     """The boundaries of the largest basins that are whole in the DEM."""
     height, grid, _ = read_dem(dem, crs, CELL)
-    flow = route(height, grid, CHANNEL, "pyflwdir")
+    flow = route(height, grid, CHANNEL, engine)
     graph = flow_graph(flow.direction)
     area = np.nan_to_num(flow.drainage_area)
     taken = np.pad(np.isfinite(height[1:-1, 1:-1]), 1) == 0     # the edge
@@ -117,15 +120,16 @@ def configurations(work, region, engine):
     folder = work / region
     dem = fetch(folder, lon, lat)
     crs = CRS.from_epsg(32600 + math.ceil((lon + 180) / 6))
-    for number, basin in enumerate(draw_basins(dem, crs), 1):
-        (folder / f"{number}.geojson").write_text(json.dumps({
+    for number, basin in enumerate(draw_basins(dem, crs, engine), 1):
+        outline = f"{number}_{engine}.geojson"
+        (folder / outline).write_text(json.dumps({
             "type": "FeatureCollection", "crs": {"type": "name", "properties":
                                                  {"name": crs.to_string()}},
             "features": [{"type": "Feature", "properties": {},
                           "geometry": part} for part in basin]}))
         data = yaml.safe_load(template_text())
         data["case"]["name"] = f"{region}_{number}"
-        data["basin"]["polygon"] = f"{number}.geojson"
+        data["basin"]["polygon"] = outline
         data["dem"]["path"] = "dem.tif"
         data["grid"].update(crs=crs.to_string(), resolution=CELL)
         data["routing"].update(channel_area_m2=CHANNEL, engine=engine)
@@ -137,7 +141,11 @@ def configurations(work, region, engine):
 def look(path):
     """Run the program on one basin; its row of the table."""
     config = load_config(path)
-    grid, before, after, first, _, places = lower_dem.lowered(config)
+    try:
+        grid, before, after, first, _, places = lower_dem.lowered(config)
+    except SystemExit as stop:
+        return {"basin": config.name, "ok": "another way" in str(stop),
+                "says": str(stop)}
     new = path.with_suffix(".tif")
     lower_dem.write(new, grid, after)
     fall = np.nan_to_num(before - after)
@@ -160,7 +168,7 @@ def look(path):
         "with_a_channel": int(lower[cells.row, cells.col].sum()),
         "deepest_m": round(float(fall.max()), 2),
         "volume_m3": round(float(fall.sum(dtype=float)) * CELL ** 2),
-        "ok": fine}
+        "ok": fine, "says": ""}
 
 
 def main():
@@ -175,14 +183,17 @@ def main():
                                         args.engine)]
     with ProcessPoolExecutor(4) as pool:
         table = pd.DataFrame(pool.map(look, paths))
+    for stopped in table[table.says != ""].itertuples():
+        print(f"{stopped.basin}: {stopped.says}")
+    table = table.drop(columns="says").convert_dtypes()
     print(table.to_string(index=False))
     if args.write:
-        table.to_csv(args.write / "landscapes.csv", index=False,
-                     lineterminator="\n")
+        table.to_csv(args.write / f"landscapes_{args.engine}.csv",
+                     index=False, lineterminator="\n")
     for name, regions in (("hills and mountains", HILLS),
                           ("plains, dunes, lakes and karst", OTHERS)):
         share = table.stays_pct[table.basin.str.rsplit("_", n=1).str[0].isin(
-            regions)]
+            regions)].dropna()
         if len(share):
             print(f"{name}: {len(share)} basins, {(share > 100 * MANY).sum()} "
                   f"with more than {MANY:.0%}, median {share.median():.2f}%, "

@@ -458,7 +458,7 @@ give the places in their source.
 | flats and hollows of the DEM | kept; the directions lead across them | water stays there | the directions lead across them |
 | time of an interval | its start, and the length | the start of a step, on the clock of a meridian | the end of a step, in UTC |
 | precipitation | mm in the interval | m in the step | mm/h |
-| form of a raster | an array | a file without a header, row after row | a GeoTIFF of one band of 4-byte floats, in strips; any other is a missing file to it |
+| form of a raster | an array | a file without a header, row after row | an ASCII grid, or a GeoTIFF of one band of 4-byte floats in strips; any other GeoTIFF is a missing file to it |
 | no data | NaN, or outside the basin | the mask says what counts | the number that the file names; a grid of rain that is missing is a step without rain |
 
 `docs/plan/PLAN.md`, section 2.2, has the codes of the directions in GRASS,

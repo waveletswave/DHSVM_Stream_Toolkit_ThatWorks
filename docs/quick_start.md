@@ -382,9 +382,9 @@ you start EF5 again in the same folder.
 
 EF5 uses every core of the computer, and its threads wait for each other in
 every step. Beside another program that makes it slow: on 4 cores a year of the
-basin in section 7 takes it 20 seconds alone and 144 beside a DHSVM. Type
-`export OMP_NUM_THREADS=3` before you start it, with the number of cores that
-are free. Then it takes 22 seconds there, and the flow is the same.
+basin in section 7 takes it 20 seconds alone and 144 beside a DHSVM. So tell it
+first how many cores are free, here 3 of 4, with `export OMP_NUM_THREADS=3`.
+Then it takes 22 seconds beside the DHSVM, and the flow is the same.
 
 ## 7. A basin of your own
 
