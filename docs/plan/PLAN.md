@@ -140,8 +140,10 @@ leaves the region.
    can be built with `pyflwdir`, and with cells of 30 m all but one with GRASS.
    That includes lakes, dunes and karst, where the water may well stay in the
    field, so the user looks at the places first, and `--leave` keeps one as it
-   is. A finer DEM has more such places: on cells of 10 m the water of 21% of
-   Cane Creek stays (`docs/audit/quick_start_2026_12_30.md`).
+   is. A finer DEM has more such places, and with fewer channels more water
+   comes to them: the 2.38% of Cane Creek become 21% with cells of 10 m, and
+   29% with channels that begin at 1 km2 in place of 0.1
+   (`docs/audit/quick_start_2026_12_30.md`).
 
 ### 2.4 Checks
 
@@ -1420,6 +1422,7 @@ change before the merge, and these points for later:
 |---|---|
 | The report takes a mass error above its limit for water that was lost: "Rounding does not explain it: this run loses water or makes some" (`report/outcome.py`). In a month of Cane Creek that is wrong, and with cells of 10 m in a whole year too. The 0.99 and 4.5 mm are the rounding of one sum, and no water is lost (section 4). This rounding depends on the number of cells and on the water in the soil, not on the rain, so 20,000 cells need a year like that one, with 1,483 mm, until the report passes them, and 200,000 need five. The report could add up the soil water of the first and the last state itself, in double precision, or say that it may be rounding. Until then the quick start says it | the first short run of a basin of 20,000 cells or more, and a run of a few years with 200,000 |
 | The build does not see that a DEM is in feet, because it stops only at values below -500 and above 9,000 (`terrain.py`). With the DEM of Cane Creek in feet the terrain goes through without a word, and every slope of a channel is 3.28 times too steep (run). A key such as `dem.unit` could ask for the unit. The quick start says that it has to be metres | a DEM from a state or a county |
+| A channel cannot end in a hollow of the land. The network comes from the filled DEM, so it crosses a sinkhole, a quarry or a lake without an outlet and goes on behind it, and DHSVM lets the water that comes to it there leave the basin. `lower_dem.py --leave` keeps the DEM of such a place, but not all of its water: in 24 basins of karst, dunes, lakes, potholes and quarries, 145 of 184 hollows deeper than 5 m have a channel, and the water of 48% of the cells that drain to them stays (run). A key could name the places where channels end. The quick start says that there is no way yet | a basin with closed hollows |
 | What the size of a cell does to the flow. With the same weather and the same values 392 mm went into the channels of Cane Creek with cells of 10 m and 310 mm with cells of 30 m, in the water year 2020 and from a cold start each. As much evaporated, and the soil kept less of the water (run). The finer DEM is steeper, 0.072 in the mean for 0.061, which lets water run faster through the soil. Whether that is the whole reason, and how much of it is left in later years, is open. The quick start names the two numbers | a choice of the grid for a study, and a calibration that is taken from one grid to another |
 | What newer compilers need for DHSVM and EF5 belongs in the two scripts of wader, as `CFLAGS="${CFLAGS:-} -std=gnu17 -fpermissive"` and the like, so that a setting of the user stays. Then the two lines with `export` can leave the quick start, and the commit of wader that it names moves | the next change of these scripts |
 

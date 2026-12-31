@@ -6,8 +6,8 @@ DHSVM-PNNL `e6f333d`, EF5 `ac5b513`. Pages: `docs/quick_start.md` and
 `t24_quick_start.py`, `t24_boundary.py`, `t24_repair.py`, `t24_landscapes.py`
 and `t24_mass_error.py`; tables in `quick_start_2026_12_30/`. Public data only.
 
-Brought up to date on 2026-12-31, after the review of pull request #85. What
-is marked with (review) was measured in it and not repeated here.
+Brought up to date on 2026-12-31, after the two reviews of pull request #85.
+What is marked with (review) was measured in them and not repeated here.
 
 ## The quick start on a new computer
 
@@ -45,7 +45,7 @@ repository came from the branch of this record, because the page is not on
 proxy, whose certificate it was given.
 
 These are the walks of 2026-12-31, from the commit `345db14`. The commands of
-the page and what it shows have not changed since. Two messages of
+the page and what it shows have not changed since. Some messages of
 `lower_dem.py` have, and it prints and writes for Cane Creek what it did in
 both walks, byte for byte (by hand). An earlier form of the page, with the
 first form of `lower_dem.py`, went through on 2026-12-30, twice on Ubuntu 24.04
@@ -166,8 +166,8 @@ was not tried with cells of 10 m.
 
 The program finds a way out of a sinkhole as well as out of a pond behind a
 road, and it cannot tell them apart. That is why the page gives a sign for
-where to stop, for each size of a cell. The first seven rows are the hills and
-mountains.
+where to stop, for each size of a cell. The first seven rows of the table above
+are the hills and mountains, and channels begin at 0.1 km2.
 
 | water stays in | hills and mountains | the other land |
 |---|---|---|
@@ -184,10 +184,61 @@ land. Cane Creek, on the Piedmont, has 2.4% with cells of 30 m, and 20.9% in
 142 places with cells of 10 m, where 375 of 195,232 cells were lowered, by 1.69
 m at most (by hand).
 
+**Where channels begin** changes the sign as well (found by the second review).
+With fewer channels water has to run farther over the ground, and more of it
+comes to a place where it stays. The table has the same basins with other
+values of `routing.channel_area_m2` (`--channel`, `landscapes_*_AREA.csv`; with
+cells of 10 m the cells were only counted, `--count`), and Cane Creek (by
+hand). 0.05 km2 is the value of `casewright init`, and 0.1 that of the page.
+
+| cells | channels begin at, km2 | hills and mountains, median, % | the other land, median, % | the limit | hills above it, of 28 | other land above it, of 36 | Cane Creek, % |
+|---|---|---|---|---|---|---|---|
+| 30 m | 0.05 | 0.5 | 20.5 | 4% | 1 | 30 | 1.3 |
+| 30 m | 0.1 | 0.7 | 30.1 | 5% | 1 | 34 | 2.4 |
+| 30 m | 0.5 | 3.2 | 54.4 | 11% | 3 | 36 | 11.8 |
+| 30 m | 1 | 6.1 | 63.1 | 16% | 5 | 36 | 28.6 |
+| 10 m | 0.05 | 4.1 | 47.5 | 7% | 5 | 36 | 10.3 |
+| 10 m | 0.1 | 6.5 | 57.3 | 10% | 6 | 36 | 20.9 |
+| 10 m | 0.5 | 15.1 | 77.1 | 22% | 6 | 36 | 34.7 |
+| 10 m | 1 | 25.3 | 83.0 | 32% | 8 | 35 | 55.9 |
+
+The 5% would not do for all rows: with cells of 30 m, 10 of the 28 basins in
+hills and mountains have more than that if channels begin at 0.5 km2, and 15 if
+they begin at 1 km2. So the program takes the 5 and the 10% times the root of
+the area in units of 0.1 km2, in whole percent. That is the limit in the table.
+In no row does it put more than three basins more on the wrong side than the
+best limit for that row would. With cells of 30 m the repair was made with each
+of the four areas, and after one run every one of the 64 can be built each
+time.
+
+Most of the hills above the limit are gentle ones. With cells of 10 m they are
+in every row the four basins of the Piedmont in Georgia, with 11 to 22, 19 to
+31, 48 to 65 and 57 to 80% of their cells, and one to three of those in
+Pennsylvania, and in the last row one in the Palouse. With cells of 30 m they
+are one to three of those on the Piedmont, and in the fourth row one in the
+Palouse and one in the Sierra Nevada. Cane Creek is on the Piedmont too, and it
+is above the limit in each of the last six rows. The page says that such hills
+have more.
+
 The sign is one for the basin and not for a place: the cuts of 33.5 m in West
 Virginia and of 10.7 m in Pennsylvania are in basins with 0.5 and 3.1% of the
 cells of 30 m. So the program names every place with its deepest cut and writes
-a raster of what it lowered, and `--leave` keeps a place as it is.
+a raster of what it lowered, and `--leave` keeps a place as it is. The review
+left one to three places as they are, 20 times at random. No cell was lower
+there, and the share that the program gives was enough each time, where 0.0001
+less was not (review).
+
+**A place that is left is not closed.** The network comes from the filled DEM,
+so a channel can cross a hollow and leave it on the other side, and DHSVM gives
+it the water that comes to it there. In the 24 basins of the karst, the Sand
+Hills, the potholes, the lakes of Minnesota and the land with quarries, with
+cells of 30 m, 184 hollows are deeper than 5 m, and 145 of them have a channel.
+From 260,805 cells the water runs into one of the 184 if only the outlet of the
+basin has a channel, and with the channels of the case the water of 125,058, or
+48%, stays there. A quarry in Pennsylvania, 18.8 m deep, keeps the water of 160
+of 3,748 cells (review; repeated here by hand for more basins). The page says
+this. The package has no key that ends a channel in such a place (PLAN.md,
+section 7).
 
 **Lowering or raising.** A trial raised the cells behind a barrier until the
 water ran off. On Cane Creek, with a slightly larger DEM, that changed 246
@@ -269,13 +320,19 @@ has steps of 31 mm.
 So a year is long enough for this basin on cells of 30 m, but not much less.
 Had the run ended sooner, the report would pass every end from August 22 on. On
 cells of 10 m it would pass no more than 28% of the ends in the last three
-months of the year. To be sure of it that run needs 7,700 mm of rain, which are
-five such years. A basin nine times as large needs as much on cells of 30 m,
-and a basin with less rain needs more time (from the numbers above, not run).
+months of the year. To be sure of it that run needs 7,700 mm of rain, a little
+more than five such years. A basin nine times as large needs as much on cells
+of 30 m, and a basin with less rain needs more time (from the numbers above,
+not run).
 The page says this and names the script that tells rounding from water that is
 lost. In the second of the new systems above, with GCC 15 and in a new shell,
-the script took 37 s for the month and gave the same numbers. What the report
-says of it is a matter of T19 (PLAN.md, section 7).
+the script took 37 s for the month and gave the same numbers. What is left with
+the exact sum has to be within the limit of the report. It is small, but it
+does grow with the time, because DHSVM has other numbers in single precision:
+in the run with cells of 10 m it comes above 0.1 mm in the fifteenth month
+(review), and in three years of Arrowwood to 0.25 mm
+(`end_to_end_2026_12_28.md`). What the report says of the mass error is a
+matter of T19 (PLAN.md, section 7).
 
 ## EF5 beside another program
 

@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,6 +25,7 @@ import pandas as pd
 import pytest
 import rasterio
 import yaml
+from rasterio.crs import CRS
 from scipy.ndimage import binary_erosion
 from test_dhsvm_input import camp_branch
 from test_routing import CAMP_BRANCH
@@ -31,6 +33,9 @@ from test_routing import CAMP_BRANCH
 from casewright.basin import BasinError
 from casewright.cli import main
 from casewright.config import load_config, template_text
+from casewright.dhsvm.directions import (StrandedWaterError,
+                                         check_stranded_water)
+from casewright.grid import RegularGrid
 from casewright.routing import flow_graph
 from casewright.terrain import terrain_case
 
@@ -319,16 +324,69 @@ def test_a_dam_is_lowered_and_the_case_can_be_built(tmp_path, capsys):
     assert "nothing is lowered" in said and not list(tmp_path.glob("again*"))
 
 
-@pytest.mark.parametrize("share, size, said", [
-    (0.06, 30, "with cells of 30 m most basins in hills and mountains have "
-               "less than 5%"),
-    (0.11, 10, "with cells of 10 m most basins in hills and mountains have "
-               "less than 10%"),
-    (0.04, 30, None), (0.09, 10, None)])
-def test_a_note_where_water_may_really_stay(lower_dem, share, size, said):
-    """A finer grid has more places without a way out, in hills too."""
-    note = lower_dem.note(share, size)
+def flat(dem, case):
+    """A thirtieth of the height, and bumps."""
+    bumps = np.random.default_rng(1).normal(0, 0.5, dem.shape)
+    dem[:] = 800 + dem / 30 + bumps
+
+
+def test_many_places_on_flat_land(tmp_path):
+    """Water stays in many places, and once they are open in others too,
+    because channels begin elsewhere then. One run of the program is enough for
+    all of them. Each place has a cut of its own, and the deepest comes
+    first."""
+    path, _, dem = camp_branch_with(tmp_path, flat)
+    said = example("lower_dem.py", path.name, "new.tif", folder=tmp_path)
+    first, later = map(int, re.search(
+        r"stayed in (\d+) places, and in (\d+) more when these were open",
+        said).groups())
+    assert first > 20 and later and len(PLACE.findall(said)) == first + later
+    fall = np.nan_to_num(dem - raster(tmp_path / "new.tif")[0])
+    cuts = [float(cut) for cut in re.findall(r"by (\S+) m at most", said)]
+    assert cuts == sorted(cuts, reverse=True) and cuts[-1] < 0.1 < cuts[0]
+    assert cuts[0] == pytest.approx(fall.max(), abs=0.001)
+    assert "note: with cells of 30 m and channels that begin at 0.0476 km2" \
+        in said
+    config = replace(load_config(path), dem_path=tmp_path / "new.tif")
+    check_stranded_water(terrain_case(config)[0], 0)
+
+
+@pytest.mark.parametrize("share, size, area, said", [
+    (0.06, 30, 1e5, "with cells of 30 m and channels that begin at 0.1 km2 "
+                    "most basins in hills and mountains have less than 5%"),
+    (0.11, 10, 1e5, "with cells of 10 m and channels that begin at 0.1 km2 "
+                    "most basins in hills and mountains have less than 10%"),
+    (0.17, 30, 1e6, "with cells of 30 m and channels that begin at 1 km2 "
+                    "most basins in hills and mountains have less than 16%"),
+    (0.08, 10, 5e4, "with cells of 10 m and channels that begin at 0.05 km2 "
+                    "most basins in hills and mountains have less than 7%"),
+    (0.04, 30, 1e5, None), (0.09, 10, 1e5, None), (0.15, 30, 1e6, None)])
+def test_a_note_where_water_may_really_stay(lower_dem, share, size, area,
+                                            said):
+    """A finer grid has more places without a way out, in hills too, and with
+    fewer channels more of the water comes to one of them."""
+    note = lower_dem.note(share, size, area)
     assert note is None if said is None else said in note
+
+
+def test_a_point_is_in_its_cell(lower_dem):
+    """Anywhere in the cell, for a user can take the point from a map."""
+    grid = RegularGrid(CRS.from_epsg(32617), 5e5, 4e6, 30, 10, 3, 4)
+    for cell in range(12):
+        x, y = grid.centres(*np.unravel_index(cell, grid.shape))
+        for east, north in (0, 0), (14.9, 4.9), (-14.9, -4.9):
+            assert lower_dem.cell_at(grid, x + east, y + north) == cell
+    for x, y in ((499999, 3999999), (500121, 3999999), (500001, 4000001),
+                 (500001, 3999969)):
+        with pytest.raises(SystemExit, match="is not on the DEM"):
+            lower_dem.cell_at(grid, x, y)
+
+
+def test_the_search_has_an_end(tmp_path, lower_dem, monkeypatch):
+    path, _, _ = camp_branch_with(tmp_path, wall)
+    monkeypatch.setattr(lower_dem, "ROUNDS", 1)
+    with pytest.raises(SystemExit, match="still stays after 1 rounds"):
+        lower_dem.lowered(load_config(path))
 
 
 def test_no_file_is_overwritten(tmp_path):
@@ -348,7 +406,8 @@ def test_no_file_is_overwritten(tmp_path):
 def test_a_place_can_be_left_as_it_is(tmp_path, capsys):
     """Three holes of 60 m: one that is left, one on its slope above, whose
     water would have to pass it, and one far from both. Only that is opened,
-    and the build goes on with the share that the program gives."""
+    and the build goes on with the share that the program gives. With all
+    three left there is nothing to write."""
     holes = []
 
     def dig(dem, case):
@@ -373,7 +432,14 @@ def test_a_place_can_be_left_as_it_is(tmp_path, capsys):
     x, y = grid.centres(*holes[0])
     said = example("lower_dem.py", path.name, "new.tif", "--leave", str(x),
                    str(y), folder=tmp_path)
-    assert len(PLACE.findall(said)) == 3 and said.count("left as it is") == 2
+    places = [place[:2] for place in PLACE.findall(said)]
+    assert len(places) == 3
+    left = re.findall(r"x (\S+) y (\S+): .*; left as it is(.*)", said)
+    assert sorted(left) == sorted([
+        (f"{x:.1f}", f"{y:.1f}", ""),
+        (*map("{:.1f}".format, grid.centres(*holes[1])),
+         ", because its water would pass a place that is left")])
+    assert said.index("lower on the way") < said.index("left as it is")
     fall = np.nan_to_num(dem - raster(tmp_path / "new.tif")[0])
     rows, cols = np.nonzero(fall)
     for (row, col), opened in zip(holes, (False, False, True)):
@@ -387,9 +453,40 @@ def test_a_place_can_be_left_as_it_is(tmp_path, capsys):
         path.write_text(yaml.safe_dump(data))
         assert main(["build", str(path)]) == status
     assert "DHSVM would leave water on the ground" in capsys.readouterr().err
+    data["dem"]["path"] = "changed.tif"
+    path.write_text(yaml.safe_dump(data))
+    said = example("lower_dem.py", path.name, "none.tif", *(
+        word for place in places for word in ("--leave", *place)),
+        folder=tmp_path)
+    assert "no cell is lower, and no file is written" in said
+    assert said.count("left as it is\n") == 3 and "wrote" not in said
     said = refused("lower_dem.py", path.name, "none.tif", "--leave",
                    str(grid.west + 1), str(grid.north - 1), folder=tmp_path)
-    assert "no water stays at" in said
+    assert "no water stays at" in said and not list(tmp_path.glob("none*"))
+
+
+def test_every_second_place_is_left(tmp_path, lower_dem):
+    """On flat land no cell is lower whose water ran to a place that is left,
+    and the share that the program gives is just enough for the build. Some of
+    these places lose their water all the same, because the cell of a channel
+    beside them is lower for another place. The program says so."""
+    path, _, _ = camp_branch_with(tmp_path, flat)
+    config = load_config(path)
+    place, _, found, _ = lower_dem.stuck(terrain_case(config, crop=False)[0])
+    left = found["places"][1::2]
+    said = example("lower_dem.py", path.name, "new.tif", *(
+        str(word) for at in left for word in ("--leave", at["x"], at["y"])),
+        folder=tmp_path)
+    fall = np.nan_to_num(raster(tmp_path / "new_by.tif")[0]).ravel()
+    assert fall[place % 2 == 1].any()
+    assert not fall[(place > 0) & (place % 2 == 0)].any()
+    lost = said.count("left as it is, and yet its water has a way now")
+    assert lost and lost + said.count("left as it is\n") == len(left)
+    share = float(re.search(r"routing.max_stranded_share: (\S+)", said)[1])
+    case, _ = terrain_case(replace(config, dem_path=tmp_path / "new.tif"))
+    check_stranded_water(case, share)
+    with pytest.raises(StrandedWaterError):
+        check_stranded_water(case, share - 0.0001)
 
 
 def test_a_river_that_takes_another_way_is_told(tmp_path, lower_dem,

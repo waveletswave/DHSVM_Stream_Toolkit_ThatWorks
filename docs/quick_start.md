@@ -539,14 +539,23 @@ is right as well, because the water passes below the road.
 a lake without an outlet run the program again, with another name for the new
 DEM, and add `--leave X Y` with the two numbers of its line, once for each such
 place. It then gives the share of the basin that has to be allowed with
-`routing.max_stranded_share`. How much of the basin the build names is a first
-sign. With cells of 30 m, 27 of 28 basins in hills and mountains had less than
-5%, and 34 of 36 in plains, dunes, lake country and karst had more, up to 57%.
-A finer DEM has more such places everywhere. With cells of 10 m, 22 of 28 had
-less than 10%, and all of the 36 had more, up to 77%. Where it is more than
-that, the water may well stay. Do not lower the DEM of such a basin before you
-know the land. This is a sign and no proof: with cells of 10 m Cane Creek has
-21% itself.
+`routing.max_stranded_share`. A channel of the case that crosses such a place
+still carries its water away, and there is no way yet to end a channel there.
+The map in the report of the case shows where the channels are, also before
+DHSVM has run.
+
+**How much of the basin the build names is a first sign.** With cells of 30 m
+and channels that begin at 0.1 km2, as here, 27 of 28 basins in hills and
+mountains had less than 5%, and 34 of 36 in plains, dunes, lake country and
+karst had more, up to 57%. The share grows with a finer DEM and with a larger
+`routing.channel_area_m2`. With cells of 10 m, 22 of the 28 had less than 10%,
+and all of the 36 had more. With channels that begin at 1 km2, and cells of 30
+m, 23 of the 28 had less than 16%, and all of the 36 had more. The program
+goes by both, and prints a note where there is more than most hills have. There
+the water may well stay. Do not lower the DEM of such a basin before you know
+the land. This is a sign and no proof. Gentle hills have more than steep ones:
+with cells of 10 m four basins on the Piedmont in Georgia had 19 to 31%, and
+Cane Creek, which is on the Piedmont too, has 21%.
 
 The package itself changes no DEM. This is your decision, so write it down
 where the DEM is named:
@@ -647,13 +656,15 @@ of them it knows to hold there.
     the upper Yakima). A case with every default has a third less flow there
     than the gauge, and this is likely the larger part of the reason
     ([issue #83](https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks/issues/83)).
-  - *Without one.* Hold the sum of a year, which the build prints, against that
-    of [PRISM](https://prism.oregonstate.edu/explorer) for the same year, and
-    against
+  - *Without one.* Build a case of whole years, and hold the mm a year that
+    the build prints against those of
+    [PRISM](https://prism.oregonstate.edu/explorer) for the same months, and of
     [stations nearby](https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily).
-    One year says little beside a mean of 30 years: those 22 years of AORC lie
-    between 735 and 1,751 mm. PRISM alone does not settle it either. On the
-    Chiwawa its newest mean is 110 mm a year above AORC and its oldest 315 mm.
+    For any other period they are not the sum of a year, but what fell in it,
+    scaled to one. One year says little beside a mean of 30 years: those 22
+    years of AORC lie between 735 and 1,751 mm. PRISM alone does not settle it
+    either. On the Chiwawa its newest mean is 110 mm a year above AORC and its
+    oldest 315 mm.
 
   Where AORC is wrong, give the case the weather of stations or a grid of your
   own (`forcing.form`).
