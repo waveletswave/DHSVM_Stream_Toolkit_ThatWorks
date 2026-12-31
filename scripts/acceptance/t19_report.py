@@ -67,10 +67,13 @@ and every line of the report but for its times, has to come out as it was
 after a run whose output somebody has moved or given another name, or that
 starts from a state itself (MOVED).
 
-The limit of the mass error is not only the 0.1% of the precipitation of the
-issue, but 0.5 mm where that is more. Sixteen runs of 1, 10 and 30 days on Camp
-Branch and Chiwawa, when little fell and when much fell, show why
-(`short_runs`). Where a run is above the 0.1% the report has to say so.
+The mass error is taken without the rounding of DHSVM's sums, and its limit is
+not only the 0.1% of the precipitation of the issue, but 0.5 mm where that is
+more. Sixteen runs of 1, 10 and 30 days on Camp Branch and Chiwawa, when little
+fell and when much fell, show what that is worth (`short_runs`): at most 0.002
+mm may be left in each of them. Where that is above the 0.1% the report has to
+say so. docs/audit/mass_error_2026_12_31.md has runs on finer grids, and those
+of a DHSVM that loses water.
 
 --look takes the runs that an earlier start left and looks at the reports
 only. --write is for the tables of the record, and --reports for the reports
@@ -934,6 +937,30 @@ def mass_error(folder, ef5):
     in_output(path, r"(Mass Error \(mm\)\.+\s+)\S+", f"{rain / 10:.3f}")
 
 
+def water_is_lost(folder, ef5):
+    """5 mm less evaporate than DHSVM took out of the basin. The numbers are
+    changed in its file, and the lines still add up."""
+    path = folder / "out" / "dhsvm" / "output" / "Mass.Final.Balance"
+    for line in (r"Total Outflow \.+", r"ET \.+", r"Mass Error \(mm\)\.+"):
+        now = float(re.search(line + r"\s+(\S+)", path.read_text())[1])
+        in_output(path, rf"({line}\s+)\S+", f"{now - 5:.3f}")
+
+
+def soil_is_gone(folder, ef5):
+    """The soil of DHSVM at the end of the run is removed."""
+    path, = (folder / "out" / "dhsvm" / "output").glob("Soil.State.*")
+    path.unlink()
+
+
+def soil_of_the_start(folder, ef5):
+    """The soil of DHSVM at the end of the run is that of its start."""
+    here, there = (next((folder / "out" / "dhsvm" / place).glob(
+        "Soil.State.*")) for place in ("output", "state"))
+    times = here.stat()
+    shutil.copyfile(there, here)
+    os.utime(here, ns=(times.st_atime_ns, times.st_mtime_ns))
+
+
 def in_output(path, before, number):
     """Put a number behind this text of a file, which keeps its time."""
     times = path.stat()
@@ -1112,6 +1139,7 @@ ERRORS = "Errors in the input of DHSVM that nobody expected"
 FINDINGS = "The known findings of wader are unchanged"
 AS_BUILT = "The input of {} is the one that the build wrote"
 BEGAN = "EF5 began as the configuration says"
+MASS = "The mass error of DHSVM, without the rounding of its sums"
 THROUGH = "What runs into the channels of DHSVM leaves them at the outlet"
 BESIDE = "The volume of the flow of DHSVM beside {}, the outlet ({} " \
     "km\N{SUPERSCRIPT TWO})"
@@ -1131,8 +1159,12 @@ MISTAKES = {            # with the line of the first page, its word and, where
         (was_stopped, "DHSVM came to its end", FAILED),
         (ends_early, "DHSVM came to its end", FAILED,
          "its input asks for 168"),
-        (mass_error, "The mass error of DHSVM", FAILED),
-        (odd_balance, "The mass error of DHSVM", FAILED, "do not add up"),
+        (mass_error, MASS, FAILED),
+        (odd_balance, MASS, FAILED, "do not add up"),
+        (water_is_lost, MASS, FAILED, "%, 5.0"),
+        (soil_is_gone, MASS, OPEN, "Soil.State of the end is not there"),
+        (soil_of_the_start, MASS, OPEN, "by the states of the end the basin "
+         "holds"),
         (below_nothing, "The flow of DHSVM", FAILED),
         (without_water, "The flow of EF5", OPEN),
         (not_asked, ERRORS, OPEN), (another_case, ERRORS, OPEN),
@@ -1233,10 +1265,11 @@ RUNS = (("dry", 1, False), ("dry", 10, False), ("dry", 10, True),
 
 def short_runs(work, ef5, settings, look):
     """How large the mass error of DHSVM is where little or nothing falls,
-    and what the report says of it. report_again.py looks at these reports
-    too, for a run of a few days lacks much of what a year has. ``settings``
-    are those of the cases by name; with ``look`` the runs are there. Returns
-    rows and what is not as expected."""
+    what is left of it without the rounding of its sums, and what the report
+    says of that. report_again.py looks at these reports too, for a run of a
+    few days lacks much of what a year has. ``settings`` are those of the
+    cases by name; with ``look`` the runs are there. Returns rows and what is
+    not as expected."""
     def one(name, kind, days, warm):
         folder = work / "t19" / "short" / (
             f"{name}_{kind}_{days}_{'state' if warm else 'cold'}")
@@ -1246,7 +1279,8 @@ def short_runs(work, ef5, settings, look):
         told(folder, "report", "case.yaml")
         found = words(Page((folder / "out" / "report.html").read_text(
             encoding="utf-8")))
-        word, text = found["The mass error of DHSVM"]
+        word, text = found[MASS]
+        left = float(re.search(r"([\d.]+) mm", text)[1])
         said = (folder / "out" / "dhsvm" / "output" / "Mass.Final.Balance"
                 ).read_text()
         rain, error = (float(re.search(
@@ -1258,7 +1292,8 @@ def short_runs(work, ef5, settings, look):
         return {"case": name, "weather": kind, "days": days,
                 "start": "a state" if warm else "cold",
                 "precipitation_mm": rain, "mass_error_mm": error,
-                "share_pct": round(100 * abs(error) / rain, 3)
+                "without_rounding_mm": left,
+                "share_pct": round(100 * left / rain, 3)
                 if rain else None, "word": word,
                 "only_by_the_half_mm": "passed only because" in text,
                 "got_its_precipitation": found[
@@ -1287,8 +1322,9 @@ def short_runs(work, ef5, settings, look):
                   f"{row['start']}: {row}" for row in rows if not (
                       row["word"] == row["got_its_precipitation"] == PASSED
                       and row["all_as_printed"]
+                      and row["without_rounding_mm"] <= 0.002
                       and row["only_by_the_half_mm"] == (
-                          abs(row["mass_error_mm"])
+                          row["without_rounding_mm"]
                           > 0.001 * row["precipitation_mm"]))]
 
 
