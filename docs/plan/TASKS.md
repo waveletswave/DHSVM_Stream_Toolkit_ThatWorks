@@ -510,7 +510,9 @@ only.
 - Settled in issue #83 before any flow was compared: the 22 water years 1992 to
   2013, all that the gauge and both weathers have; six runs, AORC and PNNL's
   weather each with the default values and with those of PNNL's example, that
-  example as it is, and AORC with GRASS; every measure and every check.
+  example as it is, and AORC with GRASS; every measure and every check. Two
+  flows of the water year 1992 were known from trials, and the issue names
+  them.
 - AORC lacks the longwave radiation or a part of the wind there for one to four
   days at a time, four times in these years. The runs fill that with a line
   (`fill_gaps_up_to: 97`), which was also settled before.
@@ -520,10 +522,10 @@ only.
   same day has 0.63. PNNL's example is within 1% and has 0.77, for reasons that
   are wrong: it reads its weather three hours late, and its maps of the terrain
   shading (slope, aspect and shadows) lose a tenth of the sunlight. With these
-  put right it has 0.50, and without the shading 0.48. AORC has 110 mm of
+  put right it has 0.50, and without the shading 0.48. C, PNNL's weather with
+  the default values, has 0.51, and with the shading 0.53. AORC has 110 mm of
   precipitation a year less there than the newest mean of PRISM and 315 mm less
-  than the oldest, and the default conifers use more water than is left for
-  them.
+  than the oldest, and the default conifers probably use too much water.
 - Status: done, `docs/audit/chiwawa_gauge_2026_12_30.md`. Two of the nine
   criteria are not met, each by a little, and the record says why. The page of
   the check report with the gauge is `docs/reports/chiwawa_gauge.html`.
