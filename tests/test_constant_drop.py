@@ -207,15 +207,24 @@ def test_groups_without_any_variance():
     assert flat(2.0, 3.0).t == -np.inf and not flat(2.0, 3.0).passes
 
 
-def test_few_streams_are_those_with_which_much_is_chance():
+def test_a_pass_is_vague_where_much_can_be_chance():
     spread = np.array([-1.0, 1.0] * 4)
     first = 10 + spread
     test = DropTest(1.0, first, first)
     assert test.chance == pytest.approx(2 * np.sqrt(16 / 14 * 2 / 8))
-    assert not test.few
+    assert not test.vague
     # half of the mean drop of order 1 is the limit
-    assert not replace(test, first=spread + 2 * test.chance + 1e-6).few
-    assert replace(test, first=spread + 2 * test.chance - 1e-6).few
+    assert not replace(test, first=spread + 2 * test.chance + 1e-6).vague
+    assert replace(test, first=spread + 2 * test.chance - 1e-6).vague
+
+
+def test_many_streams_can_be_vague_and_few_ones_clear():
+    """As on karst, where the drops differ much from stream to stream."""
+    draw = np.random.default_rng(1)
+    many = DropTest(1.0, draw.pareto(1.1, 300), draw.pareto(1.1, 40))
+    few = DropTest(1.0, 10 + draw.random(5), 10 + draw.random(5))
+    assert many.passes and many.vague
+    assert few.passes and not few.vague
 
 
 # ------------------------------ other areas ----------------------------
@@ -238,20 +247,75 @@ def test_the_place_that_parts_them_best(passes, begins):
     assert divide([mark == "+" for mark in passes]) == begins
 
 
+def marked(area, mark, streams=5):
+    """A test that is passed (+) or not (-)."""
+    return DropTest(area, np.arange(float(streams)),
+                    np.arange(5.0) + 9 * (mark == "-"))
+
+
+def result(passes, area=1000.0, mark=None, streams=5):
+    """Areas of 1000, 2000, ... m2, and that of the case."""
+    others = tuple(marked(1000.0 * i, each)
+                   for i, each in enumerate(passes, start=1))
+    assert "".join("-+"[test.passes] for test in others) == passes
+    return Drops(marked(area, mark or passes[0], streams), others,
+                 divide([test.passes for test in others]))
+
+
 def test_what_is_suggested():
-    def made(passes):
-        others = tuple(
-            DropTest(1000.0 * i, np.arange(5.0), np.arange(5.0) + 9 * (
-                mark == "-")) for i, mark in enumerate(passes, start=1))
-        assert "".join("-+"[test.passes] for test in others) == passes
-        return Drops(others[0], others, divide([
-            test.passes for test in others]))
-    drops = made("-+--++-+++")
+    drops = result("-+--++-+++")
     assert drops.least == 5000
     assert [[test.area for test in tests] for tests in drops.odd] == [
         [2000], [7000]]
-    assert made("----").least is None and made("++++").least is None
-    assert made("---+-").least is None  # as good as none at all
+    assert result("----").least is None and result("++++").least is None
+    assert result("---+-").least is None    # as good as none at all
+
+
+def test_the_areas_with_that_of_the_case():
+    """In its place, and once where it is one of them."""
+    def those(*of):
+        return [test.area for test in result(*of).every]
+    assert those("-++", 1500.0, "+") == [1000, 1500, 2000, 3000]
+    assert those("-++", 2000.0, "+") == [1000, 2000, 3000]
+    drops = result("-++", 2000.0, "-")
+    assert drops.every[1] is drops.own
+    assert Drops(drops.own).every == [drops.own]
+
+
+@pytest.mark.parametrize("of, smallest, largest", [
+    # what the papers and TauDEM take, and up to where there are streams
+    (("-+--++",), 2000, 6000), (("---+-",), 4000, 5000),
+    (("++",), 1000, 2000), (("----",), None, 4000),
+    # that of the case is one of them
+    (("-+--++", 1500.0, "+"), 1500, 6000),
+    (("-+--++", 1500.0, "-"), 2000, 6000),
+    (("---", 3500.0, "+"), 3500, 3500),
+    # unless it leaves too few streams
+    (("---", 3500.0, "+", 4), None, 3000),
+    (("-+", 1500.0, "+", 4), 2000, 2000)])
+def test_the_smallest_that_passes_and_the_largest(of, smallest, largest):
+    drops = result(*of)
+    assert (drops.smallest, drops.largest) == (smallest, largest)
+
+
+@pytest.mark.parametrize("passes, area, mark, at_odds", [
+    # 3000 or more is suggested
+    ("--++", 2500, "+", True), ("--++", 2500, "-", False),
+    ("--++", 3000, "+", False), ("--++", 3500, "-", True),
+    # more than 3000
+    ("---", 2500, "+", True), ("---", 3000, "+", True),
+    ("---", 3500, "+", False), ("---", 3500, "-", True),
+    ("---", 3000, "-", False), ("---", 2500, "-", False),
+    # any from 1000 on: nothing is said of a smaller one that fails
+    ("+++", 500, "+", True), ("+++", 500, "-", False),
+    ("+++", 1000, "+", False), ("+++", 1500, "-", True)])
+def test_the_case_and_what_is_suggested_can_be_at_odds(passes, area, mark,
+                                                       at_odds):
+    assert result(passes, float(area), mark).at_odds is at_odds
+    # not where the test says nothing of the case, or nothing is suggested
+    assert not result(passes, float(area), mark, 4).at_odds
+    assert not Drops(marked(float(area), mark)).at_odds
+    assert not Drops(marked(float(area), mark), known=False).at_odds
 
 
 # -------------------------------- a case --------------------------------
@@ -272,14 +336,15 @@ def test_camp_branch_has_few_streams(case):
     assert own.area == 47571.5 and own.streams == (20, 8)
     assert own.means == pytest.approx((76.72, 113.12), abs=0.005)
     assert own.t == pytest.approx(-1.405, abs=0.001)
-    assert own.passes and own.enough and own.few
+    assert own.passes and own.enough and own.vague
     assert own.chance == pytest.approx(51.8, abs=0.05)
-    # five cells have 3964 m2; above 0.05 km2 fewer than five are left
+    # five cells have 3964 m2; 0.07 km2 leaves fewer than five streams
     assert [test.area for test in drops.others] == [
         5000, 7000, 10000, 15000, 20000, 30000, 50000]
     assert [test.passes for test in drops.others] == [
         False, False, True, True, False, True, True]
-    assert drops.known and drops.least == 10000
+    assert drops.known and drops.least == drops.smallest == 10000
+    assert drops.largest == 50000 and not drops.at_odds
     assert [[test.area for test in tests] for tests in drops.odd] == [
         [], [20000]]
 

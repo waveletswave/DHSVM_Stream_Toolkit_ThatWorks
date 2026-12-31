@@ -1,10 +1,11 @@
-"""The area that the constant drop test suggests, beside mapped streams (T27).
+"""The area that the report suggests by the constant drop test, beside mapped
+streams (T27).
 
     python scripts/acceptance/t27_mapped_streams.py WORK [CONFIG ...]
         [--write FOLDER]
 
 The test looks at heights alone. This script asks a map whether the area that
-it suggests gives the streams of the land: the National Hydrography Dataset
+is suggested gives the streams of the land: the National Hydrography Dataset
 (NHD) High Resolution of the USGS, which has the streams of the maps at
 1:24,000 and, in places, those of better surveys. It takes `camp_branch`, the
 62 basins of t27_constant_drop.py and each CONFIG, which can be that of Cane
@@ -20,11 +21,13 @@ conduits are left out. mapped.csv has for each basin
   ephemeral, with water only after rain;
 - same_km2: the area at which channels would have to begin for as many km;
 - own and least: the area of the configuration, 0.05 km2 for the 62, and the
-  least one that the test suggests; the km of channel for each km2 that it
+  least one that the report suggests; the km of channel for each km2 that it
   gives; how much of the mapped streams is more than two cells away from any of
   these channels, and how much of the channels from any mapped stream;
-- more: whether the test asks for more than `least`, which is the largest area
-  that it can try then.
+- more: whether the report asks for more than `least`, which is the largest
+  area that was tried then;
+- smallest: the same for the smallest of these areas that passes, which the
+  papers and TauDEM take. It is empty where none does.
 
 A channel goes from the middle of one cell to that of the next, so its way is
 not as long as that of a stream that winds, and longer than that of a straight
@@ -170,6 +173,8 @@ def look(work, path):
 
     more = drops.begins == len(drops.others)
     least = drops.others[drops.begins - more].area
+    theirs = beside(drops.smallest) if drops.smallest else dict.fromkeys(
+        beside(least))
     brief = lines[lines.fcode == EPHEMERAL].length.sum() / 1000
     return {"case": name, "land": LAND.get(region, ""),
             "basin_km2": round(size, 2), "covered": round(covered, 3),
@@ -179,7 +184,8 @@ def look(work, path):
                for key, value in beside(drops.own.area).items()},
             "own_passes": drops.own.passes if drops.own.enough else None,
             **{f"least_{key}": value for key, value in beside(least).items()},
-            "more": more}
+            "more": more,
+            **{f"smallest_{key}": value for key, value in theirs.items()}}
 
 
 def told(table):
@@ -196,7 +202,7 @@ def told(table):
               f"{t27.spread(some.own_unmapped_pct, 0)}% of the channels far "
               "from a mapped stream")
         fewer = some.least_km_km2 < some[ALL]
-        print(f"   what the test suggests gives fewer km than mapped in "
+        print(f"   what the report suggests gives fewer km than mapped in "
               f"{fewer.sum()}, without the ephemeral ones in "
               f"{(some.least_km_km2 < lasting[some.index]).sum()}; there "
               f"{t27.spread((some.least_km_km2 / some[ALL])[fewer])} of the "
@@ -207,6 +213,22 @@ def told(table):
         print(f"   rank correlation, in {len(known)}, of the least area and "
               "the one for as many km as mapped: "
               f"{spearmanr(known.least_km2, known.same_km2)[0]:.2f}")
+    few = many[many.least_km_km2 < many[ALL]]
+    where = few.case.str.rsplit("_", n=1).str[0].value_counts()
+    print(f"these {len(few)} lie in {len(where)} of the "
+          f"{many.case.str.rsplit('_', n=1).str[0].nunique()} squares: "
+          + ", ".join(f"{place} {count}" for place, count in where.items()))
+    few = many[many.smallest_km_km2 < many[ALL]]
+    print("the smallest area that passes gives fewer km than mapped in "
+          f"{len(few)}: {', '.join(few.case)}")
+    other = many[many.more | (many.least_km2 != many.smallest_km2)]
+    other = other[other.smallest_km2.notna()]
+    print(f"it is another one than what the report suggests in {len(other)}; "
+          "the km that it gives there for each km2: "
+          f"{t27.spread(other.smallest_km_km2)}, at most "
+          + ", ".join(f"{row.smallest_km_km2:.1f} ({row.case}, "
+                      f"{row.smallest_km2:g} km2)" for row in
+                      other.nlargest(3, "smallest_km_km2").itertuples()))
     bare = many[many[ALL] < 0.5]
     print(f"less than 0.5 km for each km2 is mapped in {len(bare)}: 0.05 km2 "
           f"passes in {bare.own_passes.eq(True).sum()} of them")

@@ -25,6 +25,10 @@ are those of this module (docs/audit/constant_drop_2026_12_31.md).
 
 A pass is no proof. A small basin has few streams, and then only a large
 difference shows. Nor does the test name an upper end.
+
+The papers, and TauDEM, take the smallest area that passes. What is suggested
+here is another one where that one is a chance hit among areas that fail: see
+divide.
 """
 
 import math
@@ -35,11 +39,12 @@ import numpy as np
 from casewright.standard_case import ESRI_STEPS
 
 LIMIT = 2.0             # of |t|: from it on the two means differ
-LEAST = 5               # streams in each of the two groups
+LEAST = 5               # streams in each of the two groups. This is a choice
+#                         of this package: TauDEM gives a t from two on
 CELLS = 5               # the smallest area that is tried, as in TauDEM
 STEPS = 1, 1.5, 2, 3, 5, 7      # areas in each power of ten
-FEW = 0.5               # of the mean drop of order 1. If chance explains a
-#                         larger difference, there are few streams
+VAGUE = 0.5             # of the mean drop of order 1. If chance explains a
+#                         larger difference, a pass says little
 
 
 @dataclass(frozen=True)
@@ -57,7 +62,7 @@ class DropTest:
 
     @property
     def enough(self):
-        """Whether both groups have the streams that a test needs."""
+        """Whether both groups have LEAST streams."""
         return min(self.streams) >= LEAST
 
     @property
@@ -91,9 +96,10 @@ class DropTest:
         return abs(self.t) < LIMIT
 
     @property
-    def few(self):
-        """Whether even a large difference can be one of chance."""
-        return self.chance > FEW * self.means[0]
+    def vague(self):
+        """Whether even a large difference can be one of chance: where there
+        are few streams, or where some drop much further than others."""
+        return self.chance > VAGUE * self.means[0]
 
 
 @dataclass(frozen=True)
@@ -120,6 +126,38 @@ class Drops:
         return ([test for test in self.others[:self.begins] if test.passes],
                 [test for test in self.others[self.begins:]
                  if not test.passes])
+
+    @property
+    def every(self):
+        """The test for each area, that of the case in its place."""
+        return sorted([self.own, *(test for test in self.others
+                                   if test.area != self.own.area)],
+                      key=lambda test: test.area)
+
+    @property
+    def smallest(self):
+        """The smallest of these areas that passes, m2, which the papers and
+        TauDEM take; None where none does."""
+        return next((test.area for test in self.every
+                     if test.enough and test.passes), None)
+
+    @property
+    def largest(self):
+        """The largest of them that leaves enough streams, m2; None where none
+        does."""
+        return max((test.area for test in self.every if test.enough),
+                   default=None)
+
+    @property
+    def at_odds(self):
+        """Whether the area of the case passes though it is smaller than what
+        is suggested, or fails though it is not."""
+        if not (self.own.enough and self.others):
+            return False
+        smaller = self.own.area < self.others[self.begins].area \
+            if self.begins < len(self.others) \
+            else self.own.area <= self.others[-1].area
+        return self.own.passes == smaller
 
 
 def of_case(case):
@@ -174,7 +212,11 @@ def areas(least, most):
 def divide(passes):
     """The place that parts best those that fail, before it, from those that
     pass: with the fewest on the wrong side, and of equally good ones the
-    last. It is behind the last one if no other does better."""
+    last. It is behind the last one if no other does better.
+
+    This rule is one of this package. The first area that passes, which the
+    papers take, can be far below others that fail: then it gives many more
+    channels, by chance."""
     wrong = [sum(passes[:place]) + sum(not good for good in passes[place:])
              for place in range(len(passes) + 1)]
     return len(passes) - wrong[::-1].index(min(wrong))

@@ -1,5 +1,5 @@
 """Whether the area at which channels begin passes the constant drop test, and
-which one the test suggests.
+which one the report suggests.
 
 It is told and nothing else: the area is the user's, and no channel of the
 case is another one for it. The test itself is in constant_drop.py. It knows
@@ -7,18 +7,17 @@ the heights alone and can be wrong either way, so an area that does not pass is
 no mistake until somebody has looked at a map of the streams.
 """
 
-import math
-
 from casewright.constant_drop import CELLS, LEAST, LIMIT
 from casewright.report import figures
 from casewright.report.page import (SQUARE, count, number, para, plain, table,
                                     tag)
 
 KM2 = 1e6
-# basins in which the test was tried, and in how many the area that it suggests
-# gives fewer km of channel than the USGS has mapped as streams:
+# basins in which the test was tried, and in how many fewer km of channel than
+# the USGS has mapped as streams come from the area that the report suggests,
+# and from the smallest one that passes:
 # docs/audit/constant_drop_2026_12_31/mapped.csv
-BASINS, TOO_FEW = 62, 14
+BASINS, TOO_FEW, SMALLEST_TOO_FEW = 62, 14, 6
 WHAT = "The area at which channels begin, by the constant drop test"
 WANTED = f"|t| below {LIMIT:g}: streams of order 1 drop about as far as others"
 PAPERS = ("Tarboton and others, 1991", "10.1002/hyp.3360050107"), \
@@ -32,14 +31,14 @@ def verdict(drops):
     suggested."""
     own = drops.own
     if not own.enough:
-        return False, (f"{_groups(own)} at {km2(own.area)}, and the test "
-                       f"needs {LEAST} of each. {_short(drops)}")
+        return False, (f"{_groups(own)} at {km2(own.area)}, and this report "
+                       f"asks for {LEAST} of each. {_short(drops)}")
     ones, others = own.streams
     text = (f"|t| {said(abs(own.t))} at {km2(own.area)}, from {ones:,} and "
             f"{others:,} streams")
     if own.passes:
-        few = ", which are few" if own.few else ""
-        return True, f"{text}{few}. {_short(drops)}"
+        little = ", which says little" if own.vague else ""
+        return True, f"{text}{little}. {_short(drops)}"
     return False, (
         f"{text}, so this area does not pass. {_short(drops)}. Somebody has "
         "to say whether a map of the streams agrees")
@@ -51,11 +50,19 @@ def _short(drops):
         return "No other area can be tried, part 3 says why"
     if not drops.others:
         return f"No area leaves {LEAST} of each"
-    if drops.least:
-        return f"Suggested: not less than {km2(drops.least)}"
+    # where the area of the case does not go with it, the words show that this
+    # is no slip
+    passes_too = drops.at_odds and drops.own.passes
+    another = drops.at_odds and not drops.own.passes
     if drops.begins:
-        return f"Suggested: more than {km2(drops.others[-1].area)}"
-    return f"Suggested: any from {km2(drops.others[0].area)} on"
+        area = ("another one, " if another else "") + (
+            f"not less than {km2(drops.least)}" if drops.least
+            else f"more than {km2(drops.others[-1].area)}")
+    else:
+        area = ("any other" if another else "any") + \
+            f" from {km2(drops.others[0].area)} on"
+    return f"Suggested: {area}" + (
+        ", though this area passes too" if passes_too else "")
 
 
 # ------------------------------- the part ------------------------------
@@ -88,8 +95,8 @@ def part(found):
             "tell where the channels would begin with another area.")
     elif drops.others:
         yield para(
-            f"The same for other areas, from {CELLS} cells up to where one "
-            f"of the two groups has fewer than {LEAST} streams:")
+            f"The same for other areas, from {CELLS} cells on, as long as "
+            f"each of the two groups has {LEAST} streams:")
         yield figures.figure(
             figures.drops(drops),
             "t at each area, below 0 where the streams of order 1 drop less "
@@ -112,23 +119,28 @@ def part(found):
     yield para(
         "The test knows the heights and nothing else, and ",
         tag("strong", "a map of the streams is the better judge."),
-        f" In {TOO_FEW} of {BASINS} basins in which it was tried, the area "
-        "that it suggests gives fewer kilometres of channel than the USGS "
-        "has mapped as streams, and it has nothing against channels in dunes "
-        "and on karst, where hardly any streams are mapped. So before you "
-        "take another area, lay the channels of this case, network.gpkg, "
-        "over a map of the streams, such as the ",
+        f" The test was tried in {BASINS} basins of 25 to 60 {SQUARE} in the "
+        f"United States. In {TOO_FEW} of them the area that this report "
+        "suggests gives fewer kilometres of channel than the USGS has mapped "
+        f"as streams, and in {SMALLEST_TOO_FEW} of these the smallest area "
+        "that passes does so too. And the test has nothing against channels "
+        "in dunes and on karst, where hardly any streams are mapped. So "
+        "before you take another area, lay the channels of this case, "
+        "network.gpkg, over a map of the streams, such as the ",
         tag("a", "National Hydrography Dataset", href=STREAMS),
-        " of the USGS. Where the map has many streams that the case lacks, "
-        "the area is more likely too large than too small, whatever the test "
-        "says. The other way round the map says less: it leaves out many "
-        "small streams, so a channel can be there without being on it.")
+        " of the USGS, which has not been updated since October 2023. Where "
+        "the map has many streams that the case lacks, the area is more "
+        "likely too large than too small, whatever the test says. The other "
+        "way round the map says less: it leaves out many small streams, so a "
+        "channel can be there without being on it.")
     yield para(
         "A larger basin has more streams, and there the test refuses areas "
         "that it lets pass in a small one of the same land. So a pass in a "
-        "small basin says less. This report changes nothing. With another "
-        "area (routing.channel_area_m2) the case has other channels and "
-        "another flow, and it has to be built again.")
+        "small basin says less. The area that is suggested there is smaller "
+        f"too: for basins of 2 to 4 {SQUARE} it was a tenth of that for the "
+        "larger ones around them, in the median. This report changes "
+        "nothing. With another area (routing.channel_area_m2) the case has "
+        "other channels and another flow, and it has to be built again.")
 
 
 def _here(own):
@@ -136,8 +148,8 @@ def _here(own):
     if not own.enough:
         return (f"The channels of this case begin at {km2(own.area)} and "
                 f"make {_groups(own)}, without the one that leaves the "
-                f"basin. The test needs {LEAST} of each, so it cannot say "
-                "whether this area passes.")
+                f"basin. This report goes by the test only with {LEAST} of "
+                "each, so it cannot say whether this area passes.")
     ones, others = own.streams
     first, higher = own.means
     text = (
@@ -156,17 +168,15 @@ def _here(own):
                           if first < higher
                           else "drop further than the others."))
     return text + "So the test has nothing against this area." + (
-        " That says little: the streams are few, and a difference of more "
-        "than half of what those of order 1 drop would have passed as well."
-        if own.few else "")
+        " That says little: a difference of more than half of what the "
+        "streams of order 1 drop would have passed as well."
+        if own.vague else "")
 
 
 def _rows(drops):
     """The table, with the area of the case in its place."""
-    own = drops.own
-    rest = [test for test in drops.others if test.area != own.area]
-    for test in sorted([own, *rest], key=lambda test: test.area):
-        here = " (this case)" if test is own else ""
+    for test in drops.every:
+        here = " (this case)" if test is drops.own else ""
         yield [plain(test.area / KM2) + here,
                *(f"{streams:,}" for streams in test.streams),
                *(number(mean, 1) for mean in test.means),
@@ -175,33 +185,40 @@ def _rows(drops):
 
 
 def _suggested(drops):
-    """Which area the test suggests, and how clear that is."""
+    """Which area the report suggests, by which rule, and how clear that
+    is."""
     areas, own = drops.others, drops.own
     below, above = (_list(tests) for tests in drops.odd)
+    one = len(drops.odd[0]) == 1
     beside = f" but {above}" if above else ""
     if drops.least:
-        start = drops.least
-        yield tag("strong", f"The test suggests {km2(start)} or more.")
-        yield (f" From there on every area passes{beside}, and below it "
-               + (f"only {below} does." if below else "none does."))
-    elif drops.begins:
-        start = math.nextafter(areas[-1].area, math.inf)
         yield tag("strong",
-                  f"The test suggests more than {km2(areas[-1].area)}.")
+                  f"This report suggests {km2(drops.least)} or more.")
+        yield (f" From there on every area that was tried passes{beside}, "
+               "and below it " + (f"only {below} {'does' if one else 'do'}."
+                                  if below else "none does."))
+    elif drops.begins:
+        yield tag("strong",
+                  f"This report suggests more than {km2(areas[-1].area)}.")
         yield (" Of the areas that were tried "
-               + (f"only {below} passes." if below else "none passes."))
+               + (f"only {below} {'passes' if one else 'pass'}."
+                  if below else "none passes."))
     else:
-        start = 0
         yield tag("strong", "The test names no least area.")
         yield (f" From {km2(areas[0].area)} on every one that was tried "
                f"passes{beside}.")
-    if own.enough and own.passes and own.area < start:
-        yield " The area of this case is smaller and passes all the same."
-    if own.enough and not own.passes and own.area >= start:
-        yield " The area of this case is no smaller and fails all the same."
-    yield (f" It names no upper end: above {km2(areas[-1].area)} one of the "
-           f"two groups has fewer than {LEAST} streams, and the test says "
-           "nothing there.")
+    if drops.at_odds:
+        yield " The area of this case is " + (
+            "smaller and passes" if own.passes
+            else "no smaller and fails") + " all the same."
+    if drops.begins and drops.smallest:
+        yield (" The suggestion follows a rule of this report: it parts best "
+               "the areas that fail from those that pass. The papers, and "
+               "TauDEM, the program of their first author, take the smallest "
+               f"area that passes: here {km2(drops.smallest)}.")
+    yield (f" The test names no upper end: {km2(drops.largest)} is only the "
+           f"largest area of the table that leaves {LEAST} streams of each "
+           "group.")
 
 
 # -------------------------------- pieces -------------------------------

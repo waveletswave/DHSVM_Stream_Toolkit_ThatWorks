@@ -5,8 +5,8 @@
         [--taudem BIN] [--cells] [--write FOLDER]
 
 The report says whether the area at which channels begin passes the constant
-drop test, and which one the test suggests (src/casewright/constant_drop.py).
-This script takes these cases:
+drop test, and suggests one by it (src/casewright/constant_drop.py). This
+script takes these cases:
 
 - `camp_branch`, of tests/fixtures, with the cells and the area of the present
   case, with both routing engines, so it needs GRASS;
@@ -404,7 +404,7 @@ def look(work, programs, path):
 
 
 def with_cells(work, size, path):
-    """What the test suggests for a basin with cells of another size."""
+    """What is suggested for a basin with cells of another size."""
     data = yaml.safe_load(path.read_text())
     data["grid"]["resolution"] = size
     # on other cells the river leaves the polygon at another place
