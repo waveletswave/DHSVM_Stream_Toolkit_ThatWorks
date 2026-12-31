@@ -195,34 +195,35 @@ def count(number_, one, more=None):
     return f"{number_:,} {one if number_ == 1 else more or one + 's'}"
 
 
-def seen_from(base, folder):
-    """The name that a ``folder`` has in the folder ``base``. Where it does
-    not lie below that, the folders above it are left out."""
-    base, folder = Path(base).resolve(), Path(folder).resolve()
-    return folder.relative_to(base) if folder.is_relative_to(base) \
-        else Path(GONE, folder.name)
-
-
 class Paths:
     """Takes out of a text what names a person or a machine or opens a door:
     the folders of absolute paths, the names of users, and the passwords and
     keys in addresses."""
 
+    # Two letters that stand for an ELLIPSIS while a text is cleaned. Behind
+    # TOLD, for the folders above the output, the path is told; behind LESS,
+    # for a folder that is known, only its last part is. An ELLIPSIS that is
+    # in the text can be somebody's own and says nothing of what is behind it.
+    TOLD, LESS = "\ue000", "\ue001"
     WORD = r"""(?:[^\s/\\"'<>|:;,()\[\]{}]|\([^()/\\\n]*\)|'(?=s\b))+"""
     # A folder can have spaces in its name. After a path the sentence goes on
     # as well, "in /data/dem.tif and a/b": a name has no word that ends like a
     # file or a sentence, and few words, but where people name folders by hand
-    AND = rf"(?:(?!\S*\.(?:[A-Za-z]\w{{0,4}})?[ ]){WORD}[ ])"
+    AND = (rf"(?:(?!\S*\.(?:[A-Za-z]\w{{0,4}})?[ ]){WORD}[ ]"
+           rf"(?![{TOLD}{LESS}]))")
     PLAIN = rf"(?:{AND}{{0,2}}{WORD}[\\/]+)"
     SPACED = rf"(?:{AND}*{WORD}[\\/]+)"
-    # What cannot be a part of a path. Behind GONE one was cut before.
-    BEFORE = rf"(?<![\w./\\~{GONE[0]}-])"
+    # What is right before a path cannot be a part of one. A Chinese sentence
+    # has no space there, and its last letter can be that of a folder as well.
+    # So behind one only what names a person or a machine is a path: APART.
+    BEFORE = rf"(?<![\w./\\~{TOLD}-])"
+    APART = rf"(?<!(?a:[\w./\\~{TOLD}-]))"
     ROOT = r"(?:(?<!:)//+|/(?!/))"      # and not the // of an address
     PEOPLE = r"(?:Users|home|Volumes|mnt|media)"
     LAST = r"""(?:[^\\/:*?"'<>|,;()\n]|\([^()\\/\n]*\))++(?![\\/])"""
     # Names of a machine and of folders in an address of the web are public.
     WEB = r"(?:https?|s3|gs|ftps?)://"
-    ADDRESS = re.compile(rf"({WEB}[^\s\"'<>]+)")
+    ADDRESS = re.compile(rf"({WEB}[^\s\"'<>\u0080-\U0010ffff]+)")
     # (what is taken out, what is to stand there), in this order
     RULES = tuple((re.compile(pattern), said) for pattern, said in (
         # https://user:password@host and ?token=...
@@ -232,17 +233,17 @@ class Paths:
          r"authoriz|api[_-]?key|access[_-]?key|session)[^=&\s]*)=)"
          r"[^&\s#\"'<>]+", "\\1\N{HORIZONTAL ELLIPSIS}"),
         # file://, sftp://user@host/ and the like, and user@host:path
-        (rf"(?<![\w+.-])(?!{WEB})[A-Za-z][\w+.-]*://[^\s/\\\"'<>]*[\\/]+"
+        (rf"(?<!(?a:[\w+.-]))(?!{WEB})[A-Za-z][\w+.-]*://[^\s/\\\"'<>]*[\\/]+"
          rf"{SPACED}*", GONE),
         (r"(?<![\w.@/+-])[\w.+-]+@[\w.-]+:(?=[^\s/\\]+[\\/]|[\\/])", ""),
         # the folder of a person at the end of a path, and all other folders
-        (rf"{BEFORE}[A-Za-z]:[\\/]+Users[\\/]+{LAST}", "~"),
-        (rf"{BEFORE}(?:[A-Za-z]:[\\/]+|\\\\|{ROOT}{PLAIN}*{PEOPLE}/+)"
+        (rf"{APART}[A-Za-z]:[\\/]+Users[\\/]+{LAST}", "~"),
+        (rf"{APART}(?:[A-Za-z]:[\\/]+|\\\\|{ROOT}{PLAIN}*{PEOPLE}/+)"
          rf"{SPACED}+", GONE),
-        (rf"{BEFORE}{ROOT}{PLAIN}*(?:Users|home)/+(?>{WORD})(?![\\/])",
+        (rf"{APART}{ROOT}{PLAIN}*(?:Users|home)/+(?>{WORD})(?![\\/])",
          "~"),
         # ~anna is the folder of a person, and ~1/3 a number
-        (rf"{BEFORE}(?:{ROOT}|~(?=[A-Za-z_])){PLAIN}+", GONE),
+        (rf"(?:{BEFORE}{ROOT}|{APART}~(?=[A-Za-z_])){PLAIN}+", GONE),
         # user@host; an address for mail has a dot behind the @
         (r"(?<![\w.@/+-])[\w.+-]+@[\w-]+(?![\w.-]*\.\w|[\w@-])",
          "\N{HORIZONTAL ELLIPSIS}")))
@@ -256,8 +257,8 @@ class Paths:
                             key=lambda item: -len(item[0]))
         names = "|".join(map(re.escape, sorted(filter(None, people))))
         self.people = names and re.compile(
-            rf"(?<=[\\/])(?:{names})(?=[\\/\s\"',;:)]|\.?$|\.\s)"
-            rf"|(?<![\w.~/\\-])(?:{names})(?=[\\/])")
+            rf"(?<=[\\/])(?:{names})(?=[\\/\s\"',;:)\u0080-\U0010ffff]|\.?$|"
+            rf"\.\s)|(?<!(?a:[\w.~/\\-]))(?:{names})(?=[\\/])")
 
     @classmethod
     def of(cls, folder, base, *settings):
@@ -275,12 +276,13 @@ class Paths:
                     forms = {named, named.resolve()}
                 except (OSError, RuntimeError, ValueError):
                     continue            # no path after all
-                for form in forms:
-                    known[form.parent] = GONE.rstrip("/")
-        said = str(seen_from(base, folder))
-        if said.startswith(GONE):
-            known |= {folder: said, folder.resolve(): said}
-        known |= {base: ".", base.resolve(): "."}
+                # what is in /home has the name of a person: see RULES
+                known |= {form.parent: cls.LESS for form in forms
+                          if form.parent.name not in ("home", "Users")}
+        here, there = base.resolve(), folder.resolve()
+        said = f"./{there.relative_to(here)}" if there.is_relative_to(here) \
+            else f"{cls.TOLD}/{there.name}"
+        known |= {folder: said, there: said} | {base: ".", here: "."}
         people = {Path.home().name}
         try:
             people.add(getpass.getuser())
@@ -297,13 +299,16 @@ class Paths:
         return cls(known, people)
 
     def __call__(self, text):
-        text = str(text)
+        text = re.sub(f"[{self.TOLD}{self.LESS}]", "\N{REPLACEMENT CHARACTER}",
+                      str(text))
         for folder, said in self.known:
             if folder:                  # not the root of a disk
                 text = re.sub(re.escape(folder) + r"(?=[/\\]|$|[\s\"',;:)])",
                               said, text)
         for pattern, said in self.RULES:
             text = pattern.sub(said, text)
+        text = re.sub(f"{self.LESS}{GONE[0]}|[{self.TOLD}{self.LESS}]",
+                      GONE[0], text)
         if not self.people:
             return text
         # each second part is an address

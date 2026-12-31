@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from casewright.report.page import (NOTHING, Html, Paths, count, join,
-                                    number, page, para, plain, seen_from,
-                                    share, signed, table, tag)
+                                    number, page, para, plain, share, signed,
+                                    table, tag)
 
 
 def test_what_comes_from_a_file_is_escaped():
@@ -286,11 +286,100 @@ def test_folders_of_the_configuration_with_a_space(tmp_path):
     assert clean("from /data/Anna Maria/runs/states, and") == \
         f"from {gone}/states, and"
     assert clean("no /data/Anna Maria/runs/states/a/Soil.State") == \
-        f"no {gone}/states/a/Soil.State"
+        f"no {gone}/Soil.State"
     assert clean(f"{tmp_path.parent}/Anna Maria/a.txt has 3 lines") == \
         f"{gone}/a.txt has 3 lines"
     assert clean(f"{tmp_path}/b.txt") == "./b.txt"
     assert clean("SOLUS100 / USDA") == "SOLUS100 / USDA"
+
+
+@pytest.mark.parametrize("named, text, said", [
+    # a text names a file far below the folder of one of the configuration
+    ("/data/dem.tif", "/data/clients/acme-secret/dem.tif", "*/dem.tif"),
+    ("/data/dem.tif", "no /data/clients/acme-secret/dem.tif: it is gone",
+     "no */dem.tif: it is gone"),
+    ("/home/readme.txt", "/home/bob/x/y.tif", "*/y.tif"),
+    ("/home/readme.txt", "/home/bob", "~"),
+    ("/Users/readme.txt", "in /Users/bob: 3 files", "in ~: 3 files"),
+    ("/cluster/dem.tif", "/cluster/home/bob/My very own data/dem.tif",
+     "*/dem.tif"),
+    # or in a folder that the configuration names as such
+    ("/data", "/data/clients/acme-secret/dem.tif", "*/dem.tif"),
+    ("/data/clients", "/data/clients/acme-secret/dem.tif", "*/dem.tif"),
+    ("/data/clients", "/data/clients and /data/dem.tif",
+     "*/clients and */dem.tif"),
+    ("/data/dem.tif", "from /data/clients to /data/runs/a.tif",
+     "from */clients to */a.tif"),
+    ("/home/bob", "in /home/bob, twice", "in ~, twice"),
+    # an ellipsis that somebody wrote says nothing of what is behind it
+    ("/data/dem.tif", "数据来自…/home/alice/secret/dem_raw.tif",
+     "数据来自**/dem_raw.tif"),
+    ("/data/dem.tif", "copied (…/Users/alice/x/dem.tif)",
+     "copied (**/dem.tif)"),
+    ("/data/dem.tif", "…C:\\Users\\alice\\x\\dem.tif", "**/dem.tif"),
+    ("/data/dem.tif", "…~anna/x/dem.tif and …/srv/x/dem.tif",
+     "**/dem.tif and **/dem.tif"),
+    ("/data/dem.tif", "as in …/data/clients/acme-secret/dem.tif",
+     "as in **/dem.tif"),
+    # nor do the letters that stand for one while a text is cleaned
+    ("/data/dem.tif", "a\ue000/home/alice/x/dem.tif, a\ue001/home/alice",
+     "a\ufffd*/dem.tif, a\ufffd~")])
+def test_what_is_told_behind_an_ellipsis(tmp_path, named, text, said):
+    """Only what lies in the output (YYs' review of #86). The configuration
+    named /data/dem.tif, and everything below /data was printed."""
+    clean = Paths.of(tmp_path / "runs" / "out", tmp_path / "case",
+                     {"dem": {"path": named}})
+    assert clean(text) == said.replace("*", "\N{HORIZONTAL ELLIPSIS}")
+    out = tmp_path / "runs" / "out"
+    assert clean(f"{text}; from /srv/x/a to {out}/dhsvm/output/x.bin and "
+                 f"{out}/home/x.bin") == (
+        f"{said}; from */a to */out/dhsvm/output/x.bin and */out/home/x.bin"
+        ).replace("*", "\N{HORIZONTAL ELLIPSIS}")
+
+
+def test_a_folder_of_the_configuration_that_is_reached_by_a_link(tmp_path):
+    """A message can name it either way, and no other rule knows a name of so
+    many words."""
+    real, link = (tmp_path / name for name in (
+        "What Anna Maria sent me", "What I got from Anna Maria"))
+    real.mkdir()
+    link.symlink_to(real)
+    clean = Paths.of(tmp_path / "case" / "out", tmp_path / "case",
+                     {"path": f"{link}/dem.tif"})
+    for folder in (real, link):
+        assert clean(f"no {folder}/dem.tif") == \
+            "no \N{HORIZONTAL ELLIPSIS}/dem.tif"
+
+
+@pytest.mark.parametrize("text, said", [
+    ("数据来自/home/alice/secret/dem_raw.tif", "数据来自*/dem_raw.tif"),
+    ("在/Users/alice/My data/a.tif里，很大", "在*/a.tif里，很大"),
+    ("数据在/home/alice", "数据在~"), ("数据在/home/alice。", "数据在~"),
+    (r"来自C:\Users\alice\x\dem.tif", "来自*/dem.tif"),
+    (r"在C:\Users\alice", "在~"),
+    (r"来自\\server\alice\dem.tif", "来自*/dem.tif"),
+    ("来自~alice/x/dem.tif", "来自*/dem.tif"),
+    ("来自sftp://alice@hydro01/data/alice/dem.tif", "来自*/dem.tif"),
+    ("来自file:///srv/alice/dem.tif", "来自*/dem.tif"),
+    ("来自/data/clients/acme-secret/dem.tif", "来自*/dem.tif"),
+    # the name of the user itself
+    ("缓存在/scratch/anna，很大", "缓存在/scratch/~，很大"),
+    ("缓存在 /scratch/anna里", "缓存在 */~里"),
+    ("来自anna/dem.tif", "来自~/dem.tif"),
+    ("见https://x.org/anna，来自anna/dem.tif",
+     "见https://x.org/anna，来自~/dem.tif"),
+    # a name below the configuration
+    ("数据/地形/2016/dem.tif", None), ("./数据/地形/2016/dem.tif", None),
+    ("雨和/或雪, 3 m/s", None)])
+def test_a_path_in_a_sentence_without_spaces(tmp_path, monkeypatch, text,
+                                             said):
+    """As in Chinese: a letter can stand right before a path."""
+    monkeypatch.setattr(Path, "home", lambda: Path("/home/anna"))
+    monkeypatch.setattr("getpass.getuser", lambda: "anna")
+    clean = Paths.of(tmp_path / "out", tmp_path,
+                     {"dem": {"path": "/data/dem.tif"}})
+    assert clean(text) == (text if said is None else said.replace(
+        "*", "\N{HORIZONTAL ELLIPSIS}"))
 
 
 def test_a_source_that_looks_like_a_path_stays(tmp_path, monkeypatch):
@@ -315,7 +404,6 @@ def test_a_folder_that_is_reached_by_a_link(tmp_path):
     for folder in (real, link):
         assert clean(f"{folder}/out/dhsvm, {folder}/a.tif") == \
             "./out/dhsvm, ./a.tif"
-        assert seen_from(link, folder / "out") == Path("out")
     # and where only the output is
     clean = Paths.of(link / "out", tmp_path / "case")
     for folder in (real, link):
@@ -324,7 +412,7 @@ def test_a_folder_that_is_reached_by_a_link(tmp_path):
 
 
 @pytest.mark.parametrize("folder, said", [
-    ("out", "./out"), ("runs/one/out", "./runs/one/out"),
+    ("out", "./out"), ("runs/one/out", "./runs/one/out"), (".", "."),
     ("../out", "\N{HORIZONTAL ELLIPSIS}/out"),
     ("../../Anna Maria/first out", "\N{HORIZONTAL ELLIPSIS}/first out")])
 def test_the_output_is_told_as_it_is_seen_from_the_configuration(
@@ -339,7 +427,10 @@ def test_the_output_is_told_as_it_is_seen_from_the_configuration(
     assert clean(f"the output directory {there}/dhsvm/output exists") == \
         f"the output directory {said}/dhsvm/output exists"
     assert clean(f"{base}/given/dem.tif") == "./given/dem.tif"
-    assert str(seen_from(base, there)) == said.removeprefix("./")
+    # also where the configuration names a file in it
+    clean = Paths.of(base / folder, base, {"wader": f"{folder}/wader.json"})
+    assert clean(f"{there}/dhsvm/output/x.bin and {there}/wader.json") == \
+        f"{said}/dhsvm/output/x.bin and {said}/wader.json"
 
 
 def test_a_case_in_the_root_of_a_disk():

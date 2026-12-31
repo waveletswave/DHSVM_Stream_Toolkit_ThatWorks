@@ -705,11 +705,11 @@ class Case:
 
     def inner(self, text):
         """A message without the folders above that of the configuration. Of
-        an output that lies farther down the page has the end."""
-        above = self.out.resolve().parent
-        if above != self.path.parent.resolve():
-            text = text.replace(f"{above}/", "\N{HORIZONTAL ELLIPSIS}/")
-        return text.replace(f"{self.path.parent.resolve()}/", "./")
+        an output that does not lie in there the page has the end."""
+        here, out = self.path.parent.resolve(), self.out.resolve()
+        if here not in out.parents:
+            text = text.replace(f"{out.parent}/", "\N{HORIZONTAL ELLIPSIS}/")
+        return text.replace(f"{here}/", "./")
 
     def beside_the_known(self):
         """{rule: (errors and warnings that the configuration does not list,
@@ -1450,14 +1450,17 @@ class Case:
                 yield ["mv", folder, name]
             if answer:
                 yield ["casewright", "report", config]
+        answer = os.path.relpath(self.path.parent / self.report["wader"],
+                                 self.out / "dhsvm")
+        if self.path.parent.name in answer.split("/"):
+            # up and down again, into a folder that has another name elsewhere
+            answer = f"$OLDPWD/{self.report['wader']}"
         return [*([*typed(f"before_{self.path.name}", own, [
             model for model, _ in states], name=name)]
             for (case, states), (own, _, name)
             in zip(self.before().items(), self.where_they_were())),
             [*typed(self.path.name, self.given("case.output_dir"),
-                    self.models, os.path.relpath(
-                        self.path.parent / self.report["wader"],
-                        self.out / "dhsvm"))]]
+                    self.models, answer)]]
 
     def where_they_were(self):
         """For each run before this one the folder that its configuration
@@ -1585,6 +1588,12 @@ class Case:
                     f"{'' if one else 'they are'} now into {this}, as "
                     + " and ".join(f"models.{model}.start.folder"
                                    for model, _ in states) + ".")
+            if name:
+                yield "again", (
+                    f"If there is a folder {name} already, from an earlier "
+                    "time, move it away as well: mv would put the new output "
+                    f"into it, and {this} would start from the old state"
+                    f"{'s' * (not one)}.")
             yield "again", (
                 f"The commands, in the folder of {other} and in this order"
                 + ". The last one gives the output the name under which "

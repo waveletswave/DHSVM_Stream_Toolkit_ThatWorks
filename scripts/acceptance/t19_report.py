@@ -706,6 +706,8 @@ MOVED = {               # what became of the run before, a day of Chiwawa: the
     "its output went to another folder": ("first", "out", "../warm", "out"),
     "names with a space": (
         "case", "my runs/first", "my runs/warm", "my runs/second"),
+    "both outputs beside the folder of the configuration": (
+        "case", "../runs/first", "../runs/first", "../runs/second"),
     "a whole path in the configuration": (
         "first", "out", "{}/first/out", "out"),
     LAST_OF_THREE: ("first", "out", "../first/out", "out")}

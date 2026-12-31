@@ -6,10 +6,11 @@ what was gathered of the small case and reads the part again."""
 import copy
 import html
 import re
+import shlex
 import shutil
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import numpy as np
 import pandas as pd
@@ -1053,21 +1054,77 @@ def test_the_parameters_in_a_control_file(tmp_path):
     assert origin._three(np.array([4.0, 4])) == "4"
 
 
-def test_a_case_beside_its_configuration_and_elsewhere(found, tmp_path):
-    assert "cd out/dhsvm" in "".join(origin.again(found))
-    found.path = tmp_path / "configurations" / "case.yaml"
-    text = "".join(origin.again(found))
-    assert "cd \N{HORIZONTAL ELLIPSIS}/out/dhsvm" in text
-    assert "cd out" not in text and str(tmp_path) not in text
+def named_by(found, output, wader=None):
+    """Let the configuration of a case name another folder for its output,
+    and a file for the answer of wader."""
+    data = yaml.safe_load(found.read)
+    data["case"]["output_dir"] = output
+    found.read = yaml.safe_dump(data)
+    found.now = yaml.safe_dump(
+        data | ({"report": {"wader": wader}} if wader else {}))
+
+
+@pytest.mark.parametrize("output, wader, folder, answer", [
+    ("out", None, "out", "../wader.json"),
+    ("./runs/one/", "wader.json", "runs/one", "../../../wader.json"),
+    ("out", "asked/it.json", "out", "../../asked/it.json"),
+    ("out", "out/it.json", "out", "../it.json"),
+    ("out", "../it.json", "out", "../../../it.json"),
+    ("out", "/data/Jane Doe/it.json", "out", "*/it.json"),
+    ("out", "~/asked/it.json", "out", "~/asked/it.json"),
+    # the name of a user
+    ("out", "anna/it.json", "out", "'../../~/it.json'"),
+    ("../runs/b", "anna/it.json", "../runs/b", "\"$OLDPWD\"/'~/it.json'"),
+    # nobody knows what the folder of the configuration will be called; the
+    # shell comes from there
+    ("../runs/b", "wader.json", "../runs/b", '"$OLDPWD"/wader.json'),
+    ("../runs/b", "my case/it.json", "../runs/b",
+     "\"$OLDPWD\"/'my case/it.json'"),
+    ("../runs/b", None, "../runs/b", "../wader.json"),
+    ("~/runs/b", "wader.json", "~/runs/b", '"$OLDPWD"/wader.json'),
+    ("/data/Jane Doe/b", "wader.json", "*/b", '"$OLDPWD"/wader.json')])
+def test_the_commands_go_where_the_configuration_says(
+        found, output, wader, folder, answer):
+    """The page has the configuration of the build. The output can have got
+    another name since, and the commands had that one; and of an output
+    beside the folder of the configuration they had the end alone (YYs'
+    review of #86)."""
+    named_by(found, output, wader)
+    found.clean = Paths({}, ["anna"])
+    folder, answer = (name.replace("*", "\N{HORIZONTAL ELLIPSIS}")
+                      for name in (folder, answer))
+    commands, shown = pasted(origin.again(found))
+    assert commands.splitlines() == [
+        "casewright build case.yaml", f"cd {folder}/dhsvm",
+        f"wader check dhsvm INPUT --json > {answer}", "DHSVM INPUT", "cd -",
+        f"cd {folder}/ef5", "ef5 control.txt > ef5.log", "cd -",
+        "casewright report case.yaml"]
+    assert str(PurePath(yaml.safe_load(shown)["case"]["output_dir"])) == \
+        folder
+    text, tables = read(origin.again(found))
+    assert [row[0] for row in tables["results"]] == ["File", *(
+        f"{folder}/{name}" for name in (
+            "build.sha256", "dhsvm/output/Streamflow.Only",
+            "dhsvm/output/Mass.Final.Balance", "ef5/output/discharge.csv"))]
+    assert "Jane" not in text
+
+
+def test_the_folder_of_the_commands_after_a_change(found):
+    """The configuration of the build counts, and that of now where the build
+    kept none."""
+    named_by(found, "out")
+    data = yaml.safe_load(found.now)
+    data["case"]["output_dir"] = "final"
+    found.now = yaml.safe_dump(data)
+    assert "\ncd out/dhsvm\n" in pasted(origin.again(found))[0]
+    found.read = None
+    assert "\ncd final/dhsvm\n" in pasted(origin.again(found))[0]
 
 
 def test_names_with_spaces_in_the_commands(found, tmp_path):
     """Without quotes a shell takes them for two names (review of #79)."""
     found.path = tmp_path / "my case.yaml"
-    found.config = replace(
-        found.config, output_dir=shutil.copytree(
-            found.folder, tmp_path / "my out"), report=replace(
-            found.config.report, wader=tmp_path / "what it said.json"))
+    named_by(found, "my out", "what it said.json")
     assert pasted(origin.again(found))[0].splitlines() == [
         "casewright build 'my case.yaml'", "cd 'my out/dhsvm'",
         "wader check dhsvm INPUT --json > '../../what it said.json'",
@@ -1075,7 +1132,7 @@ def test_names_with_spaces_in_the_commands(found, tmp_path):
         "ef5 control.txt > ef5.log", "cd -",
         "casewright report 'my case.yaml'"]
     # what stands for the folders above is no name, and ~ none for a shell
-    found.path = tmp_path / "elsewhere" / "case.yaml"
+    named_by(found, "/data/Jane/my out")
     assert "cd \N{HORIZONTAL ELLIPSIS}/'my out/dhsvm'" in \
         pasted(origin.again(found))[0].splitlines()
     assert origin._typed("~/my runs/a") == "~/'my runs/a'"
@@ -1273,8 +1330,17 @@ def test_where_the_files_of_the_configuration_have_to_lie(found, tmp_path):
     ([f"{name}.txt" for name in "abcdefg"],
      ", so a.txt, b.txt, c.txt, d.txt and 3 more have to be there too, as "
      "copies or links"),
-    # what lies elsewhere is found there, or this report does not know it
-    (("/data/a.tif", "../b.gpkg", "~/c.txt"), ""),
+    (("a..b.tif",), ", so a..b.tif has to be there too, as a copy or a "
+     "link"),
+    # what lies elsewhere is found there
+    (("/data/a.tif", "~/c.txt"), ""),
+    # but a name with .. leads to another place from there
+    (("/data/a.tif", "../b.gpkg", "~/c.txt"),
+     ", so ../b.gpkg has to be there too, as a copy or a link, its name "
+     "counted from that folder"),
+    (("given/a.tif", "../b/c.gpkg", "./../b/c.gpkg", "given/../../d.txt"),
+     ", so given, ../b/c.gpkg, given/../../d.txt have to be there too, as "
+     "copies or links, each name counted from that folder"),
     (("/data/a.tif", "given/b.gpkg", "~/c.txt"),
      ", so given has to be there too, as a copy or a link"),
     ((f"{Path.home().name}/a.tif",),
@@ -1456,7 +1522,7 @@ def test_where_the_configuration_of_the_run_before_has_to_lie(
     assert "The commands, in the folder of before_case.yaml and in this " \
         "order: casewright build before_case.yaml" in text
     assert commands[-1] == "cd -"
-    assert "in a folder of its own" not in text
+    assert "in a folder of its own" not in text and "mv would" not in text
 
 
 @pytest.mark.parametrize("name, output, there, last", [
@@ -1488,6 +1554,11 @@ def test_an_output_that_has_another_name_now(after, name, output, there,
         "order. The last one gives the output the name under which " \
         "case.yaml looks for it: casewright build before_case.yaml" in text
     assert commands[-2:] == ["cd -", last]
+    # who does it a second time has that one too (YYs' review of #86)
+    assert f"If there is a folder {shlex.split(last)[-1]} already, from an " \
+        "earlier time, move it away as well: mv would put the new output " \
+        "into it, and case.yaml would start from the old state. The " \
+        "commands, in the folder of" in text
 
 
 @pytest.mark.parametrize("name, output, where, left, now", [
@@ -1603,6 +1674,8 @@ def test_two_models_that_start_from_one_run_or_from_two(found, tmp_path):
                                                               1)
     found.read = yaml.safe_dump(data)
     assert pasted(origin.again(found))[0] == f"{first}\nmv out warm"
+    assert "case.yaml would start from the old states. The commands" in \
+        read(origin.again(found))[0]
     # and one of them was put elsewhere
     data["models"]["dhsvm"]["start"]["folder"] = names["dhsvm"]
     found.read = yaml.safe_dump(data)

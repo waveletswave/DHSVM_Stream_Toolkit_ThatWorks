@@ -21,7 +21,7 @@ from casewright.report.look import (MEASURED, MODELS, leaves,
                                     without_report)
 from casewright.report.outcome import ANSWER, ASK, start_of
 from casewright.report.page import (BREAK, GONE, NOTHING, count, items, join,
-                                    para, plain, seen_from, table, tag)
+                                    para, plain, table, tag)
 from casewright.report.runs import (BALANCE, STREAMFLOW, ResultError,
                                     number_of)
 from casewright.report.wader import ADDRESS as WADER
@@ -38,6 +38,7 @@ FAR = 2                         # folders from a state up to its case
 LEFT = {                        # of a model, where in a case its run leaves it
     "dhsvm": ("dhsvm", OUTPUT), "ef5": ("ef5", STATES)}
 BEFORE = "before_"              # the configuration of the run before
+CAME = '"$OLDPWD"'              # to a shell the folder that it comes from
 FILES = "path", "polygon"       # keys of a configuration that name a file
 MANY = 4                        # names in a sentence
 RESULTS = {                     # of a model, what parts 6 and 7 are made of
@@ -394,10 +395,13 @@ def again(found):
         yield tag("h3", "First the run that leaves the state")
         yield from run
     yield tag("h3", "Then this case" if before else "The commands")
-    folder = seen_from(Path(found.path).parent, found.folder)
+    said = leaves(_shown(found))
+    output = str(said["case.output_dir"])
+    folder = found.clean(PurePath(output))
     yield para("The commands, in the folder of ", tag("code", config), " and "
                "in this order:")
-    yield _commands(config, folder, found.runs, _answer(found))
+    yield _commands(config, folder, found.runs, _answer(
+        found, output, said.get("report.wader")))
     yield tag("h3", "What has to come out")
     yield from _comes_out(found, folder, before)
     yield tag("h3", "The configuration")
@@ -490,6 +494,7 @@ def _commands(config, folder, models, answer=None, name=None):
         steps += [f"cd {_typed(f'{folder}/ef5')}", f"ef5 {CONTROL} > {LOG}",
                   "cd -"]
     if name:
+        # "mv -T" would refuse a folder that is there; a Mac's mv has no -T
         steps.append(f"mv {_typed(folder)} {_typed(name)}")
     if answer:
         steps.append(f"casewright report {_typed(config)}")
@@ -500,7 +505,7 @@ def _typed(name):
     """A name as a shell takes it for one. A ~ in quotes is a letter to it,
     and what stands for the folders that are left out is no name."""
     first, slash, rest = str(name).partition("/")
-    if first not in ("~", GONE.rstrip("/")):
+    if first not in ("~", GONE.rstrip("/"), CAME):
         return shlex.quote(str(name))
     return first + slash + (rest and shlex.quote(rest))
 
@@ -548,10 +553,10 @@ def _comes_out(found, folder, before):
 
 def _shown(found):
     """What the configuration of the build says, with the section `report` of
-    now."""
+    now. If it was not kept, that of now stands for it."""
     section = (yaml.safe_load(found.now) or {}).get("report")
-    return without_report(found.read) | ({"report": section} if section
-                                         else {})
+    return without_report(found.read or found.now) | (
+        {"report": section} if section else {})
 
 
 def _configuration(found):
@@ -684,6 +689,12 @@ def _run_before(found, case, states):
             "the place where it is" if one else "the places where they are",
             " now into ", this, ", as ",
             _codes(f"models.{key}.start.folder" for key, *_ in states), ".")
+    if name:
+        yield para(
+            "If there is a folder ", tag("code", name), " already, from an "
+            "earlier time, move it away as well: mv would put the new output "
+            "into it, and ", this, " would start from the old "
+            f"{'state' if one else 'states'}.")
     yield para(
         "The commands, in the folder of ", first, " and in this order", *(
             [". The last one gives the output the name under which ", this,
@@ -730,16 +741,21 @@ def _in_one_line(then, now):
 
 
 def _there_too(found, names):
-    """What has to lie beside a configuration of another folder as well."""
-    places = list(dict.fromkeys(filter(None, map(_place, names))))
+    """What has to lie beside a configuration of another folder as well. A
+    name with .. leads to another place from there."""
+    places = list(dict.fromkeys(_place(name) or str(PurePath(name))
+                                for name in names if not _is_whole(name)))
     if not places:
         return ""
-    more = len(places) - MANY
+    one, more = len(places) == 1, len(places) - MANY
     return join(
         ", so ", join(*(_code(found, place) for place in places[:MANY]),
                       by=", "), f" and {more} more" if more > 0 else "",
-        f" {'has' if len(places) == 1 else 'have'} to be there too, as "
-        f"{'a copy or a link' if len(places) == 1 else 'copies or links'}")
+        f" {'has' if one else 'have'} to be there too, as "
+        f"{'a copy or a link' if one else 'copies or links'}", *(
+            [f", {'its' if one else 'each'} name counted from that folder"]
+            if any(".." in PurePath(place).parts for place in places)
+            else []))
 
 
 def _put(found, states, folder):
@@ -812,11 +828,17 @@ def written(data, clean):
                      width=float("inf")).rstrip()
 
 
-def _answer(found):
-    """The file for wader's answer, from the folder of DHSVM's input."""
-    path = found.config.report.wader
-    return ANSWER if path is None else found.clean(
-        os.path.relpath(path.resolve(), (found.folder / "dhsvm").resolve()))
+def _answer(found, output, name):
+    """The file for wader's answer, from the folder of DHSVM's input in the
+    ``output`` folder. The configuration calls it ``name``."""
+    if name is None:
+        return ANSWER
+    if _is_whole(name):
+        return found.clean(name)
+    if _is_whole(output) or ".." in PurePath(output).parts:
+        return f"{CAME}/{found.clean(PurePath(name))}"
+    base = Path(found.path).absolute().parent
+    return found.clean(os.path.relpath(base / name, base / output / "dhsvm"))
 
 
 # ------------------------------- the limits ----------------------------
