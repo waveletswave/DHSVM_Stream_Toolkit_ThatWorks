@@ -97,7 +97,8 @@ tables that were made from it. Those of `docs/reports/camp_branch_aorc.html`
 were made from USGS 3DEP, SOLUS100, Annual NLCD and AORC; each report names its
 data with their terms.
 `docs/audit/chiwawa_gauge_2026_12_30/`: small tables and three figures. The
-addresses, the dates and the checksums are in `sources.csv` there.
+addresses, the dates and the checksums are in `sources.csv` there. A fourth
+figure, `daily_flow_c.png`, came later, from the same data.
 - The daily flow at the gauge 12456500: USGS, public domain.
 - The precipitation and the snow at three SNOTEL stations: USDA NRCS, taken
   from NOAA's GHCN-Daily; public domain.

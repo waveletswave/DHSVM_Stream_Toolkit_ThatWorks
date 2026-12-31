@@ -228,7 +228,12 @@ A in this record are those of the rows, as they were planned.
 *The flow of each day of the water years 1992 to 2013, on a logarithmic axis,
 with the precipitation of A above it. At the bottom: how much more or less
 than the gauge a run has had since October 1991. C is drawn there only, so that
-the days of the others can be told apart.*
+the days of the others can be told apart. Its days are in the next figure.*
+
+![Daily flow of C](chiwawa_gauge_2026_12_30/daily_flow_c.png)
+
+*The same for C alone, on the same axes, with the precipitation of PNNL's
+weather above it.*
 
 The tables are `volume.csv`, `fit.csv`, `years.csv`, `low_high.csv` and
 `time.csv` (*run*). NSE is the efficiency of Nash and Sutcliffe, KGE that of
@@ -825,7 +830,7 @@ python scripts/acceptance/t23_gauge.py FOLDER
 python scripts/acceptance/t23_again.py FOLDER
 # AORC beside PRISM; needs py7zr and pyarrow, and fetches 633 MB
 python scripts/acceptance/t23_prism.py FOLDER
-# the three figures
+# the four figures
 python scripts/acceptance/t23_figures.py FOLDER
 # the check report with the gauge on it, about an hour
 python scripts/acceptance/t23_report.py --browser CHROMIUM --reports docs/reports
