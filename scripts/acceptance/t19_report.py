@@ -137,12 +137,20 @@ PARTS = ("short", "basin", "network", "ground", "wader", "runs", "flow",
          "sources", "parameters", "again", "limits")
 PASSED, FAILED, OPEN = "passed", "not passed", "not done"
 IDLE = "does not apply"
-CLOCK, EDGE, FLOWS = (
+CLOCK, EDGE, FLOWS, HEADS = (
     "The sunlight fits the clock and the place",
     "The basin lies inside the elevation map",
-    "The flow beside another run or a gauge")
-# What of the first page is neither passed nor does not apply.
-KNOWN = {AORC: {FLOWS: OPEN}, "chiwawa": {CLOCK: FAILED, EDGE: OPEN}}
+    "The flow beside another run or a gauge",
+    "The area at which channels begin, by the constant drop test")
+# What of the first page is neither passed nor does not apply, by case and
+# engine. PNNL's 0.405 km2 for Chiwawa do not pass the drop test with the
+# channels of pyflwdir, and those of GRASS leave too few streams on Camp
+# Branch.
+KNOWN = {
+    (AORC, "pyflwdir"): {FLOWS: OPEN},
+    (AORC, "grass"): {FLOWS: OPEN, HEADS: OPEN},
+    ("chiwawa", "pyflwdir"): {CLOCK: FAILED, EDGE: OPEN, HEADS: FAILED},
+    ("chiwawa", "grass"): {CLOCK: FAILED, EDGE: OPEN}}
 NOTE = "a comment for nobody else, somebody@example.org"
 PAPER = {"A4": (180, 267), "Letter": (185.9, 249.4)}    # mm, inside 15 mm
 MOST = 2e6                                              # bytes
@@ -523,8 +531,8 @@ def looked_at(name, engine, folder, basin, browser):
     for own_ in (NOTE, str(folder.parents[2]), str(Path.home()) + "/"):
         need(own_ not in text, f"has {own_}")
     found = words(page)
-    if name in KNOWN:
-        need(others(found) == KNOWN[name], f"on the first page: "
+    if (name, engine) in KNOWN:
+        need(others(found) == KNOWN[name, engine], f"on the first page: "
              f"{others(found)}")
     else:
         print(f"{name}, {engine}, for the owner of its files: "
@@ -1198,8 +1206,9 @@ def mistakes(name, folder, ef5):
         good.rename(folder)
     shutil.copytree(folder, good)
     before, rows, wrong = first_page(), [], []
-    known = {WET: {}, AORC: KNOWN[AORC], YEAR: KNOWN["chiwawa"],
-             TEN: KNOWN["chiwawa"] | {FLOWS: OPEN}}[name]
+    basin = KNOWN["chiwawa", ENGINES[0]]
+    known = {WET: {}, AORC: KNOWN[AORC, ENGINES[0]], YEAR: basin,
+             TEN: basin | {FLOWS: OPEN}}[name]
     if others(before) != known:
         wrong.append(f"{name}: before a mistake is made: {others(before)}")
     for make, what, word, *found_ in MISTAKES[name]:

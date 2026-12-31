@@ -40,6 +40,7 @@ WADER = "Errors in the input of DHSVM that nobody expected"
 WARNINGS = "Warnings in the input of DHSVM that nobody expected"
 KNOWN = "The known findings of wader are unchanged"
 SAYS = "What DHSVM says of its own balance"
+HEADS = "The area at which channels begin, by the constant drop test"
 SUN = "The sunlight fits the clock and the place"
 MEANS = "The means of the 6 variables of the weather"
 OTHER = "The flow beside another run or a gauge"
@@ -114,7 +115,7 @@ def test_everything_is_in_order(case):
         "The outlet is the lowest place of the basin",
         "The outlet is where the polygon has its lowest place",
         "What leaves the basin elsewhere",
-        "Water that DHSVM leads to no channel", SUN, MEANS,
+        "Water that DHSVM leads to no channel", HEADS, SUN, MEANS,
         "The configuration is the one of the build", WADER, WARNINGS,
         BUILT, ENDS, NEWEST, LEAVES, MASS, SAYS, GOT, THROUGH,
         "The input of EF5 is the one that the build wrote",
@@ -124,8 +125,9 @@ def test_everything_is_in_order(case):
     assert {check.part for check in made} <= NUMBER.keys()
     assert all(check.limit for check in made)
     assert verdict(made) == \
-        "Nothing that was looked at is out of order: 27 checks passed."
+        "Nothing that was looked at is out of order: 28 checks passed."
     said = {check.what: check.found for check in made}
+    assert said[HEADS].startswith("|t| 1.40 at 0.0475715 km")
     assert said[ENDS] == "24 of 24 steps"
     assert said[MASS] == "0.0222%, 0.001 mm of 4.50 mm"
     assert said[BEFORE] == "largest difference +2.04% (all), in 23 of 24 h"
@@ -162,7 +164,7 @@ def test_a_model_that_has_not_run(case):
     # what they have is looked at all the same
     assert after[BUILT] == before[BUILT]
     assert verdict(checks(look(path_of(case)))) == (
-        "Nothing that was looked at is out of order: 13 checks passed. 3 "
+        "Nothing that was looked at is out of order: 14 checks passed. 3 "
         "checks were not done.")
 
 
@@ -174,7 +176,7 @@ def test_a_run_that_ended_early(case):
     said = found(case)
     assert said[ENDS] == (FAILED, "10 of 24 steps")
     assert said[MASS] == (OPEN, "DHSVM did not write its balance")
-    assert len(said) == 24 and not {SAYS, GOT, THROUGH} & said.keys()
+    assert len(said) == 25 and not {SAYS, GOT, THROUGH} & said.keys()
     (case / "out" / "ef5" / "output" / "results.json").unlink()
     said = found(case)
     assert said["EF5 came to its end"] == (

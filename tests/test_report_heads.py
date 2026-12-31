@@ -1,0 +1,351 @@
+"""What the report says of the area at which channels begin
+(casewright/report/heads.py), and the chart of it (figures.drops)."""
+
+import math
+import re
+import xml.etree.ElementTree as ElementTree
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import yaml
+from report_case import build
+from test_report_whole import Page
+from test_routing import both_engines, configuration, needs_grass
+
+from casewright import constant_drop
+from casewright.config import load_config
+from casewright.constant_drop import DropTest, Drops, divide
+from casewright.report import figures, heads, land
+from casewright.report.checks import FAILED, OPEN, PASSED, _heads
+from casewright.report.look import look
+from casewright.terrain import terrain_case
+
+SQUARE = "km\N{SUPERSCRIPT TWO}"
+
+
+def seen(folder, **routing):
+    """The part of a report that is asked for here, of Camp Branch."""
+    case, _ = terrain_case(load_config(configuration(folder, **routing)))
+    return SimpleNamespace(case=case, drops=constant_drop.of_case(case))
+
+
+@pytest.fixture(scope="module")
+def camp_branch(tmp_path_factory):
+    return seen(tmp_path_factory.mktemp("camp_branch"))
+
+
+def with_t(area, t, ones=200, others=80, mean=100.0):
+    """A test of an area, km2, that comes to this t. The streams of order 1
+    drop ``mean`` m in the mean."""
+    first, higher = (10 * (parts - parts.mean()) for parts in (
+        np.resize([-1.0, 1.0], ones), np.resize([-1.0, 1.0], others)))
+    apart = t * DropTest(0, first, higher).chance / 2
+    return DropTest(area * 1e6, mean + first, mean - apart + higher)
+
+
+def other(found, own, ts, begins=0.01):
+    """The same case with another result: the test of its own channels, and
+    t for the areas from ``begins`` km2 on."""
+    others = [with_t(area / 1e6, t) for area, t in zip(
+        constant_drop.areas(begins * 1e6, 1e12), ts)]
+    return SimpleNamespace(case=found.case, drops=Drops(own, tuple(
+        others), divide([test.passes for test in others])))
+
+
+def read(found):
+    """The part as a reader sees it: its text and its tables."""
+    page = Page('<h2 id="it"></h2>' + "".join(heads.part(found)))
+    return page.text("it"), page.tables
+
+
+def drawn(svg):
+    """The elements of a figure, by name."""
+    made = {}
+    for item in ElementTree.fromstring(svg).iter():
+        made.setdefault(item.tag, []).append(item)
+    return made
+
+
+# ------------------------------- the check -----------------------------
+def test_a_pass_from_few_streams(camp_branch):
+    check = _heads(camp_branch)
+    assert check.word == PASSED and check.part == "network"
+    assert check.found == (
+        f"|t| 1.40 at 0.0475715 {SQUARE}, from 20 and 8 streams, which are "
+        f"few. Suggested: not less than 0.01 {SQUARE}")
+    assert check.limit == \
+        "|t| below 2: streams of order 1 drop about as far as others"
+
+
+def test_an_area_that_does_not_pass(tmp_path):
+    check = _heads(seen(tmp_path, channel_area_m2=7000))
+    assert check.word == FAILED
+    assert check.found == (
+        f"|t| 3.60 at 0.007 {SQUARE}, from 149 and 37 streams. Suggested: "
+        f"not less than 0.01 {SQUARE}")
+
+
+@pytest.mark.parametrize("own, ts, word, said", [
+    # streams are only called few where the test is passed for that
+    (with_t(0.05, -1.9), [-3, -1], PASSED, "from 200 and 80 streams. "
+     f"Suggested: not less than 0.015 {SQUARE}"),
+    (with_t(0.05, -1.9, 9, 6, 5.0), [-3, -1], PASSED,
+     "from 9 and 6 streams, which are few. Suggested"),
+    (with_t(0.05, 2.1, 9, 6, 5.0), [-3, -1], FAILED,
+     "|t| 2.10 at 0.05 km\N{SUPERSCRIPT TWO}, from 9 and 6 streams. Sugg"),
+    (with_t(0.05, -1.9), [-3, -1, -2.5], PASSED,
+     f"Suggested: more than 0.02 {SQUARE}"),
+    (with_t(0.05, -1.9), [-1, 1], PASSED,
+     f"Suggested: any from 0.01 {SQUARE} on"),
+    (with_t(0.05, -1.9), [], PASSED, "No area leaves 5 of each"),
+    (with_t(0.05, 0, 12, 4), [-3], OPEN,
+     f"12 streams of order 1 and 4 of higher orders at 0.05 {SQUARE}, and "
+     f"the test needs 5 of each. Suggested: more than 0.01 {SQUARE}"),
+    (with_t(0.05, 0, 1, 1), [], OPEN,
+     "1 stream of order 1 and 1 of higher orders at")])
+def test_what_is_found(camp_branch, own, ts, word, said):
+    check = _heads(other(camp_branch, own, ts))
+    assert check.word == word and said in check.found
+
+
+@needs_grass
+def test_the_channels_of_grass(tmp_path):
+    """They begin by an accumulation that the case does not keep."""
+    check = _heads(seen(tmp_path, engine="grass"))
+    assert check.word == OPEN
+    assert check.found == (
+        f"13 streams of order 1 and 2 of higher orders at 0.0475715 {SQUARE}"
+        ", and the test needs 5 of each. No other area can be tried, part 3 "
+        "says why")
+
+
+def test_t_shows_on_which_side_of_the_limit_it_is():
+    assert [heads.said(t) for t in (
+        -1.4049, 2.093, 1.994, 1.996, -1.99996, 2.0, 2.004, -2.0000004,
+        1.9999999999, 0.001, -0.001, math.inf)] == [
+        "-1.40", "2.09", "1.99", "1.996", "-1.99996", "2.00", "2.00",
+        "-2.00", "2.00000000", "0.00", "0.00", "inf"]
+
+
+# -------------------------------- the part -----------------------------
+def test_what_it_says_of_camp_branch(camp_branch):
+    text, tables = read(camp_branch)
+    assert (
+        f"The channels of this case begin at 0.0475715 {SQUARE} and make 20 "
+        "streams of order 1, which drop 76.7 m in the mean, and 8 of higher "
+        "orders, which drop 113.1 m, without the one that leaves the basin. "
+        "The two means are 36.4 m apart, and chance alone explains a "
+        "difference of up to 51.8 m here: |t| is 1.40, and below 2 the test "
+        "is passed. So the test has nothing against this area. That says "
+        "little: the streams are few") in text
+    assert (
+        f"The test suggests 0.01 {SQUARE} or more. From there on every area "
+        f"passes but 0.02 {SQUARE}, and below it none does. It names no "
+        f"upper end: above 0.05 {SQUARE} one of the two groups has fewer "
+        "than 5 streams") in text
+    assert "on the elevation map with its pits filled" in text
+    assert "is a lower limit" in text and "changes nothing" in text
+    head, *rows = tables["drops"]
+    assert head[0] == f"Channels begin at, {SQUARE}"
+    assert [row[0] for row in rows] == [
+        "0.005", "0.007", "0.01", "0.015", "0.02", "0.03",
+        "0.0475715 (this case)", "0.05"]
+    assert rows[0] == ["0.005", "223", "61", "49.3", "74.8", "-4.00", "no"]
+    assert rows[6] == ["0.0475715 (this case)", "20", "8", "76.7", "113.1",
+                       "-1.40", "yes"]
+
+
+def test_a_round_area_stands_once_in_the_table(tmp_path):
+    found = seen(tmp_path, channel_area_m2=20000)
+    text, tables = read(found)
+    rows = tables["drops"][1:]
+    assert [row[0] for row in rows].count("0.02 (this case)") == 1
+    assert len(rows) == 7 and "0.02" not in [row[0] for row in rows]
+    # it is one of the few on the wrong side
+    assert (
+        "So this area does not pass. The streams of order 1 drop less than "
+        "the others, and channels may begin where there are none.") in text
+    assert "The area of this case is no smaller and fails all the same." \
+        in text
+
+
+@pytest.mark.parametrize("own, ts, said, not_said", [
+    (with_t(0.05, -1), [-3, -1.9, -2.5, 1, 1],
+     f"The test suggests 0.03 {SQUARE} or more. From there on every area "
+     f"passes, and below it only 0.015 {SQUARE} does. It names no",
+     "all the same"),
+    (with_t(0.015, -1.9), [-3, -1.9, -2.5, 1, 1],
+     f"below it only 0.015 {SQUARE} does. The area of this case is smaller "
+     "and passes all the same. It names no", "fails"),
+    (with_t(0.01, -3), [-3, -1.9, -2.5, 1, 1],
+     f"below it only 0.015 {SQUARE} does. It names no", "all the same"),
+    (with_t(0.04, 2.2), [-3, -4, 1, 1, 3, 1, 3, 1],
+     f"every area passes but 0.05 and 0.1 {SQUARE}, and below it none does. "
+     "The area of this case is no smaller and fails all the same.",
+     "drop less than the others, and"),
+    (with_t(0.01, -3), [-3, -4, -2.2],
+     f"The test suggests more than 0.02 {SQUARE}. Of the areas that were "
+     f"tried none passes. It names no upper end: above 0.02 {SQUARE} one",
+     "all the same"),
+    (with_t(0.015, -1), [-3, -1, -2.2],
+     f"tried only 0.015 {SQUARE} passes. The area of this case is smaller "
+     "and passes all the same.", "or more"),
+    (with_t(0.025, -1), [-3, -1, -2.2],
+     f"tried only 0.015 {SQUARE} passes. It names no", "all the same"),
+    (with_t(0.025, -2.1), [-3, -1, -2.2],
+     "The area of this case is no smaller and fails all the same.",
+     "passes all"),
+    (with_t(0.02, 1), [1, 1, 1],
+     f"The test names no least area. From 0.01 {SQUARE} on every one that "
+     "was tried passes. It names no", "all the same"),
+    (with_t(0.03, 3), [1, 1, 1, 3, 1, 1, 1],
+     f"every one that was tried passes but 0.03 {SQUARE}. The area of this "
+     "case is no smaller and fails all the same.", "The test suggests")])
+def test_which_area_it_suggests(camp_branch, own, ts, said, not_said):
+    text, _ = read(other(camp_branch, own, ts))
+    assert said in text and not_said not in text
+
+
+def test_streams_of_order_1_that_drop_further(camp_branch):
+    text, _ = read(other(camp_branch, with_t(0.05, 2.5), [1, 1]))
+    assert "So this area does not pass. The streams of order 1 drop further " \
+        "than the others." in text
+
+
+def test_a_pass_from_many_streams_is_not_called_little(camp_branch):
+    text, _ = read(other(camp_branch, with_t(0.05, -1), [1, 1]))
+    assert "nothing against this area." in text and "says little" not in text
+
+
+def test_too_few_streams_for_the_area_of_the_case(camp_branch):
+    text, tables = read(other(camp_branch, with_t(0.05, 0, 12, 4), [-3, 1]))
+    assert (
+        f"The channels of this case begin at 0.05 {SQUARE} and make 12 "
+        "streams of order 1 and 4 of higher orders, without the one that "
+        "leaves the basin. The test needs 5 of each, so it cannot say "
+        "whether this area passes.") in text
+    assert "The area of this case is not there" in text
+    assert tables["drops"][-1] == [
+        "0.05 (this case)", "12", "4", "100.0", "100.0",
+        "\N{EN DASH}", "too few streams"]
+    # and where there is no stream at all of the higher orders
+    alone = DropTest(1e5, np.array([3.0]), np.array([]))
+    text, tables = read(other(camp_branch, alone, [-3, 1]))
+    assert "1 stream of order 1 and 0 of higher orders" in text
+    assert tables["drops"][-1][3:] == ["3.0"] + ["\N{EN DASH}"] * 2 + [
+        "too few streams"]
+
+
+def test_a_basin_in_which_no_area_leaves_enough_streams(camp_branch):
+    text, tables = read(other(camp_branch, with_t(0.05, 0, 2, 1), []))
+    assert "none leaves 5 streams of each group. In this basin the test " \
+        "says nothing." in text
+    assert "lower limit" not in text and not tables
+
+
+def test_channels_that_begin_by_another_count(camp_branch):
+    """Those of GRASS: their own streams are tested, and nothing else."""
+    found = SimpleNamespace(case=camp_branch.case, drops=Drops(
+        with_t(0.4, 0.5), known=False))
+    text, tables = read(found)
+    assert "So the test has nothing against this area." in text
+    assert "No other area was tried, and none is suggested. GRASS lets a " \
+        "channel begin where its own count" in text
+    assert "a pass in a small basin says less" in text
+    assert not tables and "<svg" not in "".join(heads.part(found))
+
+
+@both_engines
+def test_the_surface_is_named(engine, tmp_path):
+    """GRASS does not route on a filled map, and the case has none."""
+    text, _ = read(seen(tmp_path, engine=engine))
+    assert ("with its pits filled" in text) == (engine == "pyflwdir")
+
+
+def test_the_channels_are_those_of_the_build(tmp_path):
+    """Whoever writes another area into the configuration and does not build
+    again has the old channels, and the report tells their area."""
+    out, path = build(tmp_path)
+    data = yaml.safe_load(path.read_text())
+    data["routing"]["channel_area_m2"] = 7000
+    path.write_text(yaml.safe_dump(data))
+    found = look(path)
+    assert found.changed == ["routing.channel_area_m2"]
+    text = Page('<h2 id="it"></h2>' + "".join(land.network(found))).text("it")
+    assert f"A channel begins where 0.0475715 {SQUARE} drain" in text
+    assert f"The channels of this case begin at 0.0475715 {SQUARE}" in text
+    assert "0.007 (this case)" not in text
+    assert "|t| 1.40 at 0.0475715" in _heads(found).found
+
+
+# ------------------------------- the chart -----------------------------
+def test_the_marks_are_the_rows_of_the_table(camp_branch):
+    svg = figures.drops(camp_branch.drops)
+    _, tables = read(camp_branch)
+    found = drawn(svg)
+    said = {}
+    for item in found["circle"] + found["path"]:
+        if len(item):
+            title, = item
+            area, t, ones, others = re.fullmatch(
+                rf"(\S+) {SQUARE}: t (\S+), (\S+) and (\S+) streams",
+                title.text).groups()
+            said[area] = t, ones, others, item.get("fill") != "#ffffff"
+    assert said == {row[0].removesuffix(" (this case)"): (
+        row[5], row[1], row[2], row[6] == "yes")
+        for row in tables["drops"][1:]}
+    # that of the case is another shape in another color
+    own, = (item for item in found["path"] if len(item))
+    assert own[0].text.startswith("0.0475715") and own.get("fill") == \
+        figures.INK
+    texts = [item.text for item in found["text"]]
+    assert {"passed", "not passed", "this case", "t = 2", "t = -2",
+            f"suggested: 0.01 {SQUARE} or more"} <= set(texts)
+
+
+def places(svg):
+    """{area: (x, y)} of the round marks."""
+    return {float(item[0].text.split()[0]): (float(item.get("cx")),
+                                             float(item.get("cy")))
+            for item in drawn(svg)["circle"] if len(item)}
+
+
+def test_the_axes(camp_branch):
+    """The same step for the same factor of the area, and t upwards."""
+    found = other(camp_branch, with_t(1, 0), [-8, -2, 2, 4], begins=0.01)
+    svg = figures.drops(found.drops)
+    where = places(svg)
+    x, y = zip(*(where[area] for area in (0.01, 0.015, 0.02, 0.03)))
+    each = (x[3] - x[0]) / math.log(3)
+    assert (x[1] - x[0], x[2] - x[0]) == pytest.approx(
+        (each * math.log(1.5), each * math.log(2)), abs=0.2)
+    assert (y[0] - y[1]) / 6 == pytest.approx((y[1] - y[2]) / 4, abs=0.1)
+    # the two on the limit lie on the edges of the grey band
+    band, = drawn(svg)["rect"]
+    assert (y[2], y[1]) == pytest.approx((
+        float(band.get("y")), float(band.get("y"))
+        + float(band.get("height"))), abs=0.2)
+    # nothing is outside of the picture
+    wide, high = map(float, ElementTree.fromstring(svg).get(
+        "viewBox").split()[2:])
+    assert all(0 < a < wide and 0 < b < high for a, b in where.values())
+
+
+def test_a_chart_without_the_case_and_without_a_least_area(camp_branch):
+    found = other(camp_branch, with_t(0.05, 0, 12, 4), [-3, -4])
+    svg = figures.drops(found.drops)
+    texts = [item.text for item in drawn(svg)["text"]]
+    assert "this case" not in texts and len(places(svg)) == 2
+    assert not any("suggested" in text for text in texts)
+
+
+def test_a_t_without_an_end_is_not_drawn(camp_branch):
+    """Where all streams of a group drop alike."""
+    alike = DropTest(2e4, np.full(6, 1.0), np.full(5, 2.0))
+    for others in ((with_t(0.01, -3), alike), (alike,)):
+        found = SimpleNamespace(case=camp_branch.case, drops=Drops(
+            alike, others, len(others)))
+        assert len(places(figures.drops(found.drops))) == len(others) - 1
+        _, tables = read(found)
+        assert tables["drops"][-1][-2:] == ["-inf", "no"]

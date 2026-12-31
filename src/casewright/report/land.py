@@ -9,7 +9,7 @@ import pandas as pd
 from casewright.channels import REGIONS
 from casewright.ef5.forcing import on_the_basin
 from casewright.forcing import CLOCK_LIMIT, clock_name
-from casewright.report import figures
+from casewright.report import figures, heads
 from casewright.report.checks import CLOCK, FLATS, STRANDED, reason
 from casewright.report.look import at_the_edge, leaves, without_report
 from casewright.report.page import (SQUARE, count, items, number, para, plain,
@@ -122,8 +122,9 @@ def network(found):
     case, config = found.case, found.config
     reaches, cells = case.network.reaches, case.network.channel_cells
     area = reaches.drainage_area / KM2
+    # the area of the build: the configuration can be a newer one
     yield para(
-        f"A channel begins where {plain(config.routing.channel_area / KM2)} "
+        f"A channel begins where {plain(found.drops.own.area / KM2)} "
         f"{SQUARE} drain through a cell (routing.channel_area_m2). That "
         f"gives {count(len(reaches), 'reach', 'reaches')} in "
         f"{count(len(cells), 'cell')}, "
@@ -166,6 +167,7 @@ def network(found):
     yield from _classes_of(found)
     if depth:
         yield para(_cut(options, cells))
+    yield from heads.part(found)
 
 
 def _classes_of(found):

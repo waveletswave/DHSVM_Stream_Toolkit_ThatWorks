@@ -18,7 +18,9 @@ from datetime import timedelta
 
 import numpy as np
 
-from casewright.report.page import Html, html, join, number, share, tag
+from casewright.constant_drop import LIMIT
+from casewright.report.page import (SQUARE, Html, html, join, number, plain,
+                                    share, tag)
 
 INK, SOFT, LINE, LIGHT = "#0b0b0b", "#52514e", "#d9d8d3", "#ecebe7"
 SERIES = {"DHSVM": "#257de0", "EF5": "#f47230"}
@@ -411,6 +413,88 @@ def daily(series, step):
     a part of the day is missing. A day without any step is not there."""
     groups = series.groupby(series.index.floor("D"))
     return groups.sum().where(groups.count() == timedelta(days=1) // step)
+
+
+def drops(found):
+    """t of the constant drop test by the area at which channels begin, on an
+    axis of powers of ten. ``found`` is a constant_drop.Drops. A mark is full
+    where the test is passed."""
+    own = found.own
+    tests = [test for test in found.others if test.area != own.area]
+    tests = sorted(tests + [own] * own.enough, key=lambda test: test.area)
+    low, high = (math.log10(tests[i].area / 1e6) for i in (0, -1))
+    low, high = low - 0.1, high + 0.1
+    # t has no end where all streams of a group drop alike
+    known = [test for test in tests if math.isfinite(test.t)]
+    edge = 1.25 * LIMIT
+    axes = _Axes(min([-edge, *(test.t for test in known)]),
+                 max([edge, *(test.t for test in known)]), top=50, height=210)
+    axes.width -= 44                    # for the names of the two limits
+
+    def at(area):
+        return axes.left + axes.width * (
+            math.log10(area / 1e6) - low) / (high - low)
+    foot = axes.top + axes.height
+    dashed = dict(stroke=SOFT, stroke_width="1.5", stroke_dasharray="6 4",
+                  fill="none")
+    made = [tag("rect", x=axes.left, y=_n(axes.y(LIMIT)), width=axes.width,
+                height=_n(axes.y(-LIMIT) - axes.y(LIMIT)), fill=LIGHT),
+            *axes.grid()]
+    for value in (LIMIT, -LIMIT):
+        y = axes.y(value)
+        made += [tag("path", d=f"M{axes.left} {_n(y)}h{axes.width}",
+                     **dashed),
+                 _text(axes.left + axes.width + 5, y + 4,
+                       f"t = {number(value)}")]
+    if found.least:
+        x = at(found.least)
+        right = x > axes.left + 0.6 * axes.width
+        made += [tag("path", d=f"M{_n(x)} {axes.top}V{foot}", **dashed),
+                 _text(x + (-5 if right else 5), axes.top - 6, "suggested: "
+                       f"{plain(found.least / 1e6)} {SQUARE} or more",
+                       ink=INK, anchor="end" if right else None)]
+    made.append(tag("path", d="M" + "L".join(
+        f"{_n(at(test.area))} {_n(axes.y(test.t))}" for test in known),
+        fill="none", stroke=WATER, stroke_width="1.2"))
+    # that of the case last, so that it lies above the others
+    for test in sorted(known, key=lambda test: test is own):
+        made.append(_dot(
+            at(test.area), axes.y(test.t), test.passes, test is own,
+            f"{plain(test.area / 1e6)} {SQUARE}: t {number(test.t, 2)}, "
+            "{:,} and {:,} streams".format(*test.streams)))
+    for power in range(math.floor(low), math.ceil(high) + 1):
+        for step in (1, 2, 5):
+            area = step * 10.0 ** power
+            if low <= math.log10(area) <= high:
+                x = at(area * 1e6)
+                made += [tag("path", d=f"M{_n(x)} {foot}v5", stroke=SOFT),
+                         _text(x, foot + 18, plain(area), anchor="middle")]
+    key = [_dot(axes.left + 5, 12, True, False), _text(axes.left + 15, 16,
+                                                       "passed", ink=INK),
+           _dot(axes.left + 85, 12, False, False), _text(
+               axes.left + 95, 16, "not passed", ink=INK)]
+    if own in known:
+        key += [_dot(axes.left + 189, 12, own.passes, True),
+                _text(axes.left + 201, 16, "this case", ink=INK)]
+    return _svg(
+        foot + 42, "t of the constant drop test by the area at which "
+        "channels begin", *key, *made, _text(axes.left - 6, 34, "t",
+                                             anchor="end"),
+        _text(axes.left + axes.width, foot + 36,
+              f"a channel begins where so much drains, {SQUARE}",
+              anchor="end"))
+
+
+def _dot(x, y, full, own, said=None):
+    """A round mark, or a square on its tip for the case itself; empty where
+    the test is not passed."""
+    color = INK if own else WATER
+    shape = dict(d=f"M{_n(x)} {_n(y - 7)}l7 7l-7 7l-7 -7z") if own else \
+        dict(cx=_n(x), cy=_n(y), r="4.5")
+    return tag("path" if own else "circle",
+               *([tag("title", said)] if said else []), **shape,
+               fill=color if full else "#ffffff", stroke=color,
+               stroke_width="2")
 
 
 # -------------------------------- pieces -------------------------------
