@@ -5,7 +5,7 @@
 FOLDER has the files of the days, which `t23_runs.py days FOLDER` writes:
 
     gauge_days.csv       USGS 12456500, daily mean flow, ft3/s as it was sent
-    days_RUN.csv         the runs A to F of issue #83, C_in_rows, and the six
+    days_RUN.csv         the runs A to F of issue #83, C_in_rows, and the nine
                          that were added after the comparison
     weather_months.csv   the precipitation of AORC and of PNNL's tables
     station_days.csv     three SNOTEL stations, inches
@@ -20,11 +20,14 @@ without a network, and writes them into the same folder:
     low_high.csv         the days with little and with much water
     time.csv             whether the water comes early or late
     water.csv            where the water of each run goes
-    shading.csv          PNNL's example with terrain shading and without it:
-                         as it is (E); with its weather no longer three hours
-                         late and no old snow at the start (E_mended); and
-                         that with maps of the shading that keep the sunlight
-                         of the basin (E_right_maps)
+    shading.csv          a run with terrain shading beside the same one
+                         without it (SHADED): PNNL's example as it is (E);
+                         with its weather no longer three hours late and no
+                         old snow at the start (E_mended); that with maps of
+                         the shading that keep the sunlight of the basin
+                         (E_right_maps); and with the same maps C and A,
+                         which have the default values, C also with those
+                         that come with the example (C_pnnl_maps)
     rain_check.csv       the precipitation of A, B and F against AORC, read
                          with GDAL alone
     rows_check.csv       C in the pieces of A against C without a stop
@@ -56,6 +59,8 @@ How things are counted:
   evaporates, the mean of the years for the snow at the end of May and of
   June, and mm in all for the highest 1% of the days. A number of a year is
   that of the year alone, and `snow left` is what lies in the basin at its end.
+  Both runs have the years of the one with terrain shading. A percent of
+  nothing is nan.
 
 Exit status 1 if a criterion of issue #83 that these tables show is not met:
 the rows change a year of C by more than 0.1%, or the precipitation of a year
@@ -79,12 +84,15 @@ WINTER = 11, 12, 1, 2, 3
 MONTHS = ("October", "November", "December", "January", "February", "March",
           "April", "May", "June", "July", "August", "September")
 ALL, SIX = (1992, 2013), (1998, 2003)
-# PNNL's example with terrain shading, and the run that is the same without it
+# a run with terrain shading, and the one that is the same without it
 SHADED = {"E": "E_no_shading", "E_mended": "E_mended_no_shading",
-          "E_right_maps": "E_mended_no_shading"}
+          "E_right_maps": "E_mended_no_shading",
+          "C_pnnl_maps": "C", "C_right_maps": "C", "A_right_maps": "A"}
 RUNS = {"A": ALL, "B": SIX, "C": ALL, "D": ALL, "E": ALL, "F": SIX,
         **dict.fromkeys(("E_no_shading", "E_clock", "E_mended",
-                         "E_right_maps", "E_mended_no_shading"), ALL)}
+                         "E_right_maps", "E_mended_no_shading",
+                         "C_pnnl_maps", "C_right_maps"), ALL),
+        "A_right_maps": SIX}
 SPANS = {ALL: tuple(name for name in RUNS if RUNS[name] == ALL),
          SIX: tuple(RUNS)}
 GOES_ON = 2004, 2009                    # the years of A_goes_on
@@ -223,7 +231,7 @@ def calendar(gauge):
 
 # ----------------------------- the measures ----------------------------
 def percent(new, old):
-    return 100 * (new / old - 1)
+    return 100 * (new / old - 1) if old else np.nan
 
 
 def nse(run, gauge):
@@ -312,6 +320,14 @@ def fit(data):
     return rows
 
 
+def of_a_year(run, gauge, before=""):
+    """NSE, and KGE with its three parts."""
+    whole, correlation, spread, share = kge(run, gauge)
+    return {f"{before}{name}": value for name, value in (
+        ("nse", nse(run, gauge)), ("kge", whole),
+        ("correlation", correlation), ("spread", spread), ("volume", share))}
+
+
 def each_year(data):
     rows = []
     for name in (*RUNS, "calendar"):
@@ -324,10 +340,8 @@ def each_year(data):
                 "run": name, "water_year": year, "gauge_mm": gauge.sum(),
                 "run_mm": run.sum(),
                 "difference_pct": percent(run.sum(), gauge.sum()),
-                "nse": nse(run, gauge), "kge": kge(run, gauge)[0],
-                "measured_days": sure.sum(),
-                "measured_nse": nse(run[sure], gauge[sure]),
-                "measured_kge": kge(run[sure], gauge[sure])[0],
+                **of_a_year(run, gauge), "measured_days": sure.sum(),
+                **of_a_year(run[sure], gauge[sure], "measured_"),
                 "gauge_largest_day": f"{gauge.idxmax():%Y-%m-%d}",
                 "gauge_largest_day_mm": gauge.max(),
                 "run_largest_day": f"{run.idxmax():%Y-%m-%d}",
@@ -387,26 +401,27 @@ def water(data):
 
 
 def shading(data):
-    """What PNNL's example has with terrain shading and without it."""
+    """What a run has with terrain shading and without it, in the years of
+    the one with it."""
     rows = []
     for name, bare in SHADED.items():
-        found = []
+        days, found = period(*RUNS[name]), []
+        day = days.strftime("%m-%d")
         for run in (name, bare):
-            flow, table = data.flows[run], data.runs[run]
-            years = flow.groupby(water_year(flow.index)).sum()
+            flow, table = data.flows[run][days], data.runs[run].loc[days]
+            years = flow.groupby(water_year(days)).sum()
             snow = table["snow_mm"]
-            day = snow.index.strftime("%m-%d")
             found.append({
-                **parts_of(flow, ALL), "highest 1%": high(flow),
+                **parts_of(flow, RUNS[name]), "highest 1%": high(flow),
                 "evaporates":
                     table["evapotranspiration_mm"].sum() / len(years),
                 "snow at the end of May": snow[day == "05-31"].mean(),
                 "snow at the end of June": snow[day == "06-30"].mean(),
                 **{f"snow left {year}": snow[f"{year}-09-30"]
-                   for year in ALL},
+                   for year in RUNS[name]},
                 **{str(year): mm for year, mm in years.items()}})
         old, new = found
-        rows += [{"example": name, "part": part, "with_mm": old[part],
+        rows += [{"run": name, "part": part, "with_mm": old[part],
                   "without_mm": new[part],
                   "difference_pct": percent(new[part], old[part])}
                  for part in old]

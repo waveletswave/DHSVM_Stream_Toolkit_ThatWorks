@@ -25,10 +25,10 @@ AORC each water year is a run of its own, from the state that the year before
 left on October 1. A row of years begins cold one year before the first that
 counts. Several rows go side by side, four at a time.
 
-Six more were added after the flow had been compared, to find the reason of
+Nine more were added after the flow had been compared, to find the reason of
 what it showed. They change none of the others. `A_goes_on` is A for 2004 and
 2009, where rows of it begin, from the state in which the row before ended; it
-needs A. The other five are PNNL's example with something in it changed. In
+needs A. Five are PNNL's example with something in it changed. In
 `E_no_shading` it has no terrain shading, as A to D have none: every cell gets
 the sunlight of flat, open ground, whatever its slope, its aspect and the
 ridges around it. And three faults of the example are put right, one after the
@@ -37,7 +37,10 @@ no old snow lies in the basin at the start either. In `E_right_maps` its maps
 of the shading are made anew by PNNL's own programs, with what is wrong in
 them mended (MENDED below), for with those that come with it the basin as a
 whole loses a tenth of its sunlight. `E_mended_no_shading` is `E_mended`
-without terrain shading. The maps need gcc.
+without terrain shading. The last three have terrain shading with the default
+values: `C_right_maps` is C with the maps made anew, `C_pnnl_maps` C with those
+of the example, and `A_right_maps` is A with the maps made anew, in the six
+years of B and F. The maps need gcc.
 
 - `fetch` gets the days of the gauge and of three snow stations, and reads
   AORC again with GDAL alone: the mean over the basin and the cells of the
@@ -64,8 +67,8 @@ Pacific Standard Time. DHSVM writes no flow for the first step of a run, so
 the first of October is the mean of the other seven steps in a year that is a
 run of its own.
 
-About 33 hours of one core, so 8 to 9 hours on four. 1.3 GB of memory for each
-run with AORC.
+About 38 hours of one core, so 10 hours on four. 1.3 GB of memory for each run
+with AORC.
 
 Exit status 1 if one of the checks fails.
 """
@@ -167,7 +170,7 @@ class Run(NamedTuple):
     rows: tuple             # the water years that count, in rows
     by_year: bool           # each water year a run of its own
     after: str = ""         # the run whose row before it goes on from
-    changed: tuple = ()     # what is not as in PNNL's example; see example()
+    changed: tuple = ()     # see example() and with_shading()
 
 
 RUNS = {
@@ -190,7 +193,8 @@ FORESTS = ("evergreen_forest", "deciduous_forest", "mixed_forest",
 # showed: A in the two years that the rows change most in C, from the state
 # in which the row before them ended; E without terrain shading, as A to D
 # are; E with one fault after the other put right; and without terrain
-# shading when its clock and its old snow are right
+# shading when its clock and its old snow are right; and C and A, which have
+# the default values, with terrain shading
 RUNS |= {
     "A_goes_on": Run("aorc", "defaults", "pyflwdir",
                      tuple((first, first) for first, _ in ROWS[2:]), True,
@@ -201,7 +205,10 @@ RUNS |= {
         "E_mended": ("clock", "no_old_snow"),
         "E_mended_no_shading": ("clock", "no_old_snow", "no_shading"),
         "E_right_maps": ("clock", "no_old_snow", "right_maps"),
-    }.items()}}
+    }.items()},
+    "C_right_maps": RUNS["C"]._replace(changed=("right_maps",)),
+    "C_pnnl_maps": RUNS["C"]._replace(changed=("pnnl_maps",)),
+    "A_right_maps": RUNS["A"]._replace(rows=SIX, changed=("right_maps",))}
 # PNNL's two programs for the maps of terrain shading, and the words that are
 # wrong in them. A slope that faces west gets another aspect: 57.3, the
 # degrees of a radian, stands where 2 pi belongs. A ridge is looked for only
@@ -365,6 +372,43 @@ def shade_maps(folder, changes):
     hourly.unlink()
 
 
+def right_maps(folder):
+    """The maps of the shading made anew, see MENDED, in the folder of an
+    input. With nothing changed the programs have to make the maps of the
+    example."""
+    shade_maps(folder / "again", {})
+    for path in (folder / "again").glob("Shadow.*"):
+        if path.read_bytes() != (CHI / "input" / "shadow" / path.name
+                                 ).read_bytes():
+            raise SystemExit(f"PNNL's {path.name} is not made again")
+    shutil.rmtree(folder / "again")
+    shade_maps(folder / "shade", MENDED)
+    return "shade/Shadow"
+
+
+def with_shading(folder, changed):
+    """Switch terrain shading on in an input of this package, which has none.
+    The maps are those of PNNL's example, as they are (pnnl_maps) or made
+    anew (right_maps), so the input needs the grid and the clock of it."""
+    path = folder / "INPUT"
+    text = path.read_text()
+    for key in ("Number of Rows", "Number of Columns", "Extreme North",
+                "Extreme West", "Time Zone Meridian"):
+        ours, theirs = (float(t12.entries(words, "AREA")[key])
+                        for words in (text, BASELINE.read_text()))
+        if abs(ours - theirs) > 0.01:
+            raise SystemExit(f"{key} is {ours}, and {theirs} for the maps")
+    maps = CHI / "input" / "shadow"
+    for key, value in (
+            ("Shading", "TRUE"),
+            ("Shading Data Path", right_maps(folder)
+             if "right_maps" in changed else maps / "Shadow"),
+            ("Shading Data Extension", "bin"),
+            ("Skyview Data Path", maps / "SkyView.bin")):
+        text = t12.set_entry(text, "OPTIONS", key, value)
+    path.write_text(text)
+
+
 def example(basin, folder, first, last, changed=()):
     """PNNL's INPUT file as it is, for other years: the start, the end, and
     the section [OUTPUT]. It begins with the state that comes with it. What
@@ -396,16 +440,8 @@ def example(basin, folder, first, last, changed=()):
         (folder / "weather").mkdir()
         a_step_earlier(folder / "weather", start, end)
     if "right_maps" in changed:
-        # with nothing changed the programs make the maps of the example
-        shade_maps(folder / "again", {})
-        for path in (folder / "again").glob("Shadow.*"):
-            if path.read_bytes() != (CHI / "input" / "shadow" / path.name
-                                     ).read_bytes():
-                raise SystemExit(f"PNNL's {path.name} is not made again")
-        shutil.rmtree(folder / "again")
-        shade_maps(folder / "shade", MENDED)
         text = t12.set_entry(text, "OPTIONS", "Shading data path",
-                             "shade/Shadow")
+                             right_maps(folder))
     (folder / "output").mkdir()
     (folder / "state").mkdir()
     old = basin.tag(basin.start)
@@ -433,6 +469,8 @@ def made(basin, name, folder, first, last, state):
     path.write_text(yaml.safe_dump(basin.configuration_of(
         run, folder, first, last, state), sort_keys=False))
     ready, _ = t16.build(path)
+    if run.changed:
+        with_shading(ready, run.changed)
     return ready, ready.parent
 
 

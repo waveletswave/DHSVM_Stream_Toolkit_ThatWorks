@@ -11,7 +11,7 @@ and leaves its state, and the case begins with it. The flow stands beside that
 of USGS 12456500, from the days that the record of T23 has.
 
 2013 was chosen before any flow was compared: of the 22 water years of T23 it
-is the one whose measured flow, 1,094 mm, is nearest to their mean, 1,077 mm.
+is the one whose measured flow, 1,094 mm, is nearest to their mean, 1,076 mm.
 
 The report has to be what t19_report.py asks of a report (`looked_at`), which
 includes that report_again.py finds each of its numbers again. And what it

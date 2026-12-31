@@ -14,6 +14,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from casewright.report import flow as page
+
 ROOT = Path(__file__).resolve().parents[1]
 PLACES = ("CB_MET", "CB_DHSVM", "CB_GDAL_PYTHON", "CB_WORK", "CHI_WORK",
           "T23_WORK")
@@ -288,8 +290,8 @@ def test_what_terrain_shading_changes(t23, folder):
     days.to_csv(folder / "days_E_no_shading.csv")
     t23.write(t23.tables_of(t23.Days(folder)), folder)
 
-    def row(part, example="E"):
-        return table(folder, "shading", example=example, part=part)
+    def row(part, run="E"):
+        return table(folder, "shading", run=run, part=part)
     for part in ("year", "Nov-Mar", "May", "highest 1%", "1992", "2013"):
         assert row(part)["difference_pct"] == "-10.0"
     for part in ("snow at the end of May", "snow at the end of June",
@@ -306,6 +308,44 @@ def test_what_terrain_shading_changes(t23, folder):
     others = [row("year", name) for name in ("E_mended", "E_right_maps")]
     assert others[0]["without_mm"] == others[1]["without_mm"]
     assert "-10.0" not in [other["difference_pct"] for other in others]
+
+
+def test_a_run_of_six_years_stands_beside_the_same_six_of_the_other(
+        t23, folder):
+    days = pd.read_csv(folder / "days_A.csv", index_col="day")
+    days = days["1997-10-01":"2003-09-30"]
+    (days / 0.8).to_csv(folder / "days_A_right_maps.csv")
+    t23.write(t23.tables_of(t23.Days(folder)), folder)
+    rows = pd.read_csv(folder / "shading.csv", dtype=str)
+    rows = rows[rows["run"] == "A_right_maps"].set_index("part")
+    assert [part for part in rows.index if part[-1].isdigit()] == [
+        "snow left 1998", "snow left 2003", *map(str, range(1998, 2004))]
+    assert len(rows) == 26 and set(rows["difference_pct"]) == {"-20.0"}
+
+
+def test_there_is_no_percent_where_no_snow_is_left(t23, again, folder):
+    days = pd.read_csv(folder / "days_A.csv", index_col="day")
+    days.loc["2003-09-30", "snow_mm"] = 0
+    days.to_csv(folder / "days_A.csv")
+    days["1997-10-01":"2003-09-30"].to_csv(folder / "days_A_right_maps.csv")
+    t23.write(t23.tables_of(t23.Days(folder)), folder)
+    path, row = folder / "shading.csv", "A_right_maps,snow left 2003,0.0,0.0,"
+    assert f"{row}nan" in path.read_text().splitlines()
+    assert again.problems(folder)[0] == []
+    path.write_text(path.read_text().replace(f"{row}nan", f"{row}0.0"))
+    assert again.problems(folder)[0] == [
+        "shading, A_right_maps snow left 2003: difference_pct is 0.0, not nan"]
+
+
+def test_a_year_has_the_three_parts_of_its_kge(right):
+    for row in pd.read_csv(right / "years.csv").to_dict("records"):
+        for days in ("", "measured_"):
+            parts = [row[f"{days}{part}"]
+                     for part in ("correlation", "spread", "volume")]
+            assert row[f"{days}kge"] == pytest.approx(1 - np.sqrt(sum(
+                (part - 1) ** 2 for part in parts)), abs=0.002)
+        assert row["volume"] == pytest.approx(
+            1 + row["difference_pct"] / 100, abs=0.0011)
 
 
 # ----------------------------- the criteria ----------------------------
@@ -469,7 +509,8 @@ def pnnl(runs, tmp_path, monkeypatch):
         "[OPTIONS]\nShading = TRUE   # TRUE or FALSE\n"
         "Shading data path = there/Shadow\n\n[AREA]\n"
         "Center Latitude = 48\nCenter Longitude = -121\n"
-        "Time Zone Meridian = -120\nNumber of Rows = 2\n"
+        "Time Zone Meridian = -120\nExtreme North = 500\n"
+        "Extreme West = 100\nNumber of Rows = 2\n"
         "Number of Columns = 3\nGrid spacing = 90\n\n[TIME]\n"
         "Model Start = 10/01/1970-00\nModel End = 09/30/1971-21\n\n"
         "[METEOROLOGY]\nMet File Path = LivnehForcing/\n\n"
@@ -583,6 +624,76 @@ def test_words_that_a_program_no_longer_has_are_told(runs, pnnl, tmp_path):
     with pytest.raises(SystemExit, match=(
             r"make_shade_maps_bin.c does not have once: 57.29578")):
         pnnl("E_right_maps")
+
+
+@pytest.fixture
+def built(runs, pnnl, tmp_path, monkeypatch):
+    """The INPUT file of a run that this package builds, in 3 lines more than
+    the ones that the maps of the shading have to fit."""
+    text = ("[OPTIONS]\nFormat = BIN\nShading = FALSE   # no shadows\n\n"
+            "[AREA]\nExtreme North = {north}   # m\nExtreme West = 100\n"
+            "Time Zone Meridian = {meridian}\nNumber of Rows = 2\n"
+            "Number of Columns = 3\n")
+
+    def build(path):
+        folder = path.parent / "out" / "dhsvm"
+        folder.mkdir(parents=True)
+        (folder / "INPUT").write_text(text.format(**made.area))
+        return folder, None
+    monkeypatch.setattr(runs.t16, "build", build)
+
+    def made(name):
+        (tmp_path / name).mkdir()
+        ready, whole = runs.made(SimpleNamespace(
+            configuration_of=lambda *_: {}), name, tmp_path / name, 1992, 1992,
+            None)
+        assert ready == tmp_path / name / "out" / "dhsvm"
+        assert whole == ready.parent
+        return (ready / "INPUT").read_text().splitlines()
+    made.area = {"north": 500.004, "meridian": -120}
+    return made
+
+
+@pytest.mark.parametrize("name, maps", [
+    ("C_pnnl_maps", "{}/input/shadow/Shadow"),
+    ("C_right_maps", "shade/Shadow"), ("A_right_maps", "shade/Shadow")])
+def test_an_input_with_terrain_shading_is_the_same_otherwise(
+        t23, runs, built, tmp_path, name, maps):
+    bare = t23.SHADED[name]
+    old, new = built(bare), built(name)
+    assert "Shading = FALSE   # no shadows" in old
+    assert [line for line in new if line not in old] == [
+        f"Skyview Data Path = {tmp_path}/input/shadow/SkyView.bin",
+        "Shading Data Extension = bin",
+        f"Shading Data Path = {maps.format(tmp_path)}",
+        "Shading = TRUE # no shadows"]
+    assert [line for line in old if line not in new] == [
+        "Shading = FALSE   # no shadows"]
+    shade = tmp_path / name / "out" / "dhsvm" / "shade"
+    assert len([*shade.glob("Shadow.*")]) == (12 if maps[0] == "s" else 0)
+
+
+def test_a_run_with_terrain_shading_begins_as_the_one_without_it(t23, runs):
+    for name, bare in t23.SHADED.items():
+        one, other = runs.RUNS[name], runs.RUNS[bare]
+        assert set(one.changed) - set(other.changed) <= {
+            "right_maps", "pnnl_maps"}
+        assert set(other.changed) - set(one.changed) <= {"no_shading"}
+        assert one._replace(rows=(), changed=()) == other._replace(
+            rows=(), changed=())
+        # a row begins cold a year before, so both have the same row
+        assert set(one.rows) <= set(other.rows)
+
+
+@pytest.mark.parametrize("area, said", [
+    ({"north": 590}, "Extreme North is 590.0, and 500.0 for the maps"),
+    ({"meridian": -105}, "Time Zone Meridian is -105.0, and -120.0 for")])
+def test_maps_of_another_grid_or_another_clock_are_not_used(built, area,
+                                                            said):
+    built.area |= area
+    assert "Shading = FALSE   # no shadows" in built("C")
+    with pytest.raises(SystemExit, match=said):
+        built("C_pnnl_maps")
 
 
 @pytest.mark.parametrize("name, stamp", [
@@ -769,3 +880,38 @@ def test_steps_of_the_same_length_stay_as_they_are():
         steps[:12], np.arange(12.0), steps[4:], np.arange(12.0))
     assert [*times] == [*steps[4:12]]
     assert [*new] == [*range(4, 12)] and [*old] == [*range(8)]
+
+
+def test_the_second_reader_has_a_column_for_each_year_of_the_page(
+        monkeypatch):
+    """The gauge of the first place begins in the second year of the run, that
+    of the other place ends there. The page has a column for each year that
+    one of them has a part of, those of the first place before the others."""
+    reader = script("report_again")
+    begin, days = np.datetime64("2011-10-01", "s"), hours("2011-10-01", 24,
+                                                          3 * 365)
+    flow = np.arange(1.0, len(days) + 1)
+    places = [(name, 1, 1, None, days[part], share * flow[part], flow[part])
+              for name, share, part in (("late", 1.1, slice(400, None)),
+                                        ("early", 0.8, slice(500)))]
+    monkeypatch.setattr(reader.Case, "pairs", lambda self: [
+        ("dhsvm", "a gauge", places, begin, None),
+        ("dhsvm", "the first of them", places[:1], begin, None)])
+    case = object.__new__(reader.Case)
+    case.report = {"leave_out_days": 0}
+    made, none = case.flows(), reader.NONE
+    assert [*dict.fromkeys(name for *_, times, new, old in places
+                           for name in page.by_year(SimpleNamespace(
+                               new=pd.Series(new, times),
+                               other=pd.Series(old, times)), begin))] == [
+        "Oct 2012 to Sep 2013", "Oct 2013 to Sep 2014", "Oct 2011 to Sep 2012"]
+
+    def rounded(row):
+        return [value if value == none else round(value, 6) for value in row]
+    assert [rounded(row[4:-4]) for row in made["flow_1"]] == [
+        [10, 10, none], [-20, none, -20]]
+    assert [rounded(row[4:-4]) for row in made["flow_2"]] == [[10, 10]]
+    months = {month: rounded(row) for month, *row in made["flow_1_months"]}
+    assert len(months) == 36
+    assert [months[month] for month in ("2011-12", "2012-12", "2013-12")] == [
+        [none, -20], [10, -20], [10, none]]

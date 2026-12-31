@@ -1020,7 +1020,8 @@ class Case:
                 first + rest, last + rest - np.timedelta64(1, "s"))]
             name = " to ".join(f"{item:%b %Y}" for item in ends) \
                 if ends[0].year < ends[1].year else f"{ends[0].year}"
-            years[name] = percent(new[here].sum(), old[here].sum())
+            if here.any():          # a year that both flows have a part of
+                years[name] = percent(new[here].sum(), old[here].sum())
             first = last
         return {
             "all": percent(new.sum(), old.sum()),
@@ -1085,18 +1086,23 @@ class Case:
             found = [self.differences(begin, *both)
                      for *_, both in [(p[:4], p[4:]) for p in places]]
             limited = any(place[3] is not None for place in places)
-            several = len(found[0]["years"]) > 1
+            # each year and each month that one of the places has
+            years, months = (list(dict.fromkeys(
+                name for one in found for name in one[part]))
+                for part in ("years", "months"))
+            several = len(years) > 1
             made[f"flow_{i}"] = [[
                 name, here, NONE if there is None else there,
                 *([NONE if limit is None else limit] if limited
                   else []), signed(one["all"]),
-                *(map(signed, one["years"].values()) if several else ()),
+                *(signed(one["years"].get(year)) for year in years
+                  if several),
                 *(signed(one[key]) for key in ("winter", "low", "high")),
                 one["nse"]]
                 for (name, here, there, limit, *_), one in zip(places, found)]
             made[f"flow_{i}_months"] = [
-                [month, *(signed(one["months"][month]) for one in found)]
-                for month in found[0]["months"]]
+                [month, *(signed(one["months"].get(month)) for one in found)]
+                for month in months]
         return made
 
     # --------------------- sources and parameters ----------------------

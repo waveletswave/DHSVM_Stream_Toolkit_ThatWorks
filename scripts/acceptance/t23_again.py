@@ -28,11 +28,13 @@ NAMES = ("January February March April May June July August September "
          "October November December").split()
 COLD = {"January", "February", "March", "November", "December"}
 LONG, SHORT = "1992-2013", "1998-2003"
-# PNNL's example with terrain shading: the same without it
+# a run with terrain shading: the same without it
 BARE = {"E": "E_no_shading", "E_mended": "E_mended_no_shading",
-        "E_right_maps": "E_mended_no_shading"}
-EVERY = [*"ABCDEF", "E_clock", *sorted({*BARE, *BARE.values()} - {"E"})]
-WITH = {LONG: [name for name in EVERY if name not in ("B", "F")],
+        "E_right_maps": "E_mended_no_shading", "C_pnnl_maps": "C",
+        "C_right_maps": "C", "A_right_maps": "A"}
+EVERY = [*"ABCDEF", "E_clock", *sorted({*BARE, *BARE.values()} - {*"ACE"})]
+SIX_YEARS = "B", "F", "A_right_maps"
+WITH = {LONG: [name for name in EVERY if name not in SIX_YEARS],
         SHORT: EVERY}
 PLACES = "trinity", "lyman_lake", "pope_ridge"
 
@@ -72,6 +74,11 @@ def ends(years):
     return (first - 1, 10, 1), (last, 9, 30)
 
 
+def years_of(name):
+    """The years that a run has."""
+    return SHORT if name in SIX_YEARS else LONG
+
+
 class Files:
     def __init__(self, folder):
         self.folder = folder = Path(folder)
@@ -107,9 +114,8 @@ class Files:
 
     def of(self, name, column, factor=1):
         """A column of the days of a run."""
-        years = SHORT if name in ("B", "F") else LONG
         return [(day, number * factor) for day, number in numbers(
-            self.folder / f"days_{name}.csv", column, *ends(years))]
+            self.folder / f"days_{name}.csv", column, *ends(years_of(name)))]
 
     def of_the_calendar(self):
         """What the other years have on the same day, in the mean."""
@@ -191,7 +197,7 @@ def middle(days, numbers):
 
 
 def more(new, old):
-    return (new - old) / old * 100
+    return (new - old) / old * 100 if old else math.nan
 
 
 # ----------------------------- the tables ------------------------------
@@ -243,13 +249,15 @@ def years(files):
             sure = [line for line in lines if line[0] not in files.guessed]
             _, sure_run, sure_gauge = zip(*sure)
             old, new = middle(days, gauge), middle(days, run)
+            four = "kge", "correlation", "spread", "volume"
             found[name, str(year)] = {
                 "gauge_mm": math.fsum(gauge), "run_mm": math.fsum(run),
                 "difference_pct": more(math.fsum(run), math.fsum(gauge)),
-                "nse": nash(run, gauge), "kge": gupta(run, gauge)[0],
+                "nse": nash(run, gauge), **dict(zip(four, gupta(run, gauge))),
                 "measured_days": len(sure),
                 "measured_nse": nash(sure_run, sure_gauge),
-                "measured_kge": gupta(sure_run, sure_gauge)[0],
+                **{f"measured_{part}": value for part, value in zip(
+                    four, gupta(sure_run, sure_gauge))},
                 "gauge_largest_day": days[gauge.index(max(gauge))],
                 "gauge_largest_day_mm": max(gauge),
                 "run_largest_day": days[run.index(max(run))],
@@ -328,25 +336,28 @@ def water(files):
 def shading(files):
     found = {}
     for shaded, bare in BARE.items():
-        both = []
+        both, span = [], years_of(shaded)
+        chosen = range(int(span[:4]), int(span[5:]) + 1)
         for name in (shaded, bare):
-            flow, snow = files.flow[name], files.of(name, "snow_mm")
-            air = files.of(name, "evapotranspiration_mm")
+            flow, snow, air = (
+                [(day, mm) for day, mm in lines if year_of(day) in chosen]
+                for lines in (files.flow[name], files.of(name, "snow_mm"),
+                              files.of(name, "evapotranspiration_mm")))
             row = {str(year): math.fsum(mm for day, mm in flow
                                         if year_of(day) == year)
-                   for year in range(1992, 2014)}
+                   for year in chosen}
             row["year"] = mean(row.values())
             for number, month in enumerate(NAMES, 1):
-                row[month] = math.fsum(
-                    mm for day, mm in flow if day.month == number) / 22
+                row[month] = math.fsum(mm for day, mm in flow
+                                       if day.month == number) / len(chosen)
             row["Nov-Mar"] = math.fsum(row[month] for month in COLD)
             row["highest 1%"] = upper([mm for _, mm in flow])
-            row["evaporates"] = math.fsum(mm for _, mm in air) / 22
+            row["evaporates"] = math.fsum(mm for _, mm in air) / len(chosen)
             for month, last in (("May", (5, 31)), ("June", (6, 30))):
                 row[f"snow at the end of {month}"] = mean(
                     mm for day, mm in snow if (day.month, day.day) == last)
-            row["snow left 2013"] = snow[-1][1]
-            row["snow left 1992"] = dict(snow)[date(1992, 9, 30)]
+            for year in (chosen[0], chosen[-1]):
+                row[f"snow left {year}"] = dict(snow)[date(year, 9, 30)]
             both.append(row)
         for part, old in both[0].items():
             found[shaded, part] = {
@@ -460,7 +471,7 @@ TABLES = {
     "low_high": (("run", "years"), low_high),
     "time": (("run", "years"), time),
     "water": (("run", "water_year"), water),
-    "shading": (("example", "part"), shading),
+    "shading": (("run", "part"), shading),
     "rain_check": (("run", "water_year"), rain_check),
     "rows_check": (("water_year",), rows_check),
     "rows_of_a": (("water_year",), rows_of_a)}
@@ -473,7 +484,7 @@ OF_THE_STATIONS = {
 # ----------------------------- the comparison --------------------------
 def as_printed(value, words):
     """Whether a number or a word is the one that is printed."""
-    if not isinstance(value, float):
+    if not isinstance(value, float) or math.isnan(value):
         return str(value) == words
     decimals = len(words.partition(".")[2])
     return abs(value - float(words)) <= 0.5 * 10 ** -decimals + 1e-7
