@@ -222,6 +222,21 @@ The review had three suggestions, and the page has them now:
   whose names begin with `../`. They are on that list now, and the page says
   that these names count from there.
 
+The second look at #86 made sixteen such ways with DHSVM itself, and three of
+them stopped. There the file for wader's answer has a folder of its own, as
+`asked/it.json`, and nobody made that folder. The commands do it now, with a
+line `mkdir -p asked` behind the build.
+
+Another name of that file went wrong too. The page has `~` in the place of a
+user's name. For a user `anna` the file `anna/it.json` is `~/it.json` in the
+configuration that the page prints, and the commands wrote to
+`'../../~/it.json'`, where nobody looks for it. They follow the printed name
+now. In the tests a shell types the commands for 22 ways to name the output and
+that file, with stand-ins for the programs. Five ways were typed with the
+programs themselves, for ten days of Camp Branch with both models, each in a
+new folder. The input and what the models wrote came out as they were, and so
+did the report but for its times (by hand).
+
 **Which code made a case.** The third reader had asked for the commit. The
 fourth review installed the package in seven ways and found two in which the
 answer was not right. A file that somebody changed after `pip install` was not
@@ -269,6 +284,45 @@ nobody should see, and around it known folders, ellipses, addresses, English
 and Chinese words. The code before the change (`2e37702`) and this one cleaned
 them, and then 60,000 others. No text has the name now that did not have it
 before, and 473 and 472 have lost it (by hand).
+
+The second look at #86 still found texts of which the page had more folders
+than before that pull request, or less than a reader needs. They are the first
+three rows here. The other five came up while these were mended, and are older
+than #86:
+
+| the configuration names | a text says | the page had | and has now |
+|---|---|---|---|
+| `/lab/O'Brien/home/dem.tif` | the same | `…/O'Brien/home/dem.tif` | `…/dem.tif` |
+| `/data/home/dem.tif` | the same | `~` | `…/dem.tif` |
+| | `数据放在/home/alice，已裁剪` | `数据放在~` | `数据放在~，已裁剪` |
+| | `/mnt/disk/home/alice` | `…/alice` | `~` |
+| | `D:\Backup\Users\alice` | `…/alice` | `~` |
+| | `-I/home/alice/x/include` | the same as in the text | `-I…/include` |
+| | `copied /srv/raw/dem to /home/alice/dem` | `copied …/dem` | `copied …/dem to …/dem` |
+| `/data/soil.tif` | `https://www.mrlc.gov/data/x` | `https://www.mrlc.gov…/x` | the same as in the text |
+
+What lies in a folder `home` has the name of a person, so #86 took nothing
+there for known. But a file of the configuration can lie there too, as on the
+disk of a NAS that is called `home`. The page now asks the disk whether it is a
+file. What is none, or is not there any more, stays `~`. A mark such as `，`
+ends the name of a person now if no more of the path comes behind it, and that
+of a known folder in any case. A person whose own name has such a mark pays for
+it: at the end of a path `/home/甲，乙` is `~，乙` now, and was `~`. A known folder
+is not taken any more for a part of another name or of an address, a path can
+begin right behind an option, and no name of a folder goes on over the
+beginning of another path.
+
+Again texts were put together at random. In 812,860 of them each folder and
+each person had a name of its own, and many names were like those above. In
+122,225 the page had such a name with the code of #86 that it does not have
+now. In 717 it is the other way round, because these were cut by chance before:
+387 times the path stands right behind a Chinese letter, 322 times it has a
+name that no rule knows, such as `O'Brien`, and eight times a part of it looks
+like a known folder. All three are in section 7 of PLAN.md. In another 214,420
+texts each word around the paths had a name of its own. In 21,689 of these a
+word is there now that was lost with the code of #86. In 3,721 one is lost:
+right behind the folder of a person, where nothing tells its name from the next
+word, or between two paths of a Chinese sentence (by hand).
 
 ## What was changed in the specification
 
@@ -439,14 +493,15 @@ another (`short_runs.csv`).
 
 It found two faults of the report, which are mended: names of sources were cut
 short, and places with equally many cells came in an order that was not fixed.
-Four times the fault was in the program itself: where a source of a station
-stands, that order, the name of a place where there is only one, and the sun.
-For the last it follows the sun in steps of a minute, and the package
-integrates over the interval. A record that lies very near to the limit can
-then fall on one side here and on the other there. So the program takes a share
-of the records for the same if it is right for a sun that is 0.1% weaker or
-stronger. Both programs are by the same hand; what they share is the reading of
-the models' files.
+Five times the fault was in the program itself: where a source of a station
+stands, that order, the name of a place where there is only one, a flow to
+compare with, which it counted twice among the files that somebody needs if the
+build had seen its name too, and the sun. For the last it follows the sun in
+steps of a minute, and the package integrates over the interval. A record that
+lies very near to the limit can then fall on one side here and on the other
+there. So the program takes a share of the records for the same if it is right
+for a sun that is 0.1% weaker or stronger. Both programs are by the same hand;
+what they share is the reading of the models' files.
 
 ## Three numbers of the page that needed a reason
 
@@ -531,10 +586,11 @@ gives both numbers now.
 
 ## The tests
 
-2,410 tests pass with Python 3.12 and with 3.11, and none is skipped. 782 of
+2,554 tests pass with Python 3.12 and with 3.11, and none is skipped. 904 of
 them came with this task, 44 of these after the test with the third reader, 46
 after the third review, 18 after the test with the fourth reader, 46 after the
-fourth review and 54 after the fifth; 98 are those of the second part of T20.
+fourth review, 54 after the fifth and 122 after the second look at #86; 98 are
+those of the second part of T20.
 
 To see whether the tests would notice a fault, 385 small changes were made in
 the new code, one at a time: a limit moved, a sign turned, a line left out, a
@@ -559,7 +615,9 @@ not notice 6 of these at first. One was in code that made no difference and is
 gone, one makes no difference with a list that pip writes, and the other 4 have
 a test now. Another 76 were made in what changed after the fifth review. The
 tests did not notice 13 of these at first. One makes no difference, and the
-other 12 have a test now.
+other 12 have a test now. More than 110 were made in what changed after the
+second look at #86. The tests did not notice 27 of these at first. Nine were in
+code that is gone, and the other 18 have a test now.
 
 Three cases were found in which the command stopped with an error of Python and
 wrote no page. A model that has just begun has files that are there and still
@@ -599,6 +657,12 @@ this run are those of the first but for one thing: the second program counts
 one number more on each page, because `77b2c0a` has digits in three places and
 `a18fc2e` in two. Each commit was on GitHub before its run began, for of any
 other one the pages would say that it is not known there.
+
+What was changed after the second look at #86 is only how the page is written
+too, and none of the four reports has one of the texts above. The new code
+wrote all four again, the same byte for byte, so the two in `docs/reports/`
+stay as they are (by hand). The script ran once more with this code for A and
+B, on 2026-12-31 from 06:00 to 06:19 UTC, and all criteria are met (by hand).
 
 No model sees these changes. The script keeps 33 folders that a build wrote.
 The 71,351 files in them that a model reads have the checksums that they had
