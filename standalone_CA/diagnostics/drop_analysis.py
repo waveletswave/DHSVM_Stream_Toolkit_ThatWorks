@@ -2,6 +2,19 @@
 # =====================================================================
 # drop_analysis.py  -  objective stream threshold by constant stream drop
 #
+# DO NOT CHOOSE AN AREA WITH THIS SCRIPT. What it tests are not the streams of
+# the method (found 2026-12-31, docs/audit/constant_drop_2026_12_31.md):
+#   - it takes each link between two confluences for a stream. In the papers
+#     and in TauDEM a stream is the whole way of one Strahler order, through
+#     every place where a smaller one joins it. Links of the higher orders are
+#     shorter and drop less, so |t| comes out far too large;
+#   - it counts a line without length at the outlet as a stream that drops
+#     0 m (with pyflwdir from 0.5.2 on);
+#   - it counts the stream that is cut off at the outlet.
+# So its objective of 120 cells (0.095 km2) for Camp Branch is no result of the
+# method. The script is kept as it was, for the record of what the earlier
+# pipeline did. The check report of casewright has the test itself, in part 3.
+#
 # Determines the stream initiation threshold on a principled basis instead of
 # by visual inspection, then expresses it as a physical support area so it
 # transfers across resolutions and watersheds.

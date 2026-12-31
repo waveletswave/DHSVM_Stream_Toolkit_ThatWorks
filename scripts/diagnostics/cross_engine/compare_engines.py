@@ -19,6 +19,10 @@
 # Toolkit's conventions so check_network_orientation.py can be run on
 # the WW-DHSVM network as well.
 #
+# The "drop analysis objective" that it writes is no result of the constant
+# drop test: the fork takes each link between two confluences for a stream
+# (docs/audit/constant_drop_2026_12_31.md).
+#
 # Needs the WW-DHSVM fork with terrain.demFromRaster, streams.checkOutlets
 # and channel_initiation (branch feat-channel-initiation) and its
 # import-time dependencies (pyflwdir, xarray, rioxarray, cftime, ...).

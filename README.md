@@ -105,7 +105,7 @@ The code under `standalone_CA/` is grouped by role.
 **`diagnostics/`** holds the figures and checks.
 
 - `quicklook.py`: six-panel diagnostic figure (DEM with network, soil depth, slope, flow, location)
-- `drop_analysis.py`: constant stream drop analysis to pick the stream support area A_c
+- `drop_analysis.py`: a drop analysis that does not test the streams of the method, kept for the record only ([why](docs/audit/constant_drop_2026_12_31.md)). The check report of `casewright` has the constant drop test
 - `check_network_orientation.py`: read-only check that the written network drains downhill to the basin mouth (the Tier E invariants)
 - `plot_drop.py`, `iso_check_*.py`, `check_slope_units.py`: the drop-sweep plot and the isolation checks
 
@@ -123,12 +123,12 @@ The code under `standalone_CA/` is grouped by role.
 
 ```bash
 python -m pip install -e ".[dev]"        # dependencies plus pytest and pycodestyle
-python -m pip install -e ".[analysis]"   # pyflwdir and matplotlib for drop_analysis and the figures
+python -m pip install -e ".[analysis]"   # scipy and matplotlib for the diagnostics and the figures
 ```
 
 ### Running it
 
-For a new watershed, follow `standalone_CA/docs/NEW_WATERSHED_GUIDE.md`. The short version: fetch the DEM, set the stream support area from the drop analysis, run the pipeline, and eyeball the quick-look.
+For a new watershed, follow `standalone_CA/docs/NEW_WATERSHED_GUIDE.md`. The short version: fetch the DEM, choose the stream support area, run the pipeline, and eyeball the quick-look.
 
 ```bash
 # set the basin (see paths.py for the full list of variables)
@@ -140,7 +140,7 @@ export DHSVM_DEM_RES=10
 
 python3 standalone_CA/prep/fetch_dem.py "$DHSVM_DEM_SOURCE" --res 10 --watershed "$DHSVM_WATERSHED"
 python3 standalone_CA/prep/prep_dem.py "$DHSVM_DEM_SOURCE"
-export DHSVM_STREAM_SOURCE_AREA_M2=$(python3 standalone_CA/diagnostics/drop_analysis.py "$DHSVM_OUT/elev_clipped.tif" --emit-area)
+export DHSVM_STREAM_SOURCE_AREA_M2=47571.5  # m2, where a channel begins: your choice, here that of CA
 bash standalone_CA/pipeline/run_pipeline.sh
 python3 standalone_CA/diagnostics/quicklook.py --run-dir "$DHSVM_OUT" --boundary "$DHSVM_WATERSHED" --out "$DHSVM_OUT/quicklook.png" --title "yourbasin"
 ```
@@ -153,7 +153,7 @@ To reproduce the development basin's calibrated 28 m grid for the regression tes
 python -m pytest
 ```
 
-runs two suites. `tests/` has some 2,300 tests of `casewright`, which need neither the network nor a model. `standalone_CA/tests/` has 31, which take a few seconds: the network stage on synthetic grids (topology, ranks, two outlets, negative direction codes, a cycle, the end-to-end file formats), the invariant check and the writers of the stream files on synthetic networks, and the CA 28 m regression, which reruns `segments_from_raster.py`, `channelclass_standalone.py` and `network_files.py` on the real GRASS-stage rasters of Camp Branch and requires `segments.csv` and `stream_cells.csv` to agree value by value and `stream.class.dat`, `stream.map.dat` and `stream.network.dat` to be byte-identical to the files the audited DHSVM reruns used (`standalone_CA/tests/fixtures/CA_28m/README.md`), and the constant-drop threshold sweep on the same DEM (`test_drop_analysis.py`, objective 120 cells with the Strahler order recomputed per threshold). GitHub Actions runs the same suite on Python 3.11, 3.12 and 3.13 for every push and pull request (`.github/workflows/tests.yml`). A deliberate change to the network stage means regenerating the expected files and recording why in the validation log.
+runs two suites. `tests/` has some 3,000 tests of `casewright`, which need neither the network nor a model. `standalone_CA/tests/` has 31, which take a few seconds: the network stage on synthetic grids (topology, ranks, two outlets, negative direction codes, a cycle, the end-to-end file formats), the invariant check and the writers of the stream files on synthetic networks, and the CA 28 m regression, which reruns `segments_from_raster.py`, `channelclass_standalone.py` and `network_files.py` on the real GRASS-stage rasters of Camp Branch and requires `segments.csv` and `stream_cells.csv` to agree value by value and `stream.class.dat`, `stream.map.dat` and `stream.network.dat` to be byte-identical to the files the audited DHSVM reruns used (`standalone_CA/tests/fixtures/CA_28m/README.md`), and the old threshold sweep on the same DEM (`test_drop_analysis.py` holds the numbers that the script gives, which are no result of the constant drop test). GitHub Actions runs the same suite on Python 3.11, 3.12 and 3.13 for every push and pull request (`.github/workflows/tests.yml`). A deliberate change to the network stage means regenerating the expected files and recording why in the validation log.
 
 ## Validation
 
@@ -172,7 +172,7 @@ The stream network is no longer validated against the QGIS reference: in Septemb
 
 - **Direct binary serialization.** Float32 and Int8 flat binaries are written natively from Python, with no ESRI ASCII export and no legacy `myconvert` C utility.
 - **Physically consistent initial states.** Endianness is handled and channel widths are parsed to produce physically accurate initial channel water volumes, avoiding numerical shock at spin-up.
-- **Physical-area stream threshold.** The channel-initiation threshold is set as a support area A_c rather than a fixed cell count, so drainage density is held fixed as resolution changes. `drop_analysis` picks A_c as the start of the first sustained passing band of the constant stream drop law.
+- **Physical-area stream threshold.** The channel-initiation threshold is set as a support area A_c rather than a fixed cell count, so drainage density is held fixed as resolution changes.
 - **Tight clip by default.** `prep_dem` clips the grid to the basin with a zero-cell margin, matching the calibrated CA grid; `--pad-cells` adds a buffer if wanted.
 - **Single source of truth for paths.** Every stage reads `paths.py`, with env-overridable roots, so a case or machine change needs only the `DHSVM_*` variables. Both the Python and the GRASS shell layers are parameterized.
 - **One-command orchestration.** `run_pipeline.sh` runs the full pipeline fail-fast and was verified to match a step-by-step run byte for byte.

@@ -146,7 +146,7 @@ def test_the_command(case, capsys):
            "allow that: part 8 has them\n")
     assert main(["report", str(path)]) == 0
     assert capsys.readouterr().out == (
-        "Nothing that was looked at is out of order: 28 checks passed.\n"
+        "Nothing that was looked at is out of order: 29 checks passed.\n"
         + end)
     # what is not in order is told on the screen too
     (case / "wader.json").unlink()
@@ -157,7 +157,7 @@ def test_the_command(case, capsys):
         "is no file wader.json\n"
         "not passed: The mass error of DHSVM, without the rounding of its "
         "sums: 33.3333%, 1.500 mm of 4.50 mm; with the rounding 1.500 mm\n"
-        "1 of 26 checks is not passed. 1 check was not done.\n" + end)
+        "1 of 27 checks is not passed. 1 check was not done.\n" + end)
 
 
 def test_a_model_that_the_case_is_not_for(tmp_path, capsys):

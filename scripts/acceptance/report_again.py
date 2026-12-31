@@ -113,6 +113,8 @@ PROGRAMS = {        # scripts/diagnostics/chiwawa_ef5/setup.sh fetches them
     "ef5": "https://github.com/chrimerss/EF5 at ac5b513",
     "wader": "https://github.com/waveletswave/wader"}
 PINS = HERE.parent / "diagnostics" / "chiwawa_ef5" / "setup.sh"
+TRIED = HERE.parents[1] / "docs" / "audit" / "constant_drop_2026_12_31"
+#                           the tables of the two programs t27_*.py
 WORDS = {           # that the page explains, and what of it has a number
     "casewright": None, "Configuration": (
         "The file of settings that casewright read. Part {} has all of it.",
@@ -137,6 +139,8 @@ STAYED = 0.0001, 0.005      # of what runs into the channels, and mm, that
 #                             may seem to be lost in them
 TOGETHER = "lie on each other"          # what the page says of two curves
 NO_ROUNDING = "Rounding does not explain it"    # and of a run that loses water
+PASSES = 2.0                # of |t|, below it the drop test is passed
+FIVE = 5                    # streams of a group, and cells of the least area
 
 
 # ------------------------------- the page ------------------------------
@@ -354,7 +358,7 @@ class Case:
             if path else None
         self.known = {item["rule"]: item for item
                       in self.report.get("expected_findings", ())}
-        self.beside, self.above = {}, None
+        self.beside, self.above, self.test = {}, None, None
 
     def rows(self, names, table, more=""):
         """Columns of a table of the network."""
@@ -374,7 +378,7 @@ class Case:
             ("beside", self.compared_with), ("checks", self.checks),
             ("words", lambda: map(list, WORDS.items())),
             ("outlets", self.outlets), ("stranded", self.stranded),
-            ("reaches", self.reaches),
+            ("reaches", self.reaches), ("drops", self.drops),
             ("soil_classes", lambda: self.classes("soil", "Soil")),
             ("vegetation_classes",
              lambda: self.classes("vegetation", "Vegetation")),
@@ -501,6 +505,254 @@ class Case:
                 yield [("{} to {}", low, high), len(here),
                        here[:, 2].sum() / 1000, *map(three, here[:, 3:].T),
                        three(own)]
+
+    # ------------------------- the drop test ---------------------------
+    def below(self):
+        """For each cell of the basin the row and the column of the one to
+        which its water runs, -1 where that one is not in the basin. A code is
+        a power of two, by the eighths of a turn clockwise from east."""
+        codes = self.terrain["flow_direction"][:]
+        runs = self.inside & (codes > 0)
+        found = np.full((*codes.shape, 2), -1)
+        turn = np.log2(codes[runs].astype("float64")) * np.pi / 4
+        cells = np.argwhere(runs)
+        to = cells + np.rint([np.sin(turn), np.cos(turn)]).astype(int).T
+        there = ((to >= 0) & (to < codes.shape)).all(axis=1)
+        there[there] = self.inside[tuple(to[there].T)]
+        found[tuple(cells[there].T)] = to[there]
+        return found
+
+    def drained(self, below):
+        """The land that drains through each cell of the basin, m2: every cell
+        gives what it has to the next one, once all has come that comes to
+        it."""
+        land, comes = self.inside.astype("int64"), np.zeros(
+            self.inside.shape, int)
+        np.add.at(comes, tuple(below[below[..., 0] >= 0].T), 1)
+        ready = np.argwhere(self.inside & (comes == 0))
+        while len(ready):
+            to = below[tuple(ready.T)]
+            runs = to[:, 0] >= 0
+            np.add.at(land, tuple(to[runs].T), land[tuple(ready[runs].T)])
+            np.subtract.at(comes, tuple(to[runs].T), 1)
+            to = np.unique(to[runs], axis=0)
+            ready = to[comes[tuple(to.T)] == 0]
+        return land * self.size ** 2
+
+    def falls(self, channels, below):
+        """How far each stream of order 1 falls, and each of a higher order,
+        m. The network is taken apart from its heads on. What lies between a
+        head and the next place where two channels meet has order 1. Without
+        it the network has other heads, and what begins at those has order 2,
+        and so on. A stream that meets no other one leaves the basin, and how
+        far it falls is not known."""
+        filled = "elevation_routing" in self.terrain.variables
+        ground = self.terrain["elevation" + "_routing" * filled][:].astype(
+            "float64")
+        left, found = channels.copy(), []
+        while left.any():
+            to = below[left]
+            to = to[to[:, 0] >= 0]
+            comes = np.zeros(left.shape, int)
+            np.add.at(comes, tuple(to.T), 1)
+            found.append([])
+            for head in map(tuple, np.argwhere(left & (comes == 0))):
+                cell = head
+                while cell[0] >= 0 and channels[cell] and comes[cell] < 2:
+                    left[cell] = False
+                    cell = tuple(below[cell])
+                if cell[0] >= 0 and channels[cell]:
+                    found[-1].append(ground[head] - ground[cell])
+        return found[0], sum(found[1:], [])
+
+    def tried(self):
+        """The area of the case, m2, with the falls of its own streams, and
+        the same for the other areas on the page: 1, 1.5, 2, 3, 5 and 7 times
+        a power of ten from five cells on, until a group has fewer than five
+        streams. None in their place where the channels of the case are not
+        the cells through which its area drains."""
+        if self.test is None:
+            below = self.below()
+            land = self.drained(below)
+            own = np.zeros_like(self.inside)
+            for row, col in self.rows("row, col", "channel_cells"):
+                own[row, col] = True
+            area, others = self.given("routing.channel_area_m2"), []
+            for tenths in (step * 10 ** power for power in range(12)
+                           for step in (10, 15, 20, 30, 50, 70)):
+                if tenths / 10 >= FIVE * self.size ** 2:
+                    falls = self.falls(land >= tenths / 10, below)
+                    if min(map(len, falls)) < FIVE:
+                        break
+                    others.append((tenths / 10, *falls))
+            self.test = (area, *self.falls(own, below)), others if (
+                own == (land >= area)).all() else None
+        return self.test
+
+    def drops(self):
+        own, others = self.tried()
+        rows = {} if others is None else {row[0]: row for row in others}
+        for area, ones, more in sorted({**rows, own[0]: own}.values()
+                                       ) if rows else ():
+            lacks = min(len(ones), len(more)) < FIVE
+            yield [("{}" + " (this case)" * (area == own[0]), area / 1e6),
+                   len(ones), len(more), *(
+                       np.mean(group) if group else NONE
+                       for group in (ones, more)),
+                   *([NONE, "too few streams"] if lacks else [
+                       student(ones, more),
+                       "yes" if passed(ones, more) else "no"])]
+
+    def suggested(self):
+        """The place among the other areas that parts those that fail, before
+        it, from those that pass, with the fewest on the wrong side; the last
+        such place."""
+        good = [passed(*falls) for _, *falls in self.tried()[1]]
+        wrong = [good[:i].count(True) + good[i:].count(False)
+                 for i in range(len(good) + 1)]
+        return max(i for i, number in enumerate(wrong)
+                   if number == min(wrong)), good
+
+    def out_of_place(self):
+        """Whether the area of the case does not go with that place: it
+        passes though it is smaller, or fails though it is not."""
+        (area, *own), others = self.tried()
+        if not others or min(map(len, own)) < FIVE:
+            return False
+        place = self.suggested()[0]
+        return passed(*own) != (
+            area > others[-1][0] if place == len(others)
+            else area >= others[place][0])
+
+    def of_the_heads(self):
+        """The line of the first page on the area at which channels begin."""
+        (area, *own), others = self.tried()
+        counts = [len(group) for group in own]
+        good = min(counts) >= FIVE and passed(*own)
+        if min(counts) < FIVE:
+            text, *numbers = (
+                f"{{}} stream{'' if counts[0] == 1 else 's'} of order 1 and "
+                f"{{}} of higher orders at {{}} {SQUARE}, and this report "
+                "asks for 5 of each. ", *counts, area / 1e6)
+        else:
+            text, *numbers = (
+                f"|t| {{}} at {{}} {SQUARE}, from {{}} and {{}} streams"
+                + (", which says little" * vague(*own) if good
+                   else ", so this area does not pass") + ". ",
+                abs(student(*own)), area / 1e6, *counts)
+        if others is None:
+            text += "No other area can be tried, part 3 says why"
+        elif not others:
+            text += "No area leaves 5 of each"
+        else:
+            place, those = self.suggested()
+            odd = self.out_of_place()
+            said, value = (f"any{' other' * (odd and not good)} from {{}} on",
+                           others[0]) if place == 0 else (
+                "another one, " * (odd and not good) + (
+                    "more than {}" if place == len(those)
+                    else "not less than {}"),
+                others[min(place, len(those) - 1)])
+            text += "Suggested: " + said.replace("{}", f"{{}} {SQUARE}") + (
+                ", though this area passes too" * (odd and good))
+            numbers.append(value[0] / 1e6)
+        if min(counts) >= FIVE and not good:
+            text += (". Somebody has to say whether a map of the streams "
+                     "agrees")
+        return ["The area at which channels begin, by the constant drop test",
+                "|t| below 2: streams of order 1 drop about as far as others",
+                (text, *numbers), GOOD if good else OPEN, "3"]
+
+    def of_the_drops(self):
+        """The same in the sentences of part 3."""
+        (area, *own), others = self.tried()
+        counts = [len(group) for group in own]
+        begin = f"The channels of this case begin at {{}} {SQUARE} and make "
+        if min(counts) < FIVE:
+            yield "network", begin + (
+                f"{{}} stream{'' if counts[0] == 1 else 's'} of order 1 and "
+                "{} of higher orders, without the one that leaves the basin. "
+                "This report goes by the test only with {} of each, so it "
+                "cannot say whether this area passes."), \
+                area / 1e6, *counts, FIVE
+        else:
+            ones, more = map(np.mean, own)
+            verdict = "So the test has nothing against this area." + (
+                " That says little: a difference of more than half of what "
+                "the streams of order 1 drop would have passed as well."
+                if vague(*own) else "") if passed(*own) else (
+                "So this area does not pass. The streams of order 1 drop "
+                + ("less than the others, which can mean that channels begin "
+                   "too high on the slopes." if ones < more
+                   else "further than the others."))
+            yield "network", begin + (
+                "{} streams of order 1, which drop {} m in the mean, and {} "
+                "of higher orders, which drop {} m, without the one that "
+                "leaves the basin. The two means are {} m apart, and chance "
+                "alone explains a difference of up to {} m here: |t| is {}, "
+                "and below 2 the test is passed. ") + verdict, area / 1e6, \
+                counts[0], ones, counts[1], more, abs(ones - more), \
+                by_chance(*own), abs(student(*own))
+        if others is None:
+            yield "network", "No other area was tried, and none is suggested."
+        elif not others:
+            yield "network", ("Other areas were tried from {} cells on, and "
+                              "none leaves {} streams of each group."), \
+                FIVE, FIVE
+        else:
+            yield "network", ("The same for other areas, from {} cells on, "
+                              "as long as each of the two groups has {} "
+                              "streams:"), FIVE, FIVE
+            yield from self.of_the_others(area, own, others)
+        yield from in_the_record()
+
+    def of_the_others(self, area, own, others):
+        """What the report suggests, and which areas do not go with it."""
+        place, good = self.suggested()
+        areas = [row[0] / 1e6 for row in others]
+        low = [value for value, passes in zip(areas[:place], good)
+               if passes]
+        high = [value for value, passes in zip(areas[place:], good[place:])
+                if not passes]
+
+        def listed(values):
+            return ", ".join(["{}"] * (len(values) - 1)) + " and " * (
+                len(values) > 1) + f"{{}} {SQUARE}"
+        but = f" but {listed(high)}" if high else ""
+        if place == 0:
+            text = (f"The test names no least area. From {{}} {SQUARE} on "
+                    f"every one that was tried passes{but}.")
+            numbers = [areas[0], *high]
+        elif place == len(good):
+            text = (f"This report suggests more than {{}} {SQUARE}. Of the "
+                    "areas that were tried " + (
+                        f"only {listed(low)} pass{'es' * (len(low) == 1)}."
+                        if low else "none passes."))
+            numbers = [areas[-1], *low]
+        else:
+            text = (f"This report suggests {{}} {SQUARE} or more. From there "
+                    f"on every area that was tried passes{but}, and below it "
+                    + (f"only {listed(low)} do{'es' * (len(low) == 1)}."
+                       if low else "none does."))
+            numbers = [areas[place], *high, *low]
+        if self.out_of_place():
+            text += (" The area of this case is " + (
+                "smaller and passes" if passed(*own)
+                else "no smaller and fails") + " all the same.")
+        # every area of the table that has a t
+        table = {size / 1e6: passed(*falls) for size, *falls in [
+            *others, (area, *own)] if min(map(len, falls)) >= FIVE}
+        if place and any(table.values()):
+            text += (" The suggestion follows a rule of this report: it parts "
+                     "best the areas that fail from those that pass. The "
+                     "papers, and TauDEM, the program of their first author, "
+                     "take the smallest area that passes: here {} "
+                     f"{SQUARE}.")
+            numbers.append(min(size for size in table if table[size]))
+        yield "network", text + (
+            f" The test names no upper end: {{}} {SQUARE} is only the "
+            "largest area of the table that leaves {} streams of each "
+            "group."), *numbers, max(table), FIVE
 
     def classes(self, name, title):
         """The shares of the classes, from the map that DHSVM reads."""
@@ -1848,6 +2100,7 @@ class Case:
                      else "none",
                      ("{}%, {} of {} cells", 100 * lost / basin, lost, basin)
                      if lost else "none", word(lost / basin <= most), "2"])
+        made.append(self.of_the_heads())
         part, least, most, worst = self.light()
         said = "{}%" + (f" at {worst}" if worst and part else "")
         if part > 0.02:         # the build goes on only if it is told to
@@ -2190,9 +2443,11 @@ class Case:
         (count, length), = self.rows("count(*), sum(length)", "reaches")
         cuts = [cut for cut, in self.rows("cut_depth", "channel_cells")]
         yield "network", (
-            "drain through a cell (routing.channel_area_m2). That gives {} "
-            "reaches in {} cells, {} km in all."), count, len(cuts), \
-            length / 1000
+            f"A channel begins where {{}} {SQUARE} drain through a cell "
+            "(routing.channel_area_m2). That gives {} reaches in {} cells, {} "
+            "km in all."), self.given("routing.channel_area_m2") / 1e6, \
+            count, len(cuts), length / 1000
+        yield from self.of_the_drops()
         yield "network", "The cut depth is {} to {} m here:", min(cuts), \
             max(cuts)
         yield from self.of_the_curves()
@@ -2456,6 +2711,62 @@ class Case:
                 if sum(item[1] > self.hidden for item in apart) \
                         <= 0.05 * len(apart):
                     yield one, other, apart
+
+
+# ------------------------------- numbers -------------------------------
+def student(ones, others):
+    """Student's t for the means of two groups with one variance, by the
+    correlation r of the numbers with the group that they are in:
+    r sqrt((n - 2) / (1 - r2))."""
+    r = np.corrcoef([*ones, *others], [1] * len(ones) + [0] * len(others))[
+        0, 1]
+    return r * np.sqrt((len(ones) + len(others) - 2) / (1 - r * r))
+
+
+def passed(ones, others):
+    return bool(abs(student(ones, others)) < PASSES)
+
+
+def by_chance(ones, others):
+    """How far apart the two means can be with such a t."""
+    return abs(PASSES * (np.mean(ones) - np.mean(others))
+               / student(ones, others))
+
+
+def vague(ones, others):
+    """Whether that is more than half of what the first group drops."""
+    return bool(by_chance(ones, others) > np.mean(ones) / 2)
+
+
+def in_the_record():
+    """What the page says of the basins in which the test was tried."""
+    def table(name):
+        with open(TRIED / f"{name}.csv", encoding="utf-8", newline="") as file:
+            return list(csv.DictReader(file))
+    basins = [row for row in table("mapped") if row["land"]]
+    sizes = [float(row["basin_km2"]) for row in basins]
+
+    def with_fewer_km(of):
+        return sum(float(row[f"{of}_km_km2"] or "inf")
+                   < float(row["mapped_km_km2"]) for row in basins)
+    yield "network", (
+        f"The test was tried in {{}} basins of {{}} to {{}} {SQUARE} in the "
+        "United States. In {} of them the area that this report suggests "
+        "gives fewer kilometres of channel than the USGS has mapped as "
+        "streams, and in {} of these the smallest area that passes does so "
+        "too."), len(basins), min(sizes), max(sizes), \
+        with_fewer_km("least"), with_fewer_km("smallest")
+    around = {row["case"]: row["least_km2"] for row in table("basins")
+              if row["engine"] == "pyflwdir"}
+    shares = [float(row["least_km2"]) / float(around[row["inside"]])
+              for row in table("small_basins")
+              if float(row["km2"]) <= 4 and row["least_km2"]
+              and around[row["inside"]]]
+    yield "network", (
+        f"for basins of 2 to {{}} {SQUARE} it was "
+        + ("a tenth" if round(np.median(shares), 2) == 0.1
+           else f"{np.median(shares):.3f}")
+        + " of that for the larger ones around them, in the median."), 4
 
 
 # -------------------------------- words --------------------------------

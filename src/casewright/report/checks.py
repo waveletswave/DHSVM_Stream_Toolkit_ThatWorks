@@ -17,7 +17,7 @@ from datetime import timezone
 
 from casewright.ef5.check import LOG
 from casewright.forcing import CLOCK_LIMIT, LIKELY, RAIN_DAYS
-from casewright.report import wader
+from casewright.report import heads, wader
 from casewright.report.look import (MODELS, WHOLE, WINTER, at_the_edge,
                                     beside_the_build, names_of)
 from casewright.report.outcome import (LOST, ROUNDED, as_it_should,
@@ -53,9 +53,9 @@ class Check:
 
 def checks(found):
     """All that there are for a case, a look.Look."""
-    return [*_basin(found), *_stranded(found), *_weather(found),
-            *_configuration(found), *_wader(found), *_dhsvm(found),
-            *_ef5(found), *_flows(found)]
+    return [*_basin(found), *_stranded(found), _heads(found),
+            *_weather(found), *_configuration(found), *_wader(found),
+            *_dhsvm(found), *_ef5(found), *_flows(found)]
 
 
 def reason(found, rule):
@@ -146,6 +146,14 @@ def _stranded(found):
         f"{100 * said['stranded_share']:.2f}%, {said['stranded_cells']:,} of "
         f"{said['basin_cells']:,} cells" if said["stranded_cells"]
         else "none", _word(said["stranded_share"] <= share), "basin")]
+
+
+def _heads(found):
+    """The area at which channels begin, by the constant drop test. One that
+    does not pass is no mistake yet: a map of the streams has to say that."""
+    good, text = heads.verdict(found.drops)
+    return Check(heads.WHAT, heads.WANTED, text, PASSED if good else OPEN,
+                 "network")
 
 
 def _weather(found):

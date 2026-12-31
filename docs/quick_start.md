@@ -227,7 +227,7 @@ casewright report camp_branch.yaml
 ```
 ```text
 not done: The flow beside another run or a gauge: the configuration names none to compare with, report.flows
-Nothing that was looked at is out of order: 20 checks passed. 1 check was not done.
+Nothing that was looked at is out of order: 21 checks passed. 1 check was not done.
 wrote /home/you/first/output/report.html
 ...
 ```
@@ -377,7 +377,7 @@ casewright report both.yaml
 ...
 Result: 0 error(s), 0 warning(s) from 3 rule(s): 3 pass, 0 fail, 0 skipped, 0 not evaluated
 ...
-Nothing that was looked at is out of order: 27 checks passed. 1 check was not done.
+Nothing that was looked at is out of order: 28 checks passed. 1 check was not done.
 ...
 ```
 
@@ -454,7 +454,7 @@ feet every slope comes out 3.28 times too steep.
 | `basin.polygon` | your file |
 | `grid.crs` | a system in metres that is true to area at the basin, such as its UTM zone. The zone is (longitude + 180) / 6, rounded up, and in the north its number is EPSG:32600 plus the zone. Here (-79.2 + 180) / 6 = 16.8 gives zone 17, `EPSG:32617` |
 | `grid.resolution` | the size of a cell in m. DHSVM took half a minute for a year of Camp Branch, 3,806 cells of 30 m, and three minutes for one of Cane Creek, 21,679 cells. With cells of 10 m Cane Creek has nine times as many, and a year took half an hour. The flow is not the same either: 392 mm in that first year in place of 311 |
-| `routing.channel_area_m2` | a channel begins where this area drains, so it says how many channels there are. The example has 0.05 km2, for a steep and wet basin. Compare the map in the report with the streams of a topographic map. [`stream_threshold.md`](../standalone_CA/docs/stream_threshold.md) tells how to find the number from the DEM |
+| `routing.channel_area_m2` | a channel begins where this area drains, so it says how many channels there are. The example has 0.05 km2, for a steep and wet basin. Compare the map in the report with the streams of a topographic map. Where that has many streams without a channel, the area is too large. The report also tests the area on the DEM, in part 3. That test knows the heights alone, so the map counts for more |
 | `channels.hydraulic_geometry` | the region that the width and the depth of the channels are taken from; the file lists the seven |
 | `vegetation.year` | the year of the land cover map, from 1985 on; before a fire or a clearing, if the case is for the time before it |
 | `period` | the start and the end, in UTC. Begin at midnight of the clock below, which is 05:00 UTC for -75. The weather, AORC, begins in February 1979. Each year is about 1 GB to download, and up to four times that for a basin on an edge of the pieces in which NOAA keeps it |
@@ -628,6 +628,18 @@ and what this does not see, is in the
 What the repair is worth: in the water year 2020 the DEM as it was leaves
 4.1 mm on the ground of Cane Creek and brings 307 mm into the channels, and the
 lowered one 0.3 and 311 mm.
+
+**The report asks for a look at a map.** It says `not done` of the area at which
+channels begin, here 0.1 km2. The streams at the heads drop 7 m in the mean and
+the larger ones 13 m. That can mean that channels begin too high on the slopes,
+and the report suggests more than 0.2 km2 (part 3 has the numbers). But the test
+behind that knows the heights alone. The USGS has mapped 1.70 km of streams for
+each km2 of this basin, in its
+[National Hydrography Dataset](https://www.usgs.gov/national-hydrography/national-hydrography-dataset).
+The case has 2.04 km of channels for each km2, and with 0.2 km2 it would have
+1.45, fewer than the map. Such maps leave out many small streams, so 0.1 km2
+stays. The choice is yours. If you take another area, take it before the repair,
+which lowers cells only down to the first channel.
 
 ## 8. When a build stops
 

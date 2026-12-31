@@ -99,23 +99,18 @@ export DHSVM_OUT=/shared/path/outputs_yourbasin_<RES>m
 export DHSVM_DEM_SOURCE=/shared/path/src_3dep_<RES>m.tif
 export DHSVM_DEM_RES=<RES>
 
-# reproject and clip to the polygon so drop_analysis has a DEM to read
+# reproject and clip to the polygon
 python3 standalone_CA/prep/prep_dem.py "$DHSVM_DEM_SOURCE"
 
-# look at the constant-drop table and confirm there is a clean passing band
-python3 standalone_CA/diagnostics/drop_analysis.py "$DHSVM_OUT/elev_clipped.tif"
-
-# pin A_c from the objective and capture it into the environment
-export DHSVM_STREAM_SOURCE_AREA_M2=$(python3 standalone_CA/diagnostics/drop_analysis.py \
-       "$DHSVM_OUT/elev_clipped.tif" --emit-area)
-echo "A_c = $DHSVM_STREAM_SOURCE_AREA_M2 m2"
+# the area at which channels begin, in m2: your choice, see below
+export DHSVM_STREAM_SOURCE_AREA_M2=<A_C>
 ```
 
 Two things about this step.
 
 First, the clip. `prep_dem` clips the grid tight to the basin by default, with a whole-cell margin of zero, so the grid hugs the basin and there is no wide nodata border. If you want a buffer of cells around the basin, pass `--pad-cells N` (or set `DHSVM_DEM_PAD_CELLS`).
 
-Second, A_c. This is the one per-basin, per-resolution number you set once. `drop_analysis` sweeps the channel-initiation threshold and reports the objective as the start of the first sustained band of thresholds that satisfy the constant stream drop law, meaning at least three consecutive passes, which avoids picking an isolated noisy threshold. Run it without arguments first to read the table; `--emit-area` prints just the objective area so a script can capture it. The sweep range is in cells, so the useful range scales with resolution: a few tens of cells at 30 m is a few hundred at 10 m. If the band forms at the very edge of the swept range, widen it with `--tmin/--tmax` and rerun. On a new basin `drop_analysis` does not compare against any preset value; it reports the objective and a one-line hint to set `DHSVM_STREAM_SOURCE_AREA_M2` from it.
+Second, A_c. This is the one number per basin that you choose. Compare the network of the quick-look with the streams of a topographic map or of the National Hydrography Dataset. Until 2026-12-31 this guide took A_c from `diagnostics/drop_analysis.py`. Do not: that script does not test the streams of the method (`docs/audit/constant_drop_2026_12_31.md`). `casewright`, the new package of this repository, has the constant drop test in its check report. It says whether the area of a case passes and from which area on nothing speaks against it.
 
 ### Step 3: run the pipeline (geometry env)
 
@@ -139,7 +134,7 @@ python3 standalone_CA/diagnostics/quicklook.py \
 
 This is a diagnostic for catching gross geometric errors, not a validation gate. For the network itself run `python3 standalone_CA/diagnostics/check_network_orientation.py --pipeline-dir "$DHSVM_OUT"`: it walks the written segments along the direction raster and confirms that every segment drains downhill, that the lowest stream cell lies in an outlet segment, and that the outlet rows of stream.network.dat (down 0, SAVE) are the basin mouth cells; a basin can legitimately have more than one mouth cell. Check that the stream network sits in the valleys, the boundary hugs the basin, flow accumulation concentrates toward the outlet, the basin fills most of the frame (the DEM panel title reports the basin's data fraction), and the location panel puts the basin where you expect. Run it on a node with internet if you want the cartopy basemap on the location panel; without internet or cartopy it falls back to a plain lon/lat graticule.
 
-To run a second resolution, repeat all four steps with a new `DHSVM_OUT`, `DHSVM_DEM_RES`, and its own fetched DEM, and re-derive A_c for that resolution.
+To run a second resolution, repeat all four steps with a new `DHSVM_OUT`, `DHSVM_DEM_RES`, and its own fetched DEM.
 
 ## Worked example: the AR (Arrowwood) watershed at 10 m and 30 m
 
@@ -172,9 +167,7 @@ export DHSVM_OUT=/work/ys451/dhsvm_ca/standalone_dev/outputs_AR_10m
 export DHSVM_DEM_SOURCE=/work/ys451/dhsvm_ca/standalone_dev/AR_src_3dep_10m.tif
 export DHSVM_DEM_RES=10
 python3 standalone_CA/prep/prep_dem.py "$DHSVM_DEM_SOURCE"
-python3 standalone_CA/diagnostics/drop_analysis.py "$DHSVM_OUT/elev_clipped.tif" --tmin 50 --tmax 800
-export DHSVM_STREAM_SOURCE_AREA_M2=$(python3 standalone_CA/diagnostics/drop_analysis.py \
-       "$DHSVM_OUT/elev_clipped.tif" --emit-area --tmin 50 --tmax 800)
+export DHSVM_STREAM_SOURCE_AREA_M2=22000        # of these runs, not a proposal
 bash standalone_CA/pipeline/run_pipeline.sh
 python3 standalone_CA/diagnostics/quicklook.py --run-dir "$DHSVM_OUT" \
         --boundary "$DHSVM_WATERSHED" \
@@ -186,9 +179,7 @@ export DHSVM_OUT=/work/ys451/dhsvm_ca/standalone_dev/outputs_AR_30m
 export DHSVM_DEM_SOURCE=/work/ys451/dhsvm_ca/standalone_dev/AR_src_3dep_30m.tif
 export DHSVM_DEM_RES=30
 python3 standalone_CA/prep/prep_dem.py "$DHSVM_DEM_SOURCE"
-python3 standalone_CA/diagnostics/drop_analysis.py "$DHSVM_OUT/elev_clipped.tif"
-export DHSVM_STREAM_SOURCE_AREA_M2=$(python3 standalone_CA/diagnostics/drop_analysis.py \
-       "$DHSVM_OUT/elev_clipped.tif" --emit-area)
+export DHSVM_STREAM_SOURCE_AREA_M2=90000        # of these runs, not a proposal
 bash standalone_CA/pipeline/run_pipeline.sh
 python3 standalone_CA/diagnostics/quicklook.py --run-dir "$DHSVM_OUT" \
         --boundary "$DHSVM_WATERSHED" \
@@ -196,7 +187,7 @@ python3 standalone_CA/diagnostics/quicklook.py --run-dir "$DHSVM_OUT" \
         --title "AR (Arrowwood)  30 m  pipeline quick-look"
 ```
 
-What this basin produced, for reference. At 10 m the tight grid is 159 x 209 (22849 valid cells, 69 percent of the grid), the drop objective is 220 cells (22000 m2), and the network is 67 segments with a single outlet. At 30 m the grid is 53 x 70 (2536 valid cells, 68 percent), the objective is 100 cells (90000 m2), and the network is 19 segments with a single outlet. Both reach PIPELINE COMPLETE with the full input set. Each resolution takes its own A_c from its own drop table; you set A_c as a physical area and the hydrology stage converts it to the cell count for that grid. The objective area is larger at 30 m than at 10 m, consistent with a coarser grid resolving fewer fine channels.
+What this basin produced, for reference. At 10 m the tight grid is 159 x 209 (22849 valid cells, 69 percent of the grid), A_c was 220 cells (22000 m2), and the network is 67 segments with a single outlet. At 30 m the grid is 53 x 70 (2536 valid cells, 68 percent), A_c was 100 cells (90000 m2), and the network is 19 segments with a single outlet. Both reach PIPELINE COMPLETE with the full input set. You set A_c as a physical area and the hydrology stage converts it to the cell count for that grid. The two areas came from `drop_analysis.py` and are no objective of any kind (`docs/audit/constant_drop_2026_12_31.md`).
 
 ## Notes and rough edges
 
@@ -207,8 +198,6 @@ What this basin produced, for reference. At 10 m the tight grid is 159 x 209 (22
 - The slope reference comparison. `slope.py` compares its output against a QGIS reference at `DHSVM_REF`. That reference is specific to the development basin. On a new basin the comparison reports no match, which is diagnostic only and does not affect the output or stop the run. If `DHSVM_REF` points at a path that does not exist on your system, the comparison may error; point it at any valid reference you have, or leave it at a path that exists.
 
 - The GRASS messages. Lines about `gcs.csv` and `SetColorTable` from the GRASS stages are harmless on this GRASS 7.6 build; the pipeline stamps the CRS back with rasterio afterward.
-
-- A_c sweep range. `drop_analysis` sweeps thresholds in cells, so the range scales with resolution. The objective is the start of the first sustained passing band, not the smallest single passing threshold, so an isolated noisy pass below the band is reported and skipped. If no band forms in the range, widen `--tmin/--tmax`.
 
 - The tight clip. `prep_dem` clips to the basin with a zero-cell margin by default. `clip.py` is a separate entry that reproduces the development basin's 28 m grid exactly for the byte-level regression; use `prep_dem` for any new basin or resolution.
 

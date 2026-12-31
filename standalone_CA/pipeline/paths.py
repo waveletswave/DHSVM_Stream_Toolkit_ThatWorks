@@ -82,7 +82,8 @@ DHSVM_BIN = Path(os.environ.get("DHSVM_BIN", "/work/ys451/dhsvm/bin/DHSVM"))
 # Stream initiation: critical support area at the channel head, as a physical
 # area so the cell threshold scales with DEM resolution. Default is the CA
 # 60-cell equivalent (0.04757 km2), which keeps the byte-identical validation.
-# For any other watershed, set from drop analysis or override via the env var.
+# For any other watershed it is your choice: set the env var. Not from
+# diagnostics/drop_analysis.py (docs/audit/constant_drop_2026_12_31.md).
 STREAM_SOURCE_AREA_M2 = float(os.environ.get("DHSVM_STREAM_SOURCE_AREA_M2", 47571.5))
 
 # Civil time zone standard meridian for the [AREA] block. NOT derived from the

@@ -15,12 +15,14 @@ is kept as such, with the reason in words, for the report to say.
 import json
 from dataclasses import dataclass, field
 from datetime import timedelta
+from functools import cached_property
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import yaml
 
+from casewright import constant_drop
 from casewright.checksums import as_built
 from casewright.config import Config, Point, load_config
 from casewright.ef5.input_set import OUTLET as GAUGE
@@ -134,6 +136,12 @@ class Look:
         """That of the report: DHSVM's where it is one of the models."""
         run = self.runs.get("dhsvm")
         return run.clock if run else timedelta(0)
+
+    @cached_property
+    def drops(self):
+        """Whether the area at which channels begin passes the constant drop
+        test, a constant_drop.Drops."""
+        return constant_drop.of_case(self.case)
 
     @property
     def altered(self):
