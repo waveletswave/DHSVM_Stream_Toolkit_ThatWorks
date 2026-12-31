@@ -25,7 +25,7 @@ What was found in the tiles (docs/audit/dem_2026_12_31.md):
   different days, and that leaves a step in the terrain. How far two tiles
   are apart is kept with the map.
 - The map with cells of 1 arc-second, about 30 m, is no mean of this one: in
-  most tiles it is moved by a third of its cell or more, up to 18 m from
+  most tiles it is moved by a third of its cell or more, up to 16 m from
   where 1 m maps have the land. So this one is taken for larger cells too.
 - The sea is 0 m near the coast, and has no value farther out.
 """

@@ -19,8 +19,8 @@ mean    Whether a tile of 1 arc-second is the mean of 3 by 3 cells of the tile
         cells at which the two agree best.
 place   How far a tile of either map lies beside the 1 m DEMs of USGS, which
         are made from lidar in UTM. A map z that is moved by a small way s
-        differs from the true one by s times its slope, so s comes from a
-        least squares fit of the differences on 200 by 200 cells of 1
+        differs from the true one by s times its slope, so s comes from
+        least squares fits of the differences on 200 by 200 cells of 1
         arc-second. Four places in each of the PROJECTS.
 
 Without a PART it does all of them, in about 4 minutes. A table for each goes
@@ -44,7 +44,8 @@ from rasterio.transform import from_origin
 from rasterio.vrt import WarpedVRT
 from rasterio.warp import Resampling, transform_bounds
 from rasterio.windows import Window
-from scipy.ndimage import gaussian_filter, uniform_filter
+from scipy.ndimage import (binary_erosion, gaussian_filter, shift,
+                           uniform_filter)
 
 from casewright.downloads import fetched
 
@@ -251,20 +252,29 @@ def by_threes(values):
 
 
 def moved(values, true, lat):
-    """How far a map lies east and north of the true one, in m."""
+    """How far a map lies east and north of the true one, in m.
+
+    The slope of a map between two cells is less than that of the land, so
+    one fit finds up to a sixth too much. The true map is moved by what was
+    found, and the rest is looked for, until nothing is left."""
     known = np.where(np.isfinite(true), true, np.nanmean(true))
-    down, right = np.gradient(gaussian_filter(known, 0.7))
-    slopes = np.column_stack([
-        np.ones(true.size),
-        (right / SECOND / math.cos(math.radians(lat))).ravel(),
-        (-down / SECOND).ravel()])
-    apart = (values - true).ravel()
-    good = np.isfinite(apart)
-    for _ in range(6):              # land that changed between the two
-        fit, *_ = np.linalg.lstsq(slopes[good], apart[good], rcond=None)
-        rest = apart - slopes @ fit
-        good = np.isfinite(apart) & (np.abs(rest) < 3 * np.nanstd(rest[good]))
-    return -fit[1], -fit[2]
+    whole = binary_erosion(np.isfinite(true) & np.isfinite(values),
+                           iterations=4)
+    wide = SECOND * math.cos(math.radians(lat))
+    east = north = 0.0
+    for _ in range(5):
+        seen = shift(known, (-north / SECOND, east / wide), mode="nearest")
+        down, right = np.gradient(gaussian_filter(seen, 0.7))
+        slopes = np.column_stack([np.ones(whole.sum()), right[whole] / wide,
+                                  -down[whole] / SECOND])
+        apart = (values - seen)[whole]
+        good = np.full(apart.shape, True)
+        for _ in range(6):          # land that changed between the two
+            fit, *_ = np.linalg.lstsq(slopes[good], apart[good], rcond=None)
+            rest = apart - slopes @ fit
+            good = np.abs(rest) < 3 * rest[good].std()
+        east, north = east - fit[1], north - fit[2]
+    return float(east), float(north)
 
 
 # --------------------------------- what comes out ----------------------

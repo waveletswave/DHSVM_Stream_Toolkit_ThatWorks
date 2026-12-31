@@ -124,10 +124,10 @@ WORDS = {           # that the page explains, and what of it has a number
                   "guess.", 1, 0)}
 OUTCOMES = {"pass": "in order", "skip": "does not apply"}
 GOOD, BAD, OPEN = "passed", "not passed", "not done"
-STEP = 0.1                  # m, between two tiles of a map of elevations
 MOST, LEAST = 0.001, 0.5    # of the mass error: of the precipitation, mm
 ROUNDED = 0.05              # mm, by which DHSVM may get more or less of that
 ENDS_AT = 0.01              # mm, by which the lines of the balance may be off
+STEP = 0.1                  # m, between two tiles of a map of elevations
 APART = 0.01                # mm, that nothing explains between two numbers
 #                             for the water at the start
 STAYED = 0.0001, 0.005      # of what runs into the channels, and mm, that

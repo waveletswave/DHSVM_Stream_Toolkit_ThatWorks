@@ -110,8 +110,8 @@ in an editor and change the name of the case and of the boundary:
 ```
 
 The elevations are those of the U.S. Geological Survey (3DEP). It often puts
-new surveys into its map. Name a day, and every build takes the map as it was
-then. This day gives the numbers of this page:
+new surveys into its map. Name a day, and a build takes no file that is newer.
+This day gives the numbers of this page:
 
 ```diff camp_branch.yaml
 -  # as_of: 2026-12-18       # the map as it was on that day

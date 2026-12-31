@@ -853,9 +853,9 @@ What is particular to the elevations (`casewright.threedep`,
 
 - **The map of 1/3 arc-second**, about 10 m, serves every size of a cell. A
   larger cell gets the mean. The map of 1 arc-second is not the mean of it in
-  120 of 150 tiles, but moved. Beside 1 m maps made from lidar it lies 11.9 m
-  off in the median of 19 places and 18.5 m at most, and that of 1/3 arc-second
-  4.9 and 6.9 m (run).
+  120 of 150 tiles, but moved. Beside 1 m maps made from lidar it lies 11.4 m
+  off in the median of 19 places and 16.4 m at most, and that of 1/3 arc-second
+  4.6 and 5.8 m (run).
 - **The day.** USGS puts a new file in the place of a tile when it has a new
   survey there, for half of the tiles in 2026. In the folder `current` of its
   server the file changes under the same name, so the package takes the files
