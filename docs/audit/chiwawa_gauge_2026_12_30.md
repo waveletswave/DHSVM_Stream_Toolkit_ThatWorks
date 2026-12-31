@@ -354,10 +354,11 @@ less and 11% more (by hand, from the files of the days). Day by day the two
 runs have an NSE of 0.997 against each other (by hand). In 1971 it is much the
 same, also with maps that owe nothing to PNNL's programs
 (`terrain_shading_2026_12_30.md`): what one slope lacks in light another has.
-Inside the basin that does not hold, nor in a small basin that faces one way.
-The 4 to 7% more flow in a year without the shading that this repository gave
-so far (`check_report_2026_12_29.md`) come from the late clock and the old
-snow.
+Inside the basin that does not hold: at a reach of 30 km2 November to March of
+1971 has 8 to 10% less without it (the same record). In a small basin that
+faces one way it can matter more, too, but that was not tried. The 4 to 7% more
+flow in a year without the shading that this repository gave so far
+(`check_report_2026_12_29.md`) come from the late clock and the old snow.
 
 So the good fit of PNNL's example does not show that its values are right, nor
 that terrain shading is what this package lacks most here. With its mistakes
