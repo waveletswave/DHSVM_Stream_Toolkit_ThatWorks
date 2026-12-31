@@ -232,7 +232,9 @@ Version 0.1 has none. If a later one makes them, for `Shading = TRUE`:
 ## What this does not show
 
 - One water year, one basin, and two model runs against each other. T23 (pull
-  request 87) has the pair of runs over 22 years and compares it with a gauge.
+  request 87) has such runs for the water years 1992 to 2013 and sets them
+  beside a gauge. There the flow without the shading is 0.6% less than with the
+  maps put right, 0.1% less in May and 2.6% more on the highest 1% of the days.
 - The maps are those of the 15th of each month. The sun of DHSVM is up to 33
   minutes off (`input_set_2026_12_27.md`), and that of the program is off in
   the same way. That of `own` is on time.
