@@ -710,7 +710,7 @@ of them it knows to hold there.
   the input is in order, not how much water the basin has. The default conifers
   probably use too much water. On the Chiwawa 559 mm evaporate in a year with
   the weather of AORC and 683 mm with that of PNNL's example, where models of
-  places nearby have 424 to 580 mm ([the comparison with the
+  two basins nearby have 424 and 485 mm ([the comparison with the
   gauge](audit/chiwawa_gauge_2026_12_30.md)).
 - **Look at the moisture threshold of the trees.** In soil that is drier than
   this number the stomata begin to close. The package has 0.3 m3/m3 for every

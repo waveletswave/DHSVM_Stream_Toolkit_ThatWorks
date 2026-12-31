@@ -303,18 +303,17 @@ bucket on.
   among them, the pressure is that of a grid of 12 km.
 - *Too little precipitation on Chiwawa.* In the water years 1992 to 2013 AORC
   has 1,288 mm a year there, and 1,076 mm left the basin at the gauge. That
-  leaves 212 mm to evaporate, where models of places nearby have 424, 485 and
-  580 mm (*reported*). Until 2015 AORC is made with PRISM's mean of 1981 to
+  leaves 212 mm to evaporate, where models of two basins nearby have 424 and
+  485 mm (*reported*). Until 2015 AORC is made with PRISM's mean of 1981 to
   2010 (Fall et al. 2023, sections 2.2 and 2.4, *reported*), and that is the
   lowest of three: 1,305 mm there, where the means of 1971 to 2000 and of 1991
   to 2020 have 1,603 and 1,398 mm. The one station in the basin speaks for the
   highest. So AORC lacks 110 mm a year by the newest of the three and 315 mm by
-  the oldest, in the valley behind the crest of the Cascades. These are no
-  bounds: with what evaporates in the Entiat forest it would lack 317 to 390
-  mm. The build cannot see that. A user can: where there is a gauge, the
-  precipitation less the flow of many years is what is left to evaporate, and
-  the EPA has PRISM's newest mean for every reach of a river (StreamCat)
-  (`docs/audit/chiwawa_gauge_2026_12_30.md`).
+  the oldest, in the valley behind the crest of the Cascades. These are the
+  differences to two maps, and no bounds. The build cannot see that. A user
+  can: where there is a gauge, the precipitation less the flow of many years is
+  what is left to evaporate, and the EPA has PRISM's newest mean for every
+  reach of a river (StreamCat) (`docs/audit/chiwawa_gauge_2026_12_30.md`).
 - *Its precipitation is not made in the same way in all years.* From 2016 on it
   is no longer held to a climate (Fall et al. 2023, section 2.4.1, *reported*).
   In the two mountain basins that were looked at it changed: in the cell of the
@@ -1506,7 +1505,7 @@ public descriptions, not on a systematic review.
 | The leaf area of mixed forest in winter, 45% of that in summer, follows from taking half of it for evergreen forest with 4.0 all year. It was not measured: the four mixed forests of the data have 10 to 45%, 30% in the mean, and that in April, before the other trees have leaves. None was visited in winter. With a third of conifers, which gives 30%, the same case has 1.3% more flow; with a sixth 2.6%, and 5.4% more from November to March. What is needed is the share of conifers in the basin (`docs/audit/leaf_area_2026_12_29.md`) | a basin with much mixed forest |
 | The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run |
-| The default conifers probably use too much water. On Chiwawa, three quarters evergreen forest, 559 mm a year evaporate with the default values and the weather of AORC, and 683 mm with PNNL's, which has 37 mm more precipitation and is colder. Of that the trees transpire 325 and 405 mm. Models of places nearby have 424 and 485 mm in all (two basins of the USGS) and 580 mm (the Entiat forest) (*reported*). The least resistance of the conifers is Noah's, 140 s/m, where Kelliher et al. (1995) have 175, and they cover 95% of a cell. In the water year 1992, with PNNL's weather, they evaporate 720 mm in all; with the resistance of PNNL's trees, 666 s/m, alone it is 519 mm, with their cover of 15% alone 412 mm, with PNNL's soil 638 mm, with PNNL's whole vegetation 381 mm and with all of PNNL's values 326 mm. The gauge chooses none of them, because the precipitation there is less certain than that (`docs/audit/chiwawa_gauge_2026_12_30.md`). A value is to be chosen by what was measured for the class, as the leaf area was | any use of the default values in conifers |
+| The default conifers probably use too much water. On Chiwawa, three quarters evergreen forest, 559 mm a year evaporate with the default values and the weather of AORC, and 683 mm with PNNL's, which has 37 mm more precipitation and is colder. Of that the trees transpire 325 and 405 mm. The models of the USGS for two basins nearby have 424 and 485 mm in all (*reported*). The least resistance of the conifers is Noah's, 140 s/m, where Kelliher et al. (1995) have 175, and they cover 95% of a cell. In the water year 1992, with PNNL's weather, they evaporate 720 mm in all; with the resistance of PNNL's trees, 666 s/m, alone it is 519 mm, with their cover of 15% alone 412 mm, with PNNL's soil 638 mm, with PNNL's whole vegetation 381 mm and with all of PNNL's values 326 mm. The gauge chooses none of them, because the precipitation there is less certain than that (`docs/audit/chiwawa_gauge_2026_12_30.md`). A value is to be chosen by what was measured for the class, as the leaf area was | any use of the default values in conifers |
 | Terms of the EF5 parameter data sets. EF5-US-Parameters v1.0.0 states none (its page, read on 2026-12-28). It is not used here; its authors could be asked | a comparison with published parameters |
 | `ke`, `im` and the overland roughness of EF5 have no data behind them in this package | any use of EF5 beyond a first run |
 | EF5 has one speed for the interflow of a cell, and the derived one is that of a soil full of water. DHSVM's is 0.2 to 0.5 times as fast while the water table is deeper than 0.5 m. With the slower one the flow of the whole time was 0.4 to 2.5% lower, and that of days of low flow 62 to 174% higher (`docs/audit/ef5_input_set_2026_12_28.md`) | the low flow of EF5; a calibration of `under` and `leaki` |
