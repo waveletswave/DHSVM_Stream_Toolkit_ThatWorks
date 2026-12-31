@@ -130,6 +130,23 @@ The first trials used TauDEM's whole chain too, from the DEM of Camp Branch on
 | Chiwawa, GRASS | 0.405 | 181 and 49 | 289 and 272 | 0.51 | passed | no other area can be tried |
 | Chiwawa, pyflwdir, another area | 0.5 | 213 and 55 | 236 and 270 | 1.04 | passed | |
 
+These cases have DEMs of their own: that of `tests/fixtures/camp_branch`, for
+Cane Creek the 3DEP of 1 arc-second, which the quick start fetched by hand at
+that time, and PNNL's. With the elevations that a build fetches by itself
+(`dem.map: 3dep`, as of 2026-12-18, `dem_2026_12_31.md`) and with pyflwdir the
+first page has the same words (by hand):
+
+| case | area, km2 | streams of order 1, of higher orders | their mean drop, m | \|t\| | suggested, km2 |
+|---|---|---|---|---|---|
+| Camp Branch | 0.05 | 18 and 9 | 87.4 and 87.5 | 0.01 | 0.01 or more |
+| Cane Creek | 0.1 | 58 and 15 | 7 and 13 | 4.17 | more than 0.2 |
+| Chiwawa | 0.405 | 274 and 67 | 205 and 270 | 2.33 | 0.7 or more |
+
+On the Chiwawa 0.5 km2 just fails there, with 2.01, so the suggestion is 0.7 and
+not 0.5 km2: it depends on the map of the elevations too. Cane Creek has 2.04 km
+of channels for each km2 with that DEM, and 1.45 with 0.2 km2. The quick start
+has these two.
+
 ## In 62 basins
 
 The largest basins of at most 60 km2, four at most, in each of 17 squares of 0.3

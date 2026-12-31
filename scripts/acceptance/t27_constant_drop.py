@@ -16,8 +16,9 @@ This script takes these cases:
   cuts none of them. The DEMs come from 3DEP, 5 MB for each square, and stay in
   WORK;
 - each CONFIG, a configuration file of casewright. For the record these are
-  the one of Cane Creek, which section 4 of docs/quick_start.md writes, and
-  the two of Chiwawa, which t19_report.py leaves in its folder.
+  the one of Cane Creek, which section 7 of docs/quick_start.md had at 7d90b28,
+  with the DEM of 1 arc-second that it fetched there, and the two of Chiwawa,
+  which t19_report.py leaves in its folder.
 
 With --taudem, the folder of the programs of TauDEM 5.3.8, it runs `aread8`
 and `dropanalysis` on the directions and the elevation of each case. At 60
