@@ -345,10 +345,13 @@ the other, each time for all years:
   maps it is D again: 1,058 and 1,060 mm a year, and an NSE of 0.48 for both.
   So PNNL's own network does not matter here.
 
-With all three put right, terrain shading is worth little for this flow.
-Without it May is the same within 0.1%, the highest 1% of the days have 2.6%
-more and the year 0.6% less, with 0.3 to 1.5% less in the single years. The NSE
-is 0.48 in place of 0.50 (`shading.csv`, `fit.csv`). In 1971 it is much the
+With all three put right, terrain shading is worth little for this flow. In the
+mean of the 22 years May is the same without it, within 0.1%, the highest 1% of
+the days have 2.6% more and the year 0.6% less, and the NSE is 0.48 in place of
+0.50 (`shading.csv`, `fit.csv`). Single years differ by more: the year has 0.3
+to 1.5% less, May between 3% less and 4% more, and the largest day between 8%
+less and 11% more (by hand, from the files of the days). Day by day the two
+runs have an NSE of 0.997 against each other (by hand). In 1971 it is much the
 same, also with maps that owe nothing to PNNL's programs
 (`terrain_shading_2026_12_30.md`): what one slope lacks in light another has.
 Inside the basin that does not hold, nor in a small basin that faces one way.
