@@ -45,12 +45,12 @@ repository came from the branch of this record, because the page is not on
 proxy, whose certificate it was given.
 
 These are the walks of 2026-12-31, from the commit `345db14`. The commands of
-the page have not changed since. `lower_dem.py` has one more message, and it
-prints and writes for Cane Creek what it did in the walk, byte for byte (by
-hand). An earlier form of the page, with the first
-form of `lower_dem.py`, went through on 2026-12-30, twice on Ubuntu 24.04 and
-once on 26.04. The review typed that form in two new systems of its own, and
-all 15 boxes that show what comes out agreed there too (review).
+the page and what it shows have not changed since. Two messages of
+`lower_dem.py` have, and it prints and writes for Cane Creek what it did in
+both walks, byte for byte (by hand). An earlier form of the page, with the
+first form of `lower_dem.py`, went through on 2026-12-30, twice on Ubuntu 24.04
+and once on 26.04. The review typed that form in two new systems of its own,
+and all 15 boxes that show what comes out agreed there too (review).
 
 The very first walk found four boxes that did not show what comes out: the
 number of checks in two reports, the water balance that DHSVM puts on the
@@ -126,50 +126,68 @@ On Black Gore Creek it is 4 cells in place of 174, 9.01 m at most in both.
 program changes the user's own data, so it was tried where the land is not like
 that of the two examples. The regions are those of the review. In each the
 script draws the four largest basins of at most 60 km2 from the 1 arc-second
-DEM, 46,113 to 66,666 cells of 30 m. The table is that of `pyflwdir`, the
-engine that the package takes by default.
+DEM, 46,113 to 66,666 cells of 30 m, and again from the 1/3 arc-second DEM,
+351,320 to 599,991 cells of 10 m. The table is that of `pyflwdir`, the engine
+that the package takes by default.
 
-| region | cells whose water stays, % | places | cells lowered, % | deepest cut, m |
-|---|---|---|---|---|
-| Basin and Range, Nevada | 0.0 to 0.2 | 0 to 3 | 0.02 at most | 0.5 |
-| Rocky Mountains, Colorado | 0.1 to 1.6 | 1 to 24 | 0.09 at most | 9.0 |
-| land with quarries, Pennsylvania | 0.0 to 3.1 | 1 to 31 | 0.12 at most | 10.7 |
-| Palouse, Washington | 0.4 to 1.3 | 4 to 7 | 0.03 at most | 5.5 |
-| mountains with mines, West Virginia | 0.5 to 1.9 | 7 to 22 | 0.11 at most | 33.5 |
-| Sierra Nevada, California | 0.1 to 3.1 | 2 to 26 | 0.08 at most | 4.1 |
-| Piedmont, Georgia | 2.4 to 9.3 | 23 to 65 | 0.31 at most | 8.1 |
-| lakes, Maine | 3.8 to 9.1 | 49 to 93 | 1.08 at most | 2.4 |
-| Mississippi valley, Louisiana | 2.2 to 17.2 | 31 to 205 | 0.61 at most | 5.9 |
-| coastal plain, North Carolina | 10.7 to 37.5 | 150 to 755 | 2.97 at most | 1.6 |
-| farm land, Iowa | 16.0 to 30.2 | 207 to 441 | 1.79 at most | 6.4 |
-| karst, Kentucky | 8.8 to 57.1 | 106 to 772 | 14.03 at most | 36.0 |
-| lakes, Minnesota | 29.9 to 38.5 | 316 to 432 | 4.51 at most | 11.4 |
-| karst, Florida | 33.0 to 54.9 | 421 to 518 | 3.61 at most | 29.4 |
-| potholes, North Dakota | 34.4 to 47.3 | 276 to 575 | 4.01 at most | 9.7 |
-| Sand Hills, Nebraska | 28.8 to 47.6 | 363 to 536 | 6.16 at most | 11.9 |
+| region | 30 m: cells whose water stays, % | places | cells lowered, % at most | deepest cut, m | 10 m: cells whose water stays, % | places | cells lowered, % at most | deepest cut, m |
+|---|---|---|---|---|---|---|---|---|
+| Basin and Range, Nevada | 0.0 to 0.2 | 0 to 3 | 0.02 | 0.5 | 0.1 to 0.5 | 1 to 18 | 0.02 | 4.3 |
+| Rocky Mountains, Colorado | 0.1 to 1.6 | 1 to 24 | 0.09 | 9.0 | 2.3 to 6.5 | 59 to 391 | 0.21 | 10.0 |
+| land with quarries, Pennsylvania | 0.0 to 3.1 | 1 to 31 | 0.12 | 10.7 | 6.0 to 16.4 | 222 to 549 | 0.31 | 16.4 |
+| Palouse, Washington | 0.4 to 1.3 | 4 to 7 | 0.03 | 5.5 | 3.2 to 7.6 | 79 to 142 | 0.07 | 2.5 |
+| mountains with mines, West Virginia | 0.5 to 1.9 | 7 to 22 | 0.11 | 33.5 | 4.7 to 9.0 | 134 to 329 | 0.18 | 37.7 |
+| Sierra Nevada, California | 0.1 to 3.1 | 2 to 26 | 0.08 | 4.1 | 2.2 to 7.2 | 43 to 214 | 0.13 | 5.6 |
+| Piedmont, Georgia | 2.4 to 9.3 | 23 to 65 | 0.31 | 8.1 | 18.6 to 31.3 | 439 to 907 | 0.97 | 13.0 |
+| lakes, Maine | 3.8 to 9.1 | 49 to 93 | 1.08 | 2.4 | 11.5 to 23.9 | 463 to 876 | 1.46 | 5.0 |
+| Mississippi valley, Louisiana | 2.2 to 17.2 | 31 to 205 | 0.61 | 5.9 | 28.3 to 49.1 | 870 to 1,857 | 0.78 | 6.0 |
+| coastal plain, North Carolina | 10.7 to 37.5 | 150 to 755 | 2.97 | 1.6 | 45.7 to 76.1 | 2,740 to 11,906 | 7.55 | 3.1 |
+| farm land, Iowa | 16.0 to 30.2 | 207 to 441 | 1.79 | 6.4 | 34.2 to 56.0 | 1,136 to 2,652 | 2.41 | 7.1 |
+| karst, Kentucky | 8.8 to 57.1 | 106 to 772 | 14.03 | 36.0 | 22.6 to 76.7 | 643 to 2,949 | 14.01 | 29.4 |
+| lakes, Minnesota | 29.9 to 38.5 | 316 to 432 | 4.51 | 11.4 | 54.7 to 64.8 | 2,517 to 4,212 | 4.74 | 14.2 |
+| karst, Florida | 33.0 to 54.9 | 421 to 518 | 3.61 | 29.4 | 64.8 to 70.0 | 2,564 to 4,714 | 7.93 | 33.8 |
+| potholes, North Dakota | 34.4 to 47.3 | 276 to 575 | 4.01 | 9.7 | 51.5 to 67.5 | 1,250 to 2,785 | 4.56 | 9.2 |
+| Sand Hills, Nebraska | 28.8 to 47.6 | 363 to 536 | 6.16 | 11.9 | 64.7 to 74.8 | 3,489 to 4,019 | 9.85 | 14.6 |
 
-In 61 of the 64 water stays somewhere. After one run of the program the check
-of the build finds none in any of them, and no cell is lower but on the ways
-that the program names. In 25 the water then stayed at places where it had not
-before, because with a lower DEM a channel can begin elsewhere. The program
-looks for these by itself.
+With cells of 30 m water stays somewhere in 61 of the 64, with cells of 10 m in
+all. After one run of the program the check of the build finds none in any of
+them, and no cell is lower but on the ways that the program names. In 25 of 30
+m and 41 of 10 m the water then stayed at places where it had not before,
+because with a lower DEM a channel can begin elsewhere. The program looks for
+these by itself.
 
 With the flow directions of GRASS (`--engine grass`) the script draws other
-basins on flat land, 64 again. Water stays in fewer of their cells: 3.5% at
-most in hills and mountains, and 1.6 to 34.6% in the other land. All but one
-can be built after one run. In that one, among the lakes of Minnesota, the
-river leaves the basin elsewhere once the DEM is lower, and the build would
-stop at the polygon. The program says so and writes nothing.
+basins on flat land, 64 again, on cells of 30 m. Water stays in fewer of their
+cells: 3.5% at most in hills and mountains, and 1.6 to 34.6% in the other land.
+All but one can be built after one run. In that one, among the lakes of
+Minnesota, the river leaves the basin elsewhere once the DEM is lower, and the
+build would stop at the polygon. The program says so and writes nothing. GRASS
+was not tried with cells of 10 m.
 
 The program finds a way out of a sinkhole as well as out of a pond behind a
 road, and it cannot tell them apart. That is why the page gives a sign for
-where to stop: 27 of the 28 basins in hills and mountains, the first seven
-rows, have less than 5% of such cells, and 34 of the other 36 have more. With
-GRASS it is 28 of 28, and 31 of the 35 that have a result. The sign is one for
-the basin and not for a place: the cuts of 33.5 m in West Virginia and of
-10.7 m in Pennsylvania are in basins with 0.5 and 3.1%. So the program names
-every place with its deepest cut and writes a raster of what it lowered, and
-`--leave` keeps a place as it is.
+where to stop, for each size of a cell. The first seven rows are the hills and
+mountains.
+
+| water stays in | hills and mountains | the other land |
+|---|---|---|
+| more than 5% of the cells of 30 m | 1 of 28 | 34 of 36 |
+| the same, with GRASS | 0 of 28 | 31 of 35 |
+| more than 5% of the cells of 10 m | 16 of 28 | 36 of 36 |
+| more than 10% of the cells of 10 m | 6 of 28 | 36 of 36 |
+| more than 20% of the cells of 10 m | 3 of 28 | 33 of 36 |
+
+So the 5% that the page had for every grid hold for cells of 30 m alone. A
+finer DEM shows more of the small dams and hollows, in hills too. With cells of
+10 m the page and the program take 10%, which leaves out none of the other
+land. Cane Creek, on the Piedmont, has 2.4% with cells of 30 m, and 20.9% in
+142 places with cells of 10 m, where 375 of 195,232 cells were lowered, by 1.69
+m at most (by hand).
+
+The sign is one for the basin and not for a place: the cuts of 33.5 m in West
+Virginia and of 10.7 m in Pennsylvania are in basins with 0.5 and 3.1% of the
+cells of 30 m. So the program names every place with its deepest cut and writes
+a raster of what it lowered, and `--leave` keeps a place as it is.
 
 **Lowering or raising.** A trial raised the cells behind a barrier until the
 water ran off. On Cane Creek, with a slightly larger DEM, that changed 246
@@ -213,7 +231,7 @@ helps DHSVM alone.
 10 and 300 cells for Black Gore Creek. The page names the method and leaves
 the choice to the user.
 
-## The mass error of a short run
+## The mass error of a short run, and of a fine grid
 
 Section 7 of the page builds one month. When DHSVM has run on it, the report on
 the case has a line that is not passed: "The mass error of DHSVM: 0.8727%,
@@ -225,17 +243,38 @@ Here the sum is near 30,000 m, and there such a number has steps of 2 mm.
 `t24_mass_error.py` builds a copy of DHSVM in which that one sum is in double
 precision and runs the case again.
 
-| Cane Creek, lowered DEM | October 2019 | water year 2020 |
-|---|---|---|
-| mass error of DHSVM at the end, mm | 0.985 | 1.221 |
-| the largest on the way, mm | 1.33 | 1.49 |
-| at the end, with the sum in double precision, mm | 0.001 | 0.017 |
-| the largest on the way, mm | 0.002 | 0.019 |
-| flow of every reach, and the state at the end | the same, byte for byte | the same, byte for byte |
-
 The error is there after the first day, 1.1 mm without any rain, and does not
-grow. In a year it is 0.08% of the precipitation, and the report passes it. So
-the page tells its reader to run a year or more and says why. What the report
+grow with the length of the run. In a year it is 0.08% of the precipitation,
+and the report passes it.
+
+**How far that reaches.** The rounding depends on the number of cells and on
+the water in their soil, and what is allowed depends on the precipitation. So
+the same basin was run on cells of 10 m as well: the 1/3 arc-second DEM,
+lowered with the program of the page, `resolution: 10`, the water year 2020,
+and all else as before. DHSVM took 31 minutes for it, beside other programs.
+There the sum is near 270,000 m at the start, and a number of single precision
+has steps of 31 mm.
+
+| Cane Creek, lowered DEM | 30 m, October 2019 | 30 m, water year 2020 | 10 m, water year 2020 |
+|---|---|---|---|
+| cells | 21,675 | 21,675 | 195,232 |
+| precipitation, mm | 112.9 | 1,483.0 | 1,483.2 |
+| mass error of DHSVM at the end, mm | 0.985 | 1.221 | -4.528 |
+| on the way, mm | 0.01 to 1.33 | 0.01 to 1.49 | -7.66 to 4.85 |
+| the report on the case | not passed, 0.87% | passed, 0.08% | not passed, 0.31% |
+| at the end, with the sum in double precision, mm | 0.001 | 0.017 | -0.079 |
+| the largest on the way, mm | 0.002 | 0.019 | 0.079 |
+| flow of every reach, and the state at the end | the same, byte for byte | the same, byte for byte | the same, byte for byte |
+
+So a year is long enough for this basin on cells of 30 m, but not much less.
+Had the run ended sooner, the report would pass every end from August 22 on. On
+cells of 10 m it would pass no more than 28% of the ends in the last three
+months of the year. To be sure of it that run needs 7,700 mm of rain, which are
+five such years. A basin nine times as large needs as much on cells of 30 m,
+and a basin with less rain needs more time (from the numbers above, not run).
+The page says this and names the script that tells rounding from water that is
+lost. In the second of the new systems above, with GCC 15 and in a new shell,
+the script took 37 s for the month and gave the same numbers. What the report
 says of it is a matter of T19 (PLAN.md, section 7).
 
 ## EF5 beside another program
@@ -292,15 +331,30 @@ the same lines in again. The page now says what to do with both.
   its own page (reported). The NLDI was asked in the review; this sandbox does
   not reach it.
 - The numbers of the Chiwawa in sections 5, 8 and 9 of the page: what AORC
-  lacks there, how long the start is seen, and what the default conifers use.
-  They are those of T23 (issue #83) and were not measured again here. Each was
-  looked up in the record of T23, and those of the flow and the smallest and
-  the largest year of AORC, 734.6 and 1,751.0 mm, were computed again from its
-  tables (by hand). The 424 and 485 mm that two basins nearby evaporate are
-  table 2 of USGS SIR 2007-5007, 16.7 and 19.1 inches (reported).
-- What it is worth that every cell gets the sunlight of flat ground. The page
-  had numbers of T23 for this. They rest on the maps of PNNL's example. A
-  mistake was found in these, and T23 computes the numbers again. Until then
-  the page has none.
+  lacks there, how long the start is seen, what the default conifers use, and
+  what the sunlight of flat ground is worth. They are those of T23 (issue #83),
+  and none of its runs was repeated here. Each was looked up in the record of
+  T23, and those of the flow and the smallest and the largest year of AORC,
+  734.6 and 1,751.0 mm, were computed again from its tables (by hand). The 424
+  and 485 mm that two basins nearby evaporate are table 2 of USGS SIR
+  2007-5007, 16.7 and 19.1 inches (reported).
+- What terrain shading (slope, aspect and shadows) is worth in a basin other
+  than the Chiwawa. The page had other numbers of T23 for this at first. They
+  came from three mistakes in PNNL's example, late weather, old snow and maps
+  that lose a tenth of the sunlight, and T23 ran the 22 years again with all
+  three put right. From the daily flows of these runs, `E_right_maps` and
+  `E_mended_no_shading`, without the shading against with it: the year -0.65%,
+  in single years -0.32 to -1.46%; May -0.06%, in single years -3.4 to 4.3%;
+  the highest 1% of the days 2.64%, and the four highest days of single years
+  -6.1 to 11.7%; the daily efficiency beside the gauge 0.480 and 0.501 (by
+  hand). The 8 to 10% at 30 km2 are -7.66 and -9.71%, the second year with two
+  sets of maps, from the tables of pull request #88.
+- What the size of a cell does to the flow. In the water year 2020, from a cold
+  start each, 392 mm went into the channels of Cane Creek with cells of 10 m
+  and 310 mm with cells of 30 m, and 936 and 938 mm evaporated (run). The soil
+  had 150 and 237 mm more water at the end than at the start. The finer DEM is
+  steeper, 0.072 in the mean for 0.061 (by hand), and that lets water run
+  faster through the soil. Whether this is the whole reason, and how much of it
+  is left in later years, was not looked at.
 - Whether a reader understands the page. The script types what is there; it
   does not get lost.

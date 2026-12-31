@@ -319,6 +319,18 @@ def test_a_dam_is_lowered_and_the_case_can_be_built(tmp_path, capsys):
     assert "nothing is lowered" in said and not list(tmp_path.glob("again*"))
 
 
+@pytest.mark.parametrize("share, size, said", [
+    (0.06, 30, "with cells of 30 m most basins in hills and mountains have "
+               "less than 5%"),
+    (0.11, 10, "with cells of 10 m most basins in hills and mountains have "
+               "less than 10%"),
+    (0.04, 30, None), (0.09, 10, None)])
+def test_a_note_where_water_may_really_stay(lower_dem, share, size, said):
+    """A finer grid has more places without a way out, in hills too."""
+    note = lower_dem.note(share, size)
+    assert note is None if said is None else said in note
+
+
 def test_no_file_is_overwritten(tmp_path):
     """Neither the DEM of the case, given by mistake as the new one, nor what
     is there from before."""

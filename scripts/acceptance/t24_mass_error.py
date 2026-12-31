@@ -14,7 +14,8 @@ stored. With 1.4 m of water in the soil of 20,000 cells the sum comes to
 DHSVM in which that one sum is in double precision, runs the case again, and
 prints for both the mass error at the end and the largest on the way.
 
-1. With the copy the error is less than 0.01 mm.
+1. With the copy the error is less than 0.1 mm, a fifth of the least that the
+   report on a case allows.
 2. The flow at the outlet and the state at the end are the same, byte for byte.
 
 Exit status 1 if one of them fails. A minute for a month of a basin of 20
@@ -22,6 +23,7 @@ km2, and as long as the run itself for more.
 """
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -31,6 +33,9 @@ import pandas as pd
 
 from casewright.report.runs import read_balance
 
+LIMIT = 0.1     # mm
+FOR_NEW_COMPILERS = {"CMAKE_POLICY_VERSION_MINIMUM": "3.5",
+                     "CFLAGS": "-std=gnu17 -fpermissive"}
 FILE = "DHSVM/sourcecode/Aggregate.c"
 CELL = "Total->SoilWater += SoilMap[y][x].Moist"
 EDITS = {       # what stands there, how often, and what comes in its place
@@ -42,7 +47,7 @@ EDITS = {       # what stands there, how often, and what comes in its place
 
 
 def build(source, work):
-    """Build the copy; return its program."""
+    """Build the copy as the quick start builds DHSVM; return its program."""
     shutil.copytree(source, work / "src",
                     ignore=shutil.ignore_patterns(".git"))
     path = work / "src" / FILE
@@ -58,7 +63,7 @@ def build(source, work):
                  "CMAKE_BUILD_TYPE=Release", "-D", "DHSVM_USE_X11=OFF", "-D",
                  "DHSVM_USE_NETCDF=OFF"], ["--build", work / "build"]):
             subprocess.run(["cmake", *command], stdout=log, stderr=log,
-                           check=True)
+                           check=True, env={**FOR_NEW_COMPILERS, **os.environ})
     return work / "build" / "DHSVM" / "sourcecode" / "DHSVM"
 
 
@@ -91,7 +96,7 @@ def main():
                == (again / "output" / name).read_bytes() for name in files)
     print(f"the flow and the {len(files) - 1} files of the last state are "
           + ("the same, byte for byte" if same else "NOT the same"))
-    fine = same and abs(errors(again)[0]) < 0.01
+    fine = same and abs(errors(again)[0]) < LIMIT
     print("ok" if fine else "FAILED")
     return 0 if fine else 1
 

@@ -38,7 +38,9 @@ from casewright.terrain import terrain_case
 
 STEP = np.float32(0.001)    # m, how far a cell lies below the one before it
 ROUNDS = 20                 # at most
-MANY = 0.05     # of the basin; the faults of a DEM in hilly land hold less
+# The share of a basin that most basins in hills and mountains stay below, for
+# cells of 30 and of 10 m (docs/audit/quick_start_2026_12_30.md)
+MANY = {30: 0.05, 10: 0.10}
 
 
 def stuck(case):
@@ -139,6 +141,17 @@ def lowered(config, leave=()):
             first, found, places)
 
 
+def note(share, size):
+    """What to say where the water of this share of a basin stays, if there
+    is something to say; ``size`` is that of a cell in m."""
+    known = min(MANY, key=lambda cell: abs(cell - size))
+    if share > MANY[known]:
+        return (f"note: with cells of {known} m most basins in hills and "
+                f"mountains have less than {MANY[known]:.0%}. Here water may "
+                "well stay in the field too. Look at the land before you use "
+                "the new DEM")
+
+
 def cell_at(grid, x, y):
     """The number of the cell with the point x, y in it."""
     row, col = int((grid.north - y) // grid.dy), int((x - grid.west)
@@ -192,10 +205,9 @@ def main():
                   "left as it is" if place["left"] else
                   f"{place['lowered']} lower on the way from there, by "
                   f"{place['deepest']:.3f} m at most"))
-    if share > MANY:
-        print(f"note: in hills and mountains it is seldom more than {MANY:.0%}"
-              " of the basin. Water may well stay there in the field. Look at "
-              "the land before you use the new DEM")
+    said = note(share, grid.dx)
+    if said:
+        print(said)
     if last["stranded_cells"]:
         print("for the places that are left give routing.max_stranded_share: "
               f"{enough(last['stranded_cells'], last['basin_cells']):g}")

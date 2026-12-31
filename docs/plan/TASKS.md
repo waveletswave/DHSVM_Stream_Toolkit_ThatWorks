@@ -520,10 +520,11 @@ only.
 - `docs/examples/lower_dem.py` repairs a DEM where water would stay, from each
   place down to the first channel. It was tried on 64 basins in 16 regions
   (`scripts/acceptance/t24_landscapes.py`). Every one can be built then with
-  pyflwdir, and all but one with GRASS, where the program says why not.
+  pyflwdir, with cells of 30 m and of 10 m, and all but one with GRASS and
+  cells of 30 m, where the program says why not.
 - What sections 5, 8 and 9 of the quick start say of the precipitation of AORC
-  and its gaps and of the warm-up has the numbers of T23. What section 9 says
-  of the sunlight on slopes has none until T23 has computed them again.
+  and its gaps, of the warm-up and of the sunlight on slopes has the numbers of
+  T23.
 - Status: `docs/audit/quick_start_2026_12_30.md`.
 
 **T25 Release v0.1.0.**

@@ -454,7 +454,7 @@ feet every slope comes out 3.28 times too steep.
 | `case.name` | a name for the case |
 | `basin.polygon`, `dem.path` | your two files. Say in `dem.source` where the DEM is from; the case and the report keep it |
 | `grid.crs` | a system in metres that is true to area at the basin, such as its UTM zone. The zone is (longitude + 180) / 6, rounded up, and in the north its number is EPSG:32600 plus the zone. Here (-79.2 + 180) / 6 = 16.8 gives zone 17, `EPSG:32617` |
-| `grid.resolution` | the size of a cell in m. DHSVM took half a minute for a year of Camp Branch, 3,766 cells of 30 m, and three minutes for one of Cane Creek, 21,675 cells |
+| `grid.resolution` | the size of a cell in m. DHSVM took half a minute for a year of Camp Branch, 3,766 cells of 30 m, and three minutes for one of Cane Creek, 21,675 cells. With cells of 10 m Cane Creek has nine times as many, and a year took half an hour. The flow is not the same either: 392 mm in that first year in place of 310 |
 | `routing.channel_area_m2` | a channel begins where this area drains, so it says how many channels there are. The example has 0.05 km2, for a steep and wet basin. Compare the map in the report with the streams of a topographic map. [`stream_threshold.md`](../standalone_CA/docs/stream_threshold.md) tells how to find the number from the DEM |
 | `channels.hydraulic_geometry` | the region that the width and the depth of the channels are taken from; the file lists the seven |
 | `vegetation.year` | the year of the land cover map, from 1985 on; before a fire or a clearing, if the case is for the time before it |
@@ -540,9 +540,13 @@ a lake without an outlet run the program again, with another name for the new
 DEM, and add `--leave X Y` with the two numbers of its line, once for each such
 place. It then gives the share of the basin that has to be allowed with
 `routing.max_stranded_share`. How much of the basin the build names is a first
-sign. Of 28 basins in hills and mountains 27 had less than 5%. Of 36 in plains,
-dunes, lake country and karst 34 had more, up to 57%, and there the water may
-well stay. Do not lower the DEM of such a basin before you know the land.
+sign. With cells of 30 m, 27 of 28 basins in hills and mountains had less than
+5%, and 34 of 36 in plains, dunes, lake country and karst had more, up to 57%.
+A finer DEM has more such places everywhere. With cells of 10 m, 22 of 28 had
+less than 10%, and all of the 36 had more, up to 77%. Where it is more than
+that, the water may well stay. Do not lower the DEM of such a basin before you
+know the land. This is a sign and no proof: with cells of 10 m Cane Creek has
+21% itself.
 
 The package itself changes no DEM. This is your decision, so write it down
 where the DEM is named:
@@ -583,10 +587,19 @@ start DHSVM in that folder: DHSVM INPUT
 
 From here it goes on as in section 3, with wader and DHSVM. Before DHSVM runs,
 give `period` a year or more, and the case another `case.output_dir`, because a
-build overwrites nothing. With this one month the report says `not passed` of
-DHSVM's mass error, 1 mm, which is 0.9% of the rain of the month where 0.1% is
-allowed. No water is lost: DHSVM rounds when it adds up the soil water of all
-cells. In a year the same millimetre is 0.08% of the rain.
+build overwrites nothing.
+
+**A mass error can be rounding.** For this one month the report says
+`not passed` of DHSVM's mass error: 1 mm, 0.9% of the rain, where 0.1% is
+allowed. No water is lost. DHSVM rounds when it adds up the soil water of all
+cells. That error does not grow with the length of the run, so a year is enough
+here: 1.2 mm of 1,483. But it grows with the number of cells and with the water
+in their soil. With cells of 10 m, nine times as many, the same year ends with
+4.5 mm and is not passed either. It reaches 7.7 mm on the way, so only a run of
+five such years is sure to be passed. A larger basin, or one with less rain,
+can need more than a year with cells of 30 m too. Whether it is rounding or
+lost water [`t24_mass_error.py`](../scripts/acceptance/t24_mass_error.py)
+tells: it runs the case again with an exact sum.
 
 What the repair is worth: in the water year 2020 the DEM as it was leaves
 7.5 mm on the ground of Cane Creek and brings 303 mm into the channels, and the
@@ -668,10 +681,20 @@ of them it knows to hold there.
   the trees use more water.
 - **Slope, aspect and shadows do not change the sunlight.** Every cell gets the
   sunlight of flat, open ground, a north slope as much as a south slope and the
-  floor of a valley as much as a ridge. So in steep land the snow melts at
-  another time than in the field. DHSVM can take maps for this, but the package
-  makes none. The report on a case says what they were worth on the Chiwawa in
-  one year. Those numbers are being computed again, so do not rely on them.
+  floor of a valley as much as a ridge. So on a single slope the snow melts at
+  another time than in the field. The flow of a whole basin changes little,
+  because the light that one slope lacks falls on another. On the Chiwawa, a
+  basin with deep valleys, there is as much flow in May without this terrain
+  shading, 2.6% more on the highest 1% of the days (6% less to 12% more in
+  single years) and 0.6% less in a year. That is the mean of 22 years of PNNL's
+  example with its mistakes put right
+  ([issue #83](https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks/issues/83)).
+  At a place inside it that drains 30 km2, November to March of the water year
+  1971 has 8 to 10% less, so in a small basin that faces one way it can matter
+  more. DHSVM can take maps for this, but the package makes none, and those
+  that PNNL's programs make lose a tenth of the sunlight. The 4 and 7% more
+  flow in a year that the report on a case names are from PNNL's example with
+  its mistakes. Do not rely on them.
 - **A land cover map does not show a fire.** Use `vegetation.burn` with a map
   of the burn severity and values of your own.
 - **EF5 needs a calibration before its flow means anything**, most of all

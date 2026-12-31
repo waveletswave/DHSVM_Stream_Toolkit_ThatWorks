@@ -1,16 +1,17 @@
 """docs/examples/lower_dem.py on 64 basins in 16 landscapes (T24).
 
     python scripts/acceptance/t24_landscapes.py WORK [--engine grass]
-        [--write FOLDER] [REGION ...]
+        [--cell 10] [--write FOLDER] [REGION ...]
 
 The program changes the user's own data, so it has to do no more than it says
 in any land, not only in the two basins of the quick start. The 16 squares of
 0.3 degrees are those that the review of pull request #85 chose for this. In
-each the script takes the DEM of 1 arc-second of 3DEP, about 30 m, and the
-four largest basins of at most 60 km2 that lie whole in it and do not hold
-each other. On flat land the two engines draw other basins. It needs the
-network, 5 MB for a region, and keeps the DEMs in WORK. For every basin it
-asks:
+each the script takes the DEM of 1 arc-second of 3DEP, for cells of 30 m, and
+the four largest basins of at most 60 km2 that lie whole in it and do not hold
+each other. With --cell 10 it takes that of 1/3 arc-second for cells of 10 m.
+On flat land the two engines draw other basins. It needs the network, 5 MB for
+a region and 45 MB with --cell 10, and keeps the DEMs in WORK. For every basin
+it asks:
 
 1. After one run of the program the check of `casewright build` finds no water
    that stays, on the case that a build makes of the new DEM.
@@ -19,12 +20,13 @@ asks:
 3. Or the program says that the river takes another way on the lower DEM, so
    that no build could go on with it, and writes nothing.
 
-landscapes_ENGINE.csv has a row for each basin: the share of the cells whose
-water stays without the repair, the places, those that came when these were
-open, the cells that are lower, those of them with a channel, how much the
+landscapes_ENGINE_CELL.csv has a row for each basin: the share of the cells
+whose water stays without the repair, the places, those that came when these
+were open, the cells that are lower, those of them with a channel, how much the
 deepest is lower, and the volume. Then it prints for the hills and mountains
-and for the other land how many basins have more than 5% of such cells. Exit
-status 1 if a basin fails. 2 minutes on 4 cores, and 6 with GRASS.
+and for the other land how many basins have more of such cells than the
+program takes for a sign, 5%, or 10% with cells of 10 m. Exit status 1 if a
+basin fails. On 4 cores 2 minutes, 6 with GRASS, and 40 with --cell 10.
 """
 
 import argparse
@@ -52,8 +54,9 @@ from casewright.terrain import read_dem, terrain_case
 sys.path.insert(0, str(Path(__file__).parents[2] / "docs" / "examples"))
 import lower_dem  # noqa: E402
 
-TILES = ("https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/"
-         "current/{0}/USGS_1_{0}.tif")
+TILES = ("https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/{1}/TIFF/"
+         "current/{0}/USGS_{1}_{0}.tif")
+PRODUCT = {30: "1", 10: "13"}   # of 3DEP, for the size of a cell in m
 HILLS = {       # hills and mountains: longitude and latitude of the middle
     "basinrange_nv": (-116.90, 39.40), "mining_wv": (-81.75, 37.95),
     "palouse_wa": (-117.20, 46.80), "piedmont_ga": (-83.60, 33.85),
@@ -66,22 +69,21 @@ OTHERS = {      # plains, dunes, lakes and karst
     "lakes_mn": (-93.55, 47.25), "potholes_nd": (-99.30, 47.20),
     "sandhills_ne": (-101.40, 42.00)}
 HALF = 0.15                 # degrees, half the side of a region
-CELL = 30.0                 # m
 CHANNEL = 100000.0          # m2, as in the quick start
 SMALL, LARGE = 25e6, 60e6   # m2
 BASINS = 4                  # in each region
-MANY = lower_dem.MANY
 
 
-def fetch(folder, lon, lat):
+def fetch(folder, lon, lat, cell):
     """The DEM of a region, from the tiles that hold its corners."""
-    path = folder / "dem.tif"
+    path = folder / f"dem_{cell}m.tif"
     if path.exists():
         return path
     box = lon - HALF, lat - HALF, lon + HALF, lat + HALF
     tiles = {f"n{math.ceil(y):02d}w{math.ceil(-x):03d}"
              for x in box[::2] for y in box[1::2]}
-    files = [rasterio.open(TILES.format(tile)) for tile in sorted(tiles)]
+    files = [rasterio.open(TILES.format(tile, PRODUCT[cell]))
+             for tile in sorted(tiles)]
     values, transform = merge(files, bounds=box)
     folder.mkdir(parents=True, exist_ok=True)
     with rasterio.open(path, "w", driver="GTiff", dtype="float32", count=1,
@@ -92,20 +94,20 @@ def fetch(folder, lon, lat):
     return path
 
 
-def draw_basins(dem, crs, engine):
+def draw_basins(dem, crs, engine, cell):
     """The boundaries of the largest basins that are whole in the DEM."""
-    height, grid, _ = read_dem(dem, crs, CELL)
+    height, grid, _ = read_dem(dem, crs, float(cell))
     flow = route(height, grid, CHANNEL, engine)
     graph = flow_graph(flow.direction)
     area = np.nan_to_num(flow.drainage_area)
     taken = np.pad(np.isfinite(height[1:-1, 1:-1]), 1) == 0     # the edge
     found = []
-    for cell in np.argsort(-np.where(area < LARGE, area, 0), axis=None):
-        if len(found) == BASINS or area.flat[cell] < SMALL:
+    for outlet in np.argsort(-np.where(area < LARGE, area, 0), axis=None):
+        if len(found) == BASINS or area.flat[outlet] < SMALL:
             break
-        if taken.flat[cell]:
+        if taken.flat[outlet]:
             continue
-        basin = graph.basins(idxs=np.array([cell]),
+        basin = graph.basins(idxs=np.array([outlet]),
                              ids=np.array([1], dtype="uint32")) == 1
         if not (basin & taken).any():
             found.append([
@@ -115,13 +117,13 @@ def draw_basins(dem, crs, engine):
     return found
 
 
-def configurations(work, region, engine):
+def configurations(work, region, engine, cell):
     lon, lat = {**HILLS, **OTHERS}[region]
     folder = work / region
-    dem = fetch(folder, lon, lat)
+    dem = fetch(folder, lon, lat, cell)
     crs = CRS.from_epsg(32600 + math.ceil((lon + 180) / 6))
-    for number, basin in enumerate(draw_basins(dem, crs, engine), 1):
-        outline = f"{number}_{engine}.geojson"
+    for number, basin in enumerate(draw_basins(dem, crs, engine, cell), 1):
+        outline = f"{number}_{engine}_{cell}m.geojson"
         (folder / outline).write_text(json.dumps({
             "type": "FeatureCollection", "crs": {"type": "name", "properties":
                                                  {"name": crs.to_string()}},
@@ -130,10 +132,10 @@ def configurations(work, region, engine):
         data = yaml.safe_load(template_text())
         data["case"]["name"] = f"{region}_{number}"
         data["basin"]["polygon"] = outline
-        data["dem"]["path"] = "dem.tif"
-        data["grid"].update(crs=crs.to_string(), resolution=CELL)
+        data["dem"]["path"] = dem.name
+        data["grid"].update(crs=crs.to_string(), resolution=cell)
         data["routing"].update(channel_area_m2=CHANNEL, engine=engine)
-        path = folder / f"{number}_{engine}.yaml"
+        path = folder / f"{number}_{engine}_{cell}m.yaml"
         path.write_text(yaml.safe_dump(data, sort_keys=False))
         yield path
 
@@ -167,7 +169,7 @@ def look(path):
         "lowered": int(lower.sum()),
         "with_a_channel": int(lower[cells.row, cells.col].sum()),
         "deepest_m": round(float(fall.max()), 2),
-        "volume_m3": round(float(fall.sum(dtype=float)) * CELL ** 2),
+        "volume_m3": round(float(fall.sum(dtype=float)) * grid.dx * grid.dy),
         "ok": fine, "says": ""}
 
 
@@ -176,11 +178,12 @@ def main():
     parser.add_argument("work", type=Path)
     parser.add_argument("regions", nargs="*", metavar="REGION")
     parser.add_argument("--engine", default="pyflwdir")
+    parser.add_argument("--cell", type=int, default=30, choices=PRODUCT)
     parser.add_argument("--write", type=Path)
     args = parser.parse_args()
     paths = [path for region in args.regions or sorted({**HILLS, **OTHERS})
              for path in configurations(args.work.resolve(), region,
-                                        args.engine)]
+                                        args.engine, args.cell)]
     with ProcessPoolExecutor(4) as pool:
         table = pd.DataFrame(pool.map(look, paths))
     for stopped in table[table.says != ""].itertuples():
@@ -188,15 +191,16 @@ def main():
     table = table.drop(columns="says").convert_dtypes()
     print(table.to_string(index=False))
     if args.write:
-        table.to_csv(args.write / f"landscapes_{args.engine}.csv",
-                     index=False, lineterminator="\n")
+        name = f"landscapes_{args.engine}_{args.cell}m.csv"
+        table.to_csv(args.write / name, index=False, lineterminator="\n")
+    many = lower_dem.MANY[args.cell]
     for name, regions in (("hills and mountains", HILLS),
                           ("plains, dunes, lakes and karst", OTHERS)):
         share = table.stays_pct[table.basin.str.rsplit("_", n=1).str[0].isin(
             regions)].dropna()
         if len(share):
-            print(f"{name}: {len(share)} basins, {(share > 100 * MANY).sum()} "
-                  f"with more than {MANY:.0%}, median {share.median():.2f}%, "
+            print(f"{name}: {len(share)} basins, {(share > 100 * many).sum()} "
+                  f"with more than {many:.0%}, median {share.median():.2f}%, "
                   f"at most {share.max():.2f}%")
     print("ok" if table.ok.all() else "FAILED")
     return 0 if table.ok.all() else 1
