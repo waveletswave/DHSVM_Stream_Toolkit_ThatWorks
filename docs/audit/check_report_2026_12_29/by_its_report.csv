@@ -1,2 +1,9 @@
-case,files_that_the_models_read,files_that_the_models_read_that_differ,files_that_they_wrote,files_that_they_wrote_that_differ,tables_of_the_report,tables_of_the_report_that_differ
-camp_branch_aorc,35114,0,38,0,27,0
+case,the_run_before,files_that_the_models_read,files_that_the_models_read_that_differ,files_that_they_wrote,files_that_they_wrote_that_differ,lines_of_the_report,lines_of_the_report_that_differ
+camp_branch_aorc,as it was left,35114,0,38,0,316,0
+chiwawa,its output got another name,52,0,20,0,388,0
+chiwawa,"its output got another name, in another folder",52,0,20,0,388,0
+chiwawa,its output went to another folder,52,0,20,0,388,0
+chiwawa,names with a space,52,0,20,0,388,0
+chiwawa,both outputs beside the folder of the configuration,52,0,20,0,386,0
+chiwawa,a whole path in the configuration,52,0,20,0,387,0
+chiwawa,a run that starts from a state too,52,0,20,0,387,0

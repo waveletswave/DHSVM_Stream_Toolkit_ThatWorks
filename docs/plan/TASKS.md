@@ -357,13 +357,16 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
 - Chiwawa keeps PNNL's soil depth map as a raster (`soil.depth.map: file`):
   that map is not the formula's. Camp Branch keeps its 2 and 6 m. Another
   range is reported without a limit (`docs/audit/soil_depth_2026_12_27.md`).
-- PNNL's Chiwawa case has the shadows of its terrain (`Shading = TRUE`), and
-  this package writes `FALSE`. The limits of T11 hold against PNNL's case with
-  `Shading = FALSE`; the case as PNNL has it is reported next to it, without a
-  limit. Without its shadows the year has 7% more flow and the highest 1% of
-  the steps 27% more (`docs/audit/input_set_2026_12_27.md`), and 4 and 29%
-  from the state at the end of each one's own year
-  (`docs/audit/check_report_2026_12_29.md`).
+- PNNL's Chiwawa case has terrain shading (`Shading = TRUE`: slope, aspect and
+  shadows), and this package writes `FALSE`. The limits of T11 hold against
+  PNNL's case with `Shading = FALSE`; the case as PNNL has it is reported next
+  to it, without a limit. Without the shading the year has 7% more flow and
+  the highest 1% of the steps 27% more (`docs/audit/input_set_2026_12_27.md`),
+  and 4 and 29% from the state at the end of each one's own year
+  (`docs/audit/check_report_2026_12_29.md`). With the clock and the old snow
+  of the case put right as well it is 1% less and 39% more, and nearly all of
+  the 39% is light that gets lost in PNNL's maps
+  (`docs/audit/terrain_shading_2026_12_30.md`).
 - A run is looked at after its warm-up (PLAN.md 2.9), or starts from the state
   at the end of one. PNNL's first state of Chiwawa is none of these: it holds
   57.9 mm of water on the ground (PLAN.md, section 7) and 76.6 mm of snow, and
@@ -421,13 +424,15 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   vegetation, the constants from another basin, and how to make it again. The
   report was changed, and another such reader answered all four of these
   rightly. For the last they lacked the commits and how the files were made,
-  and the run that has to come first stood behind the commands. The report has
-  all of that now. The acceptance types what the page says, in empty folders,
-  and gets every file as it was.
+  and the run that has to come first stood behind the commands. That was put
+  in, and a third such reader found the answer to that question too. What they
+  could not find or understand in part 10 is in the report now. The acceptance
+  types what the page says, in empty folders, and gets every file as it was,
+  also where the run before was moved since.
 - Status: done, `docs/audit/check_report_2026_12_29.md`: PR #78. What its third
-  review asked for, and how to make a case again, came after it, with the
-  second part of T20. Open: that last question is asked once more of a reader
-  who has not seen the answer.
+  review asked for, and how to make a case again, came with the second part of
+  T20 (PR #79). What the last reader and the fourth review asked for came in a
+  pull request of its own after that.
 
 ## M4
 
@@ -530,9 +535,25 @@ only.
   criteria are not met, each by a little, and the record says why. The page of
   the check report with the gauge is `docs/reports/chiwawa_gauge.html`.
 
-**T24 Documentation: quick start, adding a model.**
+**T24 Documentation: quick start, adding a model.** `docs/quick_start.md` and
+`docs/adding_a_model.md`.
 - Accepted when: a new environment gets through the quick start by following
   the text.
+- `scripts/acceptance/t24_quick_start.py` takes the commands out of the page,
+  types them in a new computer from the first line to the last, and holds what
+  comes out beside what the page shows. Every command works and every shown
+  line comes out, on Ubuntu 24.04 and 26.04.
+- The page on models has a whole small model. `tests/test_docs.py` puts it
+  into a copy of the package, runs its tests, builds a case and lets it run.
+- `docs/examples/lower_dem.py` repairs a DEM where water would stay, from each
+  place down to the first channel. It was tried on 64 basins in 16 regions
+  (`scripts/acceptance/t24_landscapes.py`). Every one can be built then with
+  pyflwdir, with cells of 30 m and of 10 m, and all but one with GRASS and
+  cells of 30 m, where the program says why not.
+- What sections 5, 8 and 9 of the quick start say of the precipitation of AORC
+  and its gaps, of the warm-up and of the sunlight on slopes has the numbers of
+  T23.
+- Status: `docs/audit/quick_start_2026_12_30.md`.
 
 **T25 Release v0.1.0.**
 - Accepted when: authorship and acknowledgements are confirmed, and the

@@ -47,7 +47,8 @@ Criteria, for each case:
 6. EF5's channel cells are those of the network.
 8. A run in two halves with snow on the ground between them, the second from
    the state of the first, has the discharge of the whole run as printed.
-9. A second build writes the same files, but for the time of writing.
+9. A second build writes the same files, but for the time of writing and the
+   name of its folder.
 
 And with some days of Camp Branch:
 

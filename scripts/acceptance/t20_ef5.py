@@ -29,7 +29,8 @@ Criteria, for the three cases:
 6. EF5's channel cells are those of the network.
 8. A run in two halves, the second from the state of the first, has the
    discharge of the whole run as printed, at the outlet and every reach.
-9. A second build writes the same files, but for the time of writing.
+9. A second build writes the same files, but for the time of writing and the
+   name of its folder.
 10. The interflow that is in every cell at the end is that of the second
    program within 0.5%, of 0.1 mm at least. That program moves it by Darcy's
    equation, and in `given` by EF5's rule for `under` and `leaki`.
@@ -373,8 +374,9 @@ def files_that_differ(one, two):
     """The files of two builds that are not the same, and how many files a
     build has. In the folder of the first EF5 has run since: its log, its
     results and its state are left out. The manifest and the network of the
-    standard case hold the time at which they were written: of these
-    everything else has to be the same."""
+    standard case hold the time at which they were written, and what the build
+    said and the configuration that it read hold the name of the folder: of
+    these everything else has to be the same."""
     def files(folder):
         found = {p.relative_to(folder) for p in folder.rglob("*")
                  if p.is_file()}
@@ -386,12 +388,18 @@ def files_that_differ(one, two):
                             ).read_text())
         del found["created"], found["files"]["network.gpkg"]
         return found
+
+    def rest(folder, name):
+        text = (folder / name).read_bytes()
+        return text if name not in named else text.replace(
+            bytes(folder.parent), b"")
     dated = {Path("standard_case", name)
              for name in ("manifest.json", "network.gpkg")}
+    named = {Path("build.txt"), Path("build.yaml")}
     names = files(one)
     differ = names ^ files(two)
     differ |= {name for name in names - differ - dated
-               if (one / name).read_bytes() != (two / name).read_bytes()}
+               if rest(one, name) != rest(two, name)}
     if manifest(one) != manifest(two):
         differ.add(Path("standard_case", "manifest.json"))
     try:

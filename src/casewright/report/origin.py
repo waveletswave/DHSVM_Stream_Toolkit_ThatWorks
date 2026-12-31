@@ -3,35 +3,47 @@ parameters, how to make it again, and what it does not show."""
 
 import os
 import re
+import shlex
 from pathlib import Path, PurePath
+from textwrap import dedent
 
 import numpy as np
 import rasterio
 import yaml
 
 from casewright import ADDRESS, dhsvm, ef5
-from casewright.dhsvm.input_set import at_the_example
+from casewright.dhsvm.input_set import OUTPUT, at_the_example
 from casewright.dhsvm.settings import (CHIWAWA, CHIWAWA_FIXED, CONSTANTS,
                                        DHSVMS_OWN)
 from casewright.ef5.check import LOG
-from casewright.ef5.input_set import CONTROL
+from casewright.ef5.input_set import CONTROL, DISCHARGE, STATES
 from casewright.report.look import (MEASURED, MODELS, leaves,
                                     without_report)
 from casewright.report.outcome import ANSWER, ASK, start_of
 from casewright.report.page import (BREAK, GONE, NOTHING, count, items, join,
                                     para, plain, table, tag)
-from casewright.report.runs import ResultError, number_of
+from casewright.report.runs import (BALANCE, STREAMFLOW, ResultError,
+                                    number_of)
 from casewright.report.wader import ADDRESS as WADER
 from casewright.report.wader import KNOWN_AT, RULES
 from casewright.standard_case import (CANOPY_LAYERS, MANIFEST, READ, SAID,
-                                      SOIL_VALUES, checksum, layer_values)
+                                      SOIL_VALUES, SUMS, checksum,
+                                      layer_values)
 from casewright.vegetation import CONFIGURATION
 
 NOT_STATED = "not stated"
 SAME = "as the one above"       # of two data sets with the same words
 NOTE = "note: "                 # begins a warning of the build
 FAR = 2                         # folders from a state up to its case
+LEFT = {                        # of a model, where in a case its run leaves it
+    "dhsvm": ("dhsvm", OUTPUT), "ef5": ("ef5", STATES)}
 BEFORE = "before_"              # the configuration of the run before
+CAME = '"$OLDPWD"'              # to a shell the folder that it comes from
+FILES = "path", "polygon"       # keys of a configuration that name a file
+MANY = 4                        # names in a sentence
+RESULTS = {                     # of a model, what parts 6 and 7 are made of
+    "dhsvm": (f"{OUTPUT}/{STREAMFLOW}", f"{OUTPUT}/{BALANCE}"),
+    "ef5": (DISCHARGE,)}
 # Options of DHSVM that the user sets, and the key of each.
 CHOSEN = {"Gradient": "models.dhsvm.gradient",
           "Interpolation": "forcing.interpolation",
@@ -361,9 +373,11 @@ def _three(values):
 
 # ------------------------------ once again -----------------------------
 def again(found):
-    """How to make the case again: with what, the runs that come first, the
-    commands, and the configuration."""
+    """How to make the case again: what has to be there, the runs that come
+    first, the commands, what has to come out, and the configuration."""
     config, manifest = Path(found.path).name, found.manifest
+    yield tag("h3", "What has to be there first")
+    yield from _there_first(found)
     yield table(
         "software", ["Program", "Version"],
         [*_made_with(manifest["software"]),
@@ -371,7 +385,8 @@ def again(found):
         "What the case was made with, on "
         f"{manifest['created'][:16].replace('T', ' ')} UTC, and the programs "
         "for its input. Each of these repositories says in its README how "
-        "the program is installed." + (
+        "the program is installed. The commands below call it by its name, so "
+        "it has to be on the PATH." + (
             " DHSVM writes its version into none of its files, so this "
             "report cannot say which one ran." if "dhsvm" in found.runs
             else ""))
@@ -380,35 +395,172 @@ def again(found):
         yield tag("h3", "First the run that leaves the state")
         yield from run
     yield tag("h3", "Then this case" if before else "The commands")
-    base, folder = (path.resolve() for path in (found.path.parent,
-                                                found.folder))
+    said = leaves(_shown(found))
+    output = str(said["case.output_dir"])
+    folder = found.clean(PurePath(output))
     yield para("The commands, in the folder of ", tag("code", config), " and "
-               "in this order. A build writes into no folder that is there "
-               "already, so remove it or name another.")
-    yield _commands(
-        config, folder.relative_to(base) if folder.is_relative_to(base)
-        else Path(GONE, folder.name), found.runs, _answer(found))
+               "in this order:")
+    yield _commands(config, folder, found.runs, _answer(
+        found, output, said.get("report.wader")))
+    yield tag("h3", "What has to come out")
+    yield from _comes_out(found, folder, before)
+    yield tag("h3", "The configuration")
     yield from _configuration(found)
 
 
-def _commands(config, folder, models, answer=None):
+def _there_first(found):
+    """The files that the configuration names, how these were made, and where
+    they have to lie for the commands. The second can be a script that makes
+    all of the case, and who has that needs no more."""
+    config, how = Path(found.path).name, found.config.report.preparation
+    names = [] if found.read is None else [*named(_shown(found))]
+    these, were = ("this file", "it was") if len(names) == 1 else (
+        "all of these files", "they were")
+    yield para(
+        "Which files the build read this report cannot say: the configuration "
+        "was not kept." if found.read is None else
+        "The configuration at the end of this part names "
+        f"{count(len(names), 'file')}, which this report does not have.",
+        f" How {were} made", (
+            ", in the words of the user (report.preparation):" if how else
+            " the configuration does not say (report.preparation)."))
+    if how:
+        yield tag("blockquote", *_blocks(found.clean(how)))
+    if found.read is None:
+        return
+    places = {_place(name) for name in names}
+    cache = leaves(_shown(found)).get("case.cache_dir")
+    yield para(
+        "For the commands below, save that configuration as ",
+        tag("code", config), f", with {these} ", *(
+            ["in the folder ", _code(found, *places), " beside it"]
+            if len(places) == 1 and None not in places
+            and not places & {str(PurePath(name)) for name in names}
+            else ["where it says"]), ". Part 8 says where the data and the "
+        "flows come from, and has the checksum of each. A build writes into "
+        "no folder that is there already, so move an output folder from "
+        "before away first.", *(
+            [" What it downloads it keeps in ",
+             tag("code", found.clean(cache)), " (case.cache_dir), and any "
+             "other folder does as well."]
+            if cache else []))
+
+
+def named(data):
+    """The files that a configuration names, as it names them."""
+    if isinstance(data, dict):
+        yield from (value for key, value in data.items() if key in FILES
+                    and isinstance(value, str))
+        data = data.values()
+    if not isinstance(data, str) and hasattr(data, "__iter__"):
+        for item in data:
+            yield from named(item)
+
+
+def _place(name):
+    """What lies beside a configuration and is or has the file of this
+    ``name``; None for a file that lies elsewhere."""
+    path = PurePath(name)
+    return None if name.startswith("~") or path.is_absolute() \
+        or ".." in path.parts else path.parts[0]
+
+
+def _code(found, place):
+    """The name of a folder or a file beside the configuration, without that
+    of a user, which only a path shows."""
+    return tag("code", found.clean(f"{place}/").rstrip("/"))
+
+
+def _blocks(text):
+    """A text of the user as HTML. An empty line ends a paragraph, and lines
+    that all begin with a space are there to be copied."""
+    for block in re.split(r"\n\s*\n", text.strip("\n")):
+        lines = block.splitlines()
+        yield tag("pre", dedent(block)) \
+            if all(line[:1].isspace() for line in lines) \
+            else para(" ".join(line.strip() for line in lines))
+
+
+def _commands(config, folder, models, answer=None, name=None):
     """What makes the case in the ``folder``, from that of its configuration.
-    One that gets a report has a file for the ``answer`` of wader."""
-    steps = [f"casewright build {config}"]
+    One that gets a report has a file for the ``answer`` of wader, and one
+    whose folder has another ``name`` now gets that at the end."""
+    steps = [f"casewright build {_typed(config)}"]
     if "dhsvm" in models:
-        steps += [f"cd {folder}/dhsvm",
-                  *([ASK.format(answer)] if answer else []),
+        steps += [f"cd {_typed(f'{folder}/dhsvm')}",
+                  *([ASK.format(_typed(answer))] if answer else []),
                   "DHSVM INPUT", "cd -"]
     if "ef5" in models:
-        steps += [f"cd {folder}/ef5", f"ef5 {CONTROL} > {LOG}", "cd -"]
+        steps += [f"cd {_typed(f'{folder}/ef5')}", f"ef5 {CONTROL} > {LOG}",
+                  "cd -"]
+    if name:
+        # "mv -T" would refuse a folder that is there; a Mac's mv has no -T
+        steps.append(f"mv {_typed(folder)} {_typed(name)}")
     if answer:
-        steps.append(f"casewright report {config}")
+        steps.append(f"casewright report {_typed(config)}")
     return tag("pre", "\n".join(steps))
+
+
+def _typed(name):
+    """A name as a shell takes it for one. A ~ in quotes is a letter to it,
+    and what stands for the folders that are left out is no name."""
+    first, slash, rest = str(name).partition("/")
+    if first not in ("~", GONE.rstrip("/"), CAME):
+        return shlex.quote(str(name))
+    return first + slash + (rest and shlex.quote(rest))
+
+
+def _comes_out(found, folder, before):
+    """By which files somebody can tell that the case is the same."""
+    if found.built is None:
+        yield para(f"This report cannot say it: {SUMS} is missing. The build "
+                   "keeps the checksums of the input there." if found.runs
+                   else "The build keeps the checksums of the input of a "
+                   "model, and this case has no such input.")
+        return
+    files = sum(item.files for item in found.built.values())
+    names, without = [SUMS], []
+    for key, run in found.runs.items():
+        if run.finished and not run.newer and not run.wrong \
+                and key in found.built and found.built[key].same:
+            names += [f"{key}/{name}" for name in RESULTS[key]]
+        else:
+            without.append(run.model)
+    fetched = any(item["retrieved"]
+                  for item in found.manifest["sources"].values())
+    yield para(
+        "Made with the same programs, each of these files comes out as it "
+        "was, byte for byte, and the report says the same but for the times "
+        f"of the build{', of the downloads' if fetched else ''} and of the "
+        "runs. The first file is the list of the checksums of all "
+        f"{count(files, 'file')} that the models read"
+        f"{', the states at the start among them' if before else ''}."
+        + (f" The other{'s are' if names[2:] else ' is'} the output that "
+           "parts 6 and 7 are about." if names[1:] else "") + (
+            f" The output of {' and '.join(without)} is not in the table: "
+            "part 6 does not show that it is that of a whole run with this "
+            "input." if without else ""))
+    yield table("results", ["File", "SHA-256"], [
+        [f"{folder}/{name}", tag("span", checksum(found.folder / name),
+                                 class_="sum")] for name in names])
+    yield para(
+        "Another version of a program can make another map, and another "
+        "compiler or another processor can round in another way. Where a "
+        "checksum is another one, compare the balance in part 6 and the flow "
+        "in part 7 with those of the new report. They say how far the two "
+        "cases are apart.")
+
+
+def _shown(found):
+    """What the configuration of the build says, with the section `report` of
+    now. If it was not kept, that of now stands for it."""
+    section = (yaml.safe_load(found.now) or {}).get("report")
+    return without_report(found.read or found.now) | (
+        {"report": section} if section else {})
 
 
 def _configuration(found):
     """That of the build, with the section `report` of now, as one file."""
-    yield tag("h3", "The configuration")
     if found.read is None:
         yield para("The one that the build read was not kept.")
         return
@@ -416,32 +568,30 @@ def _configuration(found):
         yield para(tag("strong", "The configuration was changed since: "),
                    ", ".join(found.changed) + ". The case is that of the one "
                    "below.")
-    section = (yaml.safe_load(found.now) or {}).get("report")
-    how = found.config.report.preparation
+    shown = _shown(found)
     yield para(
         tag("code", Path(found.path).name), " as the build read it, without "
-        "its comments, and without the folders of absolute paths. " + (
-            "The last section, report, is as it is now: no build reads it. "
-            if section else "") + "The files that it names are not in this "
-        "report. Part 8 says where the data and the flows come from, and has "
-        "the checksum of each. How they were made before the build it " + (
-            f"says in report.preparation: {found.clean(how)}"
-            f"{'' if how.rstrip().endswith('.') else '.'}" if how else
-            "does not say (report.preparation)."))
-    yield tag("pre", written(without_report(found.read) | (
-        {"report": section} if section else {}), found.clean), class_="two")
+        "its comments, and without the folders of absolute paths." + (
+            " The last section, report, is as it is now: no build reads it."
+            if "report" in shown else ""))
+    yield tag("pre", written(shown, found.clean), class_="two")
 
 
 def _made_with(programs):
     """The package with the commit of its code, and what it needs."""
     known = programs.get("casewright_commit")
     for name, version in programs.items():
-        if name == "casewright":
-            yield name, ADDRESS + ("" if not known else (
-                f" at {known['id'][:7]}" + (
-                    " and changes that are in no commit" if known["changed"]
-                    else ""))) + f", {version}" + (
-                "" if known else f". {MANIFEST} does not name the commit")
+        if name == "casewright" and known:
+            code = known["id"][:7] + (" and changes that are in no commit"
+                                      if known["changed"] else "")
+            # the manifest of an older case does not say whether it is public
+            yield name, f"{ADDRESS} at {code}, {version}" \
+                if known.get("public", True) else (
+                    f"commit {code}, {version}. It is not known to be in "
+                    f"{ADDRESS}: it can be one of a fork, or somebody's own")
+        elif name == "casewright":
+            yield name, (f"{ADDRESS}, {version}. {MANIFEST} does not name "
+                         "the commit")
         elif name != "casewright_commit":
             yield name, version
 
@@ -458,11 +608,10 @@ def _programs(found):
     if found.answer:
         same = {rule.id for rule in found.answer.rules} == {*RULES}
         yield ("wader, whose answer is in part 5",
-               f"{WADER}, {found.answer.version}. The answer does not name "
-               "the commit; its " + (
-                   f"{len(RULES)} rules are those" if same else
-                   f"rules are not the {len(RULES)}")
-               + f" of commit {KNOWN_AT}")
+               f"{WADER}, {found.clean(found.answer.version)}. The answer "
+               "does not name the commit; its rules have "
+               f"{'the numbers of' if same else 'other numbers than'} the "
+               f"{len(RULES)} at commit {KNOWN_AT}")
 
 
 def _before(found):
@@ -487,7 +636,7 @@ def _run_before(found, case, states):
     """One of them. ``states`` are (model, how many folders its state lies
     below the ``case``, the name that the configuration gives to its
     folder)."""
-    one, (_, up, name) = len(states) == 1, states[0]
+    one, up = len(states) == 1, states[0][1]
     config = Path(found.path).name
     yield para(
         " and ".join(found.runs[key].model for key, *_ in states),
@@ -499,42 +648,143 @@ def _run_before(found, case, states):
             "found there." if up is None else ""))
     if up is None or found.read is None:
         return
-    then, now = (leaves(without_report(text)) for text in (
-        (case / READ).read_text(encoding="utf-8"), found.read))
+    told = without_report((case / READ).read_text(encoding="utf-8"))
+    then, now = leaves(told), leaves(without_report(found.read))
     others = [f"{key}: {said(value)}" for key, value in then.items()
               if now.get(key, leaves) != value] + [
         f"no {key}" for key in _without(then, now)]
     folder = str(then.get("case.output_dir"))
-    home = _above(name, up, folder)
-    first = tag("code", BEFORE + config)
+    home, name = _put(found, states, folder) or (None, None)
+    folder = found.clean(PurePath(folder))
+    first, this = tag("code", BEFORE + config), tag("code", config)
     yield para(
         "Its configuration, called ", first, " here, is the one at the end of "
         "this part", *([
             f" with {'this change' if len(others) == 1 else 'these changes'}"
             ": ", join(*(tag("code", found.clean(text)) for text in others),
                        by="; ")] if others else []), ".", *(
-            [] if home is None else
-            [" It lies beside ", tag("code", config), "."] if home == "." else
-            [" It lies in ", tag("code", found.clean(home)), ", seen from the "
-             "folder of ", tag("code", config), ", and the files that it "
-             "names are looked for from there."]),
-        " The commands, in the folder of ", first, " and in this order:")
-    yield _commands(BEFORE + config, found.clean(PurePath(folder)),
-                    [key for key, *_ in states])
+            join(" ", _codes(keys), " is one line there" if len(keys) == 1
+                 else " are one line each there", ", in the place of ",
+                 _codes(lines), ", which ", this, " has below "
+                 f"{'it' if len(keys) == 1 else 'them'}.")
+            for lines, keys in _in_one_line(then, now).items()))
+    yield para("Save ", first, *(
+        [" beside ", this, "."] if home == "." else [
+            *([" in a folder of its own"] if home is None else
+              [" in ", tag("code", home)]),
+            *([", seen from the folder of ", this]
+              if home and not _is_whole(home) else []),
+            ". It looks for its files from there",
+            _there_too(found, named(told)), "."]))
+    yield from _still_before(found, first, [
+        str(value) for key, value in then.items()
+        if re.fullmatch(r"models\.\w+\.start\.folder", key)])
+    if home is None:
+        yield para(
+            f"The commands leave the {'state' if one else 'states'} in ",
+            _codes("/".join((folder, *LEFT[key])) for key, *_ in states),
+            ", seen from that folder. ", this,
+            f" looks for {'it' if one else 'them'} in ",
+            _codes(found.clean(place) for *_, place in states), ", so write ",
+            "the place where it is" if one else "the places where they are",
+            " now into ", this, ", as ",
+            _codes(f"models.{key}.start.folder" for key, *_ in states), ".")
+    if name:
+        yield para(
+            "If there is a folder ", tag("code", name), " already, from an "
+            "earlier time, move it away as well: mv would put the new output "
+            "into it, and ", this, " would start from the old "
+            f"{'state' if one else 'states'}.")
+    yield para(
+        "The commands, in the folder of ", first, " and in this order", *(
+            [". The last one gives the output the name under which ", this,
+             " looks for it"] if name else []), ":")
+    yield _commands(BEFORE + config, folder, [key for key, *_ in states],
+                    name=name)
 
 
-def _above(name, up, folder):
-    """The folder of a configuration that names the ``folder`` for its case,
-    ``up`` folders above the one that is called ``name`` here: "." for the
-    folder of this configuration, and None where the names do not say it."""
-    parts, own = PurePath(name).parts, PurePath(folder).parts
-    if PurePath(name).is_absolute() or name.startswith("~") \
-            or PurePath(folder).is_absolute() or ".." in own:
+def _still_before(found, config, folders):
+    """That the run of this ``config`` starts from the states in some
+    ``folders`` in its turn."""
+    if folders:
+        one = len(folders) == 1
+        yield para(
+            "That run starts from ", "a state too, the one in " if one else
+            "states too, those in ", _codes(map(found.clean, folders)), *(
+                [", seen from the folder of ", config]
+                if not any(map(_is_whole, folders)) else []),
+            ". This page does not tell how to make "
+            f"{'that one' if one else 'these'}.")
+
+
+def _is_whole(name):
+    """Whether a name says where a folder is without a configuration."""
+    return PurePath(name).is_absolute() or name.startswith("~")
+
+
+def _codes(names):
+    """Some keys in a sentence."""
+    return join(*(tag("code", name) for name in names), by=" and ")
+
+
+def _in_one_line(then, now):
+    """The keys that have a value of their own in ``then`` and lines below
+    them in ``now``, by these lines."""
+    found = {}
+    for key in then:
+        lines = tuple(dict.fromkeys(
+            name[len(key) + 1:].partition(".")[0] for name in now
+            if name.startswith(f"{key}.")))
+        if lines:
+            found.setdefault(lines, []).append(key)
+    return found
+
+
+def _there_too(found, names):
+    """What has to lie beside a configuration of another folder as well. A
+    name with .. leads to another place from there."""
+    places = list(dict.fromkeys(_place(name) or str(PurePath(name))
+                                for name in names if not _is_whole(name)))
+    if not places:
+        return ""
+    one, more = len(places) == 1, len(places) - MANY
+    return join(
+        ", so ", join(*(_code(found, place) for place in places[:MANY]),
+                      by=", "), f" and {more} more" if more > 0 else "",
+        f" {'has' if one else 'have'} to be there too, as "
+        f"{'a copy or a link' if one else 'copies or links'}", *(
+            [f", {'its' if one else 'each'} name counted from that folder"]
+            if any(".." in PurePath(place).parts for place in places)
+            else []))
+
+
+def _put(found, states, folder):
+    """Where the configuration of a run that writes into ``folder`` has to
+    lie, so that this case finds the ``states`` in its output: its folder, as
+    this configuration would name it, and the name that the output needs
+    then, None for its own. Nothing where the names do not say it, and where
+    the page does not have them as they are."""
+    own, places = PurePath(folder).parts, set()
+    for key, up, name in states:
+        parts = PurePath(name).parts
+        places.add(parts[:-FAR] if up == FAR and parts[-FAR:] == LEFT[key]
+                   else ())
+    place, *others = places
+    if others or not place or not own or any(
+            found.clean(name) != name
+            for name in (folder, *(name for *_, name in states))):
         return None
-    kept = len(parts) - up - len(own)
-    if kept < 0 or ".." in parts[kept:]:
+    if place[-len(own):] == own:
+        return PurePath(*place[:-len(own)]).as_posix(), None
+    if ".." in own or place[-1] in ("..", "~", own[0]):
         return None
-    return PurePath(*parts[:kept]).as_posix()
+    # the folders above the output stay if the new name has them too
+    above = own[:-1]
+    kept = len(place) - 1 - len(above)
+    if place[kept:-1] != above:
+        kept, above = len(place) - 1, ()
+    return (PurePath(*place[:kept]).as_posix(),
+            PurePath(*above, place[-1]).as_posix())
 
 
 def _without(then, now):
@@ -553,12 +803,15 @@ def _without(then, now):
 
 
 class _Dumper(yaml.SafeDumper):
-    """Writes a list of numbers or names into one line."""
+    """Writes a list of numbers or names into one line, and a text of several
+    lines as they are."""
 
 
 _Dumper.add_representer(list, lambda dumper, items: dumper.represent_sequence(
     "tag:yaml.org,2002:seq", items, flow_style=not any(
         isinstance(item, dict) for item in items)))
+_Dumper.add_representer(str, lambda dumper, text: dumper.represent_scalar(
+    "tag:yaml.org,2002:str", text, style="|" if "\n" in text else None))
 
 
 def written(data, clean):
@@ -575,11 +828,17 @@ def written(data, clean):
                      width=float("inf")).rstrip()
 
 
-def _answer(found):
-    """The file for wader's answer, from the folder of DHSVM's input."""
-    path = found.config.report.wader
-    return ANSWER if path is None else found.clean(
-        os.path.relpath(path.resolve(), (found.folder / "dhsvm").resolve()))
+def _answer(found, output, name):
+    """The file for wader's answer, from the folder of DHSVM's input in the
+    ``output`` folder. The configuration calls it ``name``."""
+    if name is None:
+        return ANSWER
+    if _is_whole(name):
+        return found.clean(name)
+    if _is_whole(output) or ".." in PurePath(output).parts:
+        return f"{CAME}/{found.clean(PurePath(name))}"
+    base = Path(found.path).absolute().parent
+    return found.clean(os.path.relpath(base / name, base / output / "dhsvm"))
 
 
 # ------------------------------- the limits ----------------------------

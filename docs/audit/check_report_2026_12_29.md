@@ -19,30 +19,29 @@ first:
 | C | Camp Branch with the file of a station, as in T18 | DHSVM | the present case |
 | D | Arrowwood, likewise | DHSVM | the present case |
 
-The report is as it is after three reviews of its pull request and two tests
-with readers who had seen nothing of the work. What these found stands where it
-belongs.
+The report is as it is after five reviews and three tests with readers who had
+seen nothing of the work. What these found stands where it belongs.
 
 The reports of A and B are in `docs/reports/`. The files of C and D are not
 public. Their reports went to the owner of the files, and so did what their
 first pages say. The tables here have no rain and no flow of them, only by how
 many percent the flow differs, as in T18.
 
-## The criteria: all nine are met, and one question is asked once more
+## The criteria: all nine are met
 
 (`reports.csv`; pyflwdir / GRASS)
 
 | | limit | A | B | C | D |
 |---|---|---|---|---|---|
-| 1. size of the file, kB | 2,000 | 130 / 129 | 320 / 306 | 140 / 139 | 133 / 134 |
+| 1. size of the file, kB | 2,000 | 134 / 133 | 324 / 309 | 142 / 141 | 135 / 136 |
 | 1. scripts, and files that it loads | 0 | 0 | 0 | 0 | 0 |
 | 1. bytes that differ in a second call | 0 | 0 | 0 | 0 | 0 |
-| 3. cells of the tables that were made again; numbers in them | all | 1,335; 1,258 / 1,254 | 1,329 / 1,352; 1,725 / 1,755 | 1,257; 1,115 | 1,257; 1,114 |
+| 3. cells of the tables that were made again; numbers in them | all | 1,354; 1,329 / 1,315 | 1,344 / 1,367; 1,776 / 1,805 | 1,270; 1,155 / 1,163 | 1,270; 1,160 / 1,159 |
 | 3. of these another one | 0 | 0 | 0 | 0 | 0 |
 | 4. rows of flow, and numbers in each, as in T18 | all | none | 16 of 16; 5 of 5 | 8 of 8; 8 of 8 | 8 of 8; 8 of 8 |
 | 6. constants of DHSVM that the build says are PNNL's, and that are | the same | 13, the same | 14, the same | 12, the same | 12, the same |
 | 7. lines that the build printed, and that `build.txt` has | the same | 53, the same | 39 / 42, the same | 29, the same | 29, the same |
-| 9. sheets of A4, of Letter | | 22; 22 | 23 / 24; 25 | 19; 20 | 19; 20 |
+| 9. sheets of A4, of Letter | | 23; 24 | 24 / 25; 26 | 20; 21 | 20; 21 |
 | 9. what is wider or higher than a page, or cut | none | none | none | none | none |
 
 2\. Each of the eight has the eleven parts. What is not there is named. For A
@@ -60,8 +59,13 @@ passed, and the number beside it tells the mistake (below).
 the 18 questions in full, and 4 in part. What those lacked was put into the
 report, and another such reader was asked the four. All four answers are right,
 and by the third review that is enough. For the last one, how to make the case
-again, they looked for some things that were not there. These are in the report
-now, so **that one question is asked once more**. The next section has more.
+again, they looked for some things that were not there. These were put in, and
+a third such reader was asked that one alone. They found the answer, both ways
+and in the right order. So for each of the 18 questions there is a reader who
+answered it from nothing but the report. This last one named five details that
+they could not find. They are in the report now. By the letter of issue #76 the
+question would be asked again for these. Instead of that, the lines that the
+page gives were typed as they stand (next section).
 
 ## The readers
 
@@ -117,11 +121,11 @@ with. And they did not find how the files in `given/` were made, the commits
 of casewright and wader, and how the programs are installed. They also wrote
 down eight places that are hard to understand. All of it is changed:
 
-| what the third reader found | what the page says now |
+| what the third reader found | what the page says since |
 |---|---|
-| the run that comes first stands behind the commands | part 10 begins with it. It has commands of its own, and its configuration is told as the changes to the one that is printed |
+| the run that comes first stands behind the commands | it stands before them. It has commands of its own, and its configuration is told as the changes to the one that is printed |
 | it is in `../first`, and nobody says from where | seen from the folder of `case.yaml` |
-| no commit of casewright and of wader | the manifest of a case keeps the commit of the code that made it, and part 10 names it. wader's answer does not have wader's; the page says of which commit its 40 rules are |
+| no commit of casewright and of wader | the manifest of a case keeps the commit of the code that made it, and part 10 names it. wader's answer does not have wader's; the page says at which commit its 40 rules have these numbers |
 | nothing on how the files were made that the configuration names | only the user knows. The configuration has a key for it now, `report.preparation`, and part 10 prints it, or says that it is not there |
 | nothing on how the programs are installed, and which DHSVM ran | each of the repositories says the first in its README, and part 10 says so. The second it cannot say, for DHSVM writes its version into none of its files |
 | the configuration is printed in two pieces, and the second is easy to miss | in one |
@@ -130,14 +134,141 @@ down eight places that are hard to understand. All of it is changed:
 | the build warns that 14 constants are those of PNNL's example, as if that were another basin | the build says whether the basin lies on the map of that example |
 | part 2 does not say where the terms of the elevation map are, and part 4 not that part 8 knows more of the weather | both name part 8 |
 
-What a reader is told to type was typed too, by the acceptance
-(`by_its_report.csv`). For A it has the page and what the configuration on it
-names, the files in `given/` and the downloads in the cache, and nothing else.
-It writes the two configurations into empty folders and does what part 10 says,
+**The fourth reader**, once more a new conversation with Claude, got the page
+as it was at `d20b187` and question 18 alone. They read the page and ran
+nothing. They found both ways to make the case again: with one script, or by
+hand, first the run that starts cold in `../first`, and then `build`, wader,
+DHSVM and `report`. They named five things that they could not find and eight
+places that are hard to understand. Each was looked up in the page and in the
+code, and all of them are right:
+
+| what the fourth reader found | what the page says now |
+|---|---|
+| one script makes all of it, but that stands behind all commands, and how to start it stands only in its own first lines | part 10 begins with it, and the lines to type are there: the clone and its commit, `setup.sh`, the installation of casewright and wader, and the script |
+| do its 10 minutes have the downloads and the building of DHSVM in them? | 3 minutes for these, and about 10 minutes for the script |
+| the commands begin before anybody says that the files in `given/` have to be there | that stands before them |
+| does `../first` need `given/` too? | yes, as a copy or a link |
+| `models.dhsvm.start: cold`: do the two lines below `start` stay? | it is one line there, in the place of `folder` and `stamp` |
+| the page says that a new build can have another name for its folder, but the commands and the configuration have the old one | it does not say so any more: the old folder has to be moved away |
+| when is a case that was made again the same one? | when the checksums in part 10 are the same, those of all input and of the output of the models. Where another version of a program makes another map, the numbers of parts 6 and 7 say how far the two are apart |
+| parts 2, 4 and 8 name `t18_end_to_end.py`, and part 10 `t19_report.py`: which one has to be started? | the second. It calls the first |
+| part 5 has `./dhsvm/output`, part 10 `out/dhsvm` | a path is told as it is seen from the folder of the configuration, `./out/dhsvm/output` |
+| how are the programs installed? | the lines at the start of part 10 do it for this case. What holds for every case is in the README of each repository, and the page says so |
+| which DHSVM ran, and which commit of wader was asked? | neither leaves that in a file, so the report cannot find it out. For this case the user says it: `e6f333d` and `ca3fdf2` |
+
+The words on how a case is made are the user's own, `report.preparation`. They
+can have several paragraphs now, and lines to be copied. The page of A had one
+more trap, which none of the readers saw, for they had that of B: its
+configuration keeps the downloads four folders above its own. The page says
+now where they go, and that any other folder does as well.
+
+What a reader is told to type was typed too. The acceptance does it for A
+(`by_its_report.csv`). It has the page and what the configuration on it names,
+the files in `given/` and the downloads in the cache, and nothing else. It
+writes the two configurations into empty folders and does what part 10 says,
 for DHSVM, EF5 and wader. All 35,114 files that the models read in the two runs
 come out as they were, byte for byte. So do the 38 that they wrote, but for the
-seconds that EF5 took, and the 27 tables of the report, but for the time at
-which the output was written.
+seconds that EF5 took, and all 316 lines of the report, but for the times of
+the build and of the output. The lines that start the script were typed for
+both cases, each in an empty home folder (see the last run).
+
+## A run before that was moved since
+
+All of that was one way to lay out a case: the run before in `../first`, and
+its output with the name that its configuration has. The fourth review tried
+others. A build writes into no folder that is there, so whoever runs a case
+twice in one folder has to give the first output another name. Part 10 did not
+speak of it. Its commands left the old name, and the second build ended with
+`no such folder`. In a chain of three runs the page of the last one told the
+second, and did not say that this one begins with a state too.
+
+The page says both now. It has the names in both configurations, and from these
+it follows in which folder the run before has to be made and which name its
+output needs at the end. Where they do not say it, somebody has to write the
+place of the state into the configuration, and the page says so. The acceptance
+makes a day of Chiwawa in seven such ways, types what each page says in empty
+folders, and compares every file and every line (`by_its_report.csv`):
+
+| the run before | what the page says of it |
+|---|---|
+| its output got another name | its commands end with `mv out warm` |
+| its output got another name, in another folder | the same with `mv out spinup`, and that its configuration belongs into `../first` |
+| its output went to another folder | the same with `mv out warm`, and that its configuration belongs into `..` |
+| its folder has a name with a space | the same with `mv 'my runs/first' 'my runs/warm'`; the names in the other commands have quotes too |
+| both outputs go to `../runs`, beside the folder of the configuration | the commands with `../runs/first` and `../runs/second`. From there the file for wader's answer lies in the folder of the configuration, whose name the page leaves out, so the command says `"$OLDPWD"/wader.json` |
+| the configuration has the whole path of the state | no such path is printed. The commands leave the state in `out/dhsvm/output`, and its place has to be written into the configuration, as `models.dhsvm.start.folder` |
+| it begins with a state too | that this state was in `../zero/out/dhsvm/output`, and that the page does not tell how to make it. It was given here |
+
+In each of the seven the 52 files that DHSVM read, the 20 that it wrote and the
+386 to 388 lines of the report came out as they were.
+
+The seventh came with the fifth review. That one put together eight names of
+the output with twenty places of the state, and did each time what the page
+says. In 100 of these 160 ways the page gives the place, and all are right. In
+the other 60 it says that the place has to be written into the configuration.
+The review had three suggestions, and the page has them now:
+
+- Whoever makes the case a second time in the same place has a folder `warm`
+  there from the first time. `mv out warm` puts the new output into it without
+  a word, and the case starts from the old state. The page says to move that
+  folder away as well.
+- The commands and the table of the checksums had the name that the output has
+  now. If somebody changed it after the run, they did not fit the configuration
+  below them, which is what the build follows. Now they follow it too. A shell
+  typed them for 80 ways to name the output and the file for wader's answer, in
+  a folder with another name and with stand-ins for the programs. Each file
+  came to where the configuration says (by hand).
+- What has to lie in the folder of the run before was told without the files
+  whose names begin with `../`. They are on that list now, and the page says
+  that these names count from there.
+
+**Which code made a case.** The third reader had asked for the commit. The
+fourth review installed the package in seven ways and found two in which the
+answer was not right. A file that somebody changed after `pip install` was not
+told, and is now, for pip keeps a checksum of each file. And a commit of
+somebody's own or of a fork stood behind the address of this repository, where
+nobody can find it. So `manifest.json` now has `casewright_commit.public`: a
+branch or a version that git fetched from this repository has the commit, or
+pip took it from here. Of any other commit the page says that it is not known
+to be in this repository. The page also said that the 40 rules in wader's
+answer "are those" of `ca3fdf2`. The report compares their numbers and nothing
+else, and says so now.
+
+## What the page has of a path
+
+Of a path from the root of a disk the page has the last part, `…/dem.tif`. Of
+an output that does not lie in the folder of the configuration it has what is
+below it as well, `…/out/dhsvm/INPUT`, because that says which file it is. The
+change after the fourth reader's test (`31748e5`) did this by leaving all that
+stands behind an ellipsis as it was. The fifth review found that the page then
+had the names of folders and of users:
+
+| the configuration names | a text says | the page had | and has now |
+|---|---|---|---|
+| `/data/dem.tif` | `/data/clients/acme/dem.tif` | `…/clients/acme/dem.tif` | `…/dem.tif` |
+| `/home/readme.txt` | `/home/bob/x/y.tif` | `…/bob/x/y.tif` | `…/y.tif` |
+| | `数据来自…/home/alice/secret/dem_raw.tif` | the same | `数据来自……/dem_raw.tif` |
+
+None of the reports of the four cases has an ellipsis, so none had such a name.
+What the page itself cuts has two letters of its own now while a text is
+cleaned, one for the folders above the output and one for a folder that is
+known. Only behind the first of them the path stays. An ellipsis in a text is a
+letter like any other.
+
+Chinese showed another gap, which was there before too. A sentence has no space
+before a path, as in `数据来自/home/alice/secret/dem_raw.tif`, and to Python a
+Chinese letter is one of a word. So this was no path, and the page had all of
+it. It is one now where it names a person or a machine: `/home`, `/Users`,
+`/media`, `C:\`, `\\server`, `~anna`, `sftp://`. Any other path right behind
+such a letter stays as it is, for in `数据/x/dem.tif` nothing tells whether it
+begins with the `/` or with the folder `数据` (PLAN.md, section 7).
+
+To see whether the page now has anything that it left out before that change,
+60,000 texts were put together at random, each with the name of a folder that
+nobody should see, and around it known folders, ellipses, addresses, English
+and Chinese words. The code before the change (`2e37702`) and this one cleaned
+them, and then 60,000 others. No text has the name now that did not have it
+before, and 473 and 472 have lost it (by hand).
 
 ## What was changed in the specification
 
@@ -263,8 +394,8 @@ a mistake):
 | There is no flow to compare with. | The flow beside another run or a gauge: **not done**, the configuration names none to compare with, report.flows |
 | The configuration was changed after the build. | The configuration is the one of the build: **not passed**, 1 key changed: channels.manning_n |
 | The files of the first state are elsewhere while EF5 runs, and are put back with their own time. (Camp Branch, the year) | EF5 began as the configuration says: **not passed**, it did not find 4 of the 4 grids of the state, such as states/crest_SM_20161001_0500.tif, and began without them |
-| Half of the water leaves DHSVM in each step. The numbers are changed in its file. (Camp Branch, the year) | What runs into the channels of DHSVM leaves them at the outlet: **not passed**, 281.20 mm leave them, and by the balance it is 562.41 mm |
-| A hundred times the water leaves DHSVM in each step. The numbers are changed in its file. (Camp Branch, the year) | What runs into the channels of DHSVM leaves them at the outlet: **not passed**, 56,240.78 mm leave them, and by the balance it is 562.41 mm |
+| Half of the water leaves DHSVM in each step. The numbers are changed in its file. (Camp Branch, the year) | What runs into the channels of DHSVM leaves them at the outlet: **not passed**, 281.204 mm leave them, and by the balance it is 562.406 mm |
+| A hundred times the water leaves DHSVM in each step. The numbers are changed in its file. (Camp Branch, the year) | What runs into the channels of DHSVM leaves them at the outlet: **not passed**, 56,240.778 mm leave them, and by the balance it is 562.406 mm |
 | The meridian of DHSVM's clock is that of Greenwich, and wader is asked about it before the run. (Chiwawa, ten days) | The known findings of wader are unchanged: **not passed**, not as listed: DHSVM-CFG-001 |
 | The flow to compare with is moved by 30 days from April to September, and as much water runs off as before. (Chiwawa, the year) | The volume of the flow of DHSVM beside PNNL's case without the snow of its first state, the outlet (445.95 km²): **passed**, largest difference +0.05% (all), in 360 of 365 days; daily NSE -0.3022 |
 | The configuration leaves 364 of the 365 days of the run out of the comparison. (Chiwawa, the year) | The volume of the flow of DHSVM beside PNNL's case without the snow of its first state, the outlet (445.95 km²): **not done**, largest difference -0.52% (all), in 1 of 365 days, less than half of the run |
@@ -294,15 +425,17 @@ text, such as a source or a unit, has to be the same too. So it makes the
 checks of the first page again as well, with their words: the checksums of the
 input, what DHSVM got as precipitation, the lines of its balance, the rules of
 wader, the state that EF5 found. Of the running text it makes the sentences
-with a result again, 23 to 26 on a page, such as those on the depths of the
+with a result again, 29 to 31 on a page, such as those on the depths of the
 channels or on the days on which two flows lie on each other. Not made again
 are numbers in the text that only the build has, such as how many reaches do
-not descend. It makes the commands and the configuration of part 10 as well,
-and sees whether the changes that the page names turn that configuration into
-the one of the run before. It does the same for the reports of the sixteen
+not descend. It makes the commands, the configuration and the checksums of part
+10 as well, compares the words of the user there with those in the
+configuration, and sees whether the changes that the page names turn that
+configuration into the one of the run before. It does the same for the reports
+of the seven cases whose run before was moved, and for those of the sixteen
 short runs, which lack much of what a year has, such as a winter or any
-precipitation: 987 to 1,402 numbers in each, and none is another
-(`short_runs.csv`).
+precipitation. The short runs have 1,039 to 1,449 numbers in each, and none is
+another (`short_runs.csv`).
 
 It found two faults of the report, which are mended: names of sources were cut
 short, and places with equally many cells came in an order that was not fixed.
@@ -366,9 +499,21 @@ number of the flow of A in DHSVM's file, and then took a hundred times as much.
 Both times the first page stayed in order, and that reason stood in part 6. The
 page now has the two numbers as well. Only where nothing is left does it call
 them the reason; else it says that the two do not go together. The first page
-has a check of it, within 0.01% or 0.05 mm, whichever is more, and both
+has a check of it, within 0.01% or 0.005 mm, whichever is more, and both
 mistakes are among those above. Where one of the files is not there nobody can
 say it, and that is not done.
+
+At first 0.05 mm were allowed. The fourth review found that too much for a cold
+start of a few days, whose whole flow can be less. It put other numbers into
+the flow of 17 runs of 1 to 30 days. With 0.05 mm the check passed a flow of 0
+in 4 of them, and one that is 10% off in 10. With 0.005 mm it passes the first
+in none and the second in 4. Made again here, that is so, and the right flow
+passes in all 33 runs that were looked at (by hand). The review also ran DHSVM
+with two outlets, which no case here has. The first line of `Stream.Flow` is
+the sum of both, and in a day the 1.146 mm that leave are those that the
+balance asks for. The fifth review found a run that this limit cannot judge, a
+cold start of one day: but for the first step 0.004 mm leave the basin in it,
+and 0 would pass.
 
 **What the shadows of the mountains are worth.** The page, the README and the
 plan said that a year on Chiwawa has 7% more flow without them. The second
@@ -386,9 +531,10 @@ gives both numbers now.
 
 ## The tests
 
-2,292 tests pass with Python 3.12 and with 3.11, and none is skipped. 664 of
-them came with this task, 44 of these after the test with the third reader and
-46 after the third review; 98 are those of the second part of T20.
+2,410 tests pass with Python 3.12 and with 3.11, and none is skipped. 782 of
+them came with this task, 44 of these after the test with the third reader, 46
+after the third review, 18 after the test with the fourth reader, 46 after the
+fourth review and 54 after the fifth; 98 are those of the second part of T20.
 
 To see whether the tests would notice a fault, 385 small changes were made in
 the new code, one at a time: a limit moved, a sign turned, a line left out, a
@@ -405,7 +551,15 @@ did not notice 24 of these at first. Five were in a first form of `commit.py`,
 which is written in a simpler way now, and the other 19 have a test. Another 72
 were made in what changed after the third review. The tests did not notice 8 of
 these at first. One was in code that made no difference and is gone, and the
-other 7 have a test now.
+other 7 have a test now. Another 105 were made in what changed after the fourth
+reader's test. The tests did not notice 12 of these at first. One makes no
+difference with any file that a build writes, and the other 11 have a test now.
+Another 110 were made in what changed after the fourth review. The tests did
+not notice 6 of these at first. One was in code that made no difference and is
+gone, one makes no difference with a list that pip writes, and the other 4 have
+a test now. Another 76 were made in what changed after the fifth review. The
+tests did not notice 13 of these at first. One makes no difference, and the
+other 12 have a test now.
 
 Three cases were found in which the command stopped with an error of Python and
 wrote no page. A model that has just begun has files that are there and still
@@ -427,13 +581,24 @@ The pages were read on the screen and on paper, A4 and Letter.
 
 ## The last run
 
-The tables here, the mistakes, the short runs and the two pages in
-`docs/reports/` come from one run of `t19_report.py` at `d20b187`, on
-2026-12-30 from 03:33 to 03:52 UTC, and the pages name that commit. It has the
-second part of T20, what was changed after the third reader's test (`a7047e7`)
-and what was changed after the third review. The run made every build again and
+The tables here, the mistakes and the short runs come from one run of
+`t19_report.py` at `a18fc2e`, on 2026-12-30 from 08:38 to 09:01 UTC. It has the
+second part of T20 and what was changed after the third reader's test
+(`a7047e7`), after the third review (`d20b187`), after the fourth reader's test
+(`31748e5`) and after the fourth review. The run made every build again and
 every run of both models, those of PNNL's case and of the present cases too.
 All criteria are met.
+
+What was changed after the fifth review (`77b2c0a`) is only how the page is
+written. So the script ran again for A and B alone, on 2026-12-31 from 01:37 to
+01:56 UTC. All criteria are met. The two pages in `docs/reports/` and
+`by_its_report.csv` come from this run, and the pages name that commit. But for
+that and for the times they are those of `a18fc2e`. The reports of C and D,
+written again by the new code, are the same byte for byte. The other tables of
+this run are those of the first but for one thing: the second program counts
+one number more on each page, because `77b2c0a` has digits in three places and
+`a18fc2e` in two. Each commit was on GitHub before its run began, for of any
+other one the pages would say that it is not known there.
 
 No model sees these changes. The script keeps 33 folders that a build wrote.
 The 71,351 files in them that a model reads have the checksums that they had
@@ -464,10 +629,29 @@ written. The script gives it a fixed one. So all twelve that it writes for
 Chiwawa in one run are the same file, and somebody else can make the checksum
 in the report of B again.
 
-B was also run alone (`t19_report.py EF5 WORK chiwawa`), at `a7047e7`: in new
-folders, from a new clone of the repository, with nothing but public files and
-without EF5. That took 11 minutes. All criteria were met, and its page was the
-one of the run of all four cases but for two times.
+What the two pages say was done as well (by hand), with those of `a18fc2e`. The
+lines at the start of part 10 were typed as they stand there, for A and for B:
+each in an empty home folder, from a new clone, with the packages that pip
+finds today and with nothing but public files. Only what `setup.sh` fetches and
+builds was there already, because that computer has no access to the other
+repositories. All criteria were met. The checksums that part 10 has under "What
+has to come out" were the same, and each page was the one of the acceptance but
+for its times, and that of A for the days on which its data were fetched. Both
+ran at the same time. Alone on four cores A takes 11 minutes, its downloads
+among them, and B 9, without EF5.
+
+The fifth review typed the lines of B on another computer, with all that
+`setup.sh` fetches and builds. That and the clone took 2 minutes and a half,
+and the script 11 minutes beside other tests. The three checksums were those of
+the page, and the new page was another one in two times alone.
+
+The other way was done for B (by hand): the files in `given/`, the two
+configurations as the page has them, and its commands one after the other. The
+page was the one after the fourth reader's test, and neither its commands nor
+its configurations have changed since. The three checksums were the same again,
+and so was the page but for its times. wader ends with status 1 there, because
+it finds the error that is known, so the commands are none for a script that
+stops at the first one.
 
 ## The end of M3
 
@@ -507,15 +691,17 @@ whoever wants to be the reader should go to the file first.
 | 15 | Which numbers are calibrated for this basin, and which are not? | casewright calibrated none; of those that the user gave only the user knows | 9, 11 |
 | 16 | Which constants of DHSVM are taken from another basin? | None. 14 of the 16 are those of PNNL's Chiwawa example, which is this basin. The other two are not in the example, and the page has the number that DHSVM takes for them by itself | 9 |
 | 17 | What may one not conclude from this case? | Whether the flow is right, for it was compared with no measured flow; and seven more | 11 |
-| 18 | How would you make it again? | First the run that starts cold, in `../first` seen from the folder of `case.yaml`: `build`, DHSVM. Then this case from the state at its end: `build`, wader, DHSVM, `report`. The page has the commands, both configurations and the programs with their addresses and commits. One script of casewright makes all of it from PNNL's example, the files in `given/` too. The checksums tell whether the files are the same | 8, 10 |
+| 18 | How would you make it again? | With one script of casewright, by the lines at the start of part 10: it makes all of it from PNNL's example, the files in `given/` too. Or by hand, with these files: first the run that starts cold, in `../first` seen from the folder of `case.yaml`: `build`, DHSVM. Then this case from the state at its end: `build`, wader, DHSVM, `report`. The page has the commands, both configurations, the programs with their addresses and versions, and the checksums that tell whether it is the same | 8, 10 |
 
 </details>
 
 ## What this does not show
 
-- That a reader finds the whole answer to question 18. It is asked once more.
 - That a person understands the page. All readers were conversations with
-  Claude.
+  Claude, and no reader has seen what part 10 says since the fourth one. Its
+  lines were typed as they stand there (above).
+- How to make more than two runs in a row. The page tells the one before the
+  case, and names the state that this one began with (PLAN.md, section 7).
 - Which files a model read. None of the two writes that. An input that was
   another one while the model ran, and was put back with its old time, looks
   untouched, and part 11 says so.

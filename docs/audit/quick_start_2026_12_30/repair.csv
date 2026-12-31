@@ -1,0 +1,3 @@
+dem,errors,rules,least_slope,largest_slope,precipitation_mm,into_channels_mm,on_the_ground_mm,mass_error_mm,cells_lowered,with_a_channel,at_most_m,volume_m3,not_below_fine_ground,less_than_half_a_m_below
+as_it_is,11,DHSVM-NET-014,0.00212,0.06022,1483.049,302.679,7.462,1.22,,,,,,
+lowered,0,,0.00212,0.06022,1483.049,309.644,0.273,1.221,17,3,0.58,4248,13,16

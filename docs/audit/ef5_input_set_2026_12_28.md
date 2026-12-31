@@ -54,6 +54,14 @@ steps of three hours from 17:00 to 20:00, and in no other step
 7. Fourteen mistakes made on purpose all stop before EF5 starts, and the
 message names the file. They are listed below.
 
+9. Since the check report (T19) a build leaves three files more: what it said,
+the configuration that it read, and the checksums of the input. The first two
+hold the name of the folder, which is another one for a second build. The
+script compared them as they are at first and called them different. Now it
+leaves the name out. Run again on 2026-12-30 with T19 in the code, all criteria
+are met. Every other number in the tables that it writes is the same, and in
+`mistakes.csv` the check says "1 step" now where it has "1 steps".
+
 The folder was also moved to a path with a space in it. EF5 gives the same
 tables there.
 
