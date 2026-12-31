@@ -349,10 +349,11 @@ With all three put right, terrain shading is worth little for this flow.
 Without it May is the same within 0.1%, the highest 1% of the days have 2.6%
 more and the year 0.6% less, with 0.3 to 1.5% less in the single years. The NSE
 is 0.48 in place of 0.50 (`shading.csv`, `fit.csv`). In 1971 it is much the
-same (`terrain_shading_2026_12_30.md`): what one slope lacks in light another
-has. Inside the basin that does not hold, nor in a small basin that faces one
-way. The 4 to 7% more flow in a year without the shading that this repository
-gave so far (`check_report_2026_12_29.md`) come from the late clock and the old
+same, also with maps that owe nothing to PNNL's programs
+(`terrain_shading_2026_12_30.md`): what one slope lacks in light another has.
+Inside the basin that does not hold, nor in a small basin that faces one way.
+The 4 to 7% more flow in a year without the shading that this repository gave
+so far (`check_report_2026_12_29.md`) come from the late clock and the old
 snow.
 
 So the good fit of PNNL's example does not show that its values are right, nor
