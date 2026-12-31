@@ -397,10 +397,14 @@ def again(found):
     yield tag("h3", "Then this case" if before else "The commands")
     said = leaves(_shown(found))
     folder = found.clean(PurePath(str(said["case.output_dir"])))
-    yield para("The commands, in the folder of ", tag("code", config), " and "
-               "in this order:")
-    yield _commands(config, folder, found.runs, *_answer(
+    commands = _commands(config, folder, found.runs, *_answer(
         found, folder, said.get("report.wader")))
+    yield para("The commands, in the folder of ", tag("code", config), " and "
+               "in this order", *(
+                   [". Take a folder of your own in the place of ",
+                    tag("code", GONE.rstrip("/")), ", here and in the "
+                    "configuration"] if GONE in commands else []), ":")
+    yield commands
     yield tag("h3", "What has to come out")
     yield from _comes_out(found, folder, before)
     yield tag("h3", "The configuration")
@@ -504,10 +508,12 @@ def _commands(config, folder, models, answer=None, new=None, name=None):
 
 def _typed(name):
     """A name as a shell takes it for one. A ~ in quotes is a letter to it,
-    and what stands for the folders that are left out is no name."""
-    first, slash, rest = str(name).partition("/")
+    and what stands for the folders that are left out is no name. One that
+    begins with - would be an option."""
+    name = str(name)
+    first, slash, rest = name.partition("/")
     if first not in ("~", GONE.rstrip("/"), CAME):
-        return shlex.quote(str(name))
+        return shlex.quote(f"./{name}" if name.startswith("-") else name)
     return first + slash + (rest and shlex.quote(rest))
 
 

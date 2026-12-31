@@ -324,6 +324,43 @@ word is there now that was lost with the code of #86. In 3,721 one is lost:
 right behind the folder of a person, where nothing tells its name from the next
 word, or between two paths of a Chinese sentence (by hand).
 
+The review of #89 found that the last row of this table went too far. A known
+folder was not taken out any more behind a letter, a digit or one of `_~.-`,
+because it can be a part of another name there. But a list begins with `-` or
+`1.`, and where somebody had left out the space behind it, the page had the
+whole path with the name of the person. #86 did not have it. The last two rows
+here are about two paths in one Chinese sentence, and are older than #86:
+
+| the configuration names | a text says | the page had | and has now |
+|---|---|---|---|
+| `/home/alice/gis/soil.tif` | `-/home/alice/gis/soil.tif` | the same as in the text | `-…/soil.tif` |
+| | `1./home/alice/gis/soil.tif` | the same as in the text | `1.…/soil.tif` |
+| `/data/clients/acme/dem.tif` | `DEM-/data/clients/acme/dem.tif` | the same as in the text | `DEM-…/dem.tif` |
+| `/home/alice/gis/soil.tif` | `from/home/alice/gis/soil.tif` | the same as in the text | `from…/soil.tif` |
+| | `-/home/bob/x/y.tif` | the same as in the text | `-…/y.tif` |
+| | `高程：/srv/x/dem.tif；土壤：/lab/y/soil.tif` | `高程：…/soil.tif` | `高程：…/dem.tif；土壤：…/soil.tif` |
+| `/data/x/dem.tif` | `降水来自/data/x/p.nc，单位 m/s` | `降水来自…/s` | `降水来自…/p.nc，单位 m/s` |
+
+A path can begin behind the mark of a list, behind an underscore and behind
+three dots now, as it can behind an option. A known folder is taken out behind
+any hyphen, and that of a person out of any name in front of it, but for an
+address of the web. `given/data/dem.tif`, `../data/dem.tif` and
+`https://www.mrlc.gov/data/x` stay as they are. The name of a folder can have a
+mark such as `；` in it, but it ends there if another path comes behind it.
+
+266,950 sentences were put together at random, each path right behind one of 24
+marks or words, with a space or without. In 33,578 of them one path stands
+behind a hyphen, a number with a dot or an ellipsis. In 14,899 of these the
+page had a name before this change that it did not have with the code of #86,
+and now in none. A path behind a word without a space, as in `from/data/x/a.tif`
+or `图1/data/x/a.tif`, still has all its folders there if none is that of a
+person, for it looks like one that begins with the folder `from` (by hand).
+
+The page has two things more since then. A name that begins with `-` gets `./`
+in the commands, because `mkdir -p -asked` is an error in a shell. And where a
+command has an ellipsis, for the output or the file of wader's answer lies
+elsewhere, the sentence before it says to take a folder of one's own there.
+
 ## What was changed in the specification
 
 **The mass error.** Issue #76 allows DHSVM's mass error 0.1% of the
@@ -586,11 +623,11 @@ gives both numbers now.
 
 ## The tests
 
-2,554 tests pass with Python 3.12 and with 3.11, and none is skipped. 904 of
+2,646 tests pass with Python 3.12 and with 3.11, and none is skipped. 996 of
 them came with this task, 44 of these after the test with the third reader, 46
 after the third review, 18 after the test with the fourth reader, 46 after the
-fourth review, 54 after the fifth and 122 after the second look at #86; 98 are
-those of the second part of T20.
+fourth review, 54 after the fifth, 122 after the second look at #86 and 92
+after the review of #89; 98 are those of the second part of T20.
 
 To see whether the tests would notice a fault, 385 small changes were made in
 the new code, one at a time: a limit moved, a sign turned, a line left out, a
@@ -617,7 +654,11 @@ a test now. Another 76 were made in what changed after the fifth review. The
 tests did not notice 13 of these at first. One makes no difference, and the
 other 12 have a test now. More than 110 were made in what changed after the
 second look at #86. The tests did not notice 27 of these at first. Nine were in
-code that is gone, and the other 18 have a test now.
+code that is gone, and the other 18 have a test now. The review of #89 made 91
+of its own there, and three of them were not noticed. They have a test now.
+About 100 were made in what changed after that review. The tests did not notice
+16 of these at first. Five were in code that is gone, two make a long text slow
+and nothing else, and the other nine have a test now.
 
 Three cases were found in which the command stopped with an error of Python and
 wrote no page. A model that has just begun has files that are there and still
@@ -663,6 +704,9 @@ too, and none of the four reports has one of the texts above. The new code
 wrote all four again, the same byte for byte, so the two in `docs/reports/`
 stay as they are (by hand). The script ran once more with this code for A and
 B, on 2026-12-31 from 06:00 to 06:19 UTC, and all criteria are met (by hand).
+After the review of #89 nine pages were written with the code before it and
+with the new one: those of the four cases, of two short runs and of three runs
+that were moved. They are the same byte for byte (by hand).
 
 No model sees these changes. The script keeps 33 folders that a build wrote.
 The 71,351 files in them that a model reads have the checksums that they had

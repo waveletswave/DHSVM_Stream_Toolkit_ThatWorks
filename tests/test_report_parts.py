@@ -1078,6 +1078,12 @@ WAYS = [
     ("out", "out/it.json", "out", None, "../it.json"),
     ("out", "out/dhsvm/it.json", "out", None, "it.json"),
     ("out", "out/asked/it.json", "out", "out/asked", "../asked/it.json"),
+    ("deep/runs/second", "deep/it.json", "deep/runs/second", None,
+     "../../../it.json"),
+    ("deep/runs/second", "deep/runs/a/it.json", "deep/runs/second",
+     "deep/runs/a", "../../a/it.json"),
+    ("out", "-asked/it.json", "out", "./-asked", "../../-asked/it.json"),
+    ("out", "-it.json", "out", None, "../../-it.json"),
     ("out", "../it.json", "out", None, "../../../it.json"),
     ("out", "../new/it.json", "out", "../new", "../../../new/it.json"),
     ("out", "/data/Jane Doe/it.json", "out", None, "*/it.json"),
@@ -1171,6 +1177,34 @@ def test_a_shell_takes_the_commands(found, tmp_path, monkeypatch, output,
         capture_output=True, text=True, check=False)
     assert (done.returncode, done.stderr) == (0, ""), commands
     assert done.stdout.splitlines()[-1] == "an answer"
+
+
+def test_names_that_begin_like_an_option(found, tmp_path):
+    """`cd -out/dhsvm` is an error in a shell (review of #89)."""
+    found.path = tmp_path / "-case.yaml"
+    named_by(found, "-my out", "-a b/it.json")
+    assert pasted(origin.again(found))[0].splitlines() == [
+        "casewright build ./-case.yaml", "mkdir -p './-a b'",
+        "cd './-my out/dhsvm'",
+        "wader check dhsvm INPUT --json > '../../-a b/it.json'",
+        "DHSVM INPUT", "cd -", "cd './-my out/ef5'",
+        "ef5 control.txt > ef5.log", "cd -",
+        "casewright report ./-case.yaml"]
+
+
+@pytest.mark.parametrize("output, wader, told", [
+    ("out", None, False), ("out", "asked/it.json", False),
+    ("out", "/data/Jane Doe/it.json", True), ("/data/Jane/b", None, True),
+    ("/data/Jane/b", "/data/Jane/it.json", True)])
+def test_a_folder_of_the_commands_that_the_page_leaves_out(
+        found, output, wader, told):
+    """`> .../it.json` stops: nobody has that folder (review of #89)."""
+    named_by(found, output, wader)
+    text = read(origin.again(found))[0]
+    assert ("in this order. Take a folder of your own in the place of "
+            "\N{HORIZONTAL ELLIPSIS}, here and in the configuration:"
+            in text) == told
+    assert ("in this order:" in text) != told
 
 
 def test_an_output_that_is_a_link(found, tmp_path):

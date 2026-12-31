@@ -403,7 +403,7 @@ def test_a_folder_of_the_configuration_that_is_reached_by_a_link(tmp_path):
     # the sentence goes on behind a Chinese mark (second look at #86)
     ("数据放在/home/alice，已按流域裁剪，单位是米",
      "数据放在~，已按流域裁剪，单位是米"),
-    ("在/home/alice；/Users/bob、/home/eve！真的？", "在~！真的？"),
+    ("在/home/alice；/Users/bob、/home/eve！真的？", "在~；~、~！真的？"),
     (r"在C:\Users\alice，再见D:\data\x.tif", "在~，再见*/x.tif"),
     ("在/home/alice，见 /srv/x/a.tif", "在~，见 */a.tif"),
     ("在/data，很大；在/srv，很小", "在*，很大；在/srv，很小"),
@@ -458,7 +458,7 @@ def test_a_path_in_a_sentence_without_spaces(tmp_path, monkeypatch, text,
     (r"C:\Users\bob's data\x\y.tif", "*/y.tif"), ("/mnt/home", "*/home"),
     (r"D:\runs\bob\x.tif and a/b.tif", "*/x.tif and a/b.tif"),
     ("/mnt/x/home/ is empty", "*/ is empty"),
-    ("/mnt/x/homes/a.tif", "*/a.tif"),
+    ("/mnt/x/homes/a.tif", "*/a.tif"), ("/srv/myhome/x", "*/x"),
     ("https://x.org/home/bob", "https://x.org/home/bob")])
 def test_the_folder_of_a_person_at_the_end_of_a_path(tmp_path, text, said):
     """Wherever `home` is: on another disk, on a server, in Windows as Linux
@@ -480,7 +480,8 @@ def test_the_name_of_a_person_ends_at_a_chinese_mark(tmp_path, mark):
 
 @pytest.mark.parametrize("text", [
     "https://www.mrlc.gov/data/legends", "../data/dem.tif", "~/data/dem.tif",
-    "given/data/dem.tif", "./data/dem.tif", "old-/data/dem.tif"])
+    "given/data/dem.tif", "./data/dem.tif", "见./data/dem.tif",
+    "见../data/dem.tif", "1/data/dem.tif"])
 def test_a_known_folder_is_no_part_of_another_name(tmp_path, text):
     """The configuration names /data/soil.tif. The address of a source was
     https://www.mrlc.gov…/legends then."""
@@ -535,6 +536,118 @@ def test_a_path_right_behind_an_option(tmp_path, text, said):
     assert clean(text) == said.replace("*", "\N{HORIZONTAL ELLIPSIS}")
 
 
+@pytest.mark.parametrize("text, said", [
+    # in a folder that the configuration names
+    ("-/home/alice/gis/soil.tif，重投影", "-*/soil.tif，重投影"),
+    ("1./home/alice/gis/soil.tif，重投影", "1.*/soil.tif，重投影"),
+    ("土壤图-/home/alice/gis/soil.tif", "土壤图-*/soil.tif"),
+    ("DEM-/data/clients/acme/dem.tif", "DEM-*/dem.tif"),
+    ("a./data/clients/acme/dem.tif", "a.*/dem.tif"),
+    ("the DEM.../data/clients/acme/dem.tif", "the DEM...*/dem.tif"),
+    ("old--/data/clients/acme", "old--*"),
+    # and in one that it does not name
+    ("-/home/bob/x/y.tif", "-*/y.tif"), ("- /srv/x/y.tif", "- */y.tif"),
+    ("--/srv/x/y.tif, 3 m", "--*/y.tif, 3 m"),
+    ("土壤图-/srv/x/y.tif", "土壤图-*/y.tif"),
+    ("1./srv/x/y.tif 2./home/bob", "1.*/y.tif 2.~"),
+    ("图12./srv/x/y.tif", "图12.*/y.tif"), ("1.2./srv/x/y.tif", "1.2.*/y.tif"),
+    (r"-C:\Users\bob\x\y.tif", "-*/y.tif"),
+    (r"1.\\server\bob\y.tif", "1.*/y.tif"),
+    ("-~bob/x/y.tif", "-*/y.tif"), (".../home/bob/x/y.tif", "...*/y.tif"),
+    ("见.../srv/x/y.tif, a...../srv/x/y.tif", "见...*/y.tif, a.....*/y.tif"),
+    ("/home/bob/.../y.tif", "*/y.tif"),
+    ("_/srv/x/y.tif_", "_*/y.tif_"), ("__/srv/x/y.tif__", "__*/y.tif__"),
+    # behind a word or in another path, if the folder is that of a person
+    ("from/home/alice/gis/soil.tif", "from*/soil.tif"),
+    ("图1/home/alice/gis/soil.tif", "图1*/soil.tif"),
+    ("已裁剪./home/alice/gis/soil.tif", "已裁剪.*/soil.tif"),
+    ("_/home/alice/gis/soil.tif_", "_*/soil.tif_"),
+    ("nas01/mnt/lab/dem.tif", "nas01*/dem.tif"),
+    ("-1/home/alice/gis/soil.tif", "-1*/soil.tif"),
+    ("from/cluster/home/carl/b.tif", "from*/b.tif"),
+    ("from/cluster/home/bob/x.tif", "from*/x.tif"),
+    ("../../home/alice/gis/soil.tif", "../..*/soil.tif"),
+    ("~/old/x-1.d/home/alice/gis/a/b.tif", "~/old/x-1.d*/b.tif"),
+    ("a/home/alice/gis/b/home/alice/gis/c.tif", "a*/c.tif"),
+    ("/srv/old/home/alice/gis/soil.tif", "*/soil.tif"),
+    ("https://x.org/home/alice/gis/a", None),
+    # for anything else it can be a name that goes on
+    ("given/data/clients/acme/x.tif", None), ("1./2. = 0.5", None),
+    ("given/srv/myhome/x.tif", None),
+    ("v1./srv/x/y.tif", None), ("-/-", None), ("1.~2 m", None),
+    ("./.../srv/x", None)])
+def test_a_path_right_behind_the_mark_of_a_list(tmp_path, text, said):
+    """Or behind a word: only a space is missing. The page had the whole path
+    with the name of the person (review of #89)."""
+    clean = Paths.of(tmp_path / "out", tmp_path, {
+        "dem": {"path": "/data/clients/acme/dem.tif"},
+        "soil": {"path": "/home/alice/gis/soil.tif"},
+        "more": [{"path": path} for path in (
+            "/mnt/lab/dem.tif", "/cluster/home/carl/a.tif",
+            "/cluster/home/a.tif", "/srv/myhome/a.tif")]})
+    assert clean(text) == (text if said is None else said.replace(
+        "*", "\N{HORIZONTAL ELLIPSIS}"))
+
+
+@pytest.mark.parametrize("text, said", [
+    ("高程：/srv/x/dem.tif；土壤：/lab/y/soil.tif",
+     "高程：*/dem.tif；土壤：*/soil.tif"),
+    ("见 /srv/x/dem.tif，/lab/y/soil.tif", "见 */dem.tif，*/soil.tif"),
+    ("高程：/data/x/dem.tif；土壤：/home/alice/soil.tif；植被：/lab/z/a.tif，很大",
+     "高程：*/dem.tif；土壤：*/soil.tif；植被：*/a.tif，很大"),
+    ("见/data/x/a.tif，/data/x，m/s", "见*/a.tif，*，m/s"),
+    ("高程：/srv/x/dem.tif；土壤：../y/soil.tif",
+     "高程：*/dem.tif；土壤：../y/soil.tif"),
+    ("高程：/srv/x/dem.tif；土壤：./y/soil.tif",
+     "高程：*/dem.tif；土壤：./y/soil.tif"),
+    ("高程：/srv/x/dem.tif；土壤：~/y/soil.tif",
+     "高程：*/dem.tif；土壤：~/y/soil.tif"),
+    ("高程：/srv/x/dem.tif；土壤：~bob/y/soil.tif",
+     "高程：*/dem.tif；土壤：*/soil.tif"),
+    ("高程：/srv/x/dem.tif；土壤：+/soil.tif", "高程：*/dem.tif；土壤：./soil.tif"),
+    (r"在D:\x\dem.tif；土壤：/lab/y/soil.tif", "在*/dem.tif；土壤：*/soil.tif"),
+    (r"见 /srv/x/dem.tif，\\server\y\soil.tif", "见 */dem.tif，*/soil.tif"),
+    (r"在D:\x\dem.tif，\\server\y\soil.tif", "在*/dem.tif，*/soil.tif"),
+    (r"在C:\Users\alice，/srv/x/a.tif", "在~，*/a.tif"),
+    (r"在C:\Users\alice\x.tif，/srv/x/a.tif", "在*/x.tif，*/a.tif"),
+    # behind a letter only what is known and what is a person's
+    ("高程来自/data/x/dem.tif，土壤来自/data/x/soil.tif。",
+     "高程来自*/dem.tif，土壤来自*/soil.tif。"),
+    ("高程：/srv/x/dem.tif，土壤来自/data/x/soil.tif、/home/bob",
+     "高程：*/dem.tif，土壤来自*/soil.tif、~"),
+    ("高程：/srv/x/dem.tif，很大，土壤来自/home/bob/y/soil.tif",
+     "高程：*/dem.tif，很大，土壤来自*/soil.tif"),
+    ("高程：/srv/x/dem.tif，土壤来自+/soil.tif、../a.tif",
+     "高程：*/dem.tif，土壤来自./soil.tif、../a.tif"),
+    ("高程：/srv/x/dem.tif，土壤来自图1/home/bob/soil.tif", "高程：*/soil.tif"),
+    ("高程：/srv/x/dem.tif，土壤来自~bob/soil.tif",
+     "高程：*/dem.tif，土壤来自*/soil.tif"),
+    ("高程：/srv/x/dem.tif，土壤来自/lab/y/soil.tif", "高程：*/soil.tif"),
+    # and more of the sentence
+    ("风速：/srv/x/wind.nc，单位 m/s", "风速：*/wind.nc，单位 m/s"),
+    ("风速来自/data/x/wind.nc，单位 m/s，见 a/b.txt",
+     "风速来自*/wind.nc，单位 m/s，见 a/b.txt"),
+    # a name can have a mark in it, but not at its end
+    ("/srv/甲，乙/x/a.tif", "*/a.tif"), ("/srv/甲，乙 丙/x/a.tif", "*/a.tif"),
+    ("/srv/甲，乙/数据/home/bob/a.tif", "*/a.tif"),
+    (r"D:\甲，乙\~x\a.tif", "*/a.tif"),
+    (r"在C:\Users\[张三]，李四\x\a.tif", "在*/a.tif"),
+    ("/srv/甲，/x/a.tif", "*/甲，*/a.tif")])
+def test_two_paths_in_one_chinese_sentence(tmp_path, text, said):
+    """What was between them was gone, and the soil map stood there as the
+    source of the elevation (review of #89)."""
+    clean = Paths.of(tmp_path / "out", tmp_path, {"path": "/data/x/dem.tif"})
+    assert clean(text.replace("+", str(tmp_path))) == \
+        said.replace("*", "\N{HORIZONTAL ELLIPSIS}")
+
+
+def test_an_output_in_a_chinese_sentence(tmp_path):
+    out, gone = tmp_path / "runs" / "out", "\N{HORIZONTAL ELLIPSIS}"
+    clean = Paths.of(out, tmp_path / "case")
+    assert clean(f"高程：/srv/x/dem.tif，结果在{out}/dhsvm/x.bin") == \
+        f"高程：{gone}/dem.tif，结果在{gone}/out/dhsvm/x.bin"
+
+
 def test_known_folders_that_are_in_each_other(tmp_path):
     odd, gone = tmp_path / "Jane O'Neill", "\N{HORIZONTAL ELLIPSIS}"
     clean = Paths.of(tmp_path / "runs" / "data", tmp_path / "home", {
@@ -552,6 +665,18 @@ def test_known_folders_that_are_in_each_other(tmp_path):
         "./dem.tif, ./eve"
     # a name that is no template
     assert clean(f"{tmp_path}/a\\1/x") == f"{gone}/a\\1/x"
+
+
+@pytest.mark.parametrize("real, link", [
+    ("home", "case"), ("case", "home"), ("Users", "home")])
+def test_a_configuration_in_a_folder_home_that_is_a_link(tmp_path, real, link):
+    """What lies beside it is no person."""
+    (tmp_path / real).mkdir()
+    (tmp_path / link).symlink_to(tmp_path / real)
+    clean = Paths.of(tmp_path / "out", tmp_path / link, {
+        "d": "./dem.tif", "e": "./eve"})
+    for base in tmp_path / real, tmp_path / link:
+        assert clean(f"{base}/dem.tif, {base}/eve") == "./dem.tif, ./eve"
 
 
 def test_a_home_on_another_disk_is_not_that_of_the_user(tmp_path,

@@ -1437,6 +1437,9 @@ class Case:
         one and one for this one, which is asked about and gets a report.
         Each line is a list of words, as a shell has them."""
         def typed(config, folder, models, answer=None, new="", name=None):
+            config, folder, new = (
+                os.path.join(".", name) if name.startswith("-") else name
+                for name in (config, folder, new))
             yield ["casewright", "build", config]
             if new and "dhsvm" in models:
                 yield ["mkdir", "-p", new]

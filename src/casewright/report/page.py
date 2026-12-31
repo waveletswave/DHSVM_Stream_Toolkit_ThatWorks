@@ -217,33 +217,46 @@ class Paths:
     THEN = "\ue002"
     LETTER = (rf"""(?:[^\s/\\"'<>|:;,()\[\]{{}}{THEN}]|"""
               r"""\([^()/\\\n]*\)|'(?=s\b))""")
-    WORD = rf"{LETTER}+"
-    # A folder can have spaces in its name. After a path the sentence goes on
-    # as well, "in /data/dem.tif and a/b": a name has no word that ends like a
-    # file or a sentence, none with another path behind it, and few words, but
-    # where people name folders by hand
-    AND = (rf"(?:(?!\S*\.(?:[A-Za-z]\w{{0,4}})?[ ]){WORD}[ ]"
-           rf"(?![{TOLD}{LESS}]|[.~]{{1,2}}[\\/]))")
-    PLAIN = rf"(?:{AND}{{0,2}}{WORD}[\\/]+)"
-    SPACED = rf"(?:{AND}*{WORD}[\\/]+)"
+    PEOPLE = r"(?:Users|home|Volumes|mnt|media)"
     # What is right before a path cannot be a part of one. A Chinese sentence
     # has no space there, and its last letter can be that of a folder as well.
     # So behind one only what names a person or a machine is a path: APART.
     BEFORE = rf"(?<![\w./\\~{TOLD}-])"
     APART = rf"(?<!(?a:[\w./\\~{TOLD}-]))"
-    OPTION = re.compile(rf"{APART}(-[A-Za-z]+)(?=[/\\~]|[A-Za-z]:[\\/])")
+    # A name can have a mark of a Chinese sentence in it, but it ends there if
+    # another path is right behind, or behind a word if it is one of a person,
+    # a known one or one that begins with a dot
+    MARKS = "，。；：、！？"
+    MARK = f"[{MARKS}]"
+    NEXT = (rf"{MARK}(?:[\\/]|[^\\/{MARKS}]*(?:[~{TOLD}{LESS}]|"
+            rf"{APART}(?:\.{{1,2}}[\\/]|/{PEOPLE}/)))")
+    WORD = rf"(?:(?!{NEXT}){LETTER})+"
+    # A folder can have spaces in its name. After a path the sentence goes on
+    # as well, "in /data/dem.tif and a/b": a name has no word that ends like a
+    # file or a sentence, none with another path behind it, and few words, but
+    # where people name folders by hand
+    AND = (rf"(?:(?!\S*\.(?:[A-Za-z]\w{{0,4}})?(?:[ ]|{MARK})){WORD}[ ]"
+           rf"(?![{TOLD}{LESS}]|[.~]{{1,2}}[\\/]))")
+    PLAIN = rf"(?:{AND}{{0,2}}{WORD}[\\/]+)"
+    SPACED = rf"(?:{AND}*{WORD}[\\/]+)"
+    # Only an option, the mark of a list or an ellipsis comes between the two.
+    OPTION = re.compile(rf"({APART}(?:-+[A-Za-z]*|_+|(?:\d+\.)+)|"
+                        r"(?<![\\/])\.{3,})(?=[/\\~]|[A-Za-z]:[\\/])")
     ROOT = r"(?:(?<!:)//+|/(?!/))"      # and not the // of an address
-    PEOPLE = r"(?:Users|home|Volumes|mnt|media)"
+    # A folder that is known, as /data, can also be a part of another path: of
+    # given/data, ./data, ../data or the address of a source. That of a person
+    # is taken out there too, but not out of one that begins at a root.
+    ALONE = rf"(?<!(?a:[\w~{TOLD}{LESS}]))(?<!(?<!(?a:\w))\.)"
+    INSIDE = rf"(?:{ALONE}|{APART}((?a:[~\w.-][\w./-]*?)))"
     # The last part of a path is the name of a person right behind one of two
     # folders. A Chinese sentence goes on behind it without a space.
     WHO = "|".join(rf"(?<=[\\/]{name}[\\/]{{{n}}})"
                    for name in ("home", "Users") for n in (1, 2))
-    MARK = "[，。；：、！？]"
     LAST = rf"(?:(?!{MARK}){LETTER})+"
     PERSON = rf"((?:{WHO}){LAST})?"
     # In Windows it can have anything but what is no letter of a name there,
     # and so can the folder of a person that has more of the path behind it.
-    WIDE = (rf"(?:(?![{TOLD}{LESS}{THEN}]|[A-Za-z]:[\\/])"
+    WIDE = (rf"(?:(?![{TOLD}{LESS}{THEN}]|[A-Za-z]:[\\/]|{NEXT})"
             r"""(?:[^\\/:*?"'<>|,;()\n]|\([^()\\/\n]*\)))""")
     WINDOWS = (rf"(?:(?:{WHO})(?:{WIDE}++(?<![ ])[\\/]+)+)?"
                rf"((?:{WHO})(?:(?!{MARK}){WIDE})+(?<![ ]))?")
@@ -276,9 +289,15 @@ class Paths:
         """``known`` are the folders that a path of this case can begin with,
         each with what is to stand for it. ``people`` are names of users,
         which can be those of a folder anywhere in a path."""
-        self.known = sorted(((str(folder).rstrip("/\\"), said)
-                             for folder, said in known.items()),
-                            key=lambda item: -len(item[0]))
+        self.known = [(re.compile(
+            (self.INSIDE if re.search(rf"/{self.PEOPLE}/", f"{folder}/")
+             else f"{self.ALONE}()") + re.escape(folder)
+            + rf"""(?=[/\\\s"',;:)]|$|{self.MARK})"""), said)
+            for folder, said in sorted(
+                ((str(folder).rstrip("/\\"), said)
+                 for folder, said in known.items()),
+                key=lambda item: -len(item[0]))
+            if folder]                  # not the root of a disk
         names = "|".join(map(re.escape, sorted(filter(None, people))))
         self.people = names and re.compile(
             rf"(?<=[\\/])(?:{names})(?=[\\/\s\"',;:)\u0080-\U0010ffff]|\.?$|"
@@ -334,13 +353,8 @@ class Paths:
         text = re.sub(f"[{self.TOLD}{self.LESS}{self.THEN}]",
                       "\N{REPLACEMENT CHARACTER}", str(text))
         text = self.OPTION.sub(rf"\1{self.THEN}", text)
-        for folder, said in self.known:
-            if folder:                  # not the root of a disk
-                # and not the end of another path or address
-                text = re.sub(
-                    rf"(?<!(?a:[\w.~{self.TOLD}{self.LESS}-]))"
-                    rf"""{re.escape(folder)}(?=[/\\\s"',;:)]|$|{self.MARK})""",
-                    lambda _: said, text)
+        for pattern, said in self.known:
+            text = pattern.sub(lambda found: (found[1] or "") + said, text)
         for pattern, said in self.RULES:
             text = pattern.sub(said, text)
         text = re.sub(f"{self.LESS}(?=[~{self.LESS}])", "", text)
