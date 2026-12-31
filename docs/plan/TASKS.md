@@ -357,13 +357,16 @@ pull requests: Chiwawa and Camp Branch, then Arrowwood.
 - Chiwawa keeps PNNL's soil depth map as a raster (`soil.depth.map: file`):
   that map is not the formula's. Camp Branch keeps its 2 and 6 m. Another
   range is reported without a limit (`docs/audit/soil_depth_2026_12_27.md`).
-- PNNL's Chiwawa case has the shadows of its terrain (`Shading = TRUE`), and
-  this package writes `FALSE`. The limits of T11 hold against PNNL's case with
-  `Shading = FALSE`; the case as PNNL has it is reported next to it, without a
-  limit. Without its shadows the year has 7% more flow and the highest 1% of
-  the steps 27% more (`docs/audit/input_set_2026_12_27.md`), and 4 and 29%
-  from the state at the end of each one's own year
-  (`docs/audit/check_report_2026_12_29.md`).
+- PNNL's Chiwawa case has terrain shading (`Shading = TRUE`: slope, aspect and
+  shadows), and this package writes `FALSE`. The limits of T11 hold against
+  PNNL's case with `Shading = FALSE`; the case as PNNL has it is reported next
+  to it, without a limit. Without the shading the year has 7% more flow and
+  the highest 1% of the steps 27% more (`docs/audit/input_set_2026_12_27.md`),
+  and 4 and 29% from the state at the end of each one's own year
+  (`docs/audit/check_report_2026_12_29.md`). With the clock and the old snow
+  of the case put right as well it is 1% less and 39% more, and nearly all of
+  the 39% is light that gets lost in PNNL's maps
+  (`docs/audit/terrain_shading_2026_12_30.md`).
 - A run is looked at after its warm-up (PLAN.md 2.9), or starts from the state
   at the end of one. PNNL's first state of Chiwawa is none of these: it holds
   57.9 mm of water on the ground (PLAN.md, section 7) and 76.6 mm of snow, and
