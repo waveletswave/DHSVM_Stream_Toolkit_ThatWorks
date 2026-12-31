@@ -747,15 +747,17 @@ seemed. PLAN.md, section 7, has all three.
 
 The last point of the issue asks for a page of `casewright report` with a gauge
 on it. `t23_report.py` makes it: run A for the water year 2013, after a run of
-2012 that begins cold. The page is `docs/reports/chiwawa_gauge.html`, 0.64 MB.
+2012 that begins cold. The page is `docs/reports/chiwawa_gauge.html`, 0.65 MB.
 2013 was chosen before any flow was compared, because its measured flow is the
 nearest to the mean of the 22 years.
 
 The script asks of the page what `t19_report.py` asks of every page
 (`check_report_2026_12_29.md`), and all of that is met. 19 of its checks are
-passed, none is not passed, and two are "not done": PNNL's map ends at the edge
-of the basin, and the flow has no limit. `report_again.py` finds each of the
-7,625 numbers again. What the page says of the gauge is also what
+passed, none is not passed, and three are "not done": PNNL's map ends at the
+edge of the basin, the flow has no limit, and the area at which the channels
+begin, PNNL's 0.405 km2, just fails the constant drop test. That alone does not
+make it wrong (`constant_drop_2026_12_31.md`). `report_again.py` finds each of
+the 7,790 numbers again. What the page says of the gauge is also what
 `t23_gauge.py` finds from the same run:
 
 | 2013, without the first 5 days | the page | the same run by `t23_gauge.py` | run A of this record |
@@ -772,6 +774,16 @@ script first asked for the numbers of A within 0.1 percentage points, and the
 page missed that in three of them. It is criterion 6 once more: one year after
 a cold start the last tenths of a percent are not there yet. Now the script
 asks for the numbers of the same run and shows A beside them.
+
+*The page that is there was made anew on 2026-12-31, at `ff832bd`,* because the
+report had changed: in what it says of terrain shading, with the drop test, and
+in the mass error of DHSVM. That is 0.007 mm of 1,250 mm here without the
+rounding of its sums, and 0.209 mm with it (`mass_error_2026_12_31.md`). Both
+years were built and run again. The input of DHSVM is that of the first page,
+byte for byte, but for a comment in `INPUT`, and so is all that DHSVM wrote. So
+the table above did not change. This time both years ran at once: the second
+began with a copy of the state that the first had left on 2026-12-30, and the
+first left the same four files again.
 
 *The first try showed two gaps in `report_again.py`,* the second program of
 T19. It had never had a gauge with days, and set one step of 3 h beside a whole
