@@ -62,11 +62,25 @@ right:
 - `own`: the direct light on a square metre of the map over that on flat
   ground, both summed over the three hours of a step (own_maps below).
 
+What the map of the sky would do is seen with a build of DHSVM in which one
+thing is changed (KEPT below): with maps of the shading it keeps that map as
+it has read it. It runs with three of the sets:
+
+- `flat_sky`, one year: with `flat`, whose map of the sky is 1 everywhere;
+- `mended_all_sky`: with `mended_all` and the example's map of the sky, which
+  is for a square metre of the slope, as its other maps are;
+- `own_sky`: with `own` and a map made in the same way: the light of a sky
+  that is equally bright everywhere on a square metre of the map, over that on
+  flat, open ground.
+
 The run without the maps is compared with each run that has some and is like
 it in all else: without the first five days, for the year, November to March
 and each month, the day of low flow, the highest 1% of the steps and the
 efficiency of the daily flow, at the outlet and at three reaches inside, as in
-t12_soil.py. There is no limit for that.
+t12_soil.py. The second year without maps, with `mended_all` and with `own`,
+all with the right clock and no old snow, is compared at each of the 494
+reaches, too, beside the land above its lower end and the light on it. There
+is no limit for any of that.
 
 Criteria:
 
@@ -79,7 +93,10 @@ Criteria:
   the last digits can be others.
 - PNNL's programs, with nothing changed, make the maps of the example. On
   another computer a last digit can be another: up to 0.1% of the cells.
-- With `sky` DHSVM writes the same files as with `flat`, byte for byte.
+- With `sky` DHSVM writes the same files as with `flat`, byte for byte, and
+  with `flat_sky` as well: where the map of the sky is 1, the changed DHSVM is
+  the one that it was built from.
+- The land of every reach is that in the record of T18.
 
 Tables, with --write:
 
@@ -99,8 +116,16 @@ light.csv                what each set of maps multiplies the direct light by,
                          for each month and step of the day, and the map of
                          the sky: the mean of the basin, 1 for flat, open
                          ground
+reaches.csv              every reach: its land, the direct light on it on a
+                         day in May, 1 for flat ground, and the run without
+                         the maps against that with `mended_all` and `own`
+reaches_in_short.csv     the reaches of like size: how many have over 20% more
+                         or less flow in May without the maps and how many an
+                         efficiency below 0.9, what the lowest and the highest
+                         tenth of them have, and the median in May for the
+                         quarter with the least and with the most light
 
-41 runs of DHSVM, four at a time, in about 40 minutes. No other script may use
+46 runs of DHSVM, four at a time, in about 45 minutes. No other script may use
 CHI_WORK meanwhile. Exit status 1 if a criterion fails.
 """
 
@@ -121,10 +146,11 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "diagnostics" / "chiwawa_ef5"))
 
-from common import (BASELINE, CASE, CHI, DHSVM, INTERIOR,  # noqa: E402
-                    KM2, START_TAG, TOOLKIT, add_save, grid, set_entries,
-                    streamflow)
+from common import (BASELINE, CASE, CELL, CHI, DHSVM,  # noqa: E402
+                    INTERIOR, KM2, START_TAG, TOOLKIT, add_save, grid,
+                    records, set_entries, streamflow)
 
+from casewright.dhsvm.directions import dhsvm_targets  # noqa: E402
 from casewright.sun import _course  # noqa: E402
 
 RUNS = CASE / "run"         # as deep below the case as PNNL's paths need it
@@ -136,7 +162,8 @@ WINTER = (11, 12, 1, 2, 3)
 POINTS = {"outlet": "Chiwawa", **{name: name for name in INTERIOR.values()}}
 BROKEN = 1                  # mm, the mass error of a run
 SAME = 1                    # mm, from the record of T18
-T18 = TOOLKIT / "docs/audit/end_to_end_2026_12_28/water_balance.csv"
+SAME_LAND = 0.0015          # km2, the same; both are rounded to 0.001
+T18 = TOOLKIT / "docs/audit/end_to_end_2026_12_28"
 
 
 # PNNL's programs for the maps, and what is changed in them
@@ -160,6 +187,19 @@ MAPS = (*CHANGES, "own")
 FLAT = 255 / 11.47          # flat ground in a map (MakeLocalMetData.c:208)
 SAME_MAPS = 0.1             # %, cells of PNNL's maps that may be others
 
+# DHSVM as it would be if it used the map of the sky (InitMetMaps.c:73-86),
+# and the sets of maps with which it runs
+KEPT = (("ShadowMap, SkyViewMap);\n\n    if (!((*SkyViewMap)",
+         "ShadowMap, SkyViewMap);\n    else {\n    if (!((*SkyViewMap)"),
+        ("    if (Options->WindSource == MODEL)",
+         "    }\n    if (Options->WindSource == MODEL)"))
+SKY = {"flat_sky": "flat", "mended_all_sky": "mended_all", "own_sky": "own"}
+CHANGED_DHSVM = RUNS / "shading_dhsvm" / "build/DHSVM/sourcecode/DHSVM"
+
+SIZES = (0, 1, 10, 30, 100, np.inf)     # km2, the land of a reach
+OTHER = 20                  # %, a change of the flow in May to count
+LIKE = 0.9                  # an efficiency of the daily flow to count
+
 
 class Way(NamedTuple):
     """How the year is run."""
@@ -174,14 +214,17 @@ class Way(NamedTuple):
 
     def years(self):
         """How often it runs."""
-        return {"pnnl": (1, 2, 3), "none": (1, 2, 3), "sky": (1,)}.get(
-            self.maps, (1, 2))
+        return {"pnnl": (1, 2, 3), "none": (1, 2, 3), "sky": (1,),
+                "flat_sky": (1,)}.get(self.maps, (1, 2))
 
 
 WAYS = [Way(*way) for way in product(("late", "right"), ("yes", "no"),
                                      ("pnnl", "none"))]
-WAYS += [Way("right", "no", maps) for maps in MAPS if maps != "pnnl"]
+WAYS += [Way("right", "no", maps) for maps in (*MAPS, *SKY)
+         if maps != "pnnl"]
 RUN = [(way, year) for way in WAYS for year in way.years()]
+EVERY_REACH = [(Way("right", "no", maps), 2)
+               for maps in ("none", "mended_all", "own")]
 IN_T18 = {Way("late", "yes", "pnnl"): "present",
           Way("late", "yes", "none"): "no_shadows",
           Way("late", "no", "none"): "no_old_snow",
@@ -223,24 +266,52 @@ def entry(name):
     return re.search(rf"(?m)^{name}\s*=\s*(\S+)", BASELINE.read_text())[1]
 
 
+def place():
+    """The latitude, the longitude and the meridian of the clock."""
+    return [float(entry(name)) for name in (
+        "Center Latitude", "Center Longitude", "Time Zone Meridian")]
+
+
+def reworded(path, changes):
+    """The words of a program of PNNL with some of them changed."""
+    words = path.read_text()
+    for old, new in changes:
+        if words.count(old) != 1:
+            raise SystemExit(f"{path.name} does not have once: {old}")
+        words = words.replace(old, new)
+    return words
+
+
+def build_changed_dhsvm():
+    """DHSVM built once more, as wader's build_dhsvm.sh does it, with one
+    thing changed: KEPT."""
+    folder = empty(RUNS / "shading_dhsvm")
+    shutil.copytree(DHSVM.parents[1] / "src", folder / "src",
+                    ignore=shutil.ignore_patterns(".git"))
+    path = folder / "src" / "DHSVM" / "sourcecode" / "InitMetMaps.c"
+    path.write_text(reworded(path, KEPT))
+    for command in (["cmake", "-S", "src", "-B", "build",
+                     "-DCMAKE_BUILD_TYPE=Release", "-DDHSVM_USE_X11=OFF",
+                     "-DDHSVM_USE_NETCDF=OFF"],
+                    ["cmake", "--build", "build", "-j", "4"]):
+        subprocess.run(command, cwd=folder, check=True, capture_output=True)
+
+
 def make_maps(kind):
     """The maps of the shading as PNNL's monthly_shadow_bin.scr makes them:
     for the 15th of each month by the hour, then the mean of three hours, and
     the part of the sky, seen in eight directions."""
     folder = empty(RUNS / "shading_maps" / kind)
     if kind == "own":
-        return own_maps(folder)
+        return own_maps(folder, grid("dem.bin", "<f4").astype(float), CELL,
+                        place(), 8)
     size = [entry("Number of Rows"), entry("Number of Columns")]
     cell = entry("Grid spacing")
 
     def program(name, *given, changes=()):
         if not (folder / name).exists():
-            words = (PROGRAMS / f"{name}.c").read_text()
-            for old, new in changes:
-                if words.count(old) != 1:
-                    raise SystemExit(f"{name}.c does not have once: {old}")
-                words = words.replace(old, new)
-            (folder / f"{name}.c").write_text(words)
+            (folder / f"{name}.c").write_text(
+                reworded(PROGRAMS / f"{name}.c", changes))
             subprocess.run(["gcc", "-w", "-O1", f"{name}.c", "-o", name,
                             "-lm"], cwd=folder, check=True)
         subprocess.run([f"./{name}", *map(str, given)], cwd=folder,
@@ -260,22 +331,35 @@ def make_maps(kind):
             folder / "SkyView.bin")
 
 
-def own_maps(folder):
-    """The maps without PNNL's programs, for the 15th of each month. The sun
+def sun(month, lat, lon, meridian):
+    """Where the sun is on the 15th of a month, in the middle of every ten
+    minutes of a clock: how far it points up, to the south and to the east."""
+    moments = (np.datetime64(f"2000-{month:02d}-15T00:05")
+               + np.arange(0, 1440, 10).astype("m8[m]")
+               - np.timedelta64(round(4 * meridian), "m"))
+    angle, _, constant, swing, *_ = (
+        np.squeeze(part) for part in _course(
+            moments, timedelta(0), [lat], [lon]))
+    tan, cos = np.tan(np.radians(lat)), np.cos(np.radians(lat))
+    # the direction of the sun, from the two parts of its height
+    return (constant + swing * np.cos(angle),
+            swing * np.cos(angle) * tan - constant / tan,
+            -swing * np.sin(angle) / cos)
+
+
+def own_maps(folder, dem, cell, where, steps, part=...):
+    """The maps without PNNL's programs, for the 15th of each month and so
+    many steps of a day, and one of the sky, on this part of the DEM. The sun
     is that of casewright/sun.py in the middle of every ten minutes, the slope
     that between the neighbours on either side, and a ridge is looked for in
-    steps of a cell up to the edge of the grid."""
-    dem = grid("dem.bin", "<f4").astype(float)
-    cell, lat, lon, meridian = (float(entry(name)) for name in (
-        "Grid spacing", "Center Latitude", "Center Longitude",
-        "Time Zone Meridian"))
+    steps of a cell up to the edge of the DEM."""
     south, east = np.gradient(dem, cell)
     here = np.indices(dem.shape) + 0.5
     size = np.reshape(dem.shape, (2, 1, 1))
-    tan, cos = np.tan(np.radians(lat)), np.cos(np.radians(lat))
 
-    def lit(up, to_south, to_east):
-        """The cells from which no ridge hides the sun."""
+    def light(up, to_south, to_east):
+        """What comes from there to a square metre of the map: none where a
+        ridge is in the way."""
         across, free = np.hypot(to_south, to_east), np.ones(dem.shape, bool)
         towards = np.reshape((to_south, to_east), (2, 1, 1)) / across
         for step in range(1, 1 + int(np.ptp(dem) * across / up / cell)):
@@ -286,38 +370,36 @@ def own_maps(folder):
             row, column = there[:, look].astype(int)
             free[look] = dem[row, column] - dem[look] <= step * cell * (
                 up / across)
-        return free
+        return free * np.maximum(up - to_south * south - to_east * east, 0)
 
     for month in range(1, 13):
-        moments = (np.datetime64(f"2000-{month:02d}-15T00:05")
-                   + np.arange(0, 1440, 10).astype("m8[m]")
-                   - np.timedelta64(round(4 * meridian), "m"))
-        angle, _, constant, swing, *_ = (
-            np.squeeze(part) for part in _course(
-                moments, timedelta(0), [lat], [lon]))
-        # the direction of the sun, from the two parts of its height
-        up = constant + swing * np.cos(angle)
-        to_south = swing * np.cos(angle) * tan - constant / tan
-        to_east = -swing * np.sin(angle) / cos
-        light, ground = np.zeros((8, *dem.shape)), np.zeros((8, 1, 1))
-        for moment in np.flatnonzero(up > 0):
-            sun = up[moment], to_south[moment], to_east[moment]
-            light[moment // 18] += lit(*sun) * np.maximum(
-                sun[0] - sun[1] * south - sun[2] * east, 0)
-            ground[moment // 18] += sun[0]
-        share = np.divide(light, ground, out=light, where=ground > 0)
-        np.minimum(np.rint(share * FLAT), 255).astype("u1").tofile(
+        direct = np.zeros((steps, *dem.shape))
+        flat = np.zeros((steps, 1, 1))
+        for moment, (up, *along) in enumerate(zip(*sun(month, *where))):
+            if up > 0:
+                direct[moment * steps // 144] += light(up, *along)
+                flat[moment * steps // 144] += up
+        share = np.divide(direct, flat, out=direct, where=flat > 0)
+        np.minimum(np.rint(share * FLAT), 255).astype("u1")[part].tofile(
             folder / f"Shadow.{month:02d}.bin")
-    np.ones(dem.shape, "<f4").tofile(folder / "SkyView.bin")
+    # 36 directions at each of 10 heights, all with as much light on flat
+    # ground: the heights share out the square of the sine
+    sky = sum(light(up, np.sqrt(1 - up**2) * np.cos(to),
+                    np.sqrt(1 - up**2) * np.sin(to)) / up
+              for up in np.sqrt(np.arange(0.05, 1, 0.1))
+              for to in np.radians(np.arange(5, 360, 10))) / 360
+    sky.astype("<f4")[part].tofile(folder / "SkyView.bin")
 
 
-def input_file(way):
+def input_file(way, year):
     """PNNL's INPUT file for a way to run the year. The paths are seen from
     the folder of the run; DHSVM cuts off a long one."""
     text = BASELINE.read_text()
     date = re.search(r"(?m)^State Date +1(?= *=)", text)[0]
     changed = {"Model End": f"{END - STEP:%m/%d/%Y-%H}",
-               "Stream Network File": "../shading_stream.network.dat",
+               "Stream Network File": "../" + (
+                   "shading_every_reach" if (way, year) in EVERY_REACH
+                   else "shading_stream") + ".network.dat",
                "Output Directory": "output/",
                "Initial State Directory": "state/",
                "Number of Model States": 1, date: f"{END:%m/%d/%Y-%H}"}
@@ -326,7 +408,7 @@ def input_file(way):
     if way.maps == "none":
         changed["Shading"] = "FALSE"
     elif way.maps != "pnnl":
-        maps = f"../shading_maps/{way.maps}/"
+        maps = f"../shading_maps/{SKY.get(way.maps, way.maps)}/"
         changed["Shading data path"] = maps + "Shadow"
         changed["Skyview data path"] = maps + "SkyView.bin"
     return set_entries(text, changed)
@@ -344,9 +426,10 @@ def run_years(way):
         for path in states.glob(f"*.State.{tag}*"):
             shutil.copy(path, folder / "state"
                         / path.name.replace(tag, START_TAG))
-        (folder / "INPUT").write_text(input_file(way))
+        (folder / "INPUT").write_text(input_file(way, year))
+        program = CHANGED_DHSVM if way.maps in SKY else DHSVM
         with open(folder / "log", "w") as log:
-            done = subprocess.run([str(DHSVM), "INPUT"], cwd=folder,
+            done = subprocess.run([str(program), "INPUT"], cwd=folder,
                                   stdout=log, stderr=subprocess.STDOUT)
         if done.returncode:
             raise SystemExit(f"DHSVM stopped, see {folder / 'log'}")
@@ -355,11 +438,11 @@ def run_years(way):
 
 
 # --------------------------- what they give ----------------------------
-def flows(run):
+def flows(run, points=POINTS):
     """The flow at the outlet and the three reaches, m3 in each step."""
     stamps, found = streamflow(run)
     return pd.DataFrame(
-        {point: found[name] for point, name in POINTS.items()},
+        {point: found[name] for point, name in points.items()},
         pd.to_datetime(stamps, format="%m.%d.%Y-%H:%M:%S"))
 
 
@@ -387,10 +470,26 @@ def rounded(value, digits=1):
     return round(float(value), digits) + 0.0
 
 
+def checks(run, wanted):
+    """What every run must have: a record for each of these steps, no number
+    that is none, and a small error in its water balance."""
+    return {
+        "every_step": "yes" if means(run).index.equals(wanted) else "no",
+        "files_with_nan": sum(
+            bool(re.search(r"(?i)\b-?(nan|inf)\b", path.read_text()))
+            for path in (RUNS / run / "output").iterdir()
+            if path.suffix != ".bin"),
+        "mass_error_mm": printed(run)["Mass Error (mm)"]}
+
+
+def unsound(row):
+    return (row["every_step"] != "yes" or row["files_with_nan"]
+            or abs(row["mass_error_mm"]) > BROKEN)
+
+
 def run_row(way, year):
     run = way.run(year)
     steps, said = means(run), printed(run)
-    wanted = pd.date_range(START, END - STEP, freq=STEP)
     snow = 1000 * steps["Swq"]
     state = np.fromfile(RUNS / run / "state" / f"Snow.State.{START_TAG}.bin",
                         "<f4").reshape(-1, *grid("mask.bin", "u1").shape)
@@ -398,12 +497,7 @@ def run_row(way, year):
     first = state[2][grid("mask.bin", "u1") > 0].astype(float).mean()
     return {
         **way._asdict(), "year": year,
-        "every_step": "yes" if steps.index.equals(wanted) else "no",
-        "files_with_nan": sum(
-            bool(re.search(r"(?i)\b-?(nan|inf)\b", path.read_text()))
-            for path in (RUNS / run / "output").iterdir()
-            if path.suffix != ".bin"),
-        "mass_error_mm": said["Mass Error (mm)"],
+        **checks(run, pd.date_range(START, END - STEP, freq=STEP)),
         "precipitation_mm": rounded(said["Precip/Inflow"]),
         "evapotranspiration_mm": rounded(said["ET"]),
         "from_the_snow_to_the_air_mm": rounded(-said["SnowVaporFlux"]),
@@ -458,8 +552,8 @@ def near_rows():
     def second(maps):
         return flows(Way("right", "no", maps).run(2))[START + LEFT_OUT:]
     right, rows = second("mended_all"), []
-    for maps in ("none", *MAPS):
-        if maps not in ("mended_all", "sky"):
+    for maps in ("none", *MAPS, *SKY):
+        if maps not in ("mended_all", "sky", "flat_sky"):
             new = second(maps)
             rows += [{"maps": maps, "point": point,
                       **change(new[point], right[point]),
@@ -507,6 +601,92 @@ def light_rows():
     return rows
 
 
+def light_of_a_day(folder, month, where, steps, shape):
+    """What the maps of a month multiply the direct light of a day by, if the
+    sky is clear: 1 for flat, open ground."""
+    height = np.maximum(sun(month, *where)[0], 0).reshape(steps, -1).sum(1)
+    maps = np.fromfile(folder / f"Shadow.{month:02d}.bin", "u1"
+                       ).reshape(steps, *shape)
+    return np.average(maps, 0, height) / FLAT
+
+
+def gathered(value):
+    """What a map adds up to over the land of each reach: the cells whose
+    water DHSVM's own directions lead to it or to a reach above it, as in
+    t18_end_to_end.py. Reaches in one cell share its water by their length
+    (channel_grid.c:498-516)."""
+    mask = grid("mask.bin", "u1") > 0
+    pieces = pd.DataFrame(
+        [(int(f[1]) * mask.shape[1] + int(f[0]), int(f[2]), float(f[3]))
+         for _, f in records(CHI / "input" / "stream.map.dat")],
+        columns=["cell", "reach", "length"])
+    ends = dhsvm_targets(grid("dem.bin", "<f4"), mask, CELL)
+    ends[pieces.cell] = pieces.cell
+    for _ in range(ends.size.bit_length()):     # more steps than cells
+        ends = ends[ends]
+    water = np.bincount(ends[mask.ravel()], value[mask], ends.size)
+    part = pieces.length / pieces.groupby("cell").length.transform("sum")
+    own = (part * water[pieces.cell]).groupby(pieces.reach).sum()
+    below = {int(f[0]): int(f[5]) for _, f in records(
+        CHI / "input" / "stream.network.dat")}
+    found = pd.Series(0.0, sorted(below))
+    for reach, amount in own.items():
+        while reach in below:
+            found[reach] += amount
+            reach = below[reach]
+    return found
+
+
+def reach_table():
+    """Every reach in the second year without the maps against that with each
+    of the two sets that keep the light."""
+    mask = grid("mask.bin", "u1") > 0
+    names = {int(f[0]): line.split('"')[1] for line, f in records(
+        RUNS / "shading_every_reach.network.dat")}
+    (none, year), *others = EVERY_REACH
+    new = flows(none.run(year), names)[START + LEFT_OUT:]
+    land = gathered(np.ones(mask.shape))
+    rows = []
+    for way, year in others:
+        old = flows(way.run(year), names)[START + LEFT_OUT:]
+        light = gathered(light_of_a_day(
+            RUNS / "shading_maps" / way.maps, 5, place(), 8, mask.shape)
+            ) / land
+        for reach in land.index:
+            row = change(new[reach], old[reach])
+            del row["low_flow_day_pct"]         # a small one can be dry
+            rows.append({
+                "maps": way.maps, "reach": reach,
+                "km2": rounded(land[reach] * KM2, 3),
+                "light_in_may": rounded(light[reach], 3), **row,
+                "may_pct": percent(new[reach]["1971-05"].sum(),
+                                   old[reach]["1971-05"].sum())})
+    return pd.DataFrame(rows)
+
+
+def short_rows(reaches):
+    """What that table comes to for the reaches of like size."""
+    rows = []
+    for maps, (least, most) in product(
+            reaches.maps.unique(), zip(SIZES, SIZES[1:])):
+        own = reaches[(reaches.maps == maps) & (reaches.km2 >= least)
+                      & (reaches.km2 < most)]
+        may, light = own.may_pct, own.light_in_may
+        rows.append({
+            "maps": maps, "from_km2": least, "to_km2": most,
+            "reaches": len(own), "may_more": int((may > OTHER).sum()),
+            "may_less": int((may < -OTHER).sum()),
+            "nse_low": int((own.nse_daily < LIKE).sum()),
+            **{f"{name}_{part}": rounded(own[f"{name}_pct"].quantile(part))
+               for name in ("all", "nov_mar", "may", "highest_1pct_steps")
+               for part in (0, 0.1, 0.9, 1)},
+            "may_least_light": rounded(
+                may[light <= light.quantile(0.25)].median()),
+            "may_most_light": rounded(
+                may[light >= light.quantile(0.75)].median())})
+    return rows
+
+
 def other_cells():
     """How many cells of the example's maps PNNL's programs make otherwise,
     %, the most in one file."""
@@ -520,8 +700,9 @@ def other_cells():
 
 
 def tables():
-    whole, by_month = flow_rows()
-    return {"runs": [run_row(way, year) for way, year in RUN],
+    (whole, by_month), reaches = flow_rows(), reach_table()
+    return {"reaches": reaches, "reaches_in_short": short_rows(reaches),
+            "runs": [run_row(way, year) for way, year in RUN],
             "flow_change": whole, "flow_change_monthly": by_month,
             "against_mended_all": near_rows(),
             "months": [row for way, year in RUN
@@ -529,12 +710,11 @@ def tables():
             "flow_by_day": day_table(), "light": light_rows()}
 
 
-def failures(rows):
+def failures(made):
     """The criteria that are not met, one line for each."""
     wrong = [f"{'_'.join(map(str, list(row.values())[:4]))}: {row}"
-             for row in rows if row["every_step"] != "yes"
-             or row["files_with_nan"] or abs(row["mass_error_mm"]) > BROKEN]
-    record = pd.read_csv(T18).set_index(["run", "pass"])
+             for row in made["runs"] if unsound(row)]
+    record = pd.read_csv(T18 / "water_balance.csv").set_index(["run", "pass"])
     off = {}
     for way, name in IN_T18.items():
         for year, number in zip(way.years(), ("first", "second", "third")):
@@ -555,13 +735,25 @@ def failures(rows):
           f"{others:.3f}% of the cells of one of them others at most")
     if others > SAME_MAPS:
         wrong.append("the maps are not those of the example")
-    sky, flat = ({path.name: path.read_bytes() for path in (
+    sky, flat_sky, flat = ({path.name: path.read_bytes() for path in (
         RUNS / Way("right", "no", maps).run(1) / "output").iterdir()}
-        for maps in ("sky", "flat"))
-    print(f"with the map of the sky and with 1 everywhere DHSVM writes "
-          f"{sum(sky[name] == flat[name] for name in flat)} of {len(flat)} "
-          f"files the same")
-    return wrong + ["the map of the sky has an effect"] * (sky != flat)
+        for maps in ("sky", "flat_sky", "flat"))
+    for other, words in ((sky, "with the map of the sky"),
+                         (flat_sky, "changed so that it would use that map")):
+        print(f"with 1 in place of the map of the sky and {words} DHSVM "
+              f"writes {sum(other[name] == flat[name] for name in flat)} of "
+              f"{len(flat)} files the same")
+        if other != flat:
+            wrong.append(f"DHSVM writes other files {words}")
+    known = pd.read_csv(T18 / "reaches.csv").query(
+        "basin == 'chiwawa' and engine == 'pyflwdir'").set_index("reach").km2
+    land = made["reaches"].groupby("reach").km2.agg(["min", "max"])
+    apart = land.sub(known, axis=0).abs().max().max()
+    print(f"the land of the {len(land)} reaches is that in the record of T18, "
+          f"within {apart:.3f} km2")
+    if len(land) != len(known) or not apart < SAME_LAND:
+        wrong.append("the land of the reaches is not that of T18")
+    return wrong
 
 
 def main():
@@ -573,8 +765,11 @@ def main():
 
     write_weather(empty(RUNS / "shading_weather"))
     write_state(empty(RUNS / "shading_no_snow"))
-    add_save(CHI / "input" / "stream.network.dat",
-             RUNS / "shading_stream.network.dat", INTERIOR)
+    network = CHI / "input" / "stream.network.dat"
+    add_save(network, RUNS / "shading_stream.network.dat", INTERIOR)
+    add_save(network, RUNS / "shading_every_reach.network.dat", {
+        int(f[0]): f"r{f[0]}" for _, f in records(network)} | INTERIOR)
+    build_changed_dhsvm()
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(make_maps, MAPS))
         list(pool.map(run_years, WAYS))
@@ -588,7 +783,7 @@ def main():
             args.write.mkdir(parents=True, exist_ok=True)
             table.to_csv(args.write / f"{name}.csv", index=False,
                          lineterminator="\n")
-    wrong = failures(made["runs"])
+    wrong = failures(made)
     print("\n".join(wrong) or "all criteria are met")
     return 1 if wrong else 0
 
