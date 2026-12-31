@@ -464,13 +464,18 @@ def test_a_broken_network_stops_unless_it_is_allowed(tmp_path, monkeypatch,
     monkeypatch.setattr("casewright.terrain.outlet_problems",
                         lambda *a: ["the outlet is at a headwater"])
     assert main(["build", str(configuration(tmp_path))]) == 1
-    err = capsys.readouterr().err
-    assert "breaks the outlet rule" in err and "at a headwater" in err
+    said = capsys.readouterr()
+    assert "breaks the outlet rule" in said.err
+    assert "at a headwater" in said.err
+    # the outlets are named once, here by the error and below by a line
+    assert said.err.count("outlet of reach ") == 1
+    assert "outlet of reach " not in said.out
     assert not (tmp_path / "out").exists()
     path = configuration(tmp_path, on_outlet_problem="report")
     assert main(["build", str(path)]) == 0
-    assert "broken, allowed: the outlet is at a headwater" in \
-        capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "broken, allowed: the outlet is at a headwater" in said
+    assert said.count("outlet of reach ") == 1
 
 
 def test_build_explains_a_missing_or_unreadable_file(tmp_path, capsys):

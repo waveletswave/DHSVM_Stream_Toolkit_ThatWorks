@@ -660,7 +660,9 @@ def test_a_build_that_stops_has_named_the_map(
     note = others[-1]
     assert f"note: two tiles of the elevation map meet in the {where}" in note
     assert "1.25 m at most" in note and note.endswith(then)
+    # no line twice, nor again in what stopped it
     assert len(set(said.out.splitlines())) == len(said.out.splitlines())
+    assert not [line for line in others if line in said.err]
     assert not (tmp_path / "out" / "standard_case").exists()
     # a line beside the basin and the polygon is no matter here either
     meet(load_config(path), 265500, 5.0)
