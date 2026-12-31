@@ -359,6 +359,22 @@ def test_the_map_of_a_day_stays_the_one_that_was_fetched_for_it(server,
     assert again.path != newest.path
 
 
+def test_a_kept_map_that_changed_stops_only_who_needs_it(server, tmp_path):
+    publish(server.folder, CORNER, n36w081=["20210305"])
+    first = elevation(CORNER, UTM, tmp_path / "cache")
+    first.path.write_text("another")
+    for as_of in (None, "2024-06-11"):
+        with pytest.raises(DownloadError, match="elevation.tif changed since "
+                           f"it was .*{first.path.parent.name} to fetch it"):
+            elevation(CORNER, UTM, tmp_path / "cache", as_of)
+    other = elevation(CORNER, UTM, tmp_path / "cache", "2026-01-01")
+    # without its record nobody knows for which day it could serve
+    (first.path.parent / "record.json").unlink()
+    again = elevation(CORNER, UTM, tmp_path / "cache", "2024-06-11")
+    assert first.days == other.days == again.days
+    assert len({first.path, other.path, again.path}) == 3
+
+
 @pytest.mark.parametrize("other", [
     {"crs": CRS.from_epsg(4326)}, {"dtype": "float64"}, {"nodata": -9999},
     {"width": SIZE - 1},

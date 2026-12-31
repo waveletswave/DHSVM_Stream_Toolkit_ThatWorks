@@ -845,7 +845,7 @@ Annual NLCD (T14) and AORC (T15). The same holds for all of them
   folder and needs no network. Nothing is fetched again by itself, although
   the server may have other data by then: the build says on which day the
   data were fetched, and deleting the folder fetches them anew. A folder that
-  is not as it was when it was fetched stops the build.
+  is not as it was when it was fetched stops a build that needs it.
 - **No silent fallback.** A server that is busy, or sends nothing, as that of
   Annual NLCD does now and then, is asked four times. After that the build
   stops and names the address; nothing half fetched is left.
