@@ -2,7 +2,9 @@
 which one the test suggests.
 
 It is told and nothing else: the area is the user's, and no channel of the
-case is another one for it. The test itself is in constant_drop.py.
+case is another one for it. The test itself is in constant_drop.py. It knows
+the heights alone and can be wrong either way, so an area that does not pass is
+no mistake until somebody has looked at a map of the streams.
 """
 
 import math
@@ -13,24 +15,34 @@ from casewright.report.page import (SQUARE, count, number, para, plain, table,
                                     tag)
 
 KM2 = 1e6
+# basins in which the test was tried, and in how many the area that it suggests
+# gives fewer km of channel than the USGS has mapped as streams:
+# docs/audit/constant_drop_2026_12_31/mapped.csv
+BASINS, TOO_FEW = 62, 14
 WHAT = "The area at which channels begin, by the constant drop test"
 WANTED = f"|t| below {LIMIT:g}: streams of order 1 drop about as far as others"
 PAPERS = ("Tarboton and others, 1991", "10.1002/hyp.3360050107"), \
     ("Tarboton and Ames, 2001", "10.1061/40569(2001)166")
+STREAMS = "https://www.usgs.gov/national-hydrography/" \
+    "national-hydrography-dataset"
 
 
 def verdict(drops):
-    """Whether the area of the case passes, None where nobody can say; and in
-    words, with what is suggested."""
+    """Whether the area of the case passes; and in words, with what is
+    suggested."""
     own = drops.own
     if not own.enough:
-        return None, (f"{_groups(own)} at {km2(own.area)}, and the test needs "
-                      f"{LEAST} of each. {_short(drops)}")
+        return False, (f"{_groups(own)} at {km2(own.area)}, and the test "
+                       f"needs {LEAST} of each. {_short(drops)}")
     ones, others = own.streams
-    few = ", which are few" if own.passes and own.few else ""
-    return own.passes, (
-        f"|t| {said(abs(own.t))} at {km2(own.area)}, from {ones:,} and "
-        f"{others:,} streams{few}. {_short(drops)}")
+    text = (f"|t| {said(abs(own.t))} at {km2(own.area)}, from {ones:,} and "
+            f"{others:,} streams")
+    if own.passes:
+        few = ", which are few" if own.few else ""
+        return True, f"{text}{few}. {_short(drops)}"
+    return False, (
+        f"{text}, so this area does not pass. {_short(drops)}. Somebody has "
+        "to say whether a map of the streams agrees")
 
 
 def _short(drops):
@@ -54,17 +66,17 @@ def part(found):
                      for name, doi in PAPERS)
     yield tag("h3", "The area at which channels begin")
     yield para(
-        "Nobody looked in the field for the places where these channels "
-        "begin. Whether the area fits the land can be asked of the elevation "
-        "map, with the constant drop test (", first, "; ", second, "). A "
-        "stream has order 1 from where it begins, and one more below the "
-        "place where two of the same order meet. It is the whole way of one "
-        "order, through one reach or several, and its drop is how much lower "
-        "the place is where it runs into another stream" + (
+        "This report has no survey of the places where channels begin. The "
+        "constant drop test (", first, "; ", second, ") looks in the "
+        "elevation map for a sign that those of this case begin too high on "
+        "the slopes. A stream has order 1 from where it begins, and one more "
+        "below the place where two of the same order meet. It is the whole "
+        "way of one order, through one reach or several, and its drop is how "
+        "much lower the place is where it runs into another stream" + (
             ", on the elevation map with its pits filled"
-            if "elevation_routing" in found.case.fields else "") + ". In a "
-        "network that fits the land the streams of all orders drop about as "
-        "far in the mean. Where channels begin too high on the slopes, those "
+            if "elevation_routing" in found.case.fields else "") + ". The "
+        "streams of a river network tend to drop about as far in the mean, "
+        "whatever their order. Where channels are drawn up the slopes, those "
         "of order 1 are many and short, and they drop less.")
     yield para(_here(drops.own))
     if not drops.known:
@@ -98,13 +110,25 @@ def part(found):
             f"{LEAST} streams of each group. In this basin the test says "
             "nothing.")
     yield para(
+        "The test knows the heights and nothing else, and ",
+        tag("strong", "a map of the streams is the better judge."),
+        f" In {TOO_FEW} of {BASINS} basins in which it was tried, the area "
+        "that it suggests gives fewer kilometres of channel than the USGS "
+        "has mapped as streams, and it has nothing against channels in dunes "
+        "and on karst, where hardly any streams are mapped. So before you "
+        "take another area, lay the channels of this case, network.gpkg, "
+        "over a map of the streams, such as the ",
+        tag("a", "National Hydrography Dataset", href=STREAMS),
+        " of the USGS. Where the map has many streams that the case lacks, "
+        "the area is more likely too large than too small, whatever the test "
+        "says. The other way round the map says less: it leaves out many "
+        "small streams, so a channel can be there without being on it.")
+    yield para(
         "A larger basin has more streams, and there the test refuses areas "
-        "that it lets pass in a small one of the same land. So "
-        + ("what it suggests is a lower limit" if drops.known and drops.others
-           else "a pass in a small basin says less")
-        + ". This report changes nothing. With another area "
-        "(routing.channel_area_m2) the case has other channels and another "
-        "flow, and it has to be built again.")
+        "that it lets pass in a small one of the same land. So a pass in a "
+        "small basin says less. This report changes nothing. With another "
+        "area (routing.channel_area_m2) the case has other channels and "
+        "another flow, and it has to be built again.")
 
 
 def _here(own):
@@ -127,8 +151,9 @@ def _here(own):
         f"below {LIMIT:g} the test is passed. ")
     if not own.passes:
         return text + ("So this area does not pass. The streams of order 1 "
-                       + ("drop less than the others, and channels may begin "
-                          "where there are none." if first < higher
+                       + ("drop less than the others, which can mean that "
+                          "channels begin too high on the slopes."
+                          if first < higher
                           else "drop further than the others."))
     return text + "So the test has nothing against this area." + (
         " That says little: the streams are few, and a difference of more "

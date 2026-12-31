@@ -1,9 +1,11 @@
 """What the report says of the area at which channels begin
 (casewright/report/heads.py), and the chart of it (figures.drops)."""
 
+import csv
 import math
 import re
 import xml.etree.ElementTree as ElementTree
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -17,11 +19,13 @@ from casewright import constant_drop
 from casewright.config import load_config
 from casewright.constant_drop import DropTest, Drops, divide
 from casewright.report import figures, heads, land
-from casewright.report.checks import FAILED, OPEN, PASSED, _heads
+from casewright.report.checks import OPEN, PASSED, _heads
 from casewright.report.look import look
 from casewright.terrain import terrain_case
 
 SQUARE = "km\N{SUPERSCRIPT TWO}"
+MAPPED = Path(__file__).parents[1] / "docs" / "audit" \
+    / "constant_drop_2026_12_31" / "mapped.csv"
 
 
 def seen(folder, **routing):
@@ -79,11 +83,14 @@ def test_a_pass_from_few_streams(camp_branch):
 
 
 def test_an_area_that_does_not_pass(tmp_path):
+    """The test knows the heights alone, so whether the area is a mistake is
+    for somebody to say who has a map of the streams."""
     check = _heads(seen(tmp_path, channel_area_m2=7000))
-    assert check.word == FAILED
+    assert check.word == OPEN
     assert check.found == (
-        f"|t| 3.60 at 0.007 {SQUARE}, from 149 and 37 streams. Suggested: "
-        f"not less than 0.01 {SQUARE}")
+        f"|t| 3.60 at 0.007 {SQUARE}, from 149 and 37 streams, so this area "
+        f"does not pass. Suggested: not less than 0.01 {SQUARE}. Somebody "
+        "has to say whether a map of the streams agrees")
 
 
 @pytest.mark.parametrize("own, ts, word, said", [
@@ -92,8 +99,12 @@ def test_an_area_that_does_not_pass(tmp_path):
      f"Suggested: not less than 0.015 {SQUARE}"),
     (with_t(0.05, -1.9, 9, 6, 5.0), [-3, -1], PASSED,
      "from 9 and 6 streams, which are few. Suggested"),
-    (with_t(0.05, 2.1, 9, 6, 5.0), [-3, -1], FAILED,
-     "|t| 2.10 at 0.05 km\N{SUPERSCRIPT TWO}, from 9 and 6 streams. Sugg"),
+    (with_t(0.05, 2.1, 9, 6, 5.0), [-3, -1], OPEN,
+     f"|t| 2.10 at 0.05 {SQUARE}, from 9 and 6 streams, so this area does "
+     f"not pass. Suggested: not less than 0.015 {SQUARE}. Somebody has to"),
+    (with_t(0.05, 2.1), [-3], OPEN,
+     f"Suggested: more than 0.01 {SQUARE}. Somebody has to say whether a map "
+     "of the streams agrees"),
     (with_t(0.05, -1.9), [-3, -1, -2.5], PASSED,
      f"Suggested: more than 0.02 {SQUARE}"),
     (with_t(0.05, -1.9), [-1, 1], PASSED,
@@ -107,6 +118,7 @@ def test_an_area_that_does_not_pass(tmp_path):
 def test_what_is_found(camp_branch, own, ts, word, said):
     check = _heads(other(camp_branch, own, ts))
     assert check.word == word and said in check.found
+    assert ("a map" in check.found) == ("does not pass" in check.found)
 
 
 @needs_grass
@@ -145,7 +157,7 @@ def test_what_it_says_of_camp_branch(camp_branch):
         f"upper end: above 0.05 {SQUARE} one of the two groups has fewer "
         "than 5 streams") in text
     assert "on the elevation map with its pits filled" in text
-    assert "is a lower limit" in text and "changes nothing" in text
+    assert "changes nothing" in text
     head, *rows = tables["drops"]
     assert head[0] == f"Channels begin at, {SQUARE}"
     assert [row[0] for row in rows] == [
@@ -165,7 +177,8 @@ def test_a_round_area_stands_once_in_the_table(tmp_path):
     # it is one of the few on the wrong side
     assert (
         "So this area does not pass. The streams of order 1 drop less than "
-        "the others, and channels may begin where there are none.") in text
+        "the others, which can mean that channels begin too high on the "
+        "slopes.") in text
     assert "The area of this case is no smaller and fails all the same." \
         in text
 
@@ -186,7 +199,7 @@ def test_a_round_area_stands_once_in_the_table(tmp_path):
     (with_t(0.04, 2.2), [-3, -4, 1, 1, 3, 1, 3, 1],
      f"every area passes but 0.05 and 0.1 {SQUARE}, and below it none does. "
      "The area of this case is no smaller and fails all the same.",
-     "drop less than the others, and"),
+     "drop less than the others, which"),
     (with_t(0.01, -3), [-3, -4, -2.2],
      f"The test suggests more than 0.02 {SQUARE}. Of the areas that were "
      f"tried none passes. It names no upper end: above 0.02 {SQUARE} one",
@@ -244,7 +257,7 @@ def test_a_basin_in_which_no_area_leaves_enough_streams(camp_branch):
     text, tables = read(other(camp_branch, with_t(0.05, 0, 2, 1), []))
     assert "none leaves 5 streams of each group. In this basin the test " \
         "says nothing." in text
-    assert "lower limit" not in text and not tables
+    assert "The test suggests" not in text and not tables
 
 
 def test_channels_that_begin_by_another_count(camp_branch):
@@ -255,8 +268,52 @@ def test_channels_that_begin_by_another_count(camp_branch):
     assert "So the test has nothing against this area." in text
     assert "No other area was tried, and none is suggested. GRASS lets a " \
         "channel begin where its own count" in text
-    assert "a pass in a small basin says less" in text
     assert not tables and "<svg" not in "".join(heads.part(found))
+
+
+def with_all_streams(camp_branch):
+    """Cases that pass and that do not, with and without other areas."""
+    for t in (0.5, -3):
+        yield other(camp_branch, with_t(0.05, t), [-3, 1])
+        yield other(camp_branch, with_t(0.05, t), [])
+        yield SimpleNamespace(case=camp_branch.case, drops=Drops(
+            with_t(0.05, t), known=False))
+
+
+def test_a_map_of_the_streams_is_the_better_judge(camp_branch):
+    """What the test cannot say stands on every page, a pass has it too."""
+    for found in with_all_streams(camp_branch):
+        text, _ = read(found)
+        assert (
+            "The test knows the heights and nothing else, and a map of the "
+            "streams is the better judge.") in text
+        assert "lay the channels of this case, network.gpkg, over a map" \
+            in text
+        assert "Where the map has many streams that the case lacks, the " \
+            "area is more likely too large than too small, whatever the " \
+            "test says." in text
+        assert "it leaves out many small streams" in text
+        assert "So a pass in a small basin says less." in text
+
+
+def test_how_often_it_asks_for_too_much_is_that_of_the_record(camp_branch):
+    """The table of scripts/acceptance/t27_mapped_streams.py."""
+    def km(row, of):                    # for each km2
+        return float(row[f"{of}_km_km2"])
+
+    with open(MAPPED, encoding="utf-8", newline="") as file:
+        rows = [row for row in csv.DictReader(file) if row["land"]]
+    fewer = [row for row in rows if km(row, "least") < km(row, "mapped")]
+    bare = {row["case"]: km(row, "least") for row in rows
+            if km(row, "mapped") < 0.5 and row["more"] == "False"}
+    assert {"karst", "sandhills"} <= {name.split("_")[0] for name in bare}
+    assert min(bare.values()) > 1.4
+    text, _ = read(camp_branch)
+    assert (
+        f"In {len(fewer)} of {len(rows)} basins in which it was tried, the "
+        "area that it suggests gives fewer kilometres of channel than the "
+        "USGS has mapped as streams, and it has nothing against channels in "
+        "dunes and on karst, where hardly any streams are mapped.") in text
 
 
 @both_engines

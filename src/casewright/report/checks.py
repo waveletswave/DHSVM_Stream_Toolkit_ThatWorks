@@ -129,10 +129,11 @@ def _stranded(found):
 
 
 def _heads(found):
-    """The area at which channels begin, by the constant drop test."""
+    """The area at which channels begin, by the constant drop test. One that
+    does not pass is no mistake yet: a map of the streams has to say that."""
     good, text = heads.verdict(found.drops)
-    return Check(heads.WHAT, heads.WANTED, text,
-                 OPEN if good is None else _word(good), "network")
+    return Check(heads.WHAT, heads.WANTED, text, PASSED if good else OPEN,
+                 "network")
 
 
 def _weather(found):

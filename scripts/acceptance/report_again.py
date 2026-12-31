@@ -111,6 +111,8 @@ PROGRAMS = {        # scripts/diagnostics/chiwawa_ef5/setup.sh fetches them
     "ef5": "https://github.com/chrimerss/EF5 at ac5b513",
     "wader": "https://github.com/waveletswave/wader"}
 PINS = HERE.parent / "diagnostics" / "chiwawa_ef5" / "setup.sh"
+MAPPED = HERE.parents[1] / "docs" / "audit" / "constant_drop_2026_12_31" \
+    / "mapped.csv"          # of t27_mapped_streams.py
 WORDS = {           # that the page explains, and what of it has a number
     "casewright": None, "Configuration": (
         "The file of settings that casewright read. Part {} has all of it.",
@@ -583,6 +585,7 @@ class Case:
         """The line of the first page on the area at which channels begin."""
         (area, *own), others = self.tried()
         counts = [len(group) for group in own]
+        good = min(counts) >= FIVE and passed(*own)
         if min(counts) < FIVE:
             text, *numbers = (
                 f"{{}} stream{'' if counts[0] == 1 else 's'} of order 1 and "
@@ -591,23 +594,26 @@ class Case:
         else:
             text, *numbers = (
                 f"|t| {{}} at {{}} {SQUARE}, from {{}} and {{}} streams"
-                + ", which are few" * (passed(*own) and few(*own)) + ". ",
+                + (", which are few" * few(*own) if good
+                   else ", so this area does not pass") + ". ",
                 abs(student(*own)), area / 1e6, *counts)
         if others is None:
             text += "No other area can be tried, part 3 says why"
         elif not others:
             text += "No area leaves 5 of each"
         else:
-            place, good = self.suggested()
+            place, those = self.suggested()
             said, value = ("any from {} on", others[0]) if place == 0 else (
-                "more than {}", others[-1]) if place == len(good) else (
+                "more than {}", others[-1]) if place == len(those) else (
                 "not less than {}", others[place])
             text += "Suggested: " + said.replace("{}", f"{{}} {SQUARE}")
             numbers.append(value[0] / 1e6)
+        if min(counts) >= FIVE and not good:
+            text += (". Somebody has to say whether a map of the streams "
+                     "agrees")
         return ["The area at which channels begin, by the constant drop test",
                 "|t| below 2: streams of order 1 drop about as far as others",
-                (text, *numbers), OPEN if min(counts) < FIVE
-                else word(passed(*own)), "3"]
+                (text, *numbers), GOOD if good else OPEN, "3"]
 
     def of_the_drops(self):
         """The same in the sentences of part 3."""
@@ -627,8 +633,9 @@ class Case:
                 "more than half of what those of order 1 drop would have "
                 "passed as well." if few(*own) else "") if passed(*own) else (
                 "So this area does not pass. The streams of order 1 drop "
-                + ("less than the others, and channels may begin where there "
-                   "are none." if ones < more else "further than the others."))
+                + ("less than the others, which can mean that channels begin "
+                   "too high on the slopes." if ones < more
+                   else "further than the others."))
             yield "network", begin + (
                 "{} streams of order 1, which drop {} m in the mean, and {} "
                 "of higher orders, which drop {} m, without the one that "
@@ -648,6 +655,14 @@ class Case:
                               "where one of the two groups has fewer than {} "
                               "streams:"), FIVE, FIVE
             yield from self.of_the_others(area, own, others)
+        with open(MAPPED, encoding="utf-8", newline="") as file:
+            basins = [row for row in csv.DictReader(file) if row["land"]]
+        yield "network", (
+            "In {} of {} basins in which it was tried, the area that it "
+            "suggests gives fewer kilometres of channel than the USGS has "
+            "mapped as streams"), sum(
+                float(row["least_km_km2"]) < float(row["mapped_km_km2"])
+                for row in basins), len(basins)
 
     def of_the_others(self, area, own, others):
         """What the test suggests, and which areas do not go with it."""

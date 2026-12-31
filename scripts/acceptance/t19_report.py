@@ -149,7 +149,7 @@ CLOCK, EDGE, FLOWS, HEADS = (
 KNOWN = {
     (AORC, "pyflwdir"): {FLOWS: OPEN},
     (AORC, "grass"): {FLOWS: OPEN, HEADS: OPEN},
-    ("chiwawa", "pyflwdir"): {CLOCK: FAILED, EDGE: OPEN, HEADS: FAILED},
+    ("chiwawa", "pyflwdir"): {CLOCK: FAILED, EDGE: OPEN, HEADS: OPEN},
     ("chiwawa", "grass"): {CLOCK: FAILED, EDGE: OPEN}}
 NOTE = "a comment for nobody else, somebody@example.org"
 PAPER = {"A4": (180, 267), "Letter": (185.9, 249.4)}    # mm, inside 15 mm

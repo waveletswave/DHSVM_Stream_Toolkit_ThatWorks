@@ -1,8 +1,8 @@
-"""The constant drop test of the check report: beside TauDEM, and in 68 basins
+"""The constant drop test of the check report: beside TauDEM, and in 62 basins
 (T27).
 
     python scripts/acceptance/t27_constant_drop.py WORK [CONFIG ...]
-        [--taudem BIN] [--write FOLDER]
+        [--taudem BIN] [--cells] [--write FOLDER]
 
 The report says whether the area at which channels begin passes the constant
 drop test, and which one the test suggests (src/casewright/constant_drop.py).
@@ -10,9 +10,10 @@ This script takes these cases:
 
 - `camp_branch`, of tests/fixtures, with the cells and the area of the present
   case, with both routing engines, so it needs GRASS;
-- 68 basins of 41 to 60 km2, with cells of 30 m and with pyflwdir: the 64 of
-  t24_landscapes.py and, chosen in the same way, four around Camp Branch. The
-  DEMs come from 3DEP, 5 MB for each of 17 squares, and stay in WORK;
+- 62 basins of 25 to 60 km2, with cells of 30 m and with pyflwdir: the largest
+  ones, four at most, in each of the 16 squares of t24_landscapes.py and in one
+  around Camp Branch. The edge of the square cuts none of them. The DEMs come
+  from 3DEP, 5 MB for each square, and stay in WORK;
 - each CONFIG, a configuration file of casewright. For the record these are
   the one of Cane Creek, which section 4 of docs/quick_start.md writes, and
   the two of Chiwawa, which t19_report.py leaves in its folder.
@@ -43,13 +44,17 @@ The tables:
   many areas are on the wrong side of it, the largest area that was tried, and
   t at four areas;
 - small_basins.csv: the same for the basins of 2 to 4 and of 8 to 16 km2 that
-  lie whole inside one of the 68;
+  lie inside one of the 62;
 - grass.csv: with GRASS, the test of the channels that it draws at every area,
   beside that of the channels where so much drains along its flow directions;
 - old_script.csv: what standalone_CA/diagnostics/drop_analysis.py finds on its
-  Camp Branch, and what is left as its faults are taken away one by one.
+  Camp Branch, and what is left as its faults are taken away one by one;
+- cells.csv, with --cells: the least area for the basins of six squares with
+  cells of 10, 30 and 90 m. For this it takes the DEMs of 1/3 arc-second too,
+  42 MB for each square.
 
-Exit status 1 if a number is not that of TauDEM. About 2 minutes on 4 cores.
+Exit status 1 if a number is not that of TauDEM. About 2 minutes on 4 cores,
+and 2 more with --cells.
 """
 
 import argparse
@@ -92,6 +97,8 @@ KM2 = 1e6
 DEFAULT = 0.05                      # km2, that of routing.channel_area_m2
 AREAS = DEFAULT, 0.1, 0.2, 0.3      # km2
 SMALL = (2, 4), (8, 16)             # km2
+CELLS = 10, 30, 90                  # m, in these squares:
+IN = HOME, "delta_la", "mining_wv", "piedmont_ga", "sierra_ca", "vail_co"
 CLEAR = 3                           # of |t|: the whole basin fails clearly
 CODES = {1: 1, 128: 2, 64: 3, 32: 4, 16: 5, 8: 6, 4: 7, 2: 8}   # ESRI: TauDEM
 #                             from the east over the north, as TauDEM goes
@@ -116,9 +123,9 @@ def camp_branch(work):
 
 
 def landscape(work, region):
-    """Those of the largest basins in a square."""
+    """Those of the largest basins that the edge of a square does not cut."""
     return list(t24.configurations(work, region, "t27", "pyflwdir", 30,
-                                   round(DEFAULT * KM2)))
+                                   round(DEFAULT * KM2), whole=True))
 
 
 def grids(case):
@@ -301,7 +308,7 @@ def look(work, programs, path):
     if not drops.known:
         tables["grass"] = [{**case_, **row} for row in drawn(
             config, to, drains, height, cell)]
-    if path.parent.parent == work:                          # one of the 68
+    if path.parent.parent == work:                          # one of the 62
         found = list(small_ones(config.name, *every[:3], cell))
         tables["small_basins"] = [row for row, _ in found]
         tables["tests"] = [
@@ -314,6 +321,30 @@ def look(work, programs, path):
         tables["taudem"] = [{**case_, "cells": len(np.flatnonzero(drains)),
                              **beside(case, asked(folder, programs, TRIED))}]
     return tables
+
+
+def finer(work, region):
+    """The DEM of a square for cells of 10 m."""
+    return t24.fetch(work / region,
+                     *{**t24.HILLS, **t24.OTHERS}[region], CELLS[0])
+
+
+def with_cells(work, size, path):
+    """What the test suggests for a basin with cells of another size."""
+    data = yaml.safe_load(path.read_text())
+    data["grid"]["resolution"] = size
+    # on other cells the river leaves the polygon at another place
+    data["routing"]["on_outlet_problem"] = "report"
+    if size == CELLS[0]:
+        data["dem"]["path"] = finer(work, path.parent.name).name
+    other = path.with_name(f"{path.stem}_{size}m.yaml")
+    other.write_text(yaml.safe_dump(data, sort_keys=False))
+    case, _ = terrain_case(load_config(other))
+    drops = constant_drop.of_case(case)
+    return {"case": data["case"]["name"], "cell_m": size,
+            "km2": round(grids(case)[1].max() / KM2, 2),
+            "first_km2": drops.others[0].area / KM2,
+            **suggested(drops.others)}
 
 
 # ----------------------------- the old script --------------------------
@@ -374,14 +405,15 @@ def spread(values, digits=2):
 
 
 def told(tables):
-    """What the record says of the 68 basins; spreads are 10 / 50 / 90%."""
+    """What the record says of the 62 basins; spreads are 10 / 50 / 90%."""
     many = tables["basins"]
     many = many[many.case.isin(tables["small_basins"].inside)]
     home = many.case.str.startswith(HOME)
-    for name, some in (("the 64 basins", many[~home]),
+    for name, some in (("in 16 landscapes", many[~home]),
                        ("around Camp Branch", many[home])):
         wrong = some.wrong_side.value_counts().sort_index()
-        print(f"{name}: {some.km2.min()} to {some.km2.max()} km2; least area "
+        print(f"{len(some)} basins {name}: {some.km2.min()} to "
+              f"{some.km2.max()} km2; least area "
               f"{spread(some.least_km2)} km2, none in "
               f"{some.least_km2.isna().sum()}; areas on the wrong side: "
               + ", ".join(f"{n} in {k}" for n, k in wrong.items()))
@@ -426,6 +458,18 @@ def told(tables):
     print(f"with nothing filled: another verdict in {other.sum()} of "
           f"{len(areas)} tests, t apart by {apart.median():.3f} in the "
           f"median and {apart.max():.1f} at most")
+    if "cells" in tables:
+        least = tables["cells"].pivot(index="case", columns="cell_m",
+                                      values="least_km2")
+        print(f"cells: {len(least)} basins; least area, with cells of " +
+              "; ".join(f"{size} m: {spread(least[size])} km2, none in "
+                        f"{least[size].isna().sum()}" for size in CELLS))
+        known = least.dropna()
+        far = known.max(axis=1) / known.min(axis=1)
+        print(f"   it is there with each size in {len(known)}: the largest / "
+              f"the smallest is up to {far.quantile(0.5):.2g} in half of "
+              f"them, up to 2 in {(far < 2.01).sum()}, {far.max():.2g} at "
+              "most")
 
 
 def main():
@@ -433,6 +477,7 @@ def main():
     parser.add_argument("work", type=Path)
     parser.add_argument("configs", type=Path, nargs="*", metavar="CONFIG")
     parser.add_argument("--taudem", type=Path)
+    parser.add_argument("--cells", action="store_true")
     parser.add_argument("--write", type=Path)
     args = parser.parse_args()
     work = args.work.resolve()
@@ -445,6 +490,12 @@ def main():
             for path in some]
         found = list(pool.map(partial(look, work, programs), [
             *ours, *(path.resolve() for path in args.configs), *paths]))
+        some = [path for path in paths if path.parent.name in IN]
+        if args.cells:
+            list(pool.map(partial(finer, work), IN))
+            cells = pd.DataFrame(pool.map(
+                partial(with_cells, work), CELLS * len(some),
+                [path for path in some for _ in CELLS]))
     tables = {"old_script": pd.DataFrame(old_script())}
     for name in ("taudem", "areas", "basins", "small_basins", "grass",
                  "tests"):
@@ -452,6 +503,9 @@ def main():
             [row for one in found for row in one.get(name, ())])
     for name in ("old_script", "grass"):
         print(f"{name}:\n{tables[name].to_string(index=False)}")
+    if args.cells:
+        tables["cells"] = cells
+        print(f"cells:\n{cells.to_string(index=False)}")
     first = tables["basins"].head(len(ours) + len(args.configs))
     print(f"basins:\n{first.to_string(index=False)}")
     told(tables)

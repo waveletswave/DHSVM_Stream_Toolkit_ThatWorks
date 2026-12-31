@@ -49,7 +49,7 @@ SCRIPT = t19.SCRIPT.format("t23_report")
 # the heights ends at the basin, the flow has no limit, and the 0.405 km2 of
 # PNNL's channels do not pass the drop test
 t19.KNOWN[NAME, "pyflwdir"] = {t19.EDGE: t19.OPEN, t19.FLOWS: t19.OPEN,
-                               t19.HEADS: t19.FAILED}
+                               t19.HEADS: t19.OPEN}
 TITLES = {"volume": "All, %", "winter": "Nov to Mar, %",
           "low": "Low flow, %", "high": "High flow, %", "nse": "Daily NSE"}
 
