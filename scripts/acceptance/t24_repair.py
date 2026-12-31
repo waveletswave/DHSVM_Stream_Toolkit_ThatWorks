@@ -76,9 +76,16 @@ def errors(folder):
 
 
 def terrain(path):
-    """The grid and the elevation of a configuration."""
+    """The case of a configuration, as far as the terrain goes."""
     case, _ = terrain_case(load_config(path), crop=False)
-    return case.grid, case.fields["elevation"].values
+    return case
+
+
+def slopes(path):
+    """The smallest and the largest slope of the reaches."""
+    slope = terrain(path).network.reaches.slope
+    return dict(least_slope=round(slope.min(), 5),
+                largest_slope=round(slope.max(), 5))
 
 
 def lowest(grid, path):
@@ -94,12 +101,14 @@ def lowest(grid, path):
 
 def repair(before, after, fine=None):
     """What the repaired DEM of the configuration ``after`` changes."""
-    grid, was = terrain(before)
-    _, height = terrain(after)
-    fall = np.nan_to_num(was - height)
+    case = terrain(before)
+    grid, cells = case.grid, case.network.channel_cells
+    height = terrain(after).fields["elevation"].values
+    fall = np.nan_to_num(case.fields["elevation"].values - height)
     found = dict(cells_lowered=int((fall > 0).sum()),
-                 by_more_than_1_m=int((fall > 1).sum()),
-                 at_most_m=round(float(fall.max()), 2))
+                 with_a_channel=int((fall[cells.row, cells.col] > 0).sum()),
+                 at_most_m=round(float(fall.max()), 2),
+                 volume_m3=round(float(fall.sum()) * grid.dx * grid.dy))
     if fine:
         below = (lowest(grid, fine) - height)[fall > 0]
         found.update(not_below_fine_ground=int((below <= 0).sum()),
@@ -115,7 +124,8 @@ def main():
     parser.add_argument("--write", type=Path)
     args = parser.parse_args()
     folders = {name: build(args.own, name) for name in CASES}
-    rows = {name: dict(zip(("errors", "rules"), errors(folder)))
+    rows = {name: dict(zip(("errors", "rules"), errors(folder)),
+                       **slopes(args.own / f"{name}.yaml"))
             for name, folder in folders.items()}
     runs = {}
     for name, folder in folders.items():

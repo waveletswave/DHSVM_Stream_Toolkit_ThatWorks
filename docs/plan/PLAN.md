@@ -132,9 +132,13 @@ leaves the region.
    Camp Branch passes (`docs/audit/stranded_water_2026_12_27.md`). Both basins
    that were tried for the quick start stop it as well, with 2.38 and 0.78%.
    So the quick start has a repair that the user runs:
-   `docs/examples/lower_dem.py` follows the water of the case to the outlet
-   and lowers each cell on the way that is not below the one before. On Cane
-   Creek that is 172 of 21,675 cells, 8 of them by more than 1 m
+   `docs/examples/lower_dem.py` starts at the lowest cell of each place where
+   water stays, follows the flow directions of the case to the first channel
+   cell, and lowers each cell on the way that is not below the one before. On
+   Cane Creek that is 17 of 21,675 cells, by 0.58 m at most. It was tried on 64
+   basins in 16 regions, and every one can be built after it. That includes
+   lakes, dunes and karst, where the water may well stay in the field, so the
+   user looks at the places first, and `--leave` keeps one as it is
    (`docs/audit/quick_start_2026_12_30.md`).
 
 ### 2.4 Checks
@@ -1245,6 +1249,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | The flow of the reaches in the first step of a run is in no file. The loop that writes their names into the first line of `Streamflow.Only` uses the list of them up, so the line of the first step has its date and no number, and `Stream.Flow` has only the totals of that step | source: `channel.c:613-624`, `633`; run: `docs/audit/m2_report_2026_12_28.md` |
 | In `Aggregated.Values`, the means of the basin, two names of the first line have no number, `NetShort.Story3` and `LongIn.Story3`: the loops go one layer beyond the two that these have, and with the compiler used here (gcc 13.3) nothing is written there. So the numbers after `NetShort.Story2` stand one or two places before their names; from the end of a line the names fit back to `PixelNetShort`. The same step too far divides `LongIn.Story1` and `PixelNetShort` by the number of basin cells twice, there and in `Mass.Balance`: 0.008 W/m2 at a noon with 201 W/m2 of sunlight. DHSVM only writes these means and does not use them | source: `ExecDump.c:1224-1227`, `1295-1301`, `Aggregate.c:214-224`, `data.h:281-286`; run: 62 names over 60 numbers, `docs/audit/aorc_2026_12_27.md` |
 | A small `Mass Error` at the end of a run of years can be DHSVM's own rounding. DHSVM keeps its numbers in single precision, and turns the moisture of each soil layer into a depth of water and back in every step. In three hourly years that made 0.25 mm of water on Arrowwood and 0.04 mm on Camp Branch; with these lines in double precision it is 0.03 mm or less, and the flow changes by 0.01%. So a few tenths of a millimetre in a run of years say nothing about the input | source: `EvapoTranspiration.c:162-171`, `MassBalance.c:81-87`; run: `docs/audit/end_to_end_2026_12_28.md` |
+| The `Mass Error` of a larger basin can be the rounding of one sum. In every step DHSVM adds up the soil water of all cells, one after the other, in a number of single precision, and the balance takes the difference of two such sums. On Cane Creek, 21,675 cells with 1.4 m of water in the soil, the sum is near 30,000 m, where such a number has steps of 2 mm. The error is 1.1 mm after the first day and between 0.6 and 1.5 mm for the rest of the year. It does not grow with the time, and no water is lost: with that one sum in double precision it is 0.001 mm after a month and 0.017 mm after a year, and the flow and the state at the end are the same byte for byte | source: `Aggregate.c:148`, `153`, `279`, `data.h:629`; run: `docs/audit/quick_start_2026_12_30.md` |
 | Two things are not in the state files. The flow of water in the soil between cells starts at 0, so in the first step nothing runs downhill. The canopy has 0 degC in the first step for the longwave radiation under it, so under a warmer one less snow melts and more of the water on it evaporates. A run is parted in a dry time | source: `InitModelState.c:407`, `InitTerrainMaps.c:583`, `591`, `RadiationBalance.c:56`, `217-241`; run: `docs/audit/input_set_2026_12_27.md` |
 | A state file has -9999 outside the basin, and in it for a canopy layer that the class of the cell does not have. DHSVM finds a map by its place in the file: with the state of a case with more layers it reads the wrong maps, without a message | source: `StoreModelState.c:189-196`, `211-218`, `InitModelState.c:97-99`, `FileIOBin.c:90-94`; run: PNNL's `Interception.State` for Chiwawa has -9999 in 12,207 of the 55,046 cells of the basin |
 | Every reach has a line in `Channel.State`. A missing one stops DHSVM with status 55, and one that is not in the network is passed over | source: `ChannelState.c:86-87` |
@@ -1371,6 +1376,14 @@ change before the merge, and these points for later:
 | The precipitation that EF5 used. The report compares that of DHSVM with the weather of the case, and not that of EF5, which writes it into `output/ts.outlet.crest.csv`: 1,187.44 mm beside the 1,187.42 mm of the case on Camp Branch with AORC. An EF5 whose library cannot unpack a file takes every cell for dry and says nothing (section 3.4). The first page then has a flow of 0, not done, and no row that names the precipitation. If the files were others only while EF5 ran, it has nothing (review) | the next change of the report |
 | A comparison of flows whose daily NSE is below 0, or whose drainage area is not that of the place, is passed if the volumes are within the limit. Both numbers stand beside it, and the reader has to see them | T23, the first comparison with a gauge |
 | What wader says of the input of EF5. It has three rules for it at `ca3fdf2`, for the directions of the water, the files of the weather and the parameters, and the report takes its answer about DHSVM alone. Asked by hand, the three have nothing against any input of T20's cases, and they find 7 of the 21 mistakes that T20 made on purpose (`docs/audit/ef5_snow_2026_12_29.md`). The build finds all 21, and the report repeats what the build found | more rules of wader for EF5, T21 |
+
+**From the review of the user guide (T24)**, of 2026-12-31:
+
+| point | needed for |
+|---|---|
+| The report takes a mass error above its limit for water that was lost: "Rounding does not explain it: this run loses water or makes some" (`report/outcome.py`). In a month of Cane Creek that is wrong. The 0.99 mm are the rounding of one sum, and no water is lost (section 4). This rounding depends on the number of cells and on the water in the soil, not on the rain, so a short run of a larger basin is not passed where a long one is. The report could add up the soil water of the first and the last state itself, in double precision, or say that it may be rounding. Until then the quick start says it | the first short run of a basin of 20,000 cells or more |
+| The build does not see that a DEM is in feet, because it stops only at values below -500 and above 9,000 (`terrain.py`). With the DEM of Cane Creek in feet the terrain goes through without a word, and every slope of a channel is 3.28 times too steep (run). A key such as `dem.unit` could ask for the unit. The quick start says that it has to be metres | a DEM from a state or a county |
+| What newer compilers need for DHSVM and EF5 belongs in the two scripts of wader, as `CFLAGS="${CFLAGS:-} -std=gnu17 -fpermissive"` and the like, so that a setting of the user stays. Then the two lines with `export` can leave the quick start, and the commit of wader that it names moves | the next change of these scripts |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
 Results made with the earlier pipeline stay reproducible from the tag

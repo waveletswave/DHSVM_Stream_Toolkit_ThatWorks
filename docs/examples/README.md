@@ -9,8 +9,12 @@
   commands. The Survey gives 7.54 square miles for this gauge, which are
   19.53 km2; the outline has 19.57.
 - `lower_dem.py` opens a way out of the places of a DEM where DHSVM would
-  leave water on the ground. It writes a new DEM and is not a part of the
-  package, which changes none.
+  leave water on the ground. It lowers the cells from each place down to the
+  first channel, as few and as little as will do, and names every place with
+  its deepest cut. `--leave X Y` keeps a place as it is, such as a sinkhole.
+  It writes a new DEM, and beside it a raster of how far each cell was
+  lowered, and overwrites no file. It is not a part of the package, which
+  changes no DEM.
 - `monthly_runoff.py` prints the runoff of runs of DHSVM in mm for each month.
 
 `tests/test_docs.py` runs both programs.

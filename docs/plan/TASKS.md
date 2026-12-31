@@ -517,8 +517,12 @@ only.
   line comes out, on Ubuntu 24.04 and 26.04.
 - The page on models has a whole small model. `tests/test_docs.py` puts it
   into a copy of the package, runs its tests, builds a case and lets it run.
+- `docs/examples/lower_dem.py` repairs a DEM where water would stay, from each
+  place down to the first channel. It was tried on 64 basins in 16 regions
+  (`scripts/acceptance/t24_landscapes.py`), and every one can be built then.
 - What sections 5, 8 and 9 of the quick start say of the precipitation of AORC
-  and its gaps, of the warm-up and of the shadows has the numbers of T23.
+  and its gaps and of the warm-up has the numbers of T23. What section 9 says
+  of the sunlight on slopes has none until T23 has computed them again.
 - Status: `docs/audit/quick_start_2026_12_30.md`.
 
 **T25 Release v0.1.0.**

@@ -78,7 +78,7 @@ package stays as it is.
 | `case.fields[name].values` | a raster on this grid |
 | `basin_mask` | 1 in the basin, 0 outside |
 | `elevation` | m, the DEM as the user gave it; NaN where it has no data |
-| `flow_direction` | ESRI codes: 1 east, 2 south-east, 4 south and so on to 128 north-east; 0 at the outlet, 255 without data |
+| `flow_direction` | ESRI codes: 1 east, 2 south-east, 4 south and so on to 128 north-east; 0 where the water goes to no other cell, 255 without data. The outlet keeps the code of the next cell, which is outside the basin; `case.network.outlets` says where it is |
 | `drainage_area` | m2, with the cell itself |
 | `soil_class`, `vegetation_class` | the number of the class, from 1 on: class i is `case.soil.classes[i - 1]` or `case.vegetation.classes[i - 1]` |
 | `soil_depth` | m |
@@ -458,6 +458,7 @@ give the places in their source.
 | flats and hollows of the DEM | kept; the directions lead across them | water stays there | the directions lead across them |
 | time of an interval | its start, and the length | the start of a step, on the clock of a meridian | the end of a step, in UTC |
 | precipitation | mm in the interval | m in the step | mm/h |
+| form of a raster | an array | a file without a header, row after row | a GeoTIFF of one band of 4-byte floats, in strips; any other is a missing file to it |
 | no data | NaN, or outside the basin | the mask says what counts | the number that the file names; a grid of rain that is missing is a step without rain |
 
 `docs/plan/PLAN.md`, section 2.2, has the codes of the directions in GRASS,
@@ -470,8 +471,8 @@ EF5, ESRI and PCRaster. wflow takes those of PCRaster.
   build it ends with a traceback. Put the name of the new model into `MODELS`
   in `report/look.py`, a function that reads its folder and returns a `Run`
   into `report/runs.py`, and what has to be looked at into
-  `report/checks.py`. `look.py`, `outcome.py`, `origin.py`, `figures.py` and
-  `whole.py` each have a place where the two models are named.
+  `report/checks.py`. `look.py`, `outcome.py`, `origin.py`, `figures.py`,
+  `page.py` and `whole.py` each have a place where the two models are named.
 - **`PLANNED_MODELS`** in `config.py`, if the model stands there, as
   `wflow_sbm` does.
 - **Rules in wader** for what section 2 found.
@@ -480,6 +481,12 @@ EF5, ESRI and PCRaster. wflow takes those of PCRaster.
   `docs/audit/`, and a line in `PROVENANCE.md` for every file that is adapted
   from elsewhere.
 - **The help text** of `casewright build` in `cli.py`.
+- **Two tests that know the models.** In `tests/test_dhsvm_input.py`,
+  `test_models_as_a_list_or_as_a_mapping` has a message with their names: add
+  the new one. In `tests/test_docs.py`, `test_the_model_of_the_page_works` puts
+  the changes of this page into a copy of the package, and it fails once the
+  package has them, or has other lines there: write into the boxes of this page
+  what these lines are now.
 
 Before you ask for a review:
 

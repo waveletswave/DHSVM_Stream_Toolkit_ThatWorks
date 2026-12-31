@@ -24,11 +24,14 @@ import pandas as pd
 import pytest
 import rasterio
 import yaml
+from scipy.ndimage import binary_erosion
 from test_dhsvm_input import camp_branch
 from test_routing import CAMP_BRANCH
 
 from casewright.cli import main
 from casewright.config import load_config, template_text
+from casewright.routing import flow_graph
+from casewright.terrain import terrain_case
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -207,6 +210,14 @@ def example(name, *words, folder):
     return ran.stdout
 
 
+def refused(name, *words, folder):
+    """What the program says when it stops."""
+    ran = subprocess.run([sys.executable, DOCS / "examples" / name, *words],
+                         cwd=folder, text=True, capture_output=True)
+    assert ran.returncode == 1 and "Traceback" not in ran.stderr, ran.stderr
+    return ran.stderr
+
+
 def test_the_boundary_of_the_second_basin():
     import geopandas as gpd
     basin = gpd.read_file(DOCS / "examples" / "cane_creek.geojson")
@@ -215,70 +226,157 @@ def test_the_boundary_of_the_second_basin():
                                                                  abs=0.01)
 
 
-def test_the_way_ends_at_the_outlet(monkeypatch):
-    """Water that runs to the east: a level cell and a dam. The cell behind
-    the outlet is higher too, but it is not in the basin."""
+@pytest.fixture
+def lower_dem(monkeypatch):
     monkeypatch.syspath_prepend(DOCS / "examples")
-    lowered = importlib.import_module("lower_dem").lowered
-    fields = {"elevation": [[3, 2, 2, 5, 5]], "basin_mask": [[1, 1, 1, 1, 0]],
-              "flow_direction": [[1, 1, 1, 1, 0]]}
-    case = SimpleNamespace(fields={
-        name: SimpleNamespace(values=np.array(
-            values, "float32" if name == "elevation" else "uint8"))
-        for name, values in fields.items()})
-    assert lowered(case)[0] == pytest.approx([3, 2, 1.999, 1.998, 5])
+    return importlib.import_module("lower_dem")
 
 
-def test_a_dam_is_lowered_and_the_case_can_be_built(tmp_path, capsys):
-    """Close a side valley of Camp Branch: the build stops. After
-    lower_dem.py it goes through, and only cells on the way are lower."""
+def test_the_way_ends_at_the_first_channel_cell(lower_dem):
+    """Water that runs to the east. A dam and level ground are lowered, a
+    cell that is lower already is not, and neither is what lies behind the
+    first cell of a channel."""
+    height = np.array([3, 5, 3, 1, 1, 4, 9], "float32")
+    cells = lower_dem.way(0, np.arange(1, 8), np.arange(7) > 3)
+    assert cells == [0, 1, 2, 3, 4]
+    lower_dem.cut(height, cells)
+    assert height == pytest.approx([3, 2.999, 2.998, 1, 0.999, 4, 9],
+                                   abs=1e-6)
+
+
+def camp_branch_with(tmp_path, change):
+    """Camp Branch with another DEM. ``change`` gets its elevation and the
+    case that is made of it, and changes the first."""
     path = camp_branch(tmp_path)
-    data = yaml.safe_load(path.read_text())
-    config = load_config(path)
+    data, config = yaml.safe_load(path.read_text()), load_config(path)
     with rasterio.open(CAMP_BRANCH / "dem.tif") as src:
         dem, profile = src.read(1), src.profile
         assert src.crs == config.crs        # so its cells are the grid's
-    # a wall of 20 m around one cell of a slope, and so no way out
-    row, col = pit_of(config, dem)
-    walled = dem.copy()
-    walled[row - 1:row + 2, col - 1:col + 2] += 20
-    walled[row, col] = dem[row, col]
-    with rasterio.open(tmp_path / "walled.tif", "w", **profile) as out:
-        out.write(walled, 1)
-    data["dem"]["path"] = "walled.tif"
+    case, _ = terrain_case(config, crop=False)
+    assert case.grid.shape == dem.shape
+    change(dem, case)
+    with rasterio.open(tmp_path / "changed.tif", "w", **profile) as out:
+        out.write(dem, 1)
+    data["dem"]["path"] = "changed.tif"
     path.write_text(yaml.safe_dump(data))
+    return path, data, dem
+
+
+def on_slopes(case, around=3):
+    """The cells of the basin that have no channel and no divide within
+    ``around`` cells, those with the most water first."""
+    free = case.fields["basin_mask"].values == 1
+    free[case.network.channel_cells.row, case.network.channel_cells.col] = 0
+    free = binary_erosion(free, np.ones((2 * around + 1,) * 2))
+    area = np.where(free, case.fields["drainage_area"].values, 0)
+    order = np.argsort(-area, axis=None, kind="stable")[:free.sum()]
+    return list(zip(*np.unravel_index(order, area.shape)))
+
+
+def wall(dem, case):
+    """A wall of 20 m around a cell, and so no way out of it."""
+    row, col = on_slopes(case)[0]
+    kept = dem[row, col]
+    dem[row - 1:row + 2, col - 1:col + 2] += 20
+    dem[row, col] = kept
+
+
+def raster(path):
+    with rasterio.open(path) as src:
+        return src.read(1), src.crs, src.transform
+
+
+PLACE = re.compile(r"x (\S+) y (\S+): (\d+) cells?;")
+
+
+def test_a_dam_is_lowered_and_the_case_can_be_built(tmp_path, capsys):
+    """The build stops and names a place, and lower_dem.py the same one.
+    After it the build goes through."""
+    path, data, dem = camp_branch_with(tmp_path, wall)
     assert main(["build", str(path)]) == 1
-    assert "DHSVM would leave water on the ground" in capsys.readouterr().err
+    said = capsys.readouterr().err
+    assert "DHSVM would leave water on the ground" in said
+    place, = PLACE.findall(said)
     said = example("lower_dem.py", path.name, "lowered.tif", folder=tmp_path)
-    with rasterio.open(tmp_path / "lowered.tif") as src:
-        lowered = src.read(1)
-        assert src.crs == config.crs and src.transform == profile["transform"]
-    assert np.nanmax(lowered - walled) <= 0
-    count = int(np.nansum(lowered < walled))
-    assert f"lowered {count} cells" in said and 1 <= count < 20
+    assert PLACE.findall(said) == [place]
+    lowered, crs, transform = raster(tmp_path / "lowered.tif")
+    assert crs == load_config(path).crs
+    assert transform == raster(tmp_path / "changed.tif")[2]
+    fall = np.nan_to_num(dem - lowered)
+    count = (fall > 0).sum()
+    assert (fall >= 0).all() and 1 <= count < 20 and fall.max() < 20.1
+    assert f"\n{count} cells are lower now" in said
+    assert f"{count} lower on the way" in said
+    assert f"by {fall.max():.3f} m at most" in said
+    by = raster(tmp_path / "lowered_by.tif")[0]
+    assert (np.nan_to_num(by) == fall).all() and np.isnan(by[fall == 0]).all()
     data["dem"]["path"] = "lowered.tif"
     path.write_text(yaml.safe_dump(data))
     assert main(["build", str(path)]) == 0
+    # now there is nothing to do, and no file is written
+    said = example("lower_dem.py", path.name, "again.tif", folder=tmp_path)
+    assert "nothing is lowered" in said and not list(tmp_path.glob("again*"))
 
 
-def pit_of(config, dem):
-    """A cell of the basin of which no neighbour holds a channel and through
-    which only its own water runs."""
-    from casewright.terrain import terrain_case
-    case, _ = terrain_case(config, crop=False)
-    area = case.fields["drainage_area"].values
-    inside = case.fields["basin_mask"].values == 1
-    assert area.shape == dem.shape
-    cells = case.network.channel_cells
-    near = np.zeros(area.shape, bool)
-    for row, col in zip(cells.row, cells.col):
-        near[max(row - 3, 0):row + 4, max(col - 3, 0):col + 4] = True
-    whole = np.array([[inside[max(r - 3, 0):r + 4, max(c - 3, 0):c + 4].all()
-                       for c in range(area.shape[1])]
-                      for r in range(area.shape[0])])
-    rows, cols = np.nonzero(inside & ~near & whole)
-    most = np.argmax(area[rows, cols])
-    return rows[most], cols[most]
+def test_no_file_is_overwritten(tmp_path):
+    """Neither the DEM of the case, given by mistake as the new one, nor what
+    is there from before."""
+    path, _, dem = camp_branch_with(tmp_path, wall)
+    said = refused("lower_dem.py", path.name, "changed.tif", folder=tmp_path)
+    assert "changed.tif exists" in said
+    assert (raster(tmp_path / "changed.tif")[0] == dem).all()
+    (tmp_path / "new_by.tif").write_text("mine")
+    said = refused("lower_dem.py", path.name, "new.tif", folder=tmp_path)
+    assert "new_by.tif exists" in said
+    assert (tmp_path / "new_by.tif").read_text() == "mine"
+    assert not (tmp_path / "new.tif").exists()
+
+
+def test_a_place_can_be_left_as_it_is(tmp_path, capsys):
+    """Three holes of 60 m: one that is left, one on its slope above, whose
+    water would have to pass it, and one far from both. Only that is opened,
+    and the build goes on with the share that the program gives."""
+    holes = []
+
+    def dig(dem, case):
+        below = flow_graph(case.fields["flow_direction"].values).idxs_ds
+        cells = on_slopes(case, 1)[::-1]    # those with the least water first
+        for above in cells:
+            cell = np.ravel_multi_index(above, dem.shape)
+            for _ in range(5):
+                cell = below[cell]
+            left = np.unravel_index(cell, dem.shape)
+            if left in cells:
+                break
+        far = next(cell for cell in cells if all(
+            np.hypot(cell[0] - row, cell[1] - col) > 15
+            for row, col in (left, above)))
+        holes.extend([left, above, far])
+        for hole in holes:
+            dem[hole] -= 60
+
+    path, data, dem = camp_branch_with(tmp_path, dig)
+    grid = terrain_case(load_config(path), crop=False)[0].grid
+    x, y = grid.centres(*holes[0])
+    said = example("lower_dem.py", path.name, "new.tif", "--leave", str(x),
+                   str(y), folder=tmp_path)
+    assert len(PLACE.findall(said)) == 3 and said.count("left as it is") == 2
+    fall = np.nan_to_num(dem - raster(tmp_path / "new.tif")[0])
+    rows, cols = np.nonzero(fall)
+    for (row, col), opened in zip(holes, (False, False, True)):
+        near = np.hypot(rows - row, cols - col) < 3
+        assert near.any() == opened
+    share = float(re.search(r"routing.max_stranded_share: (\S+)", said)[1])
+    assert share > 0
+    data["dem"]["path"] = "new.tif"
+    for allowed, status in (share - 0.0001, 1), (share, 0):
+        data["routing"]["max_stranded_share"] = allowed
+        path.write_text(yaml.safe_dump(data))
+        assert main(["build", str(path)]) == status
+    assert "DHSVM would leave water on the ground" in capsys.readouterr().err
+    said = refused("lower_dem.py", path.name, "none.tif", "--leave",
+                   str(grid.west + 1), str(grid.north - 1), folder=tmp_path)
+    assert "no water stays at" in said
 
 
 def test_the_runoff_of_a_month(tmp_path):
