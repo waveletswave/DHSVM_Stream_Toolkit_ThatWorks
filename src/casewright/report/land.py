@@ -44,7 +44,8 @@ def basin(found):
         "A channel is wider where more land drains through it." + (
             " The yellow marks are the places of the weather that lie on "
             "this map." if case.forcing else ""))
-    outline = found.manifest["checks"].get("basin.outline")
+    outline, outlet = (found.manifest["checks"].get(f"basin.{name}")
+                       for name in ("outline", "outlets"))
     dem = _title(found, case.fields["elevation"].sources)
     said = [f"The basin has {count(int(inside.sum()), 'cell')} of "
             f"{number(grid.dx, 1)} m, {number(_area(case), 3)} {SQUARE}, "
@@ -53,11 +54,22 @@ def basin(found):
             "version, its terms and its checksum. The basin is every cell "
             "from which water runs to the outlet by the flow directions of "
             "the case."]
+    below = outlets.elevation.iloc[0] - height
+    below = below[below >= 0.005]       # what the page shows as 0.01 m
+    if below.size and outlet and not outlet["found"][
+            "above_the_lowest_place"]:
+        said.append(
+            f"{count(below.size, 'cell')} of the basin "
+            f"{'lies' if below.size == 1 else 'lie'} lower than the outlet, "
+            f"by up to {number(below.max(), 2)} m. They are in hollows of "
+            "the elevation map, which the build fills for the flow "
+            "directions and for the height of the outlet on the first page.")
     if outline:
         got = outline["found"]
         said.append(
             f"The polygon that the user gave has "
-            f"{number(got['polygon_area'] / KM2, 3)} {SQUARE}. "
+            f"{number(got['polygon_area'] / KM2, 3)} {SQUARE} in cells of "
+            "the grid: a cell counts if its middle lies in the polygon. "
             f"{100 * got['overlap']:.2f}% of the land that lies in one of "
             "the two lies in both.")
         if got["touches_the_edge_of_the_dem"]:

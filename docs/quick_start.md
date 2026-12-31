@@ -613,17 +613,17 @@ From here it goes on as in section 3, with wader and DHSVM. Before DHSVM runs,
 give `period` a year or more, and the case another `case.output_dir`, because a
 build overwrites nothing.
 
-**A mass error can be rounding.** For this one month the report says
-`not passed` of DHSVM's mass error: 1 mm, 0.9% of the rain, where 0.1% is
-allowed. No water is lost. DHSVM rounds when it adds up the soil water of all
-cells. That error does not grow with the length of the run, so a year is enough
-here: 1.2 mm of 1,483. But it grows with the number of cells and with the water
-in their soil. With cells of 10 m, nine times as many, the same year ends with
-4.5 mm and is not passed either. It reaches 7.7 mm on the way, so only a run of
-five such years is sure to be passed. A larger basin, or one with less rain,
-can need more than a year with cells of 30 m too. Whether it is rounding or
-lost water [`t24_mass_error.py`](../scripts/acceptance/t24_mass_error.py)
-tells: it runs the case again with an exact sum.
+**A mass error can be rounding.** For this one month DHSVM itself says, in
+`output/Mass.Final.Balance`, that 1 mm does not add up, 0.9% of the rain. No
+water is lost. DHSVM rounds when it adds up the water in all cells. That error
+does not grow with the length of the run, but with the number of cells and with
+the water in their soil: with cells of 10 m, nine times as many, it reaches
+7.7 mm on the way through a year. So the report takes this rounding out before
+it judges. Here 0.001 mm are left, and the check is passed. The report needs
+the state at the end for that. With `output.state_at_end: false` it can only
+say how large the rounding may be, and the check is not done. What was tried,
+and what this does not see, is in the
+[record](audit/mass_error_2026_12_31.md).
 
 What the repair is worth: in the water year 2020 the DEM as it was leaves
 4.1 mm on the ground of Cane Creek and brings 307 mm into the channels, and the
