@@ -1,4 +1,4 @@
-"""Whether the mass error that DHSVM gives is water that was lost (T24).
+"""How much of the mass error of DHSVM is the rounding of one sum (T24).
 
     python scripts/acceptance/t24_mass_error.py RUN SOURCE WORK
 
@@ -15,15 +15,18 @@ DHSVM in which that one sum is in double precision, runs the case again, and
 prints for both the mass error at the end and the largest on the way.
 
 1. With the copy the error is no more than the report on a case allows, 0.1% of
-   the precipitation, or 0.5 mm if that is more. It is not 0, because other
-   numbers of DHSVM are in single precision too. What comes from them is small
-   but grows with the length of the run: 0.02 mm in a year of Cane Creek, 0.08
-   there with cells of 10 m, and 0.25 in three years of Arrowwood.
+   the precipitation, or 0.5 mm if that is more.
 2. The flow at the outlet and the state at the end are the same, byte for byte.
 
-Then the error is the rounding of that sum, and no water is lost. Exit status 1
-if one of them fails. A minute for a month of a basin of 20 km2, and as long as
-the run itself for more.
+Then the report would pass the case without the rounding of that sum. What is
+left with the copy comes from elsewhere, and this does not tell from where.
+Other numbers of DHSVM are in single precision too. Their rounding is small and
+grows with the length of the run: 0.02 mm in a year of Cane Creek, 0.08 there
+with cells of 10 m, and 0.25 in three years of Arrowwood. Water that is lost
+can be in what is left as well.
+
+Exit status 1 if one of the two fails. A minute for a month of a basin of 20
+km2, and as long as the run itself for more.
 """
 
 import argparse
@@ -75,8 +78,20 @@ def errors(run):
     """The mass error at the end and the largest on the way, in mm."""
     steps = pd.read_csv(run / "output" / "Mass.Balance", sep=r"\s+",
                         skiprows=1, header=None)
-    return (dict(read_balance(run / "output" / BALANCE))[ERROR],
-            1000 * steps.iloc[:, -1].cumsum().abs().max())
+    end = dict(read_balance(run / "output" / BALANCE))[ERROR]
+    return end, max(abs(end), 1000 * steps.iloc[:, -1].cumsum().abs().max())
+
+
+def verdict(left, limit, same):
+    """Whether the two criteria are met, and what was found. ``left`` is the
+    mass error of the copy, in mm, and ``same`` whether it computed the same
+    as DHSVM."""
+    if not same:
+        return False, "the copy of DHSVM did not compute the same"
+    fine = abs(left) <= limit
+    return fine, (f"with an exact sum of the soil water {left:.3f} mm is "
+                  f"left, {'no more' if fine else 'more'} than the report "
+                  "allows")
 
 
 def main():
@@ -102,9 +117,8 @@ def main():
                == (again / "output" / name).read_bytes() for name in files)
     print(f"the flow and the {len(files) - 1} files of the last state are "
           + ("the same, byte for byte" if same else "NOT the same"))
-    fine = same and abs(last) <= limit
-    print("ok: the mass error is the rounding of that sum, no water is lost"
-          if fine else "FAILED")
+    fine, words = verdict(last, limit, same)
+    print("ok:" if fine else "FAILED:", words)
     return 0 if fine else 1
 
 

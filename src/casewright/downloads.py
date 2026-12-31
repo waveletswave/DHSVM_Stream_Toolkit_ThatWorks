@@ -27,9 +27,13 @@ from email.utils import parsedate_to_datetime
 from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
+from xml.etree import ElementTree
 
 import certifi
+import rasterio
+from rasterio.errors import RasterioError
 
 from casewright.standard_case import CaseError, checksum, new_folder
 
@@ -37,6 +41,9 @@ RECORD = "record.json"
 TRIES = 4           # of a request, where the server may answer later
 WAIT = 1            # s before the second try, twice as long before each next
 TIMEOUT = 60        # s
+# s without a byte from the server before GDAL gives a request up; it makes up
+# to four of them in one try to read a raster
+SILENT = 20
 BUSY = (408, 429, 500, 502, 503, 504)       # answers that may change
 
 
@@ -155,6 +162,67 @@ def bucket_file(address):
     return content, {
         "bytes": len(content), "md5": hashlib.md5(content).hexdigest(),
         "changed": changed and parsedate_to_datetime(changed).isoformat()}
+
+
+def bucket_list(address, prefix):
+    """The files in a storage bucket of Amazon whose names begin with
+    ``prefix``, in the order of the names, and what the bucket says about
+    each: its size, its ETag and when it was changed."""
+    address = f"{address}?list-type=2&prefix={quote(prefix)}"
+    try:
+        answer = ElementTree.fromstring(fetched(address))
+        whole = answer.findtext("{*}IsTruncated")
+        files = {item.findtext("{*}Key"): {
+            "bytes": int(item.findtext("{*}Size")),
+            "etag": item.findtext("{*}ETag").strip('"'),
+            "changed": datetime.fromisoformat(
+                item.findtext("{*}LastModified")).isoformat()}
+                 for item in answer.iterfind("{*}Contents")}
+    except (ElementTree.ParseError, AttributeError, TypeError,
+            ValueError) as exc:
+        raise DownloadError(f"{address}: the answer is no list of files"
+                            ) from exc
+    if whole is None:
+        raise DownloadError(f"{address}: the answer is no list of files")
+    if whole != "false":
+        raise DownloadError(f"{address}: the bucket names only a part of its "
+                            "files")
+    return files
+
+
+def raster(address, read):
+    """What ``read`` returns for a raster on a server. It is given the open
+    raster, and only the parts of the file that it reads are sent.
+
+    ``read`` raises a DownloadError for a raster that it cannot take. A
+    server that stops sending is asked again. GDAL looks for no other files
+    beside this one and asks a busy server again. Where nothing comes it would
+    wait without end, so it gives up after a while; and it keeps nothing of
+    what came in its memory, or the next try would get the same half again.
+    """
+    name = address.partition("?")[0]
+    with rasterio.Env(
+            GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+            CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+            CPL_VSIL_CURL_NON_CACHED=f"/vsicurl/{name}",
+            GDAL_HTTP_MAX_RETRY=str(TRIES - 1), GDAL_HTTP_RETRY_DELAY="1",
+            GDAL_HTTP_CONNECTTIMEOUT=str(SILENT),
+            GDAL_HTTP_LOW_SPEED_TIME=str(SILENT),
+            GDAL_HTTP_LOW_SPEED_LIMIT="1"):         # bytes per second
+        for _ in range(TRIES):
+            begun = time.monotonic()
+            try:
+                with rasterio.open(f"/vsicurl/{address}") as src:
+                    return read(src)
+            except (RasterioError, DownloadError) as exc:
+                said = exc
+            # where GDAL gave up it does not always say so: a raster without
+            # its head looks like one of another layout
+            if time.monotonic() - begun < SILENT:
+                raise DownloadError(f"{name}: {said}") from said
+    raise DownloadError(
+        f"{name}: the server does not answer, or stops half way, in {TRIES} "
+        f"tries of {SILENT} s or more; the last: {said}")
 
 
 @functools.cache

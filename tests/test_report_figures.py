@@ -248,7 +248,13 @@ def test_a_map_of_a_number(case):
     (0, 389.6, [0, 100, 200, 300, 400]), (0, 0.16, [0, .05, .1, .15, .2]),
     (-8.8, 14.6, [-10, -5, 0, 5, 10, 15]), (0, 0, [0, .2, .4, .6, .8, 1]),
     (0, 12, [0, 2.5, 5, 7.5, 10, 12.5]),
-    (0, 1000, [0, 200, 400, 600, 800, 1000])])
+    (0, 1000, [0, 200, 400, 600, 800, 1000]),
+    # nearly nothing: the axis is as long as for 0.0002
+    (0, 9.3e-22, [0, .00005, .0001, .00015, .0002]),
+    (0, 0.0002, [0, .00005, .0001, .00015, .0002]),
+    (0, 0.00021, [0, .00005, .0001, .00015, .0002, .00025]),
+    (-3e-9, 0, [-.00005, 0, .00005, .0001, .00015, .0002]),
+    (5, 5.0000001, [5, 5.00005, 5.0001, 5.00015, 5.0002])])
 def test_the_marks_of_an_axis_are_round(low, high, marks):
     assert figures.ticks(low, high) == marks
 
@@ -325,6 +331,25 @@ def test_lines_break_where_a_day_is_not_known():
     # the highest number is at the top of the axis, 0 at its foot
     y = [float(v) for v in re.findall(r"[ML]\S+ (\S+?)(?=[ML]|$)", broken)]
     assert y == [278, 163, 163, 48]
+
+
+@pytest.mark.parametrize("most", [
+    0, 9.3e-22, 2.6e-12, 4e-7, 3.1e-5, 1.2e-4, 2.4e-4, 1.2e-3, 0.07, 12400])
+def test_the_numbers_of_an_axis_differ_and_have_room(most):
+    """Also where next to nothing flows, as in the first days after a cold
+    start. With more than seven characters a number would be cut at the edge
+    of the figure."""
+    days = pd.date_range("2019-10-02", periods=3)
+    svg = figures.lines(days, [("DHSVM", "#257de0", [most, most / 2, 0])],
+                        "m3/s", "Flow")
+    numbers = [item.text for item in drawn(svg)["text"]
+               if item.get("text-anchor") == "end" and item.text != "m3/s"]
+    assert len(numbers) == len({*numbers}) > 4 and float(numbers[0]) == 0
+    assert max(map(len, numbers)) <= 7
+    # the highest day is no higher than the axis
+    curve, = (item.get("d") for item in drawn(svg)["path"] if len(item))
+    y = [float(v) for v in re.findall(r"[ML]\S+ (\S+?)(?=[ML]|$)", curve)]
+    assert 48 <= y[0] <= y[1] <= y[2] == 278
 
 
 def test_days_that_are_not_whole_have_no_mean():

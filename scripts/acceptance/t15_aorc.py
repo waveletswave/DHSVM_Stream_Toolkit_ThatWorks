@@ -45,9 +45,10 @@ the basin without a soil.
   step it is that of the hours that end in the step within 0.001 mm, if these
   are summed as DHSVM does it, cell after cell in a 4-byte number. Reported:
   how far that sum is from the exact one.
-- The example itself, with nothing changed and the boundary and the DEM of
-  Camp Branch in the two places that it names, passes wader's rules, and DHSVM
-  runs its water year, 2015, to the end. AORC stands on the terrain of the DEM
+- The example itself, with nothing changed and the boundary of Camp Branch in
+  the place that it names, passes wader's rules, and DHSVM runs its water
+  year, 2015, to the end. The DEM is that of 3DEP since T26, before it was that
+  of tests/fixtures/camp_branch. AORC stands on the terrain of the DEM
   then, and the build says nothing of another.
 
 Part 2, some days at other times, hour by hour on both basins: the first
@@ -88,7 +89,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -551,14 +551,13 @@ def water_year(basin, reader, tables, stopped):
 
 def the_example():
     """The case of `casewright init` with nothing changed, for the boundary
-    and the DEM of Camp Branch. Returns the folder of the run, what the build
-    said, and what wader says of the input before DHSVM runs."""
+    of Camp Branch. Returns the folder of the run, what the build said, and
+    what wader says of the input before DHSVM runs."""
     folder = t16.empty(Path(os.environ["CB_WORK"]) / "t15_example")
     data, files = folder / "data", camp_branch_files()
     data.mkdir()
     geopandas.read_file(files["basin"]["polygon"]).to_file(
         data / "basin.gpkg")
-    shutil.copy(files["dem"]["path"], data / "dem.tif")
     path = folder / "casewright.yaml"
     path.write_text(template_text(), encoding="utf-8")
     status, said = solus.build(path)
@@ -959,7 +958,7 @@ def main():
         tables["runs"].append(t16.step_row(
             "camp_branch", "the example as it is", run))
         tables["example"].append({
-            "files_given": "boundary and DEM of Camp Branch",
+            "files_given": "boundary of Camp Branch",
             "settings_changed": 0, "another_terrain_told":
                 "yes" if "terrain of AORC is not" in said else "no"})
 

@@ -17,7 +17,7 @@ task without a status is open.
 | 12/29-31 | M2 soil, vegetation, forcing, state, configuration | T12-T16 | if forcing fails the conservation test, v0.1 supports local files only, stations and grids |
 | 1/1-2 | M3 DHSVM end to end | T17-T19 | if it does not run, M4 keeps only the uniform-rain test |
 | 1/3-4 | M4 EF5/CREST | T20-T22 | |
-| 1/5 | M5 gauge comparison, documentation, release | T23-T25 | |
+| 1/5 | M5 gauge comparison, documentation, the DEM from 3DEP, release | T23-T26 | |
 
 Each milestone ends with a check report that someone outside the work can
 read.
@@ -392,8 +392,8 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
 - Four cases with both routing engines: Camp Branch with AORC, for DHSVM and
   EF5; Chiwawa; Camp Branch and Arrowwood with the files of their stations.
   A second program computes every number of the reports again, and their
-  differences of flow are those of T18. Of 32 mistakes that are made on purpose
-  the first page tells 31 by the word of a check. The last one, a flow that is
+  differences of flow are those of T18. Of 35 mistakes that are made on purpose
+  the first page tells 34 by the word of a check. The last one, a flow that is
   moved by 30 days, stays passed, because the limit holds for volumes, and the
   daily NSE beside it tells it. (Issue #76 names ten mistakes. The first form
   of the pull request had 14, and its three reviews tried others that the first
@@ -402,10 +402,13 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   its first state, `no_old_snow` in `t18_end_to_end.py`. That old snow alone is
   worth up to 4.4% of the flow of a winter (T18).
 - **The mass error of DHSVM** may be 0.1% of the precipitation or 0.5 mm,
-  whichever is more. It is mostly rounding, in every step anew (T18), so the
-  0.2 mm of T18 do not fit a run of another length. The 0.5 mm are not in issue
-  #76: in ten days without rain the error is up to 0.26 mm, and a share of the
-  rain is nothing. They were 1 mm before the review.
+  whichever is more, without the rounding of DHSVM's own sums (decided by the
+  maintainer on 2026-12-31). The 0.2 mm of T18 do not fit a run of another
+  length. The 0.5 mm are not in issue #76: in ten days without rain the error
+  is up to 0.26 mm, and a share of the rain is nothing. They were 1 mm before
+  the review. The rounding came later: it grows with the number of cells, so a
+  month of Cane Creek was not passed for 1 mm of it, and a DHSVM that loses 1
+  mm there was passed (`docs/audit/mass_error_2026_12_31.md`).
 - **A fourth word**, "does not apply", stands beside the three of issue #76:
   for a model that the case is not made for.
 - **What the parts are of**: issue #76 wants the files that the models read.
@@ -431,8 +434,8 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   also where the run before was moved since.
 - Status: done, `docs/audit/check_report_2026_12_29.md`: PR #78. What its third
   review asked for, and how to make a case again, came with the second part of
-  T20 (PR #79). What the last reader and the fourth review asked for came in a
-  pull request of its own after that.
+  T20 (PR #79). What the last reader and the fourth review asked for came in
+  PR #86, and what the second look at that one suggests in one more after it.
 
 ## M4
 
@@ -556,6 +559,26 @@ only.
   and its gaps, of the warm-up and of the sunlight on slopes has the numbers of
   T23.
 - Status: `docs/audit/quick_start_2026_12_30.md`.
+
+**T26 The DEM from USGS 3DEP.** In the conterminous United States the boundary
+of the basin is enough, and the build downloads the elevations
+(`src/casewright/threedep.py`). A DEM of the user can still be given. Issue #93
+has the choices and the criteria.
+- Accepted when: every kept cell is that of the whole tile, read another way;
+  from the boundary alone and the example's settings the build writes the whole
+  input of DHSVM for Camp Branch and Cane Creek, wader has no error for it, and
+  a year of DHSVM ends with a balance that the report passes; the basins of
+  Camp Branch, Cane Creek and the Chiwawa beside those of the DEMs from before;
+  a second build without a network, and one with an empty cache and the same
+  day, give the same case; a day in the past takes the file of that day, and
+  what is not there stops the build; a case with its own DEM is the same byte
+  for byte; the 64 basins of T24 from their boundaries; the quick start walked
+  on two new systems.
+- `scripts/acceptance/t26_survey.py` looks at the maps of USGS, and
+  `scripts/acceptance/t26_dem.py` at what the package makes of them.
+- Status: `docs/audit/dem_2026_12_31.md`. Its first table says what is met, met
+  in part (Cane Creek needs the repair of the quick start; 62 of the 64 basins)
+  and missed (the overlap of the Chiwawa, by 0.05 points).
 
 **T27 Does the area at which channels begin fit the terrain?** Issue #94. The
 check report says whether `routing.channel_area_m2` passes the constant drop

@@ -23,15 +23,14 @@ def test_init_then_validate(tmp_path, capsys):
     path = tmp_path / "case.yaml"
     assert main(["init", str(path)]) == 0
 
-    # the template names two input files that are not there yet
+    # the template names one input file, and it is not there yet
     assert main(["validate", str(path)]) == 1
-    err = capsys.readouterr().err
-    assert "basin.polygon: no such file" in err
-    assert "dem.path: no such file" in err
+    name = tmp_path / "data" / "basin.gpkg"
+    assert capsys.readouterr().err == (
+        f"{path}:\n  - basin.polygon: no such file: {name}\n")
 
-    (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "basin.gpkg").touch()
-    (tmp_path / "data" / "dem.tif").touch()
+    name.parent.mkdir()
+    name.touch()
     assert main(["validate", str(path)]) == 0
     assert "8760 steps" in capsys.readouterr().out
 

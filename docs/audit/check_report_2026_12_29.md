@@ -33,10 +33,10 @@ many percent the flow differs, as in T18.
 
 | | limit | A | B | C | D |
 |---|---|---|---|---|---|
-| 1. size of the file, kB | 2,000 | 134 / 133 | 324 / 309 | 142 / 141 | 135 / 136 |
+| 1. size of the file, kB | 2,000 | 135 / 133 | 324 / 310 | 142 / 141 | 135 / 137 |
 | 1. scripts, and files that it loads | 0 | 0 | 0 | 0 | 0 |
 | 1. bytes that differ in a second call | 0 | 0 | 0 | 0 | 0 |
-| 3. cells of the tables that were made again; numbers in them | all | 1,354; 1,329 / 1,315 | 1,344 / 1,367; 1,776 / 1,805 | 1,270; 1,155 / 1,163 | 1,270; 1,160 / 1,159 |
+| 3. cells of the tables that were made again; numbers in them | all | 1,354; 1,337 / 1,323 | 1,344 / 1,367; 1,784 / 1,813 | 1,270; 1,163 / 1,171 | 1,270; 1,168 / 1,167 |
 | 3. of these another one | 0 | 0 | 0 | 0 | 0 |
 | 4. rows of flow, and numbers in each, as in T18 | all | none | 16 of 16; 5 of 5 | 8 of 8; 8 of 8 | 8 of 8; 8 of 8 |
 | 6. constants of DHSVM that the build says are PNNL's, and that are | the same | 13, the same | 14, the same | 12, the same | 12, the same |
@@ -51,8 +51,8 @@ not apply, because these cases are not made for it.
 4\. All 32 rows of flow are those of T18's record, `flow_change.csv`, number by
 number as printed there, 208 in all (`flows.csv`).
 
-5\. Thirty-two mistakes were made on purpose, the ten kinds of the issue among
-them. The first page tells 31 of them by the word of a check. One check stays
+5\. Thirty-five mistakes were made on purpose, the ten kinds of the issue among
+them. The first page tells 34 of them by the word of a check. One check stays
 passed, and the number beside it tells the mistake (below).
 
 8\. A reader who had seen neither the work nor the answers could answer 14 of
@@ -222,6 +222,21 @@ The review had three suggestions, and the page has them now:
   whose names begin with `../`. They are on that list now, and the page says
   that these names count from there.
 
+The second look at #86 made sixteen such ways with DHSVM itself, and three of
+them stopped. There the file for wader's answer has a folder of its own, as
+`asked/it.json`, and nobody made that folder. The commands do it now, with a
+line `mkdir -p asked` behind the build.
+
+Another name of that file went wrong too. The page has `~` in the place of a
+user's name. For a user `anna` the file `anna/it.json` is `~/it.json` in the
+configuration that the page prints, and the commands wrote to
+`'../../~/it.json'`, where nobody looks for it. They follow the printed name
+now. In the tests a shell types the commands for 22 ways to name the output and
+that file, with stand-ins for the programs. Five ways were typed with the
+programs themselves, for ten days of Camp Branch with both models, each in a
+new folder. The input and what the models wrote came out as they were, and so
+did the report but for its times (by hand).
+
 **Which code made a case.** The third reader had asked for the commit. The
 fourth review installed the package in seven ways and found two in which the
 answer was not right. A file that somebody changed after `pip install` was not
@@ -270,6 +285,82 @@ and Chinese words. The code before the change (`2e37702`) and this one cleaned
 them, and then 60,000 others. No text has the name now that did not have it
 before, and 473 and 472 have lost it (by hand).
 
+The second look at #86 still found texts of which the page had more folders
+than before that pull request, or less than a reader needs. They are the first
+three rows here. The other five came up while these were mended, and are older
+than #86:
+
+| the configuration names | a text says | the page had | and has now |
+|---|---|---|---|
+| `/lab/O'Brien/home/dem.tif` | the same | `…/O'Brien/home/dem.tif` | `…/dem.tif` |
+| `/data/home/dem.tif` | the same | `~` | `…/dem.tif` |
+| | `数据放在/home/alice，已裁剪` | `数据放在~` | `数据放在~，已裁剪` |
+| | `/mnt/disk/home/alice` | `…/alice` | `~` |
+| | `D:\Backup\Users\alice` | `…/alice` | `~` |
+| | `-I/home/alice/x/include` | the same as in the text | `-I…/include` |
+| | `copied /srv/raw/dem to /home/alice/dem` | `copied …/dem` | `copied …/dem to …/dem` |
+| `/data/soil.tif` | `https://www.mrlc.gov/data/x` | `https://www.mrlc.gov…/x` | the same as in the text |
+
+What lies in a folder `home` has the name of a person, so #86 took nothing
+there for known. But a file of the configuration can lie there too, as on the
+disk of a NAS that is called `home`. The page now asks the disk whether it is a
+file. What is none, or is not there any more, stays `~`. A mark such as `，`
+ends the name of a person now if no more of the path comes behind it, and that
+of a known folder in any case. A person whose own name has such a mark pays for
+it: at the end of a path `/home/甲，乙` is `~，乙` now, and was `~`. A known folder
+is not taken any more for a part of another name or of an address, a path can
+begin right behind an option, and no name of a folder goes on over the
+beginning of another path.
+
+Again texts were put together at random. In 812,860 of them each folder and
+each person had a name of its own, and many names were like those above. In
+122,225 the page had such a name with the code of #86 that it does not have
+now. In 717 it is the other way round, because these were cut by chance before:
+387 times the path stands right behind a Chinese letter, 322 times it has a
+name that no rule knows, such as `O'Brien`, and eight times a part of it looks
+like a known folder. All three are in section 7 of PLAN.md. In another 214,420
+texts each word around the paths had a name of its own. In 21,689 of these a
+word is there now that was lost with the code of #86. In 3,721 one is lost:
+right behind the folder of a person, where nothing tells its name from the next
+word, or between two paths of a Chinese sentence (by hand).
+
+The review of #89 found that the last row of this table went too far. A known
+folder was not taken out any more behind a letter, a digit or one of `_~.-`,
+because it can be a part of another name there. But a list begins with `-` or
+`1.`, and where somebody had left out the space behind it, the page had the
+whole path with the name of the person. #86 did not have it. The last two rows
+here are about two paths in one Chinese sentence, and are older than #86:
+
+| the configuration names | a text says | the page had | and has now |
+|---|---|---|---|
+| `/home/alice/gis/soil.tif` | `-/home/alice/gis/soil.tif` | the same as in the text | `-…/soil.tif` |
+| | `1./home/alice/gis/soil.tif` | the same as in the text | `1.…/soil.tif` |
+| `/data/clients/acme/dem.tif` | `DEM-/data/clients/acme/dem.tif` | the same as in the text | `DEM-…/dem.tif` |
+| `/home/alice/gis/soil.tif` | `from/home/alice/gis/soil.tif` | the same as in the text | `from…/soil.tif` |
+| | `-/home/bob/x/y.tif` | the same as in the text | `-…/y.tif` |
+| | `高程：/srv/x/dem.tif；土壤：/lab/y/soil.tif` | `高程：…/soil.tif` | `高程：…/dem.tif；土壤：…/soil.tif` |
+| `/data/x/dem.tif` | `降水来自/data/x/p.nc，单位 m/s` | `降水来自…/s` | `降水来自…/p.nc，单位 m/s` |
+
+A path can begin behind the mark of a list, behind an underscore and behind
+three dots now, as it can behind an option. A known folder is taken out behind
+any hyphen, and that of a person out of any name in front of it, but for an
+address of the web. `given/data/dem.tif`, `../data/dem.tif` and
+`https://www.mrlc.gov/data/x` stay as they are. The name of a folder can have a
+mark such as `；` in it, but it ends there if another path comes behind it.
+
+266,950 sentences were put together at random, each path right behind one of 24
+marks or words, with a space or without. In 33,578 of them one path stands
+behind a hyphen, a number with a dot or an ellipsis. In 14,899 of these the
+page had a name before this change that it did not have with the code of #86,
+and now in none. A path behind a word without a space, as in `from/data/x/a.tif`
+or `图1/data/x/a.tif`, still has all its folders there if none is that of a
+person, for it looks like one that begins with the folder `from` (by hand).
+
+The page has two things more since then. A name that begins with `-` gets `./`
+in the commands, because `mkdir -p -asked` is an error in a shell. And where a
+command has an ellipsis, for the output or the file of wader's answer lies
+elsewhere, the sentence before it says to take a folder of one's own there.
+
 ## What was changed in the specification
 
 **The mass error.** Issue #76 allows DHSVM's mass error 0.1% of the
@@ -280,24 +371,24 @@ and then a share says nothing. So eight short runs were made on each of two
 basins, over the days with the least and with the most precipitation
 (`short_runs.csv`):
 
-| | days | start | precipitation, mm | error, mm | share, % |
-|---|---|---|---|---|---|
-| Camp Branch, the least | 1 | cold | 0.000 | -0.029 |  |
-| Camp Branch, the least | 10 | cold | 0.000 | -0.025 |  |
-| Camp Branch, the least | 10 | a state | 0.000 | +0.001 |  |
-| Camp Branch, the least | 30 | cold | 0.167 | -0.026 | 15.569 |
-| Camp Branch, the least | 30 | a state | 0.167 | +0.003 | 1.796 |
-| Camp Branch, the most | 1 | cold | 3.705 | -0.019 | 0.513 |
-| Camp Branch, the most | 10 | cold | 117.585 | -0.029 | 0.025 |
-| Camp Branch, the most | 10 | a state | 117.585 | -0.001 | 0.001 |
-| Chiwawa, the least | 1 | cold | 0.000 | +0.009 |  |
-| Chiwawa, the least | 10 | cold | 0.000 | +0.257 |  |
-| Chiwawa, the least | 10 | a state | 0.000 | +0.124 |  |
-| Chiwawa, the least | 30 | cold | 1.486 | +0.185 | 12.450 |
-| Chiwawa, the least | 30 | a state | 1.486 | +0.096 | 6.460 |
-| Chiwawa, the most | 1 | cold | 10.497 | +0.023 | 0.219 |
-| Chiwawa, the most | 10 | cold | 156.235 | +0.107 | 0.068 |
-| Chiwawa, the most | 10 | a state | 156.235 | +0.017 | 0.011 |
+| | days | start | precipitation, mm | error, mm | share, % | without the rounding, mm |
+|---|---|---|---|---|---|---|
+| Camp Branch, the least | 1 | cold | 0.000 | -0.029 |  | 0.000 |
+| Camp Branch, the least | 10 | cold | 0.000 | -0.025 |  | 0.000 |
+| Camp Branch, the least | 10 | a state | 0.000 | +0.001 |  | 0.001 |
+| Camp Branch, the least | 30 | cold | 0.167 | -0.026 | 15.569 | 0.001 |
+| Camp Branch, the least | 30 | a state | 0.167 | +0.003 | 1.796 | 0.000 |
+| Camp Branch, the most | 1 | cold | 3.705 | -0.019 | 0.513 | 0.000 |
+| Camp Branch, the most | 10 | cold | 117.585 | -0.029 | 0.025 | 0.000 |
+| Camp Branch, the most | 10 | a state | 117.585 | -0.001 | 0.001 | 0.000 |
+| Chiwawa, the least | 1 | cold | 0.000 | +0.009 |  | 0.000 |
+| Chiwawa, the least | 10 | cold | 0.000 | +0.257 |  | 0.000 |
+| Chiwawa, the least | 10 | a state | 0.000 | +0.124 |  | 0.000 |
+| Chiwawa, the least | 30 | cold | 1.486 | +0.185 | 12.450 | 0.000 |
+| Chiwawa, the least | 30 | a state | 1.486 | +0.096 | 6.460 | 0.000 |
+| Chiwawa, the most | 1 | cold | 10.497 | +0.023 | 0.219 | 0.001 |
+| Chiwawa, the most | 10 | cold | 156.235 | +0.107 | 0.068 | 0.000 |
+| Chiwawa, the most | 10 | a state | 156.235 | +0.017 | 0.011 | 0.000 |
 
 The largest error is 0.26 mm. With the share alone, 12 of the 16 would be
 called not passed, and nothing is wrong with them. They pass only because of
@@ -306,6 +397,14 @@ is far beyond both: a tenth of the rain of ten wet days is 4.7 mm. The 43 runs
 of T18 have at most 0.44 mm in one to three years, so none of the runs on
 record is above 0.5 mm. At first the code allowed 1 mm. The review found that
 too much for a short run, and it was.
+
+Later a month on 21,675 cells had 0.985 mm, and was not passed. That is
+rounding too, and it grows with the number of cells. Since 2026-12-31 the
+report takes the rounding of DHSVM's two sums of the water in the basin and of
+its sum of the precipitation out before it judges. The limit is the same. The
+last column of the table has what is left then, 0.001 mm at most. Two of the
+sixteen runs still need the 0.5 mm, because next to nothing falls in them
+(`mass_error_2026_12_31.md`).
 
 **A fourth word.** Criterion 2 calls what cannot be there, such as EF5 in B,
 not done. The page says now that it *does not apply*. "Not done" stays for what
@@ -321,10 +420,12 @@ the configuration, and what DHSVM got as precipitation with what the case has,
 spread over the cells as DHSVM does it: a station lies on the middle of its
 cell, and its weight has one byte. In a year or more the two differ by 0.0012%
 at most, and in 1 to 30 days by less than 0.001 mm, for DHSVM adds up in
-numbers of 4 bytes. 0.1% or 0.05 mm are allowed, whichever is more. The sum of
-the months in part 4 is another one, by 0.16 mm in the report of A and 0.29 mm
-in that of B: there the stations lie where they are, and nothing changes with
-the elevation. Part 6 says so.
+numbers of 4 bytes. 0.1% or 0.05 mm are allowed, whichever is more. An even
+storm over 781,043 cells is further off for that rounding, by 1.1%, and there
+the balance of DHSVM decides (`mass_error_2026_12_31.md`). The sum of the
+months in part 4 is another one, by 0.16 mm in the report of A and 0.29 mm in
+that of B: there the stations lie where they are, and nothing changes with the
+elevation. Part 6 says so.
 
 **What the parts are of.** Issue #76 says that the report reads the files that
 the models read. It does so for the constants, the options and the times.
@@ -356,9 +457,9 @@ done.
 number of the rule and how many places it finds do not tell one mistake from
 another.
 
-## Thirty-two mistakes
+## Thirty-five mistakes
 
-Twenty-six are made in copies of the same case: Camp Branch, ten wet days from
+Twenty-nine are made in copies of the same case: Camp Branch, ten wet days from
 2017-04-01 05:00 UTC on, for DHSVM and EF5, in which everything is in order
 before. One is made on ten wet days of Chiwawa, where wader has findings that
 are known, two on the year of Chiwawa, and three on that of Camp Branch. The
@@ -376,8 +477,11 @@ a mistake):
 | EF5 was not started. | EF5 came to its end: **not done**, EF5 has not run |
 | DHSVM is killed on its way. | DHSVM came to its end: **not passed**, 15 of 240 steps |
 | The input file of DHSVM asks for three days less, before wader is asked and DHSVM runs. | DHSVM came to its end: **not passed**, 168 of 240 steps, for its input asks for 168 |
-| A tenth of the precipitation is missing. DHSVM made no such error here; the number is changed in its file. | The mass error of DHSVM: **not passed**, 10.0002%, 4.673 mm of 47 mm; its lines do not add up: Mass Error (mm) is 4.673 mm, and its parts come to -0.029 mm |
-| 999 mm flow into the channels by the balance of DHSVM, more than leaves by it. The number is changed in its file. | The mass error of DHSVM: **not passed**, 0.0621%, 0.029 mm of 47 mm; its lines do not add up: Total Outflow is 16.821 mm, and its parts come to 1,015.572 mm |
+| A tenth of the precipitation is missing. DHSVM made no such error here; the number is changed in its file. | The mass error of DHSVM, without the rounding of its sums: **not passed**, 10.0623%, 4.702 mm of 47 mm; with the rounding 4.673 mm; its lines do not add up: Mass Error (mm) is 4.673 mm, and its parts come to -0.029 mm |
+| 999 mm flow into the channels by the balance of DHSVM, more than leaves by it. The number is changed in its file. | The mass error of DHSVM, without the rounding of its sums: **not passed**, 0.0000%, 0.000 mm of 47 mm; with the rounding 0.029 mm; its lines do not add up: Total Outflow is 16.821 mm, and its parts come to 1,015.572 mm |
+| 5 mm less evaporate than DHSVM took out of the basin. The numbers are changed in its file, and the lines still add up. | The mass error of DHSVM, without the rounding of its sums: **not passed**, 10.7000%, 5.000 mm of 47 mm; with the rounding 5.029 mm |
+| The soil of DHSVM at the end of the run is removed. | The mass error of DHSVM, without the rounding of its sums: **not done**, 0.0621%, 0.029 mm of 47 mm. It has the rounding in it, up to 1.22 mm, and nobody can say how much that is: Soil.State of the end is not there |
+| The soil of DHSVM at the end of the run is that of its start. | The mass error of DHSVM, without the rounding of its sums: **not done**, 0.0621%, 0.029 mm of 47 mm. It has the rounding in it, up to 1.22 mm, and nobody can say how much that is: by the states of the end the basin holds 523.008 mm, and by the balance 552.737 mm |
 | Less than no water leaves DHSVM in its last step. The number is changed in its file. | The flow of DHSVM: **not passed**, below 0 in 1 step |
 | The flow of EF5 is 0 in every step. The numbers are changed in its file. | The flow of EF5: **not done**, 0 at the outlet in every step. That can be right in dry weather after a cold start; else water is lost |
 | Nobody asked wader. | Errors in the input of DHSVM that nobody expected: **not done**, there is no file wader.json |
@@ -412,7 +516,9 @@ of wader that lack rules, the clock of Chiwawa and the flow that is moved. One
 was added beside them, the control file of EF5. Three came with the second
 review: EF5 without its first state, EF5 with one that nobody asked for, and
 the comparison of one day. Two came with the third: half of DHSVM's flow, and a
-hundred times as much.
+hundred times as much. Three came on 2026-12-31, when the report began to take
+the rounding out of the mass error: 5 mm that are lost while all lines add up,
+and a last state that is not there or is another one.
 
 ## The second program
 
@@ -426,27 +532,56 @@ checks of the first page again as well, with their words: the checksums of the
 input, what DHSVM got as precipitation, the lines of its balance, the rules of
 wader, the state that EF5 found. Of the running text it makes the sentences
 with a result again, 29 to 31 on a page, such as those on the depths of the
-channels or on the days on which two flows lie on each other. Not made again
-are numbers in the text that only the build has, such as how many reaches do
-not descend. It makes the commands, the configuration and the checksums of part
-10 as well, compares the words of the user there with those in the
-configuration, and sees whether the changes that the page names turn that
-configuration into the one of the run before. It does the same for the reports
-of the seven cases whose run before was moved, and for those of the sixteen
-short runs, which lack much of what a year has, such as a winter or any
-precipitation. The short runs have 1,039 to 1,449 numbers in each, and none is
-another (`short_runs.csv`).
+channels, on the rounding of DHSVM's sums or on the days on which two flows lie
+on each other. Not made again are numbers in the text that only the build has,
+such as how many reaches do not descend. It makes the commands, the
+configuration and the checksums of part 10 as well, compares the words of the
+user there with those in the configuration, and sees whether the changes that
+the page names turn that configuration into the one of the run before. It does
+the same for the reports of the seven cases whose run before was moved, and for
+those of the sixteen short runs, which lack much of what a year has, such as a
+winter or any precipitation. The short runs have 1,044 to 1,457 numbers in
+each, and none is another (`short_runs.csv`).
 
 It found two faults of the report, which are mended: names of sources were cut
 short, and places with equally many cells came in an order that was not fixed.
-Four times the fault was in the program itself: where a source of a station
-stands, that order, the name of a place where there is only one, and the sun.
-For the last it follows the sun in steps of a minute, and the package
-integrates over the interval. A record that lies very near to the limit can
-then fall on one side here and on the other there. So the program takes a share
-of the records for the same if it is right for a sun that is 0.1% weaker or
-stronger. Both programs are by the same hand; what they share is the reading of
-the models' files.
+Five times the fault was in the program itself: where a source of a station
+stands, that order, the name of a place where there is only one, a flow to
+compare with, which it counted twice among the files that somebody needs if the
+build had seen its name too, and the sun. For the last it follows the sun in
+steps of a minute, and the package integrates over the interval. A record that
+lies very near to the limit can then fall on one side here and on the other
+there. So the program takes a share of the records for the same if it is right
+for a sun that is 0.1% weaker or stronger. Both programs are by the same hand;
+what they share is the reading of the models' files.
+
+## On another basin
+
+On 2026-12-31 both programs were run on a basin that none of the four cases
+has, the Cane Creek of the quick start, with cells of 30 m. The work on the DEM
+download (T26) had found the first of these there and the second on Camp
+Branch. The second program found the third:
+
+- **A flow of next to nothing stopped the report.** In the first days after a
+  cold start the channels of Cane Creek lose the water that they begin with,
+  and no other follows: the highest daily flow is 9e-22 m3/s. The report
+  rounded every number beside the axis of its chart to 0 and ended with an
+  error of Python. An axis is 0.0002 m3/s long now or more. After runs of 3,
+  24, 25, 48, 72 and 120 hours with both models the report is written (by
+  hand).
+- **The area of the polygon.** The page gives the area of the cells whose
+  middle lies in the polygon, and called it the area of the polygon. In the
+  four cases the two are the same, because their polygons follow the cells. On
+  cells of 30 m that of Camp Branch has 3.444 km2 and not 3.436. The page now
+  says what it counts.
+- **The lowest place of the basin.** The first page says that the outlet is
+  0.00 m above it. That is so once the hollows of the elevation map are filled,
+  and the rule on the outlet is about that map (`PLAN.md`, section 2). In the
+  map itself 4 cells of Cane Creek lie lower than the outlet, by up to 0.18 m.
+  Part 2 names such cells now where there are any.
+
+On the pages of the four cases one sentence is another since then, that on the
+polygon (by hand).
 
 ## Three numbers of the page that needed a reason
 
@@ -527,14 +662,18 @@ the year twice, without the first five days, at the outlet:
 | the state at the end of their own first year | +3.78% | -12.86% | +28.66% | 0.784 |
 
 The cases of this package begin with a state at their own end. So the page
-gives both numbers now.
+gave both numbers then. Most of either comes from faults of PNNL's case
+(`terrain_shading_2026_12_30.md`), so the page now gives those of this
+package's own values (`chiwawa_gauge_2026_12_30.md`).
 
 ## The tests
 
-2,410 tests pass with Python 3.12 and with 3.11, and none is skipped. 782 of
+2,837 tests pass with Python 3.12 and with 3.11, and none is skipped. 1,089 of
 them came with this task, 44 of these after the test with the third reader, 46
 after the third review, 18 after the test with the fourth reader, 46 after the
-fourth review and 54 after the fifth; 98 are those of the second part of T20.
+fourth review, 54 after the fifth, 122 after the second look at #86, 92 after
+the review of #89, 73 with the rounding of DHSVM's sums and 20 after the runs
+on another basin; 98 are those of the second part of T20.
 
 To see whether the tests would notice a fault, 385 small changes were made in
 the new code, one at a time: a limit moved, a sign turned, a line left out, a
@@ -559,7 +698,16 @@ not notice 6 of these at first. One was in code that made no difference and is
 gone, one makes no difference with a list that pip writes, and the other 4 have
 a test now. Another 76 were made in what changed after the fifth review. The
 tests did not notice 13 of these at first. One makes no difference, and the
-other 12 have a test now.
+other 12 have a test now. More than 110 were made in what changed after the
+second look at #86. The tests did not notice 27 of these at first. Nine were in
+code that is gone, and the other 18 have a test now. The review of #89 made 91
+of its own there, and three of them were not noticed. They have a test now.
+About 100 were made in what changed after that review. The tests did not notice
+16 of these at first. Five were in code that is gone, two make a long text slow
+and nothing else, and the other nine have a test now. About 100 were made in
+what takes the rounding out of the mass error. The tests did not notice 7 of
+these at first. One makes no difference, and the other six have a test now. Of
+32 in what the other basin led to, four were not noticed at first and are now.
 
 Three cases were found in which the command stopped with an error of Python and
 wrote no page. A model that has just begun has files that are there and still
@@ -567,7 +715,7 @@ empty, because both models write in blocks; the page now says "0 of 8,760
 steps". A line of `INPUT` or `control.txt` that somebody changed into what is
 no number or no time is now named. The third is the one of the small changes:
 DHSVM left a flow, but not that of the outlet, and EF5 stood beside it. All
-three have tests.
+three have tests, and so has a fourth that came later ("On another basin").
 
 wader was asked with two versions about all eight inputs, `38c2e60` with 37
 rules and `94c5b3c` with 40. The three new rules find nothing in them, and
@@ -582,12 +730,21 @@ The pages were read on the screen and on paper, A4 and Letter.
 ## The last run
 
 The tables here, the mistakes and the short runs come from one run of
-`t19_report.py` at `a18fc2e`, on 2026-12-30 from 08:38 to 09:01 UTC. It has the
-second part of T20 and what was changed after the third reader's test
-(`a7047e7`), after the third review (`d20b187`), after the fourth reader's test
-(`31748e5`) and after the fourth review. The run made every build again and
+`t19_report.py` on 2026-12-31, from 09:45 to 10:20 UTC, with the code that
+takes the rounding out of the mass error. The run made every build again and
 every run of both models, those of PNNL's case and of the present cases too.
-All criteria are met.
+All criteria are met. No model sees this change: `flows.csv` and
+`by_its_report.csv` are the files of the run before, byte for byte. The
+pages in `docs/reports/` are older, and still have the mass error with its
+rounding. Other changes of the page are under way, and the pages are made again
+after these.
+
+Before that they came from a run at `a18fc2e`, on 2026-12-30 from 08:38 to
+09:01 UTC. It has the second part of T20 and what was changed after the third
+reader's test (`a7047e7`), after the third review (`d20b187`), after the fourth
+reader's test (`31748e5`) and after the fourth review. The run made every build
+again and every run of both models, those of PNNL's case and of the present
+cases too. All criteria are met.
 
 What was changed after the fifth review (`77b2c0a`) is only how the page is
 written. So the script ran again for A and B alone, on 2026-12-31 from 01:37 to
@@ -599,6 +756,15 @@ this run are those of the first but for one thing: the second program counts
 one number more on each page, because `77b2c0a` has digits in three places and
 `a18fc2e` in two. Each commit was on GitHub before its run began, for of any
 other one the pages would say that it is not known there.
+
+What was changed after the second look at #86 is only how the page is written
+too, and none of the four reports has one of the texts above. The new code
+wrote all four again, the same byte for byte, so the two in `docs/reports/`
+stay as they are (by hand). The script ran once more with this code for A and
+B, on 2026-12-31 from 06:00 to 06:19 UTC, and all criteria are met (by hand).
+After the review of #89 nine pages were written with the code before it and
+with the new one: those of the four cases, of two short runs and of three runs
+that were moved. They are the same byte for byte (by hand).
 
 No model sees these changes. The script keeps 33 folders that a build wrote.
 The 71,351 files in them that a model reads have the checksums that they had

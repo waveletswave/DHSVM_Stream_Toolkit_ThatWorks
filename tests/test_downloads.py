@@ -13,12 +13,17 @@ from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from xml.sax.saxutils import escape
 
+import numpy as np
 import pytest
+import rasterio
+from rasterio.windows import Window
 
 from casewright import downloads
 from casewright.downloads import (DownloadError, NotThereError, about,
-                                  bucket_file, fetched, is_kept, kept)
+                                  bucket_file, bucket_list, fetched, is_kept,
+                                  kept, raster)
 
 REQUEST = {"address": "https://example.org/", "layers": ["a", "b"],
            "rows": [3, 9], "columns": [4, 5]}
@@ -27,7 +32,8 @@ REQUEST = {"address": "https://example.org/", "layers": ["a", "b"],
 class Server:
     """Serves the files of a folder as a storage bucket of Google does: parts
     of a file on request, its checksum and its version in the headers, and a
-    version by number only while the file has it."""
+    version by number only while the file has it. It also lists its files as a
+    bucket of Amazon does."""
 
     def __init__(self, folder):
         self.folder = Path(folder)
@@ -99,6 +105,8 @@ class Server:
 
     def found(self, address, asked):
         """Status, headers and content for an address."""
+        if "list-type" in parse_qs(address.query):
+            return 200, {}, self.listed(**parse_qs(address.query))
         path = self.folder / address.path.lstrip("/")
         if not path.is_file():
             return 404, {}, b""
@@ -120,6 +128,25 @@ class Server:
         last = min(int(last or size), size - 1)
         headers["Content-Range"] = f"bytes {first}-{last}/{size}"
         return 206, headers, content[int(first):last + 1]
+
+    def listed(self, prefix, more="false", **_):
+        """The names that begin with a prefix, in their order."""
+        items = []
+        for path in sorted(self.folder.rglob("*")):
+            name = path.relative_to(self.folder).as_posix()
+            if path.is_file() and name.startswith(prefix[0]):
+                when = datetime.fromtimestamp(int(path.stat().st_mtime),
+                                              timezone.utc)
+                md5 = hashlib.md5(path.read_bytes()).hexdigest()
+                items.append(
+                    f"<Contents><Key>{escape(name)}</Key><LastModified>"
+                    f"{when:%Y-%m-%dT%H:%M:%S}.000Z</LastModified><ETag>"
+                    f"&quot;{md5}&quot;</ETag><Size>{path.stat().st_size}"
+                    "</Size><StorageClass>STANDARD</StorageClass></Contents>")
+        return ('<?xml version="1.0" encoding="UTF-8"?>\n<ListBucketResult '
+                'xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>b'
+                f"</Name><IsTruncated>{more}</IsTruncated>{''.join(items)}"
+                "</ListBucketResult>").encode()
 
 
 @pytest.fixture(autouse=True)
@@ -338,3 +365,81 @@ def test_without_a_network():
         about(f"http://127.0.0.1:{port}/a.tif")
     with pytest.raises(DownloadError, match=".*refused"):
         fetched(f"http://127.0.0.1:{port}/a.tif")
+
+
+def test_the_files_that_a_bucket_has(tmp_path, monkeypatch):
+    (tmp_path / "a" / "b").mkdir(parents=True)
+    for name in ("a/1 & 2.tif", "a/b/3.tif", "ab.tif", "c.tif"):
+        (tmp_path / name).write_bytes(name.encode())
+    when = datetime.fromtimestamp(
+        int((tmp_path / "a/1 & 2.tif").stat().st_mtime), timezone.utc)
+    with Server(tmp_path) as server:
+        found = bucket_list(server.address, "a/")
+        assert list(found) == ["a/1 & 2.tif", "a/b/3.tif"]
+        assert found["a/1 & 2.tif"] == {
+            "bytes": 11, "etag": hashlib.md5(b"a/1 & 2.tif").hexdigest(),
+            "changed": when.isoformat()}
+        assert server.asked == [("GET", "/?list-type=2&prefix=a/")]
+        assert bucket_list(server.address, "d/") == {}
+        # an answer that holds a part of the names, and one that is no list
+        whole = server.listed
+        monkeypatch.setattr(server, "listed", lambda **asked: whole(
+            more="true", **asked))
+        with pytest.raises(DownloadError, match="prefix=a/: the bucket names "
+                                                "only a part of its files"):
+            bucket_list(server.address, "a/")
+        for wrong in (b"<html><p>busy</html>", b"<html/>"):
+            monkeypatch.setattr(server, "listed", lambda **asked: wrong)
+            with pytest.raises(DownloadError, match="is no list of files"):
+                bucket_list(server.address, "a/")
+
+
+# ------------------------- a part of a raster --------------------------
+def test_a_part_of_a_raster_on_a_server(tmp_path):
+    values = np.random.default_rng(1).integers(0, 255, (2048, 2048), "uint8")
+    with rasterio.open(tmp_path / "a.tif", "w", driver="GTiff", count=1,
+                       width=2048, height=2048, dtype="uint8", tiled=True,
+                       blockxsize=256, blockysize=256) as out:
+        out.write(values, 1)
+
+    def part(src):
+        return src.shape, src.read(1, window=Window(600, 300, 40, 30))
+    with Server(tmp_path) as server:
+        sent = []
+        found = server.found
+
+        def answer(address, asked):
+            status, headers, content = found(address, asked)
+            sent.append((status, len(content)))
+            return status, headers, content
+        server.found = answer
+        shape, block = raster(server.address + "a.tif", part)
+        assert shape == (2048, 2048)
+        assert (block == values[300:330, 600:640]).all()
+        # what is sent are parts of the file, and by far not all of it
+        assert len(sent) == len(server.asked)
+        parts = [size for (status, size), (method, _) in zip(
+            sent, server.asked) if method == "GET" and status == 206]
+        assert len(parts) == sum(m == "GET" for m, _ in server.asked)
+        assert 0 < sum(parts) < 2048**2 / 4
+        with pytest.raises(DownloadError, match=r"^http://127.*/b.tif: "):
+            raster(server.address + "b.tif", part)
+
+
+def test_a_raster_that_its_reader_does_not_take(tmp_path):
+    """What the reader says of it comes with its address, and the server is
+    not asked again."""
+    with rasterio.open(tmp_path / "a.tif", "w", driver="GTiff", count=1,
+                       width=9, height=9, dtype="uint8") as out:
+        out.write(np.zeros((1, 9, 9), "uint8"))
+    calls = []
+
+    def read(src):
+        calls.append(src.shape)
+        raise DownloadError("is laid out in another way")
+    with Server(tmp_path) as server:
+        with pytest.raises(DownloadError) as said:
+            raster(f"{server.address}a.tif?generation=", read)
+        assert str(said.value) == (f"{server.address}a.tif: is laid out in "
+                                   "another way")
+    assert calls == [(9, 9)]

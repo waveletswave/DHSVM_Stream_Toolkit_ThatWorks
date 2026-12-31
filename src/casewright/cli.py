@@ -38,7 +38,7 @@ from casewright.soil import SoilError, add_soil
 from casewright.soil_depth import add_cut_depths, add_soil_depth
 from casewright.standard_case import (CASE, READ, SAID, SUMS, CaseError,
                                       new_file, new_folder, write_case)
-from casewright.terrain import InputError, terrain_case
+from casewright.terrain import InputError, elevations, terrain_case
 from casewright.vegetation import VegetationError, add_vegetation
 
 # For each model, what writes its input into a folder of its name, and how
@@ -133,7 +133,8 @@ def _build(args):
     def say(*lines):
         """Print lines while the work goes on, and keep them."""
         said.extend(lines)
-        print("\n".join(lines), flush=True)
+        for line in lines:
+            print(line, flush=True)
     try:
         config = load_config(args.config, check_files=True)
         read = args.config.read_bytes()
@@ -144,10 +145,11 @@ def _build(args):
                                for name in (*settings, SAID, READ, SUMS))):
             if made.exists():           # before the work, not after it
                 raise CaseError(f"{made} exists; it is never overwritten")
-        case, notes = terrain_case(config)
-        if "dhsvm" in config.models:
-            notes += check_stranded_water(case,
-                                          config.routing.max_stranded_share)
+        case, notes = terrain_case(config, say=say)
+        say(*notes)             # also if the build stops after this
+        notes = check_stranded_water(
+            case, config.routing.max_stranded_share) \
+            if "dhsvm" in config.models else []
         if config.soil is not None:
             notes += add_soil(case, config.soil, config.cache_dir)
             if config.soil.depth is not None:
@@ -160,7 +162,7 @@ def _build(args):
             notes += add_forcing(
                 case, config.forcing, config.period,
                 MAX_STATIONS if "dhsvm" in config.models else None,
-                config.dem_path, config.cache_dir, say)
+                elevations(config).path, config.cache_dir, say)
             if config.ef5 is not None:
                 notes += add_evapotranspiration(case)
         say(*notes)                     # a long series takes a while
@@ -224,6 +226,9 @@ def _validate(args):
     depth = plants = weather = "none"
     models = "".join(f"  {name:<11}{_settings_of(config, name)}\n"
                      for name in config.models)
+    dem = config.dem_path or "3dep, " + (
+        f"as of {config.dem_as_of}, " if config.dem_as_of else ""
+        ) + f"kept in {config.cache_dir}"
     if config.forcing is not None:
         weather = config.forcing.form + ", " + (
             f"kept in {config.cache_dir}" if config.forcing.form == AORC
@@ -258,7 +263,7 @@ def _validate(args):
           f"  case       {config.name}\n"
           f"  models     {', '.join(config.models)}\n{models}"
           f"  basin      {config.basin_polygon}\n"
-          f"  dem        {config.dem_path}\n"
+          f"  dem        {dem}\n"
           f"  grid       {config.crs.to_string()}, "
           f"cell size {config.resolution:g} m\n"
           f"  soil       {described}\n"

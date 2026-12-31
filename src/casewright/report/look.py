@@ -30,6 +30,7 @@ from casewright.report import runs, wader
 from casewright.report.flow import (FlowError, Pair, Series, by_month,
                                     by_year, measures, pair)
 from casewright.report.page import Paths, count, plain
+from casewright.report.rain import for_dhsvm
 from casewright.standard_case import (CASE, MANIFEST, READ, SAID, SUMS,
                                       StandardCase, read_case)
 
@@ -178,9 +179,13 @@ def look(path):
     if (folder / "dhsvm").is_dir():
         found.entries = runs.read_input(folder / "dhsvm" / runs.INPUT)
         # its balance is that of all outlets together
-        found.runs["dhsvm"] = runs.dhsvm(folder / "dhsvm", [
+        run = found.runs["dhsvm"] = runs.dhsvm(folder / "dhsvm", [
             names_of(case, reach)["dhsvm"]
             for reach in reaches | set(case.network.outlets.reach_id)])
+        if run.balance:
+            run.asked = for_dhsvm(case, runs.number_of(
+                [item for item in found.entries
+                 if item.section == "CONSTANTS"], "Precipitation Lapse Rate"))
     if (folder / "ef5").is_dir():
         found.runs["ef5"] = runs.ef5(
             folder / "ef5", [names_of(case, r)["ef5"] for r in reaches],

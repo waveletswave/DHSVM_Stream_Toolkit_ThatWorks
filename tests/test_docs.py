@@ -138,7 +138,7 @@ def test_the_commands_of_the_quick_start_exist(script):
     toolkit = "../DHSVM_Stream_Toolkit_ThatWorks/"
     files = {word for words in said for word in words
              if word.startswith(toolkit)}
-    assert len(files) == 5
+    assert len(files) == 4
     for path in files:
         assert (ROOT / path.removeprefix(toolkit)).is_file(), path
 
@@ -160,7 +160,7 @@ def test_a_message_that_is_quoted_is_one_of_the_package():
     page = PAGES[QUICK.name]
     table = page[page.index("| the message has"):page.index("## 9.")]
     quoted = re.findall(r"^\| `([^`]+)`", table, re.MULTILINE)
-    assert len(quoted) == 10
+    assert len(quoted) == 12
     texts = "\n".join(
         node.value for path in (ROOT / "src" / "casewright").rglob("*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
@@ -325,8 +325,10 @@ def test_a_dam_is_lowered_and_the_case_can_be_built(tmp_path, capsys):
 
 
 def flat(dem, case):
-    """A thirtieth of the height, and bumps."""
-    bumps = np.random.default_rng(1).normal(0, 0.5, dem.shape)
+    """A thirtieth of the height, and bumps. NumPy keeps the numbers of
+    RandomState as they are in every version. With most others the river
+    leaves elsewhere, or a case that the tests look for does not come up."""
+    bumps = np.random.RandomState(0).normal(0, 0.5, dem.shape)
     dem[:] = 800 + dem / 30 + bumps
 
 
@@ -509,6 +511,20 @@ def test_a_river_that_takes_another_way_is_told(tmp_path, lower_dem,
                        "drains the polygon's 3.39 km2. Leave"):
         lower_dem.main()
     assert made and not list(tmp_path.glob("new*"))
+
+
+@pytest.mark.parametrize("left, same, fine, said", [
+    (0.001, True, True, "0.001 mm is left, no more than the report allows"),
+    (-0.5, True, True, "-0.500 mm is left, no more than the report allows"),
+    (-0.501, True, False, "-0.501 mm is left, more than the report allows"),
+    (0.001, False, False, "did not compute the same")])
+def test_the_mass_error_that_is_left(monkeypatch, left, same, fine, said):
+    """The script of the page says what it found. It does not say that no
+    water is lost, for less than the report allows can be."""
+    monkeypatch.syspath_prepend(ROOT / "scripts" / "acceptance")
+    mass_error = importlib.import_module("t24_mass_error")
+    passed, words = mass_error.verdict(left, 0.5, same)
+    assert passed == fine and words.endswith(said) and "lost" not in words
 
 
 def test_the_runoff_of_a_month(tmp_path):

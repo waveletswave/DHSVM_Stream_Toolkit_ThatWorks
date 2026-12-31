@@ -24,6 +24,7 @@ nothing is named as not looked at, and so is a table that it does not know.
 import argparse
 import csv
 import hashlib
+import heapq
 import json
 import os
 import platform
@@ -56,12 +57,13 @@ DEFAULTS = {        # of the configuration, as its commented example has them
     "routing.max_outlet_distance": 3, "routing.on_outlet_problem": "stop",
     "routing.max_stranded_share": 0, "channels.manning_n": 0.045,
     "channels.min_slope": 0.0001, "channels.shortest_reach_m": 0,
-    "channels.cut_depth": "soil_depth", "channels.cut_depth_fraction": 0.95}
+    "channels.cut_depth": "soil_depth", "channels.cut_depth_fraction": 0.95,
+    "dem.as_of": "newest", "dem.margin_m": 2000}
 SETTING_UNITS = {
     "routing.channel_area_m2": "m2", "routing.max_outlet_distance": "cells",
     "channels.hydraulic_geometry": "m, drainage area in km2",
     "channels.manning_n": "s m-1/3", "channels.min_slope": "m m-1",
-    "channels.shortest_reach_m": "m"}
+    "channels.shortest_reach_m": "m", "dem.margin_m": "m"}
 CURVES = {          # width and depth, Bieger et al. (2015), Table 3
     "appalachian_highlands": (3.12, 0.415, 0.26, 0.287),
     "pacific_mountain_system": (2.76, 0.399, 0.23, 0.294)}
@@ -124,14 +126,19 @@ WORDS = {           # that the page explains, and what of it has a number
                   "guess.", 1, 0)}
 OUTCOMES = {"pass": "in order", "skip": "does not apply"}
 GOOD, BAD, OPEN = "passed", "not passed", "not done"
-MOST, LEAST = 0.001, 0.5    # of the mass error: of the precipitation, mm
+MOST, LEAST = 0.001, 0.5    # of the mass error without the rounding of
+#                             DHSVM's sums: of the precipitation, mm
+TWO_WAYS = 0.0003           # mm, that may lie between such a rounding here
+#                             and in the page, which multiplies in 8 bytes
 ROUNDED = 0.05              # mm, by which DHSVM may get more or less of that
 ENDS_AT = 0.01              # mm, by which the lines of the balance may be off
+STEP = 0.1                  # m, between two tiles of a map of elevations
 APART = 0.01                # mm, that nothing explains between two numbers
 #                             for the water at the start
 STAYED = 0.0001, 0.005      # of what runs into the channels, and mm, that
 #                             may seem to be lost in them
 TOGETHER = "lie on each other"          # what the page says of two curves
+NO_ROUNDING = "Rounding does not explain it"    # and of a run that loses water
 PASSES = 2.0                # of |t|, below it the drop test is passed
 FIVE = 5                    # streams of a group, and cells of the least area
 
@@ -332,6 +339,8 @@ class Case:
         self.manifest = json.loads((case / "manifest.json").read_text())
         self.network = sqlite3.connect(case / "network.gpkg")
         self.terrain = netCDF4.Dataset(case / "terrain.nc")
+        self.ground, self.water = None, {}      # see cells() and held()
+        self.rain = None                        # see of_its_rain()
         self.forcing = netCDF4.Dataset(case / "forcing.nc")
         for file in (self.terrain, self.forcing):
             file.set_auto_mask(False)
@@ -439,6 +448,24 @@ class Case:
             f"{{}} in the {side}" for side in there), total,
             *there.values()) if there else ()
 
+    def levels(self):
+        """How high the water has to stand in each cell before it runs off
+        over the edge of the map, m: in a hollow as high as its rim."""
+        ground = np.pad(self.terrain["elevation"][:].astype("float64"), 1,
+                        constant_values=np.nan)
+        level = np.where(np.isnan(ground), -np.inf, np.inf)
+        queue = [(-np.inf, *place) for place
+                 in np.argwhere(np.isnan(ground)).tolist()]
+        while queue:
+            high, row, col = heapq.heappop(queue)
+            first = max(row - 1, 0), max(col - 1, 0)
+            for place in np.argwhere(level[first[0]:row + 2, first[1]:col + 2]
+                                     == np.inf) + first:
+                place = tuple(place.tolist())
+                level[place] = max(high, ground[place])
+                heapq.heappush(queue, (level[place], *place))
+        return level[1:-1, 1:-1]
+
     def outlets(self):
         for reach, row, col, height, area in self.rows(
                 "reach_id, row, col, elevation, drainage_area", "outlets",
@@ -458,7 +485,12 @@ class Case:
                       key=lambda row: (-row[2], *row[:2]))
 
     def stranded(self):
-        return map(list, self.lost()[:12])
+        """wader names the lowest cell of a loop and the build the first one,
+        so a place lies between the cells that the loop can reach."""
+        for x, y, cells, turning in self.lost()[:12]:
+            far = (turning - 1) * self.size
+            yield [("{}", (x - far, x + far)), ("{}", (y - far, y + far)),
+                   cells, turning]
 
     def reaches(self):
         rows = np.array(self.rows("reach_id, drainage_area, length, slope, "
@@ -1088,56 +1120,133 @@ class Case:
         return {" ".join(name.split()): float(value) for name, value
                 in re.findall(r"(?m)^ *(\S[^.\n]*?) *\.\.+ *(\S+)$", text)}
 
+    def cells(self):
+        """The cells of the basin in the order of DHSVM, along the rows from
+        the north: (row, column, the layers of its plants, the layers of its
+        soil from the top down). Of a layer of the soil there is how thick it
+        is, m, the part of it that no channel takes away, its pores, and what
+        DHSVM takes for its moisture at least when it reads a state. A channel
+        takes its width times its length, down to its cut, and several in a
+        cell are one with their mean width and cut. A cut that is deeper than
+        the soil is made 95% of its depth first."""
+        if self.ground is None:
+            folder, soils = self.out / "dhsvm", self.dhsvm["SOILS"]
+            plants, there = self.dhsvm["VEGETATION"], {}
+            depth, soil, plant = (
+                np.fromfile(folder / "input" / f"{name}.bin", kind).reshape(
+                    self.inside.shape) for name, kind in (
+                        ("soil_depth", "<f4"), ("soil_class", "u1"),
+                        ("vegetation_class", "u1")))
+            for col, row, _, *sizes in self.channels("Map", 6):
+                there.setdefault((int(row), int(col)), []).append(
+                    [float(size) for size in sizes])
+            self.ground = []
+            for row, col in map(tuple, np.argwhere(self.inside)):
+                deep, kind = float(depth[row, col]), plant[row, col]
+                zones, pores, dry = (
+                    [*map(float, table[f"{name} {number}"][0].split())]
+                    for table, name, number in (
+                        (plants, "Root Zone Depths", kind),
+                        (soils, "Porosity", soil[row, col]),
+                        (soils, "Wilting Point", soil[row, col])))
+                here = [(long, 0.95 * deep if cut > deep else cut, wide)
+                        for long, cut, wide in there.get((row, col), ())]
+                bank = sum(long * cut for long, cut, _ in here) / (
+                    sum(long for long, *_ in here) or 1)
+                land = sum(long * wide for long, _, wide in here) \
+                    / self.size ** 2
+                layers, top = [], 0
+                for thick, hold, least in zip(
+                        [*zones, deep - sum(zones)], [*pores, pores[-1]],
+                        [dry[-1]] * len(zones) + [0]):
+                    gone = min(max(bank - top, 0), thick)
+                    layers.append((thick, 1 - gone * land / (thick or 1),
+                                   hold, least))
+                    top += thick
+                self.ground.append((row, col, sum(
+                    plants[f"{name} Present {kind}"][0] == "TRUE"
+                    for name in ("Overstory", "Understory")), layers))
+        return self.ground
+
+    def held(self, when):
+        """The water in the basin at the "Start" or the "End" of the run by
+        its states, mm: as DHSVM adds it up, one cell after the other in four
+        numbers of 4 bytes; the same in numbers of 8 bytes; and what of it the
+        channels take away. None if there is no such state."""
+        if when in self.water:
+            return self.water[when]
+        folder = self.out / "dhsvm" / {"Start": "state", "End": "output"}[when]
+        said = self.dhsvm["TIME"]
+        date = datetime.strptime(said[f"Model {when}"][0], "%m/%d/%Y-%H:%M")
+        if when == "End":       # which is where the last step begins
+            date += timedelta(hours=float(said["Time Step"][0]))
+        paths = [folder / f"{kind}.State.{date:%m.%d.%Y.%H.%M.%S}.bin"
+                 for kind in ("Soil", "Snow", "Interception")]
+        self.water[when] = None
+        if not all(path.is_file() for path in paths):
+            return None
+        soil, snow, plants = (np.fromfile(path, "<f4").reshape(
+            -1, *self.inside.shape) for path in paths)
+        four, half = np.float32, len(plants) // 2
+        leaves, pack, ground, ponds = [four(0)] * 4
+        exact = taken = 0.0
+        for row, col, kinds, layers in self.cells():
+            for i in range(kinds):
+                wet = max(plants[i, row, col], four(0)) \
+                    + max(plants[half + i, row, col], four(0))
+                leaves += wet
+                exact += float(wet)
+            pack += snow[2, row, col]
+            ponds += soil[-1, row, col]
+            exact += float(snow[2, row, col]) + float(soil[-1, row, col])
+            moist = soil[:len(layers), row, col]
+            for wet, (thick, rest, *_) in zip(
+                    begins_with(moist, layers) if when == "Start" else moist,
+                    layers):
+                ground += four(wet) * four(thick) * four(rest)
+                exact += float(wet) * thick * rest
+                taken += float(wet) * thick * (1 - rest)
+        on_its_way = 0
+        if when == "End":       # to the next cell, which is in no state
+            head, *_, last = (folder / "Mass.Balance").read_text().splitlines()
+            on_its_way = float(last.split()[head.split().index("SatFlow")])
+        mean = 1000 / len(self.cells())
+        self.water[when] = (
+            mean * sum(map(float, (leaves, pack, ground, ponds)))
+            + 1000 * on_its_way, mean * exact + 1000 * on_its_way,
+            mean * taken)
+        return self.water[when]
+
+    def off(self, when):
+        """How far DHSVM's sum of the water at the "Start" or the "End" of the
+        run is off, mm; None if nobody can say."""
+        found = self.held(when)
+        return found and found[0] - found[1]
+
+    def at_most(self):
+        """How far its two sums can be off together, mm: each layer of each
+        cell by half of the step to the next number of 4 bytes, where the sum
+        ends, and the rest of a cell, which is one number more."""
+        layers, count = max(len(cell[-1]) for cell in self.cells()), len(
+            self.cells())
+        return sum(500 * (layers + 1) * float(np.spacing(np.float32(
+            self.of_balance()[name] * count / 1000)))
+            for name in ("Initial Storage", "Final Storage"))
+
     def at_the_start(self):
-        """The water of the first state, mm, as wader finds it in its files
-        and as DHSVM has to find it there, each as (what wader says, the same
-        computed here). Where a root zone is drier than the wilting point of
-        the lowest one, DHSVM begins with that (InitModelState.c:334-338).
-        It leaves out the soil that the channels take out of their cells: a
-        channel takes its width times its length, down to its cut. And it
-        adds up in numbers of 4 bytes, cell after cell and from the top down.
-        None if wader does not say it."""
+        """The water of the first state, mm: Initial Storage, and what has to
+        be the same, what wader finds in the files less what the channels take
+        and with what DHSVM's sum is off. None if wader does not say it."""
         said = {result["rule"]["id"]: result.get("metrics", {})
                 for result in self.wader["results"]} if self.wader else {}
         there = {name: value for rule in ("DHSVM-STA-003", "DHSVM-STA-004")
                  for name, value in said.get(rule, {}).items()}
         if not {"soil_water_mm", "snow_water_mm"} <= set(there):
             return None
-        folder, shape = self.out / "dhsvm", self.inside.shape
-        state = np.fromfile(next((folder / "state").glob("Soil.State.*")),
-                            "<f4").reshape(-1, *shape)
-        depth = np.fromfile(folder / "input" / "soil_depth.bin",
-                            "<f4").reshape(shape)
-        plants, soils = (np.fromfile(folder / "input" / f"{name}_class.bin",
-                                     "u1").reshape(shape)
-                         for name in ("vegetation", "soil"))
-        wilted = {kind: float(self.dhsvm["SOILS"][f"Wilting Point {kind}"][0]
-                              .split()[-1])
-                  for kind in np.unique(soils[self.inside])}
-        length, face, land = np.zeros((3, *shape))
-        for col, row, _, long, cut, wide in self.channels("Map", 6):
-            here = int(row), int(col)
-            length[here] += float(long)
-            face[here] += float(cut) * float(long)
-            land[here] += float(wide) * float(long)
-        whole, left = [], []        # of each layer of each cell, m
-        for row, col in np.argwhere(self.inside):
-            zones = [float(part) for part in self.dhsvm["VEGETATION"][
-                f"Root Zone Depths {plants[row, col]}"][0].split()]
-            thick = np.array([*zones, depth[row, col] - sum(zones)])
-            moist = state[:len(thick), row, col].copy()
-            moist[:-1] = np.maximum(moist[:-1], wilted[soils[row, col]])
-            whole.append(moist * thick)
-            cut = face[row, col] / length[row, col] if length[row, col] else 0
-            taken = np.diff(np.minimum(np.cumsum([0, *thick]), cut))
-            left.append(moist * (
-                thick - taken * land[row, col] / self.size ** 2))
-        rest = sum(there[f"{part}_water_mm"]
-                   for part in ("ground", "snow", "canopy"))
-        cells, short = self.inside.sum() / 1000, np.concatenate(left)
-        return (there["soil_water_mm"], np.concatenate(whole).sum() / cells), \
-            (self.of_balance()["Initial Storage"], rest + np.add.accumulate(
-                short.astype("f4"), dtype="f4")[-1] / cells)
+        return self.of_balance()["Initial Storage"], sum(
+            there[f"{part}_water_mm"] for part in (
+                "soil", "ground", "snow", "canopy")) \
+            - self.held("Start")[-1] + self.off("Start")
 
     def channels(self, name, columns=None):
         """The rows of one of DHSVM's files of the channels."""
@@ -1357,7 +1466,8 @@ class Case:
         """{name of a data set: (the file that the user gave, its section of
         the configuration)}."""
         found = {name: (self.given(f"{name}.{key}"), self.read[name])
-                 for name, key in (("dem", "path"), ("basin", "polygon"))}
+                 for name, key in (("dem", "path"), ("basin", "polygon"))
+                 if key in self.read[name]}
         for name, section in (("soil", self.read.get("soil") or {}),
                               ("soil_depth", (self.read.get("soil") or {}
                                               ).get("depth") or {}),
@@ -1391,10 +1501,11 @@ class Case:
                 yield [name, item["title"], NONE, NONE]
             else:
                 day = kept.get(item["sha256"], "no day that is known")
+                number = len(item["files"])
                 fetched = f"Fetched on {day}" + (
-                    f", from {len(item['files'])} files of the server; "
-                    "manifest.json has the checksum of each."
-                    if item["files"] else ".")
+                    f", from {number} file{'' if number == 1 else 's'} of the"
+                    " server; manifest.json has the checksum of each."
+                    if number else ".")
                 yield [name, "\n".join([item["title"], item["url"], fetched,
                                         item["sha256"]]),
                        item["version"], item["licence"]]
@@ -1406,20 +1517,28 @@ class Case:
                    flow.get("version") or NONE,
                    flow.get("licence") or "not stated"]
 
+    def records(self, product="*"):
+        """{folder: its record} of each download in the cache. A map of 3DEP
+        can be there twice, with a day of the configuration and without."""
+        cache = self.path.parent / (self.given("case.cache_dir") or "cache")
+        found = {path.parent: json.loads(path.read_text()) for path
+                 in sorted(cache.glob(f"{product}-*/record.json"))}
+        day = self.given("dem.as_of") and str(self.given("dem.as_of"))
+        return {folder: record for folder, record in found.items()
+                if record["request"].get("as_of", day) == day}
+
     def downloads(self):
         """{checksum: day} of what the cache holds. Every file is read again
         for its own; that of a year of AORC is the one of the list of those
         of its pieces for the period."""
         found, years = {}, {}
-        cache = self.path.parent / (self.given("case.cache_dir") or "cache")
         begin, end = self.forcing["time_bnds"][:][[0, -1], [0, 1]]
-        for path in sorted(cache.glob("*/record.json")):
-            record = json.loads(path.read_text())
-            (name, checksum), = record["files"].items()
-            if digest(path.parent / name) != checksum:
-                raise SystemExit(f"{path.parent / name} has changed")
+        for folder, record in self.records().items():
             day, asked = record["fetched"][:10], record["request"]
-            found[checksum] = day
+            for name, checksum in record["files"].items():
+                if digest(folder / name) != checksum:
+                    raise SystemExit(f"{folder / name} has changed")
+                found[checksum] = day
             if asked["product"] == "aorc":
                 first = np.datetime64(f"{asked['year']}-01-01", "s").astype(
                     int)
@@ -1680,8 +1799,13 @@ class Case:
         """What has to be typed, one list of lines for each run before this
         one and one for this one, which is asked about and gets a report.
         Each line is a list of words, as a shell has them."""
-        def typed(config, folder, models, answer=None, name=None):
+        def typed(config, folder, models, answer=None, new="", name=None):
+            config, folder, new = (
+                os.path.join(".", name) if name.startswith("-") else name
+                for name in (config, folder, new))
             yield ["casewright", "build", config]
+            if new and "dhsvm" in models:
+                yield ["mkdir", "-p", new]
             for model in models:
                 yield ["cd", f"{folder}/{model}"]
                 if answer and model == "dhsvm":
@@ -1694,17 +1818,20 @@ class Case:
                 yield ["mv", folder, name]
             if answer:
                 yield ["casewright", "report", config]
-        answer = os.path.relpath(self.path.parent / self.report["wader"],
-                                 self.out / "dhsvm")
-        if self.path.parent.name in answer.split("/"):
-            # up and down again, into a folder that has another name elsewhere
-            answer = f"$OLDPWD/{self.report['wader']}"
+        case, out, asked = (Path(os.path.abspath(self.path.parent / name))
+                            for name in ("", self.out, self.report["wader"]))
+        # nobody knows which way leads back into this folder from another one
+        answer = os.path.relpath(asked, out / "dhsvm") \
+            if out.is_relative_to(case) else f"$OLDPWD/{self.report['wader']}"
+        # the folder is there if it is one above this case or its input
+        new = "" if any(place.is_relative_to(asked.parent) for place in (
+            case, out / "dhsvm")) else os.path.dirname(self.report["wader"])
         return [*([*typed(f"before_{self.path.name}", own, [
             model for model, _ in states], name=name)]
             for (case, states), (own, _, name)
             in zip(self.before().items(), self.where_they_were())),
             [*typed(self.path.name, self.given("case.output_dir"),
-                    self.models, answer)]]
+                    self.models, answer, new)]]
 
     def where_they_were(self):
         """For each run before this one the folder that its configuration
@@ -1743,23 +1870,34 @@ class Case:
         """How many files the configuration names, and in which folder they
         lie; and how many the models read. This program knows no case with
         its files in more than one folder."""
-        names = files_in(self.read) + files_in(self.report)
+        names = files_in({key: value for key, value in self.read.items()
+                          if key != "report"}) + files_in(self.report)
         (folder,), number = {name.split("/")[0] for name in names}, len(names)
+        what, were, these = ("file", "it was", "this file") if number == 1 \
+            else ("files", "they were", "all of these files")
         yield "again", (
-            "The configuration at the end of this part names {} files, which "
-            "this report does not have. How they were made") + (
+            f"The configuration at the end of this part names {{}} {what}, "
+            f"which this report does not have. How {were} made") + (
             ", in the words of the user (report.preparation):"
             if self.report.get("preparation") else
             " the configuration does not say (report.preparation)."), number
         yield "again", (
             "For the commands below, save that configuration as "
-            f"{self.path.name}, with all of these files in the folder "
-            f"{folder} beside it.")
+            f"{self.path.name}, with {these} in the folder {folder} beside "
+            "it.")
         cache = self.given("case.cache_dir")
         if cache:
+            if os.path.isabs(cache):    # who made the case is no part of it
+                cache = f"…/{Path(cache).name}"
             yield "again", (f"What it downloads it keeps in {cache} "
                             "(case.cache_dir), and any other folder does as "
                             "well.")
+        if self.given("dem.map") == "3dep" and not self.given("dem.as_of"):
+            day = self.manifest["sources"]["dem"]["version"][-10:]
+            yield "again", (
+                "The elevation map was the newest when it was fetched. With "
+                f"as_of: {day} under dem a build takes the same one again, "
+                "also when there is a newer one.")
         yield "again", (
             "the report says the same but for the times of the build"
             + ", of the downloads" * any(
@@ -1845,19 +1983,56 @@ class Case:
 
     # ------------------------- the first page --------------------------
     def polygon(self):
-        """The cells whose middle is in the polygon of the user, and its
-        area, km2."""
+        """The cells whose middle is in the polygon of the user, and how many
+        there are with those beyond the edge of the case."""
         table = pyogrio.read_dataframe(self.path.parent
                                        / self.given("basin.polygon"))
         shape = table.to_crs(self.terrain["crs"].crs_wkt).union_all()
         shapely.prepare(shape)
+        west, south, east, north = shape.bounds
+        far = [first + self.size * np.arange(
+            np.floor((least - first) / self.size),
+            np.ceil((most - first) / self.size) + 1) for first, least, most
+            in ((self.x[0], west, east), (self.y[0], south, north))]
         return shapely.contains_xy(shape, *np.meshgrid(self.x, self.y)), \
-            shape.area / 1e6
+            shapely.contains_xy(shape, *np.meshgrid(*far)).sum()
 
     def overlap(self):
         """Of the land in the basin or in the polygon the part in both."""
-        cells, _ = self.polygon()
-        return (cells & self.inside).sum() / (cells | self.inside).sum()
+        cells, every = self.polygon()
+        both = (cells & self.inside).sum()
+        return both / (every + self.inside.sum() - both)
+
+    def tiles(self):
+        """How far two tiles of 3DEP are apart in the basin. The cache has the
+        cells that both have beside the map: longitude, latitude and m."""
+        if self.given("dem.map") != "3dep":
+            return
+        folder, = (folder for folder, record in self.records("3dep").items()
+                   if record["files"]["elevation.tif"]
+                   == self.manifest["sources"]["dem"]["sha256"])
+        lon, lat, apart = np.load(folder / "seams.npy").T
+        x, y = pyproj.Transformer.from_crs(
+            4269, self.terrain["crs"].crs_wkt, always_xy=True).transform(
+                lon, lat)
+        there = {(row, col) for row, col in np.argwhere(self.inside)}
+        apart = [abs(m) for m, *place in zip(
+            apart, np.floor((self.y[0] - y) / self.size + 0.5),
+            np.floor((x - self.x[0]) / self.size + 0.5))
+            if tuple(place) in there]
+        most, cells = max(apart, default=0), len(apart)
+        said = f"at most {{}} m, in {{}} cell{'' if cells == 1 else 's'}"
+        if not apart:
+            said = "no two tiles meet in it"
+        elif most > STEP:
+            said = (said.replace(",", ", and {} m in the median,")
+                    + ". Somebody has to say whether there is a step in the "
+                    "terrain", most, np.median(apart), cells)
+        else:
+            said = said, most, cells
+        yield ["Two tiles of the elevation map fit together in the basin",
+               ("at most {} m apart", STEP), said,
+               OPEN if most > STEP else GOOD, "2"]
 
     def checks(self):
         """Those of a case that was built, asked about and run: every line of
@@ -1869,10 +2044,10 @@ class Case:
         areas = [row[0] for row in self.rows("drainage_area", "outlets",
                                              "ORDER BY drainage_area DESC")]
         _, row, col, *_ = next(self.outlets())
-        ground = self.terrain["elevation"][:]
-        height = ground[row, col] - ground[self.inside].min()
+        level = self.levels()
+        height = level[row, col] - level[self.inside].min()
         cells, _ = self.polygon()
-        lowest = np.argwhere(cells & (ground == ground[cells].min()))
+        lowest = np.argwhere(cells & (level == level[cells].min()))
         away = int(np.abs(lowest - (row, col)).max(axis=1).min())
         overlap, least = self.overlap(), limit("min_overlap")
         edge, *cells_there = self.at_the_edge() or ("",)
@@ -1885,7 +2060,7 @@ class Case:
              (f"it touches the edge with {edge}. Somebody has to say whether "
               "a part of the basin is missing there", *cells_there)
              if edge else "no cell of it is at the edge",
-             OPEN if edge else GOOD, "2"],
+             OPEN if edge else GOOD, "2"], *self.tiles(),
             ["The outlet is the lowest place of the basin", "0 m above it",
              ("{} m", height), word(height <= 0), "2"],
             ["The outlet is where the polygon has its lowest place",
@@ -2029,10 +2204,94 @@ class Case:
         return int((end - begin) / timedelta(
             minutes=period["timestep_minutes"]))
 
+    def of_its_rain(self):
+        """What DHSVM's sum of the precipitation has more than the case, mm,
+        and how much of that its rounding can make: the sum goes through all
+        cells and then through all steps, and half of the step from one number
+        of 4 bytes to the next is 2^-24 of it at most. If all numbers are the
+        same, the sum is half of what it is at the end when they come, in the
+        mean of them all."""
+        if self.rain is None:
+            asked, times = self.for_dhsvm(), len(self.cells()) + self.run(
+                "dhsvm")["asked"]
+            self.rain = self.of_balance()["Precip/Inflow"] - asked, \
+                asked / 2 * times / 2 ** 24 + 0.0005
+        return self.rain
+
+    def what_is_left(self):
+        """What does not add up in DHSVM's balance, mm, without the rounding
+        of its sums, or None if nobody can say; whether that, in the three
+        digits that DHSVM writes, is as it has to be, or None if nobody can
+        say that either; and how far the sum of the precipitation is off. That
+        is None if its rounding does not make so much, and if it is more than
+        the check of it lets pass and the balance adds up as long as nothing is
+        said of it."""
+        found, off = self.of_balance(), [self.off("Start"), self.off("End")]
+        error, rain = found["Mass Error (mm)"], found["Precip/Inflow"]
+        limit = max(LEAST, MOST * rain)
+        if None not in off:
+            more, can_be = self.of_its_rain()
+            left = [error - off[1] + off[0] + part for part in (more, 0)]
+            much = abs(more) > max(ROUNDED, MOST * (rain - more))
+            if abs(more) > can_be or (
+                    much and abs(left[0]) > limit >= abs(left[1])):
+                more, left = None, left[1:]
+            return left[0], abs(round(left[0], 3)) <= limit, more
+        most = self.at_most()
+        return None, True if abs(error) + most <= limit else False \
+            if abs(error) - most > limit else None, None
+
+    def of_what_came_in(self):
+        """What the check of the precipitation says, and its word."""
+        found, (more, can_be) = self.of_balance(), self.of_its_rain()
+        rain, (left, good, off) = found["Precip/Inflow"], self.what_is_left()
+        text, numbers = "{} mm, and the case has {} mm", [rain, rain - more]
+        if abs(more) <= max(ROUNDED, MOST * numbers[1]):
+            return (text, *numbers), GOOD
+        if abs(more) > can_be:
+            return (text, *numbers), BAD
+        off_by = "the sum of DHSVM can be off by {} mm"
+        if left is not None and off is None:
+            return (f"{text}. For its rounding {off_by}, but then {{}} mm of "
+                    f"water are {'lost' if left + more < 0 else 'made'}",
+                    *numbers, can_be, in_three_digits(left + more)), BAD
+        if left is not None and good:
+            return (f"{text}; passed only because {off_by} for its rounding, "
+                    "and its balance adds up with what the case has", *numbers,
+                    can_be), GOOD
+        return (f"{text}. For its rounding {off_by}, and its balance does not "
+                "tell what came in", *numbers, can_be), OPEN
+
+    def of_what_is_left(self, whole):
+        """What the check of it says, and its word, for a balance whose lines
+        add up if it is ``whole``."""
+        found, (left, good, _) = self.of_balance(), self.what_is_left()
+        error, rain = abs(found["Mass Error (mm)"]), found["Precip/Inflow"]
+        size = error if left is None else round(abs(left), 3)
+        text, numbers = "{} mm, without any precipitation", [
+            error if left is None else in_three_digits(left)]
+        if rain:
+            text = "{}%, {} mm of {} mm"
+            numbers = [of_the_rain(numbers[0], rain), *numbers, rain]
+        most = 0 if left is not None else self.at_most()
+        if good and size + most > MOST * rain:
+            text += "; " + "above 0.1%, and " * (size > MOST * rain > 0) \
+                + "passed only because it is not above 0.5 mm"
+        if left is None:
+            text += (". It has the rounding in it, up to {} mm, and nobody "
+                     "can say how much that is: Soil.State of the end is not "
+                     "there")
+            numbers.append(most)
+        else:
+            text += "; with the rounding {} mm"
+            numbers.append(error)
+        return (text, *numbers) if whole else None, OPEN \
+            if whole and good is None else word(good and whole)
+
     def of_dhsvm(self, folder):
         """What DHSVM says of its water, and how much of it came in."""
         found = self.of_balance()
-        error, rain = abs(found["Mass Error (mm)"]), found["Precip/Inflow"]
+        rain = found["Precip/Inflow"]
         whole = all(abs(rest) <= ENDS_AT for rest in (
             rain + found["SnowVaporFlux"] - found["Total Inflow"],
             found["ET"] + found["ChannelInt"] + found["RoadInt"]
@@ -2041,27 +2300,18 @@ class Case:
             - found["Storage Change"],
             found["Storage Change"] + found["Total Outflow"]
             - found["Total Inflow"] - found["Mass Error (mm)"]))
-        good = error <= max(LEAST, MOST * rain)
-        text, *numbers = ("{}%, {} mm of {} mm", 100 * error / rain, error,
-                          rain) if rain else (
-            "{} mm, without any precipitation", error)
-        if good and error > MOST * rain:
-            text += "; " + "above 0.1%, and " * bool(rain) \
-                + "passed only because it is not above 0.5 mm"
-        yield ["The mass error of DHSVM", "at most 0.1% of the precipitation "
-               "or 0.5 mm, whichever is more",
-               (text, *numbers) if whole else None, word(good and whole), "6"]
+        yield ["The mass error of DHSVM, without the rounding of its sums",
+               "at most 0.1% of the precipitation or 0.5 mm, whichever is "
+               "more", *self.of_what_is_left(whole), "6"]
         said = re.findall(r"(?m)^FINAL MASS BALANCE ERROR: *(.*\S)", (
             folder / "Mass.Final.Balance").read_text())
         yield ["What DHSVM says of its own balance", "no error",
                "; ".join(said) or "none", GOOD if not said else BAD if any(
                    "Negative soil moisture" in line for line in said)
                else OPEN, "6"]
-        asked = self.for_dhsvm()
         yield ["DHSVM got the precipitation of the case", "within 0.1% or "
                "0.05 mm, whichever is more, with its change by the elevation",
-               ("{} mm, and the case has {} mm", rain, asked),
-               word(abs(rain - asked) <= max(ROUNDED, MOST * asked)), "6"]
+               *self.of_what_came_in(), "6"]
         into, out, first, more, whole = self.through_the_channels()
         yield ["What runs into the channels of DHSVM leaves them at the "
                "outlet", "within 0.01% or 0.005 mm, whichever is more, but "
@@ -2151,9 +2401,19 @@ class Case:
                         "between {} and {} m above sea level."), \
             len(ground), self.size, len(ground) * self.size ** 2 / 1e6, \
             ground.min(), ground.max()
-        yield "basin", (f"The polygon that the user gave has {{}} {SQUARE}. "
-                        "{}% of the land that lies in one of the two lies "
-                        "in both."), self.polygon()[1], 100 * self.overlap()
+        (*_, height, _), *more = self.outlets()
+        deep = height - ground[ground <= height - 0.005]
+        if len(deep) and not more:      # else they can be on a way out
+            yield "basin", (
+                f"{{}} cell{'' if len(deep) == 1 else 's'} of the basin "
+                f"lie{'s' if len(deep) == 1 else ''} lower than the outlet, "
+                "by up to {} m. They are in hollows of the elevation map, "
+                "which the build fills"), len(deep), deep.max()
+        yield "basin", (f"The polygon that the user gave has {{}} {SQUARE} in "
+                        "cells of the grid: a cell counts if its middle lies "
+                        "in the polygon. {}% of the land that lies in one of "
+                        "the two lies in both."), \
+            self.polygon()[1] * self.size ** 2 / 1e6, 100 * self.overlap()
         edge = self.at_the_edge()
         if edge:
             yield "basin", ("The basin touches the edge of the elevation map "
@@ -2177,11 +2437,7 @@ class Case:
         yield "ground", ("The depth of the soil: {} to {} m, the middle "
                          "value {} m."), depth.min(), depth.max(), \
             np.median(depth)
-        error, rain = (self.of_balance()[key] for key in (
-            "Mass Error (mm)", "Precip/Inflow"))
-        yield "runs", "What does not add up is {} mm" + (
-            ", {}% of the precipitation." if rain else ". On"), abs(error), *(
-                [100 * abs(error) / rain] if rain else [])
+        yield from self.of_the_rounding()
         yield from self.of_the_water()
         if "ef5" in self.models:
             yield "runs", ("The flow at the outlet is {} mm over the basin "
@@ -2284,21 +2540,66 @@ class Case:
                 "than reaches the top of the atmosphere at that time, and {}% "
                 "are allowed."), (100 * least, 100 * most), 2
 
+    def of_the_rounding(self):
+        """What does not add up in DHSVM's balance, and what is left of that
+        without the rounding of its sums."""
+        found, (left, good, more) = self.of_balance(), self.what_is_left()
+        error, rain = found["Mass Error (mm)"], found["Precip/Inflow"]
+
+        def of(size):
+            """The numbers for so many mm."""
+            return [size, *([of_the_rain(size, rain)] if rain else [])]
+        part = ", {}% of the precipitation" * bool(rain)
+        text = (f"What does not add up is {{}} mm by DHSVM's own balance{part}"
+                ". That number includes a rounding: in each step DHSVM adds "
+                "up the water in all {} cells, one after the other, in a "
+                "number of seven digits. ")
+        numbers = [*of(abs(error)), len(self.cells())]
+        much = "more than 0.1% of the precipitation and more than 0.5 mm"
+        ends = "this run loses water." if (
+            error if left is None else left) < 0 else "this run makes water."
+        if left is None:
+            yield "runs", text + (
+                "This sum can be off at the start and at the end, by up to "
+                "{} mm together, and nobody can say by how much it is: "
+                "Soil.State of the end is not there." + {
+                    None: " So water can be lost here, or none.",
+                    False: f" But even without that much, {much} are left: "
+                    + ends, True: ""}[good]), *numbers, self.at_most()
+            return
+        for when, name in ("Start", "Initial Storage"), (
+                "End", "Final Storage"):
+            if abs(self.held(when)[0] - found[name]) > APART:
+                yield "runs", (f"{name} is not the {self.held(when)[0]} mm "
+                               "that are in the states")
+        yield "runs", text + (
+            "This sum is off by {} mm at the start and by {} mm at the end, "
+            "and the balance takes the one from the other. "
+            + "The precipitation is added up in the same way, and that sum is "
+            "off by {} mm in the whole run. " * (more is not None and rain > 0)
+            + f"Added up with more digits, {{}} mm are left{part}." + (
+                "" if good else f" That is {much}. {NO_ROUNDING}: {ends}")), \
+            *numbers, *((off - TWO_WAYS, off + TWO_WAYS) for off in (
+                self.off("Start"), self.off("End"),
+                *([more] if more is not None and rain > 0 else []))), \
+            *of(in_three_digits(left))
+
     def of_the_water(self):
         """Two numbers of DHSVM's balance that look like two others, and
         whether the reason that the page gives for that is the right one."""
         there = self.at_the_start()
         if there is not None:
-            near = all(abs(one - other) <= APART for one, other in there)
+            near = abs(there[0] - there[1]) <= APART
             yield "runs", (
-                "Initial Storage is less than what wader finds in the files "
-                "of the first state (part 5, DHSVM-STA-003 and "
+                "Initial Storage is another number than wader finds in the "
+                "files of the first state (part 5, DHSVM-STA-003 and "
                 "DHSVM-STA-004), and neither is wrong: a channel takes a part "
                 "of the soil of its cell away. DHSVM leaves the water of that "
-                "part out, and wader counts it. What is left between the two "
-                "is rounding: DHSVM adds up the cells of the basin with seven "
-                "digits" if near else
-                f"another reason for {there} mm of the first water")
+                "part out, and wader counts it. What else lies between the "
+                "two is the rounding of DHSVM's sum, {} mm." if near else
+                f"another reason for {there} mm of the first water"), *[(
+                    self.off("Start") - TWO_WAYS,
+                    self.off("Start") + TWO_WAYS)] * near
         into, out, first, more, whole = self.through_the_channels()
         yield "runs", (
             "ChannelInt, {} mm, is what runs into the channels, and what "
@@ -2417,6 +2718,35 @@ def few(ones, others):
 
 
 # -------------------------------- words --------------------------------
+def in_three_digits(left):
+    """What is left of the mass error, mm, in the digits of DHSVM's balance:
+    the least and the most that it can be in the page."""
+    return tuple(round(abs(left) + room, 3) for room in (-TWO_WAYS, TWO_WAYS))
+
+
+def of_the_rain(size, rain):
+    """So many mm, or two of which it lies between, as % of the rain."""
+    return tuple(100 * end / rain for end in size) \
+        if isinstance(size, tuple) else 100 * size / rain
+
+
+def begins_with(moist, layers):
+    """The moisture with which DHSVM begins where a state has ``moist``, for
+    the ``layers`` of a cell as in Case.cells(). Dry roots get their least.
+    What the soil below them cannot hold goes up, from zone to zone as long as
+    these are full, and is gone at the top."""
+    moist = [max(float(wet), layer[-1]) for wet, layer in zip(moist, layers)]
+    for i in reversed(range(len(moist))):
+        thick, rest, hold, _ = layers[i]
+        if moist[i] < hold:
+            break
+        more, moist[i] = (moist[i] - hold) * thick * rest, hold
+        if i:
+            above, part, *_ = layers[i - 1]
+            moist[i - 1] += more / (above * part)
+    return moist
+
+
 def sun(seconds):
     """The sine of the height of the sun, as a function of a place in degrees,
     and its radiation as a share of that at the mean distance, at times in
@@ -2670,9 +3000,10 @@ def compared(page, case):
                      for text in differs(run["data"], yaml.safe_load(
                          (folder / "build.yaml").read_text()))]})
     wrong, digits, count, sentences = [], 0, 0, list(case.sentences())
-    if page.parts["flow"].count(TOGETHER) != sum(
-            TOGETHER in said for _, said, *_ in sentences):
-        wrong.append(f"flow: other curves {TOGETHER}")
+    for part, words in ("flow", TOGETHER), ("runs", NO_ROUNDING):
+        if page.parts[part].count(words) != sum(
+                words in said for _, said, *_ in sentences):
+            wrong.append(f"{part}: does not say as often {words!r}")
     for part, said, *values in sentences:
         found = re.findall(re.escape(said).replace(r"\{\}", NUMBER),
                            page.parts[part])

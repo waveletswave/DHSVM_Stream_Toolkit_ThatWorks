@@ -1,7 +1,8 @@
 """The configuration: what is accepted, and what each mistake is told."""
 
 import copy
-from datetime import datetime, timedelta, timezone
+import re
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 import yaml
@@ -61,10 +62,61 @@ def test_template_is_a_valid_configuration(tmp_path):
     assert load_config(path).period.steps == 365 * 24
 
 
+def test_the_elevations_of_the_template(tmp_path):
+    """The map of 3DEP is the active one. What the comments say of it are its
+    defaults, but for the day, and a file of the user can take its place."""
+    text = template_text()
+    before, after = text.split("\ndem:\n")
+    section, after = after.split("\nrouting:\n")
+    assert yaml.safe_load(section) == {"map": "3dep"}
+
+    def given(*keys, active="  map: 3dep"):
+        """The configuration with these comments put in force. The line of
+        the map that is ``active`` goes if another one comes."""
+        lines = section.splitlines()
+        assert sum(line.startswith(active) for line in lines) == 1
+        if "map" in keys:
+            lines = [line for line in lines if not line.startswith(active)]
+        lines, count = re.subn(rf"(?m)^  # ({'|'.join(keys)}): ",
+                               r"  \1: ", "\n".join(lines))
+        assert count == len(keys)
+        path = tmp_path / "case.yaml"
+        path.write_text(f"{before}\ndem:\n{lines}\nrouting:\n{after}",
+                        encoding="utf-8")
+        return load_config(path)
+    plain = given("margin_m")
+    path = tmp_path / "plain.yaml"
+    path.write_text(text, encoding="utf-8")
+    assert load_config(path) == plain
+    assert plain.dem_path is None and plain.dem_as_of is None
+    assert given("as_of").dem_as_of == "2026-12-18"
+    own = given("map", "path", "source", "licence")
+    assert own.dem_path == tmp_path / "data" / "dem.tif"
+    assert own.dem_source[0] and own.dem_source[2]
+
+
 def test_an_optional_section_with_nothing_in_it():
     """`channels:` with every line below it commented out."""
     assert parse_config(changed("channels", None), ".") == \
         parse_config(GOOD, ".")
+
+
+def test_where_the_elevations_come_from(tmp_path):
+    """A path alone says that it is a file. The two are the same."""
+    path = {"path": "/data/dem.tif", "source": "lidar"}
+    config = parse_config(changed("dem", path), tmp_path)
+    assert config == parse_config(changed("dem", {"map": "file", **path}),
+                                  tmp_path)
+    assert (str(config.dem_path), config.dem_source) == (
+        "/data/dem.tif", ("lidar", "", ""))
+    config = parse_config(changed("dem", {
+        "map": "3dep", "as_of": date(2026, 12, 18), "margin_m": 500}),
+        tmp_path, check_files=False)
+    assert (config.dem_path, config.dem_as_of, config.dem_margin) == (
+        None, "2026-12-18", 500.0)
+    config = parse_config(changed("dem", {"map": "3dep", "as_of": None}),
+                          tmp_path)
+    assert (config.dem_as_of, config.dem_margin) == (None, 2000.0)
 
 
 @pytest.mark.parametrize("key, value, said", [
@@ -111,6 +163,24 @@ def test_an_optional_section_with_nothing_in_it():
     ("routing.max_outlet_distance", 0,
      "max_outlet_distance: must be a positive number"),
     ("dem.licence", 3, "dem.licence: must be text"),
+    ("dem", REMOVE, "dem: section is missing"),
+    ("dem", {}, "dem.map: is missing"),
+    ("dem", {"source": "USGS"}, "dem.map: is missing"),
+    ("dem.map", "lidar", "dem.map: must be one of 3dep, file, got 'lidar'"),
+    ("dem.map", ["3dep"], "dem.map: must be one of 3dep, file, got ['3dep']"),
+    ("dem", {"map": "file"}, "dem.path: is missing"),
+    ("dem", {"map": "3dep", "path": "a.tif"},
+     "dem.path: is not used with map: 3dep"),
+    ("dem", {"map": "3dep", "licence": "public domain"},
+     "dem.licence: is not used with map: 3dep"),
+    ("dem.as_of", "2026-12-18", "dem.as_of: is not used with map: file"),
+    ("dem.margin_m", 100, "dem.margin_m: is not used with map: file"),
+    ("dem", {"map": "3dep", "as_of": 2026},
+     "dem.as_of: must be a day such as 2016-01-01, got 2026"),
+    ("dem", {"map": "3dep", "as_of": "9999-12-31"},
+     "dem.as_of: 9999-12-31 is still to come"),
+    ("dem", {"map": "3dep", "margin_m": 0},
+     "dem.margin_m: must be a positive number"),
     ("grid.resolution", 0, "grid.resolution: must be a positive number"),
     ("grid.resolution", True, "grid.resolution: must be a positive number"),
     ("grid.resolution", float("nan"), "must be a positive number"),

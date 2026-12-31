@@ -15,7 +15,8 @@ of them that does what a reader does, and nothing else:
 Any other box is not typed. A box `text` is what the box `bash` before it has
 to print, with `...` for what is left out. `check` compares the two, and looks
 for commands that failed: a build may stop only where the page says so, in a
-box that begins with "casewright: ". Exit status 0 if the page is right.
+box with a line that begins with "casewright: ". Exit status 0 if the page is
+right.
 """
 
 import re
@@ -97,7 +98,7 @@ def problems(page, log):
             if not pattern(body).fullmatch(shown):
                 found.append(f"box {number}: this did not come out:\n"
                              + "\n".join(body) + "\nbut this:\n" + shown)
-            if body[0].startswith("casewright: "):
+            if any(line.startswith("casewright: ") for line in body):
                 stops.add(last)
     for number, text in said.items():
         failed = re.findall(rf"^{MARK}failed: (.*)$", text, re.MULTILINE)

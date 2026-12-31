@@ -29,6 +29,7 @@ from casewright.report.wader import KNOWN_AT, RULES
 from casewright.standard_case import (CANOPY_LAYERS, MANIFEST, READ, SAID,
                                       SOIL_VALUES, SUMS, checksum,
                                       layer_values)
+from casewright.terrain import NEWEST
 from casewright.vegetation import CONFIGURATION
 
 NOT_STATED = "not stated"
@@ -396,12 +397,15 @@ def again(found):
         yield from run
     yield tag("h3", "Then this case" if before else "The commands")
     said = leaves(_shown(found))
-    output = str(said["case.output_dir"])
-    folder = found.clean(PurePath(output))
+    folder = found.clean(PurePath(str(said["case.output_dir"])))
+    commands = _commands(config, folder, found.runs, *_answer(
+        found, folder, said.get("report.wader")))
     yield para("The commands, in the folder of ", tag("code", config), " and "
-               "in this order:")
-    yield _commands(config, folder, found.runs, _answer(
-        found, output, said.get("report.wader")))
+               "in this order", *(
+                   [". Take a folder of your own in the place of ",
+                    tag("code", GONE.rstrip("/")), ", here and in the "
+                    "configuration"] if GONE in commands else []), ":")
+    yield commands
     yield tag("h3", "What has to come out")
     yield from _comes_out(found, folder, before)
     yield tag("h3", "The configuration")
@@ -443,7 +447,20 @@ def _there_first(found):
             [" What it downloads it keeps in ",
              tag("code", found.clean(cache)), " (case.cache_dir), and any "
              "other folder does as well."]
-            if cache else []))
+            if cache else []), *_newest(found))
+
+
+def _newest(found):
+    """How to get the elevation map of 3DEP again, if the configuration does
+    not name its day."""
+    chosen = found.manifest["parameters"].get("dem.as_of")
+    if chosen is None or chosen["value"] != NEWEST:
+        return []
+    *_, day = found.manifest["sources"]["dem"]["version"].split()
+    return [" The elevation map was the newest when it was fetched. With ",
+            tag("code", f"as_of: {day}"), " under ", tag("code", "dem"),
+            " a build takes the same one again, also when there is a newer "
+            "one."]
 
 
 def named(data):
@@ -481,13 +498,15 @@ def _blocks(text):
             else para(" ".join(line.strip() for line in lines))
 
 
-def _commands(config, folder, models, answer=None, name=None):
+def _commands(config, folder, models, answer=None, new=None, name=None):
     """What makes the case in the ``folder``, from that of its configuration.
-    One that gets a report has a file for the ``answer`` of wader, and one
-    whose folder has another ``name`` now gets that at the end."""
+    One that gets a report has a file for the ``answer`` of wader, which can
+    need a ``new`` folder, and one whose folder has another ``name`` now gets
+    that at the end."""
     steps = [f"casewright build {_typed(config)}"]
     if "dhsvm" in models:
-        steps += [f"cd {_typed(f'{folder}/dhsvm')}",
+        steps += [*([f"mkdir -p {_typed(new)}"] if new else []),
+                  f"cd {_typed(f'{folder}/dhsvm')}",
                   *([ASK.format(_typed(answer))] if answer else []),
                   "DHSVM INPUT", "cd -"]
     if "ef5" in models:
@@ -503,10 +522,12 @@ def _commands(config, folder, models, answer=None, name=None):
 
 def _typed(name):
     """A name as a shell takes it for one. A ~ in quotes is a letter to it,
-    and what stands for the folders that are left out is no name."""
-    first, slash, rest = str(name).partition("/")
+    and what stands for the folders that are left out is no name. One that
+    begins with - would be an option."""
+    name = str(name)
+    first, slash, rest = name.partition("/")
     if first not in ("~", GONE.rstrip("/"), CAME):
-        return shlex.quote(str(name))
+        return shlex.quote(f"./{name}" if name.startswith("-") else name)
     return first + slash + (rest and shlex.quote(rest))
 
 
@@ -718,8 +739,9 @@ def _still_before(found, config, folders):
 
 
 def _is_whole(name):
-    """Whether a name says where a folder is without a configuration."""
-    return PurePath(name).is_absolute() or name.startswith("~")
+    """Whether a name says where a folder is without a configuration, or did
+    before the page left out what is above it."""
+    return PurePath(name).is_absolute() or name.startswith(("~", GONE))
 
 
 def _codes(names):
@@ -828,17 +850,27 @@ def written(data, clean):
                      width=float("inf")).rstrip()
 
 
-def _answer(found, output, name):
+def _answer(found, folder, name):
     """The file for wader's answer, from the folder of DHSVM's input in the
-    ``output`` folder. The configuration calls it ``name``."""
+    output ``folder``, and the folder that has to be made for it before, None
+    if there is one. The configuration calls the file ``name``. The page has
+    both names without the folders of a disk and the name of a user, and who
+    follows it has a configuration with these."""
     if name is None:
-        return ANSWER
-    if _is_whole(name):
-        return found.clean(name)
-    if _is_whole(output) or ".." in PurePath(output).parts:
-        return f"{CAME}/{found.clean(PurePath(name))}"
-    base = Path(found.path).absolute().parent
-    return found.clean(os.path.relpath(base / name, base / output / "dhsvm"))
+        return ANSWER, None
+    name = PurePath(found.clean(PurePath(name)))
+    beside, asked = name.parent, PurePath(folder, "dhsvm")
+    new = None if (
+        set(beside.parts) <= {".."}         # with none it is that folder
+        or beside in (PurePath("~"), asked, *asked.parents)
+        or beside.is_absolute() or beside.parts[0] == GONE.rstrip("/")
+        ) else beside
+    if _is_whole(str(name)):
+        return name, new
+    if _is_whole(folder) or ".." in asked.parts:
+        return f"{CAME}/{name}", new
+    same = len(os.path.commonprefix([name.parts, asked.parts]))
+    return PurePath(*[".."] * len(asked.parts[same:]), *name.parts[same:]), new
 
 
 # ------------------------------- the limits ----------------------------
@@ -878,11 +910,15 @@ def limits(found):
     said_ = {item.key: item.value for item in found.entries}
     if said_.get("Shading") == "FALSE":
         made.append(
-            "What the shadow of the mountains does. DHSVM runs without it "
-            "here. In PNNL's Chiwawa example a run without it had 7% more "
-            "flow in a year than one with it, when both began with PNNL's "
-            "first state, and 4% more when each began with the state at its "
-            "own end.")
+            "What terrain shading does (slope, aspect and shadows). DHSVM "
+            "runs without it here, so every cell gets the sunlight of flat, "
+            "open ground. On the Chiwawa, a steep basin of 446 km2, to leave "
+            "it out changed the flow of a year by at most 1.4% with the "
+            "default values, in the mean of 6 or 22 years, and took 4 to 7% "
+            "off the flow of May. A small basin can face one way as a whole: "
+            "Camp Branch, 3.4 km2 that face southeast, had 2% more flow in a "
+            "year without it, and with the light turned as if it faced north "
+            "3 to 5% less.")
     if "ef5" in found.runs and config.ef5.snow == "none":
         made.append("What snow does to the flow of EF5. It runs without a "
                     "snow model here and takes all precipitation for rain.")

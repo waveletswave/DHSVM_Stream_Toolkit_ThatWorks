@@ -5,9 +5,11 @@ what was gathered of the small case and reads the part again."""
 
 import copy
 import html
+import os
 import re
 import shlex
 import shutil
+import subprocess
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePath
@@ -32,6 +34,7 @@ from casewright.report.checks import FAILED, OPEN, PASSED, Check, checks
 from casewright.report.flow import Pair, Series
 from casewright.report.look import Compared, Place, _with_others, look
 from casewright.report.page import NOTHING, Paths
+from casewright.report.storage import Rounding
 from casewright.report.wader import KNOWN_AT, RULES, Answer, Rule
 from casewright.standard_case import checksum
 
@@ -72,6 +75,40 @@ def test_the_largest_outlet_comes_first(found):
     text, tables = read(land.basin(found))
     assert [row[-1] for row in tables["outlets"][1:]] == ["3.390", "0.500"]
     assert "no other place where water leaves" not in text
+
+
+@pytest.mark.parametrize("lower, said", [
+    ([0.004], None),            # as good as level with it
+    ([0.004, 0.006], "1 cell of the basin lies lower than the outlet, by up "
+     "to 0.01 m."),
+    ([0.5, 2.0, 0.25], "3 cells of the basin lie lower than the outlet, by "
+     "up to 2.00 m.")])
+def test_a_hollow_below_the_outlet(found, lower, said):
+    """The build fills it, so the first page says that the outlet is the
+    lowest place. In the elevation of the case it is not."""
+    network = found.case.network
+    level, = network.outlets.elevation
+    more = network.outlets.assign(reach_id=2, drainage_area=5e5,
+                                  elevation=level + 3)
+    found.case.network = replace(network, outlets=pd.concat(
+        [more, network.outlets], ignore_index=True))
+    height = found.case.fields["elevation"].values
+    inside = np.argwhere(found.case.fields["basin_mask"].values == 1)
+    assert height[tuple(inside.T)].min() == level
+    for place, less in zip(inside[100:], lower):
+        height[tuple(place)] = level - less
+    text = read(land.basin(found))[0]
+    if said is None:
+        assert "lower than the outlet" not in text
+    else:
+        assert f"{said} They are in hollows of the elevation map, which the " \
+            "build fills for the flow directions and for the height of the " \
+            "outlet on the first page." in text
+    # with a lower outlet the first page has a height, and these can be on
+    # the way there
+    found.manifest["checks"]["basin.outlets"]["found"][
+        "above_the_lowest_place"] = 1.5
+    assert "lower than the outlet" not in read(land.basin(found))[0]
 
 
 def test_a_basin_at_the_edge_of_the_map(found):
@@ -574,26 +611,97 @@ def test_the_flow_of_ef5_over_the_basin(found):
     assert "EF5 left no flow at the outlet." in read(outcome.runs(found))[0]
 
 
-@pytest.mark.parametrize("rain, error, part, said", [
-    (4.5, -0.5, "-11.11", "is 0.500 mm, 11.1111% of the precipitation. On "
-     "the three basins on which it was looked into, it was the rounding"),
-    (0.0, 0.5, NOTHING, "is 0.500 mm. On the three basins"),
-    # more than that is no rounding, and nothing here calls it so
-    (4.5, 0.51, "11.33", "is 0.510 mm, 11.3333% of the precipitation. That "
-     "is more than 0.1% of the precipitation and more than 0.5 mm. Rounding "
-     "does not explain it: this run loses water or makes some."),
-    (2000.0, 1.9, "0.10", "is 1.900 mm, 0.0950% of the precipitation. On the "
-     "three basins"),
-    (2000.0, -2.1, "-0.10", "is 2.100 mm, 0.1050% of the precipitation. That "
-     "is more than")])
-def test_what_does_not_add_up(found, rain, error, part, said):
-    found.runs["dhsvm"].balance = [("Precip/Inflow", rain),
-                                   ("Mass Error (mm)", error)]
+def test_what_does_not_add_up(found):
+    """By the balance, and without the rounding of the sums in it."""
+    assert "What does not add up is 0.001 mm by DHSVM's own balance, " \
+        "0.0222% of the precipitation. That number includes a rounding: in " \
+        "each step DHSVM adds up the water in all 4,276 cells, one after " \
+        "the other, in a number of seven digits. This sum is off by +0.024 " \
+        "mm at the start and by +0.024 mm at the end, and the balance takes " \
+        "the one from the other. Added up with more digits, 0.001 mm are " \
+        "left, 0.0222% of the precipitation." in \
+        read(outcome.runs(found))[0]
+
+
+MORE = "more than 0.1% of the precipitation and more than 0.5 mm"
+LOSES = "this run loses water."
+MAKES = "this run makes water."
+
+
+@pytest.mark.parametrize("rain, error, start, end, part, said, left, more", [
+    (113.0, 0.985, -0.911, 0.073, "0.87", "0.985 mm by DHSVM's own balance, "
+     "0.8717% of the precipitation", "0.001 mm are left, 0.0009% of the "
+     "precipitation.", None),
+    # what the balance has is less than what is lost
+    (113.0, -0.017, -0.911, 0.07, "-0.02", "0.017 mm by DHSVM's own balance, "
+     "0.0150% of the precipitation", "0.998 mm are left, 0.8832% of the "
+     "precipitation.", LOSES),
+    (0.0, 0.5, 0, 0, NOTHING, "0.500 mm by DHSVM's own balance",
+     "0.500 mm are left.", None),
+    (4.5, 0.51, 0, 0, "11.33", "0.510 mm by DHSVM's own balance, 11.3333% of "
+     "the precipitation", "0.510 mm are left, 11.3333% of the "
+     "precipitation.", MAKES),
+    (2000.0, -2.1, 0.1, 0.1, "-0.10", "2.100 mm by DHSVM's own balance, "
+     "0.1050% of the precipitation", "2.100 mm are left, 0.1050% of the "
+     "precipitation.", LOSES)])
+def test_what_is_left_of_the_mass_error(found, rain, error, start, end, part,
+                                        said, left, more):
+    run = found.runs["dhsvm"]
+    run.balance = [("Precip/Inflow", rain), ("Mass Error (mm)", error)]
+    run.rounding = Rounding(12345, start, end)
     text, tables = read(outcome.runs(found))
     assert tables["balance"][-1][-1] == part
-    assert f"What does not add up {said}" in text
-    assert ("the rounding of a program" in text) != ("Rounding does not "
-                                                     "explain it" in text)
+    assert f"What does not add up is {said}. That number" in text
+    assert "in all 12,345 cells" in text
+    first, last = (f"{off:+.3f}" if off else "0.000" for off in (start, end))
+    assert f"This sum is off by {first} mm at the start and by {last} mm at " \
+        "the end" in text
+    assert f"Added up with more digits, {left}" + (
+        f" That is {MORE}. Rounding does not explain it: {more}"
+        if more else " The water of EF5") in text
+
+
+def test_the_sum_of_the_precipitation_is_off_too(found):
+    """An even storm of 100 mm over so many cells."""
+    run = found.runs["dhsvm"]
+    run.balance = [("Precip/Inflow", 98.932), ("Mass Error (mm)", -9.708)]
+    run.rounding, run.asked = Rounding(781043, 18.748, 7.968), 100.005
+    said = "and the balance takes the one from the other. {}Added up with " \
+        "more digits, {} of the precipitation.{} The water of EF5"
+    assert said.format(
+        "The precipitation is added up in the same way, and that sum is off "
+        "by -1.073 mm in the whole run. ", "0.001 mm are left, 0.0010%", ""
+        ) in read(outcome.runs(found))[0]
+    # its rounding does not make 10 mm: another storm came in
+    run.asked = 109.0
+    assert said.format(
+        "", "1.072 mm are left, 1.0836%", f" That is {MORE}. Rounding does "
+        f"not explain it: {MAKES}") in read(outcome.runs(found))[0]
+
+
+@pytest.mark.parametrize("error, off, said", [
+    (-0.985, Rounding(12345, most=9.7656, unknown="no state"), "in all 12,345 "
+     "cells, one after the other, in a number of seven digits. This sum can "
+     "be off at the start and at the end, by up to 9.77 mm together, and "
+     "nobody can say by how much it is: no state. So water can be lost here, "
+     "or none."),
+    (-11.0, Rounding(12345, most=9.7656, unknown="no state"), "by how much it "
+     f"is: no state. But even without that much, {MORE} are left: {LOSES}"),
+    (11.0, Rounding(12345, most=9.7656, unknown="no state"), "by how much it "
+     f"is: no state. But even without that much, {MORE} are left: {MAKES}"),
+    (0.1, Rounding(12345, most=0.3, unknown="no state"), "by up to 0.30 mm "
+     "together, and nobody can say by how much it is: no state. The water "
+     "of EF5"),
+    (0.1, Rounding(unknown="mask.bin cannot be read"), "the water in all "
+     "cells, one after the other, in a number of seven digits. This sum can "
+     "be off at the start and at the end, and nobody can say by how much it "
+     "is: mask.bin cannot be read. So water can be lost here, or none.")])
+def test_a_rounding_that_nobody_knows(found, error, off, said):
+    run = found.runs["dhsvm"]
+    run.balance = [("Precip/Inflow", 113.0), ("Mass Error (mm)", error)]
+    run.rounding = off
+    text = read(outcome.runs(found))[0]
+    assert said in text and "Added up with more digits" not in text
 
 
 def test_why_dhsvm_has_another_sum_of_the_precipitation(found):
@@ -685,18 +793,19 @@ def test_ef5_began_from_another_state_than_the_configuration_says(found):
 def test_two_ways_to_count_the_first_water(found):
     """wader's sum and DHSVM's are not the same number, and the page says
     why, where it has both."""
-    said = "Initial Storage is less than what wader finds in the files of " \
-        "the first state (part 5, DHSVM-STA-003 and DHSVM-STA-004), and " \
+    said = "Initial Storage is another number than wader finds in the files " \
+        "of the first state (part 5, DHSVM-STA-003 and DHSVM-STA-004), and " \
         "neither is wrong: a channel takes a part of the soil of its cell " \
         "away. DHSVM leaves the water of that part out, and wader counts " \
-        "it. What is left between the two is rounding: DHSVM adds up the " \
-        "cells of the basin with seven digits, and over many cells that " \
-        "can come to some tenths of a mm."
+        "it. What else lies between the two is the rounding of DHSVM's sum"
     assert found.no_answer and said not in read(outcome.runs(found))[0]
     found.no_answer = None
     answered(found)
-    assert said in read(outcome.runs(found))[0]
+    assert f"{said}, +0.024 mm." in read(outcome.runs(found))[0]
     run = found.runs["dhsvm"]
+    off, run.rounding = run.rounding, Rounding(unknown="no state")
+    assert f"{said}." in read(outcome.runs(found))[0]
+    run.rounding = off
     whole, run.balance = run.balance, [
         line for line in run.balance if line[0] != "Initial Storage"]
     assert said not in read(outcome.runs(found))[0]
@@ -834,6 +943,19 @@ def test_curves_that_lie_on_each_other(found, height, said):
             {own: 3600.0 * value}, steps), HOUR)
     text = read(outcome._chart(found))[0]
     assert text.endswith(said or "at the outlet.")
+
+
+def test_the_first_days_after_a_cold_start_have_next_to_no_flow(found):
+    """The channels lose the water that they begin with, nine tenths of it in
+    every hour, and no other follows. The report of such a first try ended
+    here with an error."""
+    steps = pd.date_range("2016-05-31T19:00", periods=60, freq=HOUR)
+    found.runs = {"dhsvm": found.runs["dhsvm"]}
+    found.runs["dhsvm"].flow = Series(pd.DataFrame(
+        {"outlet_1": 2000 * 0.1 ** np.arange(60.0)}, steps), HOUR)
+    page = "".join(outcome._chart(found))
+    assert "The mean flow of each day at the outlet." in page
+    assert ">0.00020<" in page and ">0.00000<" in page
 
 
 def test_curves_without_a_common_day():
@@ -1064,38 +1186,67 @@ def named_by(found, output, wader=None):
         data | ({"report": {"wader": wader}} if wader else {}))
 
 
-@pytest.mark.parametrize("output, wader, folder, answer", [
-    ("out", None, "out", "../wader.json"),
-    ("./runs/one/", "wader.json", "runs/one", "../../../wader.json"),
-    ("out", "asked/it.json", "out", "../../asked/it.json"),
-    ("out", "out/it.json", "out", "../it.json"),
-    ("out", "../it.json", "out", "../../../it.json"),
-    ("out", "/data/Jane Doe/it.json", "out", "*/it.json"),
-    ("out", "~/asked/it.json", "out", "~/asked/it.json"),
-    # the name of a user
-    ("out", "anna/it.json", "out", "'../../~/it.json'"),
-    ("../runs/b", "anna/it.json", "../runs/b", "\"$OLDPWD\"/'~/it.json'"),
+# What a configuration calls the output and the file for the answer of wader;
+# and what the page says of them: the output, the folder that the commands have
+# to make for the answer, and its file, seen from the input of DHSVM.
+WAYS = [
+    ("out", None, "out", None, "../wader.json"),
+    ("./runs/one/", "wader.json", "runs/one", None, "../../../wader.json"),
+    ("out", "asked/it.json", "out", "asked", "../../asked/it.json"),
+    ("a/b", "./a/c/it.json", "a/b", "a/c", "../../c/it.json"),
+    ("out", "my case/it.json", "out", "'my case'", "'../../my case/it.json'"),
+    ("out", "out/it.json", "out", None, "../it.json"),
+    ("out", "out/dhsvm/it.json", "out", None, "it.json"),
+    ("out", "out/asked/it.json", "out", "out/asked", "../asked/it.json"),
+    ("deep/runs/second", "deep/it.json", "deep/runs/second", None,
+     "../../../it.json"),
+    ("deep/runs/second", "deep/runs/a/it.json", "deep/runs/second",
+     "deep/runs/a", "../../a/it.json"),
+    ("out", "-asked/it.json", "out", "./-asked", "../../-asked/it.json"),
+    ("out", "-it.json", "out", None, "../../-it.json"),
+    ("out", "../it.json", "out", None, "../../../it.json"),
+    ("out", "../new/it.json", "out", "../new", "../../../new/it.json"),
+    ("out", "/data/Jane Doe/it.json", "out", None, "*/it.json"),
+    ("out", "/it.json", "out", None, "/it.json"),
+    ("out", "~/asked/it.json", "out", "~/asked", "~/asked/it.json"),
+    ("out", "~/it.json", "out", None, "~/it.json"),
+    # the name of a user, which the page has as ~ in the configuration too
+    ("out", "anna/it.json", "out", None, "~/it.json"),
+    ("out", "a/anna/it.json", "out", "'a/~'", "'../../a/~/it.json'"),
+    ("../runs/b", "anna/a/it.json", "../runs/b", "~/a", "~/a/it.json"),
+    ("anna/out", "wader.json", "~/out", None, '"$OLDPWD"/wader.json'),
     # nobody knows what the folder of the configuration will be called; the
     # shell comes from there
-    ("../runs/b", "wader.json", "../runs/b", '"$OLDPWD"/wader.json'),
-    ("../runs/b", "my case/it.json", "../runs/b",
+    ("../runs/b", "wader.json", "../runs/b", None, '"$OLDPWD"/wader.json'),
+    ("../runs/b", "my case/it.json", "../runs/b", "'my case'",
      "\"$OLDPWD\"/'my case/it.json'"),
-    ("../runs/b", None, "../runs/b", "../wader.json"),
-    ("~/runs/b", "wader.json", "~/runs/b", '"$OLDPWD"/wader.json'),
-    ("/data/Jane Doe/b", "wader.json", "*/b", '"$OLDPWD"/wader.json')])
+    ("../runs/b", "../runs/b/it.json", "../runs/b", None,
+     '"$OLDPWD"/../runs/b/it.json'),
+    ("../runs/b", "../new/it.json", "../runs/b", "../new",
+     '"$OLDPWD"/../new/it.json'),
+    ("../runs/b", None, "../runs/b", None, "../wader.json"),
+    ("~/runs/b", "wader.json", "~/runs/b", None, '"$OLDPWD"/wader.json'),
+    ("/data/Jane Doe/b", "wader.json", "*/b", None, '"$OLDPWD"/wader.json'),
+    ("/out", "wader.json", "/out", None, '"$OLDPWD"/wader.json'),
+    ("/out", "a/it.json", "/out", "a", '"$OLDPWD"/a/it.json')]
+
+
+@pytest.mark.parametrize("output, wader, folder, new, answer", WAYS)
 def test_the_commands_go_where_the_configuration_says(
-        found, output, wader, folder, answer):
+        found, output, wader, folder, new, answer):
     """The page has the configuration of the build. The output can have got
     another name since, and the commands had that one; and of an output
     beside the folder of the configuration they had the end alone (review of
-    #86)."""
+    #86). A folder of its own for the answer was made by nobody (second look
+    at #86)."""
     named_by(found, output, wader)
     found.clean = Paths({}, ["anna"])
     folder, answer = (name.replace("*", "\N{HORIZONTAL ELLIPSIS}")
                       for name in (folder, answer))
     commands, shown = pasted(origin.again(found))
     assert commands.splitlines() == [
-        "casewright build case.yaml", f"cd {folder}/dhsvm",
+        "casewright build case.yaml", *([f"mkdir -p {new}"] if new else []),
+        f"cd {folder}/dhsvm",
         f"wader check dhsvm INPUT --json > {answer}", "DHSVM INPUT", "cd -",
         f"cd {folder}/ef5", "ef5 control.txt > ef5.log", "cd -",
         "casewright report case.yaml"]
@@ -1107,6 +1258,85 @@ def test_the_commands_go_where_the_configuration_says(
             "build.sha256", "dhsvm/output/Streamflow.Only",
             "dhsvm/output/Mass.Final.Balance", "ef5/output/discharge.csv"))]
     assert "Jane" not in text
+
+
+PROGRAMS = {                    # what the commands need of each of them
+    "casewright": 'case $1 in build) test -f "$2" && test ! -e "$OUTPUT" && '
+                  'mkdir -p "$OUTPUT/dhsvm" "$OUTPUT/ef5" && '
+                  'touch "$OUTPUT/dhsvm/INPUT";; *) cat "$ANSWER";; esac',
+    "wader": 'test -f "$3" && echo "an answer"', "DHSVM": 'test -f "$1"',
+    "ef5": "true"}
+
+
+@pytest.mark.parametrize("output, wader", [
+    way[:2] for way in WAYS
+    if not any(name and name.startswith("/") for name in way[:2])])
+def test_a_shell_takes_the_commands(found, tmp_path, monkeypatch, output,
+                                    wader):
+    """Somebody types them in a new folder that has the configuration of the
+    page. The answer of wader has to come to where that one says."""
+    named_by(found, output, wader)
+    found.clean = Paths({}, ["anna"])
+    commands, shown = pasted(origin.again(found))
+    case, home, there = (tmp_path / name for name in (
+        "cases/mine", "home", "programs"))
+    for folder in case, home, there:
+        folder.mkdir(parents=True)
+    (case / "case.yaml").write_text(shown)
+    for name, does in PROGRAMS.items():
+        (there / name).write_text(f"#!/bin/sh\n{does}\n")
+        (there / name).chmod(0o755)
+    shown = yaml.safe_load(shown)
+    output = shown["case"]["output_dir"]
+    answer = shown.get("report", {}).get("wader", f"{output}/wader.json")
+    monkeypatch.setenv("HOME", str(home))
+    done = subprocess.run(["sh", "-e"], input=commands, cwd=case, env={
+        "PATH": f"{there}:{os.environ['PATH']}", "HOME": str(home),
+        "OUTPUT": str(case / os.path.expanduser(output)),
+        "ANSWER": str(case / os.path.expanduser(answer))},
+        capture_output=True, text=True, check=False)
+    assert (done.returncode, done.stderr) == (0, ""), commands
+    assert done.stdout.splitlines()[-1] == "an answer"
+
+
+def test_names_that_begin_like_an_option(found, tmp_path):
+    """`cd -out/dhsvm` is an error in a shell (review of #89)."""
+    found.path = tmp_path / "-case.yaml"
+    named_by(found, "-my out", "-a b/it.json")
+    assert pasted(origin.again(found))[0].splitlines() == [
+        "casewright build ./-case.yaml", "mkdir -p './-a b'",
+        "cd './-my out/dhsvm'",
+        "wader check dhsvm INPUT --json > '../../-a b/it.json'",
+        "DHSVM INPUT", "cd -", "cd './-my out/ef5'",
+        "ef5 control.txt > ef5.log", "cd -",
+        "casewright report ./-case.yaml"]
+
+
+@pytest.mark.parametrize("output, wader, told", [
+    ("out", None, False), ("out", "asked/it.json", False),
+    ("out", "/data/Jane Doe/it.json", True), ("/data/Jane/b", None, True),
+    ("/data/Jane/b", "/data/Jane/it.json", True)])
+def test_a_folder_of_the_commands_that_the_page_leaves_out(
+        found, output, wader, told):
+    """`> .../it.json` stops: nobody has that folder (review of #89)."""
+    named_by(found, output, wader)
+    text = read(origin.again(found))[0]
+    assert ("in this order. Take a folder of your own in the place of "
+            "\N{HORIZONTAL ELLIPSIS}, here and in the configuration:"
+            in text) == told
+    assert ("in this order:" in text) != told
+
+
+def test_an_output_that_is_a_link(found, tmp_path):
+    """To a large disk. To whoever types the commands it is a folder."""
+    case, disk = tmp_path / "case", tmp_path / "far" / "away" / "disk"
+    for folder in case, disk:
+        folder.mkdir(parents=True)
+    (case / "out").symlink_to(disk)
+    found.path = case / "case.yaml"
+    named_by(found, "out", "wader.json")
+    assert "wader check dhsvm INPUT --json > ../../wader.json" in \
+        pasted(origin.again(found))[0].splitlines()
 
 
 def test_the_folder_of_the_commands_after_a_change(found):
@@ -1317,6 +1547,28 @@ def test_where_the_files_of_the_configuration_have_to_lie(found, tmp_path):
     assert "Which files the build read this report cannot say: the " \
         "configuration was not kept. How they were made the configuration " \
         "does not say" in text and "save that" not in text
+
+
+def test_how_to_get_the_same_elevation_map_again(found):
+    """USGS puts new surveys into the map, and the first build took the
+    newest."""
+    data = yaml.safe_load(found.read)
+    data["dem"] = {"map": "3dep"}
+    found.manifest["sources"]["dem"]["version"] = "2021-03-05 to 2024-06-11"
+    chosen = {"value": "newest", "units": "", "reason": "configuration"}
+
+    def told():
+        found.read = found.now = yaml.safe_dump(data)
+        return read(origin._there_first(found))[0]
+    # a file of the user has a day of its own, or none
+    assert "as_of" not in told()
+    found.manifest["parameters"]["dem.as_of"] = chosen
+    assert told().endswith(
+        " The elevation map was the newest when it was fetched. With as_of: "
+        "2024-06-11 under dem a build takes the same one again, also when "
+        "there is a newer one.")
+    chosen["value"] = data["dem"]["as_of"] = "2024-06-11"
+    assert "newest" not in told()
 
 
 @pytest.mark.parametrize("names, said", [
@@ -1888,9 +2140,9 @@ def test_the_rules_are_those_of_the_wader_that_the_acceptance_takes():
 
 
 def test_what_holds_for_this_case_alone_is_said_of_it(found):
-    """Shadows, snow, more than one model, warnings of the build."""
+    """Shading, snow, more than one model, warnings of the build."""
     text = read(origin.limits(found))[0]
-    said = ("What the shadow of the mountains does.",
+    said = ("What terrain shading does (slope, aspect and shadows).",
             "What snow does to the flow of EF5.",
             "Which of the models is right.")
     assert all(line in text for line in said)

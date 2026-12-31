@@ -25,11 +25,13 @@ from casewright.cli import main
 from casewright.config import GivenStates
 from casewright.report.checks import (FAILED, NONE, OPEN, PASSED, checks)
 from casewright.report.look import look
+from casewright.report.storage import Rounding
 from casewright.report.wader import RULES
 from casewright.report.whole import NUMBER, verdict
 from casewright.standard_case import read_case
 
-ENDS, MASS = "DHSVM came to its end", "The mass error of DHSVM"
+ENDS = "DHSVM came to its end"
+MASS = "The mass error of DHSVM, without the rounding of its sums"
 NEWEST = "No input of DHSVM is newer than its output"
 BUILT = "The input of DHSVM is the one that the build wrote"
 GOT = "DHSVM got the precipitation of the case"
@@ -129,7 +131,8 @@ def test_everything_is_in_order(case):
     said = {check.what: check.found for check in made}
     assert said[HEADS].startswith("|t| 1.40 at 0.0475715 km")
     assert said[ENDS] == "24 of 24 steps"
-    assert said[MASS] == "0.0222%, 0.001 mm of 4.50 mm"
+    assert said[MASS] == ("0.0222%, 0.001 mm of 4.50 mm; with the rounding "
+                          "0.001 mm")
     assert said[BEFORE] == "largest difference +2.04% (all), in 23 of 24 h"
     assert said[WADER] == said[WARNINGS] == "none in 40 rules"
     assert said[BUILT] == "none of its 14 files is changed"
@@ -204,6 +207,26 @@ def test_output_that_is_older_than_the_input(case, model, name, what):
     assert words(case).count(FAILED) == 1
 
 
+@pytest.fixture(scope="module")
+def looked(made):
+    """What there is of the case, as it is."""
+    return look(path_of(made))
+
+
+def of_the_mass(looked, rain, error, asked=None, what=MASS, **rounding):
+    """The word and the text of the check, with these two lines of DHSVM's
+    balance and this Rounding, and with so much precipitation in the case."""
+    run = replace(looked.runs["dhsvm"], rounding=Rounding(**rounding),
+                  asked=asked, balance=[("Precip/Inflow", rain),
+                                        ("Mass Error (mm)", error)])
+    said, = [check for check in checks(replace(looked, runs={
+        **looked.runs, "dhsvm": run})) if check.what == what]
+    if what == MASS:
+        assert said.limit == "at most 0.1% of the precipitation or 0.5 mm, " \
+            "whichever is more"
+    return said.word, said.found
+
+
 @pytest.mark.parametrize("rain, error, word, text", [
     (5000, 5.0, PASSED, "0.1000%, 5.000 mm of 5,000 mm"),
     # as many digits as DHSVM writes, so that one sees why
@@ -220,17 +243,104 @@ def test_output_that_is_older_than_the_input(case, model, name, what):
     (0, 0.23, PASSED, "0.230 mm, without any precipitation; passed only "
      "because it is not above 0.5 mm"),
     (0, 0, PASSED, "0.000 mm, without any precipitation"),
+    # what DHSVM's three digits do not show is nothing
+    (0, 0.0004, PASSED, "0.000 mm, without any precipitation"),
+    (0.17, 0.0004, PASSED, "0.0000%, 0.000 mm of 0.17 mm"),
     (0, 0.501, FAILED, "0.501 mm, without any precipitation")])
-def test_the_mass_error_is_a_share_of_the_precipitation(case, rain, error,
+def test_the_mass_error_is_a_share_of_the_precipitation(looked, rain, error,
                                                         word, text):
-    run_dhsvm(case / "out" / "dhsvm", rain=rain, error=error)
-    assert found(case)[MASS] == (word, text)
+    """What DHSVM says itself is no more of it than its rounding: here 0, or
+    2 mm at the start and 9 at the end."""
+    assert of_the_mass(looked, rain, error, start=0.0, end=0.0) == (
+        word, f"{text}; with the rounding {abs(error):.3f} mm")
+    assert of_the_mass(looked, rain, error + 7, start=2.0, end=9.0) == (
+        word, f"{text}; with the rounding {error + 7:.3f} mm")
+
+
+@pytest.mark.parametrize("rain, error, start, end, word, text", [
+    # a month of Cane Creek: nothing is lost
+    (112.871, 0.985, -0.911, 0.073, PASSED, "0.0009%, 0.001 mm of 113 mm; "
+     "with the rounding 0.985 mm"),
+    # and where 1 mm is lost the balance of DHSVM does not show it
+    (112.871, -0.017, -0.911, 0.070, FAILED, "0.8842%, 0.998 mm of 113 mm; "
+     "with the rounding 0.017 mm")])
+def test_the_rounding_is_taken_away(looked, rain, error, start, end, word,
+                                    text):
+    assert of_the_mass(looked, rain, error, start=start, end=end) == (word,
+                                                                      text)
+
+
+@pytest.mark.parametrize("rain, error, most, word, text", [
+    # it can be rounding, and it can hide what is lost
+    (113, 0.985, 9.7656, OPEN, "0.8717%, 0.985 mm of 113 mm. It has the "
+     "rounding in it, up to 9.77 mm, and nobody can say how much that is: no "
+     "state"),
+    (1500, 0.0, 1.501, OPEN, "0.0000%, 0.000 mm of 1,500 mm. It has the "
+     "rounding in it, up to 1.50 mm, and nobody can say how much that is: no "
+     "state"),
+    # whatever it is, no more is lost than may be, or more
+    (1500, -0.3, 1.2, PASSED, "0.0200%, 0.300 mm of 1,500 mm. It has the "
+     "rounding in it, up to 1.20 mm, and nobody can say how much that is: no "
+     "state"),
+    (100, 0.03, 0.4, PASSED, "0.0300%, 0.030 mm of 100 mm; passed only "
+     "because it is not above 0.5 mm. It has the rounding in it, up to 0.40 "
+     "mm, and nobody can say how much that is: no state"),
+    (100, 0.2, 0.3, PASSED, "0.2000%, 0.200 mm of 100 mm; above 0.1%, and "
+     "passed only because it is not above 0.5 mm. It has the rounding in it, "
+     "up to 0.30 mm, and nobody can say how much that is: no state"),
+    (1500, -9.0, 7.4, FAILED, "0.6000%, 9.000 mm of 1,500 mm. It has the "
+     "rounding in it, up to 7.40 mm, and nobody can say how much that is: no "
+     "state"),
+    (1500, -9.0, 7.6, OPEN, "0.6000%, 9.000 mm of 1,500 mm. It has the "
+     "rounding in it, up to 7.60 mm, and nobody can say how much that is: no "
+     "state"),
+    (0, 0.2, None, OPEN, "0.200 mm, without any precipitation. It has the "
+     "rounding in it, and nobody can say how much that is: no state")])
+def test_a_rounding_that_nobody_knows(looked, rain, error, most, word, text):
+    assert of_the_mass(looked, rain, error, most=most,
+                       unknown="no state") == (word, text)
+
+
+def test_a_run_without_its_state_at_the_end(case):
+    """`state_at_end: false` is such a run. 4,276 cells with half a metre of
+    water are at most 0.6 mm off at each end."""
+    output = case / "out" / "dhsvm" / "output"
+    path, = output.glob("Soil.State.*")
+    kept = path.read_bytes()
+    path.unlink()
+    assert found(case)[MASS] == (OPEN, "0.0222%, 0.001 mm of 4.50 mm. It has "
+                                 "the rounding in it, up to 1.22 mm, and "
+                                 "nobody can say how much that is: Soil.State "
+                                 "of the end is not there")
+    # and with that of another run
+    soil = np.frombuffer(kept, "<f4").copy()
+    soil[:soil.size // 10] += np.float32(0.01)      # the first layer, 0.1 m
+    path.write_bytes(soil.tobytes())
+    later(output, output.parent)
+    word, text = found(case)[MASS]
+    assert word == OPEN and re.search(
+        r"nobody can say how much that is: by the states of the end the basin "
+        r"holds 525\.6\d\d mm, and by the balance 524\.639 mm$", text)
+
+
+def test_a_balance_without_a_number(looked):
+    """A run that divides by 0 somewhere writes `nan`, which is not larger
+    than anything."""
+    assert of_the_mass(looked, 100, float("nan"), start=0.1, end=0.2)[0] \
+        == FAILED
+
+
+def test_water_that_dhsvm_loses(case):
+    """The states and the balance hang together, and still it is lost."""
+    run_dhsvm(case / "out" / "dhsvm", error=-0.75)
+    assert found(case)[MASS] == (FAILED, "16.6667%, 0.750 mm of 4.50 mm; with "
+                                 "the rounding 0.750 mm")
 
 
 @pytest.mark.parametrize("line, number, said", [
     ("ChannelInt", "999.000", "Total Outflow is 3.189 mm, and its parts "
      "come to 1,001.354 mm"),
-    ("Final Storage", "619.931", "Storage Change is 1.312 mm, and its "
+    ("Final Storage", "524.659", "Storage Change is 1.312 mm, and its "
      "parts come to 1.332 mm"),
     ("Total Inflow", "4.480", "Total Inflow is 4.480 mm, and its parts "
      "come to 4.500 mm"),
@@ -568,7 +678,7 @@ def test_the_precipitation_that_dhsvm_got(case, monkeypatch, asked, rain,
     byte each, which makes less than 0.05 mm of so little and less than 0.1%
     of the precipitation of years."""
     if asked:
-        monkeypatch.setattr("casewright.report.checks.for_dhsvm",
+        monkeypatch.setattr("casewright.report.look.for_dhsvm",
                             lambda case, rate: asked)
     run_dhsvm(case / "out" / "dhsvm", rain=rain)
     assert found(case)[GOT][0] == word
@@ -577,13 +687,87 @@ def test_the_precipitation_that_dhsvm_got(case, monkeypatch, asked, rain,
 def test_a_lapse_rate_that_ends_the_precipitation(case):
     """DHSVM takes 0 where less than nothing would fall, and this check does
     not follow it there."""
-    def change(seen):
-        seen.entries = [
-            replace(item, value="-0.002")
-            if item.key == "Precipitation Lapse Rate" else item
-            for item in seen.entries]
-    word, said = judged(case, change)[GOT]
+    path = case / "out" / "dhsvm" / "INPUT"
+    text = re.sub(r"(?m)^(Precipitation Lapse Rate *= *)\S+", r"\g<1>-0.002",
+                  path.read_text())
+    assert text != path.read_text()
+    path.write_text(text)
+    word, said = found(case)[GOT]
     assert word == OPEN and "the lapse rate" in said
+
+
+# An even storm over 781,043 cells: the sum of DHSVM can be off by 2.3% of it
+@pytest.mark.parametrize("rain, error, asked, unknown, mass, got", [
+    # the sum of the storm is off, and with it the balance
+    (98.932, -9.708, 100.005, "", (PASSED, "0.0010%, 0.001 mm of 99 mm; "
+                                   "with the rounding 9.708 mm"),
+     (PASSED, "98.93 mm, and the case has 100.00 mm; passed only because the "
+      "sum of DHSVM can be off by 2.33 mm for its rounding, and its balance "
+      "adds up with what the case has")),
+    # something else came in, for the balance adds up with that; or as much is
+    # lost as the sum of the storm lacks, but for what was left before
+    (98.932, -10.700, 100.005, "", (PASSED, "0.0809%, 0.080 mm of 99 mm; "
+                                    "with the rounding 10.700 mm"),
+     (FAILED, "98.93 mm, and the case has 100.00 mm. For its rounding the sum "
+      "of DHSVM can be off by 2.33 mm, but then 0.993 mm of water are lost")),
+    (101.0, -10.780, 100.005, "", (PASSED, "0.0000%, 0.000 mm of 101 mm; "
+                                   "with the rounding 10.780 mm"),
+     (FAILED, "101.00 mm, and the case has 100.00 mm. For its rounding the "
+      "sum of DHSVM can be off by 2.33 mm, but then 0.995 mm of water are "
+      "made")),
+    # it adds up with both, within what may be: then the case is right
+    (99.200, -10.380, 100.0, "", (PASSED, "0.4032%, 0.400 mm of 99 mm; above "
+                                  "0.1%, and passed only because it is not "
+                                  "above 0.5 mm; with the rounding 10.380 mm"),
+     (PASSED, "99.20 mm, and the case has 100.00 mm; passed only because the "
+      "sum of DHSVM can be off by 2.33 mm for its rounding, and its balance "
+      "adds up with what the case has")),
+    # it adds up with neither: 2 mm are lost
+    (98.932, -11.708, 100.005, "", (FAILED, "2.0226%, 2.001 mm of 99 mm; "
+                                    "with the rounding 11.708 mm"),
+     (OPEN, "98.93 mm, and the case has 100.00 mm. For its rounding the sum "
+      "of DHSVM can be off by 2.33 mm, and its balance does not tell what "
+      "came in")),
+    # nobody can say how far the other sums are off
+    (98.932, -9.708, 100.005, "no state", (
+        OPEN, "9.8128%, 9.708 mm of 99 mm. It has the rounding in it, up to "
+        "625.00 mm, and nobody can say how much that is: no state"),
+     (OPEN, "98.93 mm, and the case has 100.00 mm. For its rounding the sum "
+      "of DHSVM can be off by 2.33 mm, and its balance does not tell what "
+      "came in")),
+    # more than any rounding makes
+    (97.000, -9.708, 100.005, "", (FAILED, "1.1052%, 1.072 mm of 97 mm; with "
+                                   "the rounding 9.708 mm"),
+     (FAILED, "97.00 mm, and the case has 100.00 mm")),
+    # what passes as the precipitation of the case is what came in: 0.53 mm
+    # are lost then, and not 0.45
+    (99.92, -11.23, 100.0, "", (FAILED, "0.5304%, 0.530 mm of 100 mm; with "
+                                "the rounding 11.230 mm"),
+     (PASSED, "99.92 mm, and the case has 100.00 mm")),
+    # and what DHSVM always rounds
+    (100.0, -10.8, 100.005, "", (PASSED, "0.0250%, 0.025 mm of 100 mm; with "
+                                 "the rounding 10.800 mm"),
+     (PASSED, "100.00 mm, and the case has 100.00 mm"))])
+def test_the_sum_of_the_precipitation_is_rounded_too(looked, rain, error,
+                                                     asked, unknown, mass,
+                                                     got):
+    off = {"start": 18.748, "end": 7.968} if not unknown else {}
+    for what, said in (MASS, mass), (GOT, got):
+        assert of_the_mass(looked, rain, error, asked, what, cells=781043,
+                           most=625.0, unknown=unknown, **off) == said
+
+
+def test_how_far_the_sum_of_the_precipitation_can_be_off(looked):
+    """It rounds with each cell and with each step."""
+    run = replace(looked.runs["dhsvm"], asked=1000.0, steps=8760,
+                  rounding=Rounding(4276, 0.0, 0.0), balance=[
+                      ("Precip/Inflow", 999.7), ("Mass Error (mm)", -0.3)])
+    # 1000 x (4,276 + 8,760) x 2^-25, and half of the last digit
+    assert run.rain_most == pytest.approx(0.3885 + 0.0005, abs=5e-5)
+    assert run.rain_off == pytest.approx(-0.3) and run.left == -0.6
+    assert replace(run, steps=24).rain_off is None      # at most 0.128 mm
+    run = replace(run, rounding=None)
+    assert run.rain_off is None and run.left is None
 
 
 # -------------------------------- wader --------------------------------
@@ -910,6 +1094,25 @@ def test_a_basin_at_the_edge_of_the_elevation_map(case):
     assert word == OPEN and re.fullmatch(
         rf"it touches the edge with (\d+) cells?: \1 in the north{said}",
         text)
+
+
+@pytest.mark.parametrize("there, word, said", [
+    ((0, 0.0, 0.0), PASSED, "no two tiles meet in it"),
+    ((23964, 0.0, 0.0), PASSED, "at most 0.00 m, in 23,964 cells"),
+    ((1, 0.1, 0.1), PASSED, "at most 0.10 m, in 1 cell"),
+    ((5699, 0.159, 1.245), OPEN,
+     "at most 1.25 m, and 0.16 m in the median, in 5,699 cells. Somebody has "
+     "to say whether there is a step in the terrain")])
+def test_two_tiles_of_the_elevation_map(case, there, word, said):
+    """The build knows it of the map of 3DEP. A file of the user says nothing
+    of tiles."""
+    what = "Two tiles of the elevation map fit together in the basin"
+    assert what not in found(case)
+
+    def change(seen):
+        seen.manifest["checks"]["dem.tiles"] = {
+            "found": dict(zip(("cells", "median", "largest"), there))}
+    assert judged(case, change)[what] == (word, said)
 
 
 def test_a_case_of_an_older_build(case):

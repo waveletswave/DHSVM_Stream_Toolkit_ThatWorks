@@ -21,7 +21,7 @@ import yaml
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
-from casewright import aorc, nlcd
+from casewright import aorc, nlcd, threedep
 from casewright.basin import (MAX_OUTLET_DISTANCE, MIN_OVERLAP,
                               OTHER_OUTLETS_LIMIT)
 from casewright.channels import CUT_FRACTION, REGIONS, HydraulicGeometry
@@ -50,6 +50,7 @@ from casewright.vegetation import burn_classes_from, burned_name_problems
 SCHEMA_VERSION = 1
 MODELS = ("dhsvm", "ef5")
 PLANNED_MODELS = ("wflow_sbm",)
+DEM_MAPS = ("3dep", "file")
 SOIL_MAPS = ("uniform", "file", "solus100")
 VEGETATION_MAPS = ("uniform", "file", "nlcd")
 STAMPS = ("start", "end")
@@ -345,12 +346,16 @@ class Config:
     basin_source: tuple         # title, version, licence; "" if not given
     crs: CRS
     resolution: float
-    dem_path: Path
-    dem_source: tuple
+    dem_path: Path | None       # None: the map of 3DEP; see threedep.py
+    dem_source: tuple           # of a file
     routing: Routing
     channels: Channels
     period: Period
     models: tuple
+    # for the map of 3DEP: the day, such as 2026-12-18, up to which its files
+    # count, None for all, and how far it reaches beyond the basin, m
+    dem_as_of: str | None = None
+    dem_margin: float = threedep.MARGIN
     soil: SoilOptions | None = None     # None: the case gets no soil
     vegetation: VegetationOptions | None = None     # None: no vegetation
     forcing: ForcingOptions | None = None       # None: no forcing
@@ -405,7 +410,8 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
     basin = check.section(data, "basin", ("polygon", "huc", *_SOURCE))
     grid = check.section(data, "grid", ("crs", "resolution", "discretization",
                                         "routing_resolution"))
-    dem = check.section(data, "dem", ("path", *_SOURCE))
+    dem = check.section(data, "dem", ("map", "as_of", "margin_m", "path",
+                                      *_SOURCE))
     routing = check.section(data, "routing", (
         "channel_area_m2", "engine", "min_overlap", "other_outlets_limit",
         "max_outlet_distance", "on_outlet_problem", "max_stranded_share"))
@@ -431,8 +437,7 @@ def parse_config(data, base_dir, source="configuration", check_files=False):
         basin_source=check.source(basin, "basin"),
         crs=check.crs(grid, "grid.crs"),
         resolution=check.positive(grid, "grid.resolution"),
-        dem_path=check.path(dem, "dem.path"),
-        dem_source=check.source(dem, "dem"),
+        **check.dem(dem),
         routing=Routing(
             channel_area=check.positive(routing, "routing.channel_area_m2"),
             engine=check.choice(routing, "routing.engine", ENGINES),
@@ -690,6 +695,42 @@ class _Checker:
             cut_depth=self.choice(section, "channels.cut_depth", CUT_DEPTHS),
             cut_fraction=fraction and float(fraction), **values)
 
+    def dem(self, section):
+        """Where the elevations come from. A path says enough: it is that of
+        a file."""
+        kind = section.get("map")
+        if kind is None:
+            kind = "file" if "path" in section else self._get(section,
+                                                              "dem.map")
+        elif kind not in DEM_MAPS:
+            self.problem("dem.map", "must be one of " + ", ".join(DEM_MAPS)
+                         + f", got {kind!r}")
+            kind = None
+        # keys of the other kind would be read by nothing
+        for key in {"3dep": ("path", *_SOURCE),
+                    "file": ("as_of", "margin_m")}.get(kind, ()):
+            if key in section:
+                self.problem(f"dem.{key}", f"is not used with map: {kind}")
+        values = dict(dem_path=None, dem_source=self.source(section, "dem"))
+        if kind == "file":
+            values["dem_path"] = self.path(section, "dem.path")
+        elif kind == "3dep":
+            if section.get("as_of") is not None:
+                values["dem_as_of"] = self.past(section["as_of"],
+                                                "dem.as_of")
+            if "margin_m" in section:
+                values["dem_margin"] = self.positive(section, "dem.margin_m")
+        return values
+
+    def past(self, value, key):
+        """A day that is not still to come: what a server has by then nobody
+        knows."""
+        day = self.day(value, key)
+        if day and day > datetime.now(timezone.utc).date().isoformat():
+            self.problem(key, f"{day} is still to come")
+            return None
+        return day
+
     def soil(self, data):
         """The soil section; None if there is none or it is not usable."""
         if data.get("soil") is None:        # optional, as channels is
@@ -703,6 +744,7 @@ class _Checker:
         if kind is not None and kind not in SOIL_MAPS:
             self.problem("soil.map", "must be one of " + ", ".join(SOIL_MAPS)
                          + f", got {kind!r}")
+            kind = None
         # keys of another kind would be read by nothing
         other = {"uniform": ("path", *_SOURCE, "numbers", "missing_in_basin"),
                  "file": ("class",),
@@ -796,6 +838,7 @@ class _Checker:
         if kind is not None and kind not in VEGETATION_MAPS:
             self.problem("vegetation.map", "must be one of "
                          + ", ".join(VEGETATION_MAPS) + f", got {kind!r}")
+            kind = None
         # keys of another kind would be read by nothing
         other = {"uniform": ("year", "path", *_SOURCE, "numbers",
                              "missing_in_basin"),

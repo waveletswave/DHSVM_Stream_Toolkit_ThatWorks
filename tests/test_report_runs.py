@@ -66,6 +66,36 @@ def test_a_run_of_dhsvm(folder):
     assert len(run.balance) == 16
 
 
+def test_what_is_left_without_the_rounding(folder):
+    """The two sums of the water are off by as much as each other here
+    (tests/report_case.py), so nothing of the mass error is their rounding."""
+    run_dhsvm(folder / "dhsvm", error=-0.75)
+    run = of_dhsvm(folder)
+    assert run.rounding.cells == 4276 and not run.rounding.unknown
+    assert run.rounding.start == pytest.approx(0.0244, abs=1e-4)
+    assert run.left == pytest.approx(-0.75, abs=1e-5)
+    assert runs.lost(run)
+    # 0.75 mm of 750 are what may be
+    run.balance = [("Precip/Inflow", 751.0), *run.balance[-1:]]
+    assert not runs.lost(run) and runs.lost(run) is not None
+
+
+def test_a_rounding_that_nobody_knows(folder):
+    """Then the run is there all the same, and what its mass error says is
+    left open."""
+    run_dhsvm(folder / "dhsvm")
+    path, = (folder / "dhsvm" / "output").glob("Snow.State.*")
+    path.unlink()
+    run = of_dhsvm(folder)
+    assert run.finished and run.wrong == []
+    assert run.rounding.unknown == "Snow.State of the end is not there"
+    assert run.left is None and runs.lost(run) is None
+    # without a balance there is nothing to say
+    (path.parent / "Mass.Final.Balance").unlink()
+    run = of_dhsvm(folder)
+    assert run.rounding is None and run.left is None
+
+
 def test_the_water_in_the_channels_of_dhsvm(folder):
     """What Streamflow.Only does not say: the first line of Stream.Flow has
     the first step of all outlets together, and the states have the rest."""
@@ -294,8 +324,9 @@ def test_a_line_that_is_no_entry_is_named(folder):
 def balance(rain=1575.773, error=-0.226):
     """What DHSVM writes at its end, where its lines hang together."""
     change = rain - 3.189 + error
-    return BALANCE.format(rain=rain, change=change, final=618.599 + change,
-                          soil=618.591 + change, error=error)
+    return BALANCE.format(rain=rain, first=618.599, change=change,
+                          final=618.599 + change, soil=618.591 + change,
+                          error=error)
 
 
 def test_the_balance_of_dhsvm_in_full(tmp_path):

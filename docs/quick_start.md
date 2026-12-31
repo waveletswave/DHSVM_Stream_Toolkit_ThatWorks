@@ -4,10 +4,10 @@ From an empty computer to a finished run of DHSVM: first on a small basin
 whose files are in this repository, then on a basin of your own.
 
 `casewright` prepares the input of hydrological models. You give it the
-boundary of a basin, a DEM and one configuration file. For the conterminous
-United States it downloads the soil, the land cover and the weather. It writes
-every file that DHSVM reads, and from the same case the input of EF5/CREST.
-The models are programs of their own, and so is
+boundary of a basin and one configuration file. For the conterminous United
+States it downloads the elevations, the soil, the land cover and the weather.
+It writes every file that DHSVM reads, and from the same case the input of
+EF5/CREST. The models are programs of their own, and so is
 [wader](https://github.com/waveletswave/wader), which looks for mistakes in
 that input before a model runs.
 
@@ -26,11 +26,11 @@ that input before a model runs.
 that can take 1.5 GB for sections 1 to 5. On four cores and with a fast
 connection these took four minutes. The computer has to reach `github.com`,
 `pypi.org` and `files.pythonhosted.org` to install. For a build it has to
-reach `storage.googleapis.com` (soil), `www.mrlc.gov` (land cover) and
-`noaa-nws-aorc-v1-1-1km.s3.amazonaws.com` (weather), and in section 7
-`prd-tnm.s3.amazonaws.com` (DEM). Everything on this page was typed as it
-stands here into a new Ubuntu 24.04 and a new Ubuntu 26.04 on 2026-12-30
-(`docs/audit/quick_start_2026_12_30.md`). macOS and Windows were not tried.
+reach `prd-tnm.s3.amazonaws.com` (elevations), `storage.googleapis.com`
+(soil), `www.mrlc.gov` (land cover) and
+`noaa-nws-aorc-v1-1-1km.s3.amazonaws.com` (weather). Everything on this page
+was typed as it stands here into a new Ubuntu 24.04 and a new Ubuntu 26.04 on
+2026-12-31 (`docs/audit/dem_2026_12_31.md`). macOS and Windows were not tried.
 
 **How to read it.** Type the boxes with commands from the top to the bottom,
 in one window and beginning in an empty folder. A box with `-` and `+` is a
@@ -86,14 +86,13 @@ by byte.
 ## 3. A first case
 
 Camp Branch is a basin of 3.4 km2 in the mountains of North Carolina, under
-forest. Its boundary and its DEM are among the tests of this repository.
+forest. Its boundary is among the tests of this repository.
 
 ```bash
 mkdir first
 cd first
 mkdir data
 cp ../DHSVM_Stream_Toolkit_ThatWorks/tests/fixtures/camp_branch/basin.geojson data/
-cp ../DHSVM_Stream_Toolkit_ThatWorks/tests/fixtures/camp_branch/dem.tif data/
 casewright init camp_branch.yaml
 ```
 
@@ -110,16 +109,25 @@ in an editor and change the name of the case and of the boundary:
 +  polygon: data/basin.geojson
 ```
 
+The elevations are those of the U.S. Geological Survey (3DEP). It often puts
+new surveys into its map. Name a day, and a build takes no file that is newer.
+This day gives the numbers of this page:
+
+```diff camp_branch.yaml
+-  # as_of: 2026-12-18       # the map as it was on that day
++  as_of: 2026-12-18         # the map as it was on that day
+```
+
 Then add these lines at its end. They are for the report on the case: where
-the answer of wader is, and how the two files were made, which nobody but you
+the answer of wader is, and how the boundary was made, which nobody but you
 can know.
 
 ```yaml camp_branch.yaml
 report:
   wader: wader.json
   preparation: >-
-    basin.geojson and dem.tif are those of tests/fixtures/camp_branch in the
-    repository of casewright, whose README says how they were made
+    basin.geojson is that of tests/fixtures/camp_branch in the repository of
+    casewright, whose README says how it was made
 ```
 
 `validate` reads the configuration and looks for the files that it names. It
@@ -134,7 +142,7 @@ camp_branch.yaml: ok
   models     dhsvm
   dhsvm      cold start; clock UTC-5
   basin      /home/you/first/data/basin.geojson
-  dem        /home/you/first/data/dem.tif
+  dem        3dep, as of 2026-12-18, kept in /home/you/first/cache
   grid       EPSG:32617, cell size 30 m
   soil       solus100, kept in /home/you/first/cache; layers 0.1, 0.3, 0.6 m
   soil depth formula, 2 to 6 m
@@ -145,22 +153,23 @@ camp_branch.yaml: ok
 ```
 
 `build` makes the case. The first time it downloads 1 GB, nearly all of it
-weather, and keeps the 23 MB that it needs in the folder `cache`. A later
+weather, and keeps the 24 MB that it needs in the folder `cache`. A later
 build takes them from there.
 
 ```bash
 casewright build camp_branch.yaml
 ```
 ```text
+dem: 3DEP of USGS, 1/3 arc-second, tile n36w084 of 2026-12-18; fetched on ... and kept in /home/you/first/cache
 ...
-basin: 3766 cells, 3.39 km2; the polygon has 3.44 km2, overlap 96.3%
-network: 35 reaches, 266 channel cells
-outlet of reach 35: row 82 column 83, x 268515.0 y 3894525.0, 830.97 m, 3.389 km2
+basin: 3806 cells, 3.43 km2; the polygon has 3.44 km2, overlap 97.7%
+network: 34 reaches, 263 channel cells
+outlet of reach 34: row 137 column 137, x 268515.0 y 3894495.0, 824.77 m, 3.425 km2
 ...
 dhsvm: its own flow directions lead from every basin cell to a channel cell
 soil: 1 class from SOLUS100, fetched on ...; of the basin sandy_loam 100.0%; layers 0.1, 0.3, 0.6 m
 ...
-vegetation: 3 classes from Annual NLCD, the land cover of 2014, fetched on ...; of the basin deciduous_forest 68.1%, mixed_forest 31.9%, pasture less than 0.1%
+vegetation: 3 classes from Annual NLCD, the land cover of 2014, fetched on ...; of the basin deciduous_forest 68.4%, mixed_forest 31.6%, pasture 0.1%
 ...
 forcing: 10 cells of AORC v1.1 serve the basin; 8760 intervals of 60 minutes, stamped with the end of the interval on a clock of UTC
 ...
@@ -197,13 +206,13 @@ grep "END OF MODEL RUN" dhsvm.log
 ```
 ```text
 ...
-  Total Inflow ...................        1693.019
+  Total Inflow ...................        1692.863
 ...
-  Total Outflow ..................        1663.444
+  Total Outflow ..................        1665.505
 ...
-  Storage Change .................        29.547
+  Storage Change .................        27.328
 ...
-  Mass Error (mm).................        -0.027
+  Mass Error (mm).................        -0.029
 END OF MODEL RUN
 ```
 
@@ -218,7 +227,7 @@ casewright report camp_branch.yaml
 ```
 ```text
 not done: The flow beside another run or a gauge: the configuration names none to compare with, report.flows
-Nothing that was looked at is out of order: 20 checks passed. 1 check was not done.
+Nothing that was looked at is out of order: 21 checks passed. 1 check was not done.
 wrote /home/you/first/output/report.html
 ...
 ```
@@ -278,24 +287,24 @@ month. The first number is what drains through the outlet, in km2, from what
 the build says.
 
 ```bash
-python ../DHSVM_Stream_Toolkit_ThatWorks/docs/examples/monthly_runoff.py 3.389 output second
+python ../DHSVM_Stream_Toolkit_ThatWorks/docs/examples/monthly_runoff.py 3.425 output second
 ```
 ```text
          output  second
 2014-09     0.0     0.0
-2014-10     8.1    21.5
-2014-11    48.5    59.4
-2014-12    75.4    78.2
-2015-01   166.1   166.8
-2015-02   107.1   107.2
-2015-03   116.8   116.8
-2015-04   135.5   135.5
-2015-05   106.1   106.1
-2015-06    46.7    46.7
-2015-07    27.4    27.4
-2015-08    15.2    15.2
-2015-09     9.2     9.2
-sum       862.0   890.0
+2014-10     9.2    22.0
+2014-11    51.8    61.7
+2014-12    76.9    79.2
+2015-01   170.4   170.9
+2015-02   105.4   105.5
+2015-03   117.0   117.1
+2015-04   136.6   136.6
+2015-05   105.3   105.4
+2015-06    44.3    44.3
+2015-07    25.6    25.6
+2015-08    14.0    14.0
+2015-09     8.2     8.2
+sum       864.7   890.4
 ```
 
 In October the cold start gave less than half of the flow, and from January on
@@ -368,7 +377,7 @@ casewright report both.yaml
 ...
 Result: 0 error(s), 0 warning(s) from 3 rule(s): 3 pass, 0 fail, 0 skipped, 0 not evaluated
 ...
-Nothing that was looked at is out of order: 27 checks passed. 1 check was not done.
+Nothing that was looked at is out of order: 28 checks passed. 1 check was not done.
 ...
 ```
 
@@ -388,15 +397,15 @@ Then it takes 22 seconds beside the DHSVM, and the flow is the same.
 
 ## 7. A basin of your own
 
-You need two files, the boundary and a DEM, and nine settings. The example
-here is Cane Creek near Orange Grove in North Carolina, 19.5 km2 of farm land
-and forest. It was chosen without knowing what would come, and the build stops
-twice. [`docs/examples`](./examples/) has its boundary.
+You need one file, the boundary, and nine settings. The example here is Cane
+Creek near Orange Grove in North Carolina, 19.5 km2 of farm land and forest. It
+was chosen without knowing what would come, and the build stops twice.
+[`docs/examples`](./examples/) has its boundary.
 
 **The boundary** can be in any vector format that GDAL reads and in any
-coordinate system. It only picks the outlet. The basin is then every cell of
-the DEM that drains there, and the build stops where the two overlap by less
-than 90%. In the United States
+coordinate system. It only picks the outlet. The basin is then every cell that
+drains there, and the build stops where the two overlap by less than 90%. In
+the United States
 [StreamStats](https://www.usgs.gov/streamstats/identify-study-area-and-delineate-basin)
 draws a boundary for a point on a stream and gives it as GeoJSON or shapefile.
 (That is from its own page. It was not tried for this one.) For a gauge of the
@@ -417,31 +426,21 @@ mkdir own
 cd own
 mkdir data
 cp ../DHSVM_Stream_Toolkit_ThatWorks/docs/examples/cane_creek.geojson data/basin.geojson
-python -c "import geopandas; print(geopandas.read_file('data/basin.geojson').to_crs(4326).total_bounds)"
-```
-```text
-[-79.20799  35.9804  -79.16016  36.03709]
-```
-
-**The DEM** has to reach beyond the basin on every side, by 1 km or more, so
-that it covers the cells of the weather whole. The four numbers above are
-west, south, east and north in degrees; 0.02 degrees more on every side are
-enough. The DEMs of the U.S. Geological Survey (3DEP) come in tiles of one
-degree, named by their north-west corner. This basin lies on both sides of 36
-degrees north and needs two, `n36w080` and `n37w080`. `rio`, which came with
-`casewright`, takes out of them what is needed:
-
-```bash
-TILES=https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current
-rio merge --bounds "-79.23 35.96 -79.14 36.06" $TILES/n36w080/USGS_1_n36w080.tif $TILES/n37w080/USGS_1_n37w080.tif data/dem.tif
 casewright init cane_creek.yaml
 ```
 
-These are the tiles of 1 arc-second, about 30 m. For a grid of 10 m take those
-of 1/3 arc-second, with `13` in place of `1` in both places of the address.
-The build brings the DEM to your grid.
+**The elevations** come with the build. It takes them from the map of 3DEP
+with cells of 1/3 arc-second, about 10 m, up to 2 km beyond the boundary, and
+brings them to your grid. A larger cell gets a weighted mean, which makes the
+slopes a little gentler. The map is made of tiles of one degree, and USGS puts
+a new file in the place of a tile when it has a new survey there. Without
+`dem.as_of` the build takes the newest, and its first line has the day to write
+there for the same map again.
 
-Elevations have to be in metres, as they are in 3DEP. Some states publish
+**A DEM of your own** does as well, with `map: file`; the comments under `dem`
+show how. You need one outside the conterminous United States. It has to reach
+beyond the basin on every side, by 1 km or more, so that it covers the cells of
+the weather whole. Its elevations have to be in metres. Some states publish
 theirs in feet, North Carolina
 [for one](https://www.fisheries.noaa.gov/inport/item/66487). The build cannot
 tell the two apart: it stops only at values below -500 and above 9,000. With
@@ -452,9 +451,9 @@ feet every slope comes out 3.28 times too steep.
 | setting | what to give |
 |---|---|
 | `case.name` | a name for the case |
-| `basin.polygon`, `dem.path` | your two files. Say in `dem.source` where the DEM is from; the case and the report keep it |
+| `basin.polygon` | your file |
 | `grid.crs` | a system in metres that is true to area at the basin, such as its UTM zone. The zone is (longitude + 180) / 6, rounded up, and in the north its number is EPSG:32600 plus the zone. Here (-79.2 + 180) / 6 = 16.8 gives zone 17, `EPSG:32617` |
-| `grid.resolution` | the size of a cell in m. DHSVM took half a minute for a year of Camp Branch, 3,766 cells of 30 m, and three minutes for one of Cane Creek, 21,675 cells. With cells of 10 m Cane Creek has nine times as many, and a year took half an hour. The flow is not the same either: 392 mm in that first year in place of 310 |
+| `grid.resolution` | the size of a cell in m. DHSVM took half a minute for a year of Camp Branch, 3,806 cells of 30 m, and three minutes for one of Cane Creek, 21,679 cells. With cells of 10 m Cane Creek has nine times as many, and a year took half an hour. The flow is not the same either: 392 mm in that first year in place of 311 |
 | `routing.channel_area_m2` | a channel begins where this area drains, so it says how many channels there are. The example has 0.05 km2, for a steep and wet basin. Compare the map in the report with the streams of a topographic map. Where that has many streams without a channel, the area is too large. The report also tests the area on the DEM, in part 3. That test knows the heights alone, so the map counts for more |
 | `channels.hydraulic_geometry` | the region that the width and the depth of the channels are taken from; the file lists the seven |
 | `vegetation.year` | the year of the land cover map, from 1985 on; before a fire or a clearing, if the case is for the time before it |
@@ -463,8 +462,8 @@ feet every slope comes out 3.28 times too steep.
 
 Everything else has a value that lets a case run, and nothing of it is
 calibrated for your basin (section 9). Outside the conterminous United States
-the three downloads have no data. There, give maps and weather of your own:
-the comments under `soil`, `vegetation` and `forcing` show how.
+the four downloads have no data. There, give a DEM, maps and weather of your
+own: the comments under `dem`, `soil`, `vegetation` and `forcing` show how.
 
 For Cane Creek the changes are these. One month is enough to see whether the
 build goes through; take years later.
@@ -476,6 +475,10 @@ build goes through; take years later.
 ```diff cane_creek.yaml
 -  polygon: data/basin.gpkg  # basin boundary, any vector format GDAL reads
 +  polygon: data/basin.geojson
+```
+```diff cane_creek.yaml
+-  # as_of: 2026-12-18       # the map as it was on that day
++  as_of: 2026-12-18         # the map as it was on that day
 ```
 ```diff cane_creek.yaml
 -  channel_area_m2: 50000    # a channel starts where this area drains
@@ -499,12 +502,23 @@ build goes through; take years later.
 casewright build cane_creek.yaml
 ```
 ```text
-casewright: DHSVM would leave water on the ground:
-  - from 515 of the 21675 basin cells (2.38%) DHSVM's own flow directions, which it takes from the DEM, lead to no channel cell; their water would stay on the ground, in 11 places, of which the 10 with the most cells follow
-  - x 663645.0 y 3984825.0: 159 cells; the water goes round in 2 of them
+dem: 3DEP of USGS, 1/3 arc-second, n37w080 of 2021-03-05, n36w080 of 2024-06-11; fetched on ... and kept in /home/you/own/cache
 ...
-repair the DEM at these places, so that the water finds a way down to a channel, or raise routing.max_stranded_share from 0 to 0.0238 or more to go on anyway
+note: two tiles of the elevation map meet in the basin, and they are not of the same terrain: in 5,699 cells that both have they differ by 0.16 m in the median and 1.25 m at most, at x ... y .... There may be a step in the terrain along that line. Look at the channels there
+casewright: DHSVM would leave water on the ground:
+  - from 304 of the 21679 basin cells (1.40%) DHSVM's own flow directions, which it takes from the DEM, lead to no channel cell; their water would stay on the ground, in 9 places
+  - x 665535.0 y 3984735.0: 116 cells; the water goes round in 2 of them
+...
+repair the DEM at these places, so that the water finds a way down to a channel, or raise routing.max_stranded_share from 0 to 0.0141 or more to go on anyway
 ```
+
+**Two tiles that do not fit.** Cane Creek lies on both sides of 36 degrees
+north, where two tiles of the map meet, and these are of two surveys. Most
+neighbours agree to the millimetre, and these do not. The build says how far
+they are apart and changes nothing. Here 0.16 m is little beside the 1.8 m by
+which the ground falls from one cell to the next, in the mean. Where it is
+more, a channel can follow the step: compare those near that line with a
+topographic map.
 
 **The DEM needs a repair.** In DHSVM water runs down the steepest way to a
 neighbour of its cell, and it leaves the ground in the first cell that has a
@@ -520,9 +534,9 @@ way that are not below the one before.
 python ../DHSVM_Stream_Toolkit_ThatWorks/docs/examples/lower_dem.py cane_creek.yaml data/dem_lowered.tif
 ```
 ```text
-the water of 515 basin cells, 2.38% of the basin, stayed in 11 places
-17 cells are lower now. The places, the deepest cut first:
-  x 664935.0 y 3985875.0: 19 cells; 2 lower on the way from there, by 0.581 m at most
+the water of 304 basin cells, 1.40% of the basin, stayed in 9 places
+15 cells are lower now. The places, the deepest cut first:
+  x 664635.0 y 3986655.0: 11 cells; 3 lower on the way from there, by 0.421 m at most
 ...
 wrote data/dem_lowered.tif and data/dem_lowered_by.tif, which has how far each cell was lowered
 ```
@@ -531,9 +545,9 @@ wrote data/dem_lowered.tif and data/dem_lowered_by.tif, which has how far each c
 with many cells. The x and y are those that the build gives, and
 `data/dem_lowered_by.tif` has every cell that was lowered; lay it over an
 aerial photograph. Here they are valleys narrower than a cell: a DEM with cells
-of 10 m has ground as low as that in 13 of the 17 cells, and less than half a
-metre higher in 3 more. An embankment can be 10 m high, and to cut through it
-is right as well, because the water passes below the road.
+of 10 m has ground as low as that in 12 of the 15 cells, and less than half a
+metre higher in the other 3. An embankment can be 10 m high, and to cut through
+it is right as well, because the water passes below the road.
 
 **Where water does stay, leave the DEM as it is.** For a sinkhole, a quarry or
 a lake without an outlet run the program again, with another name for the new
@@ -541,37 +555,38 @@ DEM, and add `--leave X Y` with the two numbers of its line, once for each such
 place. It then gives the share of the basin that has to be allowed with
 `routing.max_stranded_share`. A channel of the case that crosses such a place
 still carries its water away, and there is no way yet to end a channel there.
-The map in the report of the case shows where the channels are, also before
-DHSVM has run.
+To see which places have one, lay the channels over the same photograph. The
+build writes them to `output/standard_case/network.gpkg`, layer `reaches`.
 
 **How much of the basin the build names is a first sign.** With cells of 30 m
-and channels that begin at 0.1 km2, as here, 27 of 28 basins in hills and
-mountains had less than 5%, and 34 of 36 in plains, dunes, lake country and
-karst had more, up to 57%. The share grows with a finer DEM and with a larger
-`routing.channel_area_m2`. With cells of 10 m, 22 of the 28 had less than 10%,
-and all of the 36 had more. With channels that begin at 1 km2, and cells of 30
-m, 23 of the 28 had less than 16%, and all of the 36 had more. The program
-goes by both, and prints a note where there is more than most hills have. There
-the water may well stay. Do not lower the DEM of such a basin before you know
-the land. This is a sign and no proof. Gentle hills have more than steep ones:
-with cells of 10 m four basins on the Piedmont in Georgia had 19 to 31%, and
-Cane Creek, which is on the Piedmont too, has 21%.
+and channels that begin at 0.1 km2, as here, 22 of 28 basins in hills and
+mountains had less than 5%, and 31 of 34 in plains, dunes, lake country and
+karst had more, up to 67%. The share grows with a finer DEM and with a larger
+`routing.channel_area_m2`. With cells of 10 m, 19 of 28 had less than 10%, and
+all of 32 had more. With channels that begin at 1 km2, and cells of 30 m, 21 of
+28 had less than 16%, and 33 of 34 had more. The program goes by both, and
+prints a note where there is more than most hills have. There the water may
+well stay. Do not lower the DEM of such a basin before you know the land. This
+is a sign and no proof. Gentle hills have more than steep ones: with cells of
+10 m four basins on the Piedmont in Georgia had 24 to 31%, and Cane Creek,
+which is on the Piedmont too, has 21%.
 
 The package itself changes no DEM. This is your decision, so write it down
-where the DEM is named:
+where the DEM is named. The new one is a file of your own:
 
 ```diff cane_creek.yaml
--  path: data/dem.tif        # should reach beyond the basin on every side
+-  map: 3dep                 # or file, below
+-  as_of: 2026-12-18         # the map as it was on that day
++  map: file
 +  path: data/dem_lowered.tif
-```
-```diff cane_creek.yaml
--  source: USGS 3DEP
-+  source: USGS 3DEP, 1 arc-second, lowered with docs/examples/lower_dem.py of casewright
++  source: USGS 3DEP as of 2026-12-18, lowered with docs/examples/lower_dem.py of casewright
++  licence: public domain
 ```
 ```bash
 casewright build cane_creek.yaml
 ```
 ```text
+...
 casewright: SOLUS100: 79 cells of the basin, 0.4% of it, have no value. Set soil.missing_in_basin to nearest to give them the class of the nearest cell that has one
 ```
 
@@ -598,21 +613,21 @@ From here it goes on as in section 3, with wader and DHSVM. Before DHSVM runs,
 give `period` a year or more, and the case another `case.output_dir`, because a
 build overwrites nothing.
 
-**A mass error can be rounding.** For this one month the report says
-`not passed` of DHSVM's mass error: 1 mm, 0.9% of the rain, where 0.1% is
-allowed. No water is lost. DHSVM rounds when it adds up the soil water of all
-cells. That error does not grow with the length of the run, so a year is enough
-here: 1.2 mm of 1,483. But it grows with the number of cells and with the water
-in their soil. With cells of 10 m, nine times as many, the same year ends with
-4.5 mm and is not passed either. It reaches 7.7 mm on the way, so only a run of
-five such years is sure to be passed. A larger basin, or one with less rain,
-can need more than a year with cells of 30 m too. Whether it is rounding or
-lost water [`t24_mass_error.py`](../scripts/acceptance/t24_mass_error.py)
-tells: it runs the case again with an exact sum.
+**A mass error can be rounding.** For this one month DHSVM itself says, in
+`output/Mass.Final.Balance`, that 1 mm does not add up, 0.9% of the rain. No
+water is lost. DHSVM rounds when it adds up the water in all cells. That error
+does not grow with the length of the run, but with the number of cells and with
+the water in their soil: with cells of 10 m, nine times as many, it reaches
+7.7 mm on the way through a year. So the report takes this rounding out before
+it judges. Here 0.001 mm are left, and the check is passed. The report needs
+the state at the end for that. With `output.state_at_end: false` it can only
+say how large the rounding may be, and the check is not done. What was tried,
+and what this does not see, is in the
+[record](audit/mass_error_2026_12_31.md).
 
 What the repair is worth: in the water year 2020 the DEM as it was leaves
-7.5 mm on the ground of Cane Creek and brings 303 mm into the channels, and the
-lowered one 0.3 and 310 mm.
+4.1 mm on the ground of Cane Creek and brings 307 mm into the channels, and the
+lowered one 0.3 and 311 mm.
 
 **The report asks for a look at a map.** It says `not done` of the area at which
 channels begin, here 0.1 km2. The streams at the heads drop 7 m in the mean and
@@ -621,8 +636,8 @@ and the test on the DEM suggests more than 0.2 km2 (part 3 has the numbers). But
 it knows the heights alone. The USGS has mapped 1.70 km of streams for each km2
 of this basin, in its
 [National Hydrography Dataset](https://www.usgs.gov/national-hydrography/national-hydrography-dataset).
-The case has 2.01 km of channels for each km2, and with 0.2 km2 it would have
-1.43, fewer than the map. Such maps leave out many small streams, so 0.1 km2
+The case has 2.04 km of channels for each km2, and with 0.2 km2 it would have
+1.45, fewer than the map. Such maps leave out many small streams, so 0.1 km2
 stays. The choice is yours. If you take another area, take it before the repair,
 which lowers cells only down to the first channel.
 
@@ -635,8 +650,10 @@ to change. These are the common ones:
 |---|---|
 | `it is never overwritten` | give the case another `case.output_dir`, or remove the folder with the older one yourself |
 | `is not true to area at the basin` | the system of `grid.crs` is for another place. Take the UTM zone of the basin |
-| `no river drains the polygon's` | the DEM has no outlet for a basin like the polygon. Lay both on a map: the DEM has to hold the basin whole, and the polygon has to be one whole basin that ends at a stream |
-| `the channel network breaks the outlet rule` | the channels do not leave the basin where the polygon ends, or leave it at more than one place. Most often the DEM is cut at the boundary; take one that reaches beyond it. The message names the settings that allow more |
+| `3DEP has no elevation` | the polygon lies in another country or in the sea, or a part of it does. Give a DEM of your own, with `dem.map: file` |
+| `3DEP has no file of the tile` | `dem.as_of` is a day before the first file of that tile. The message has the day of the first |
+| `no river drains the polygon's` | the DEM has no outlet for a basin like the polygon. Lay both on a map: the DEM has to hold the basin whole, and the polygon has to be one whole basin that ends at a stream. In karst and in dunes a good boundary can stop here too, because the basin there depends on where the DEM ends. If you accept what the message says of the overlap, `routing.min_overlap` allows it |
+| `the channel network breaks the outlet rule` | the channels do not leave the basin where the polygon ends, or leave it at more than one place. A DEM of your own is most often cut at the boundary; take one that reaches beyond it. The message names the settings that allow more |
 | `DHSVM would leave water on the ground` | section 7, "The DEM needs a repair" |
 | `Set soil.missing_in_basin to nearest`, and the same for the vegetation | section 7, "The soil map has holes" |
 | `the forcing has gaps` | the weather lacks some hours. AORC has none for June 18, 2024, and in some places it lacks one variable for one to four days, as around the Chiwawa in July 1996, February and December 1998 and September 2006. `forcing.fill_gaps_up_to` fills gaps up to a length that you give, by straight lines: 25 is enough for that day in 2024, and 97 for four days. A line through a gap in the rain adds rain |
@@ -708,17 +725,19 @@ of them it knows to hold there.
   floor of a valley as much as a ridge. So on a single slope the snow melts at
   another time than in the field. The flow of a whole basin changes little,
   because the light that one slope lacks falls on another. On the Chiwawa, a
-  steep basin, a case with the default values has 0.3% less flow in a year
-  without this terrain shading and 4.5% less in May (AORC, six years). With the
-  weather of PNNL's example, in 22 years, it is 1.4 and 7.1%. The highest 1% of
-  the days change by less than 3% ([the comparison with the
-  gauge](audit/chiwawa_gauge_2026_12_30.md)). At a place inside it that drains
-  30 km2, the values of that example give 8 to 10% less from November to March
-  of the water year 1971, so in a small basin that faces one way it can matter
-  more. DHSVM can take maps for this, but the package makes none, and those
-  that PNNL's programs make lose a tenth of the sunlight. The 4 and 7% more
-  flow in a year that the report on a case names are from PNNL's example with
-  its mistakes. Do not rely on them.
+  steep basin of 446 km2, to leave this terrain shading out changes the flow of
+  a year by at most 1.4% with the default values, in the mean of 6 or 22
+  years, and takes 4 to 7% off the flow of May ([the comparison with the
+  gauge](audit/chiwawa_gauge_2026_12_30.md)). A small basin can face one way as
+  a whole: Camp Branch, 3.4 km2 that face southeast, has 2% more flow in a year
+  without it, and with the light turned as if it faced north 3 to 5% less. In
+  small streams with snow the season moves: more than a quarter of those on the
+  Chiwawa that drain 1 to 10 km2 have over 20% more or less flow in May of the
+  water year 1971, but at most 4% in the year (with the values of PNNL's
+  example, [the record on terrain
+  shading](audit/terrain_shading_2026_12_30.md)). DHSVM can take maps for this,
+  but the package makes none, and those that PNNL's programs make lose a tenth
+  of the sunlight.
 - **A land cover map does not show a fire.** Use `vegetation.burn` with a map
   of the burn severity and values of your own.
 - **EF5 needs a calibration before its flow means anything**, most of all

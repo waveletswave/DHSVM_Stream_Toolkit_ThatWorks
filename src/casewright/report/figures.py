@@ -33,6 +33,9 @@ RAMP = ("#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced",
 WIDTH = 780                     # of a figure, in its own units
 POINTS = 900                    # at most along one side of a picture
 GREYS = 24                      # of a shaded relief
+LEAST = 0.0002                  # m3/s, mm or degC along an axis: a flow far
+#                               # below that is next to nothing, and its
+#                               # numbers have no room beside the axis
 
 
 # ------------------------------- pictures ------------------------------
@@ -291,9 +294,9 @@ def depth_map(case, field, units):
 
 # -------------------------------- charts -------------------------------
 def ticks(low, high, wanted=5):
-    """Round numbers from ``low`` to ``high`` or just beyond."""
-    if high <= low:
-        high = low + 1
+    """Round numbers from ``low`` to ``high`` or just beyond, over a length
+    of LEAST or more."""
+    high = low + 1 if high <= low else max(high, low + LEAST)
     raw = (high - low) / wanted
     power = 10.0 ** math.floor(math.log10(raw))
     step = min((s * power for s in (1, 2, 2.5, 5, 10)

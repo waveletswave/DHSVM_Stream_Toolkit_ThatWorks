@@ -10,6 +10,7 @@ from datetime import timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 
+import geopandas as gpd
 import numpy as np
 import pytest
 import yaml
@@ -17,6 +18,7 @@ from rasterio.crs import CRS
 from rasterio.warp import transform
 from report_case import (HOUR, START, WAVE, build, run_dhsvm, run_ef5,
                          set_report, streamflow)
+from shapely import contains_xy
 from test_dhsvm_input import DHSVM, camp_branch
 from test_ef5 import GOOD_LOG
 from test_report_checks import ask, flow, path_of, report
@@ -153,8 +155,9 @@ def test_the_command(case, capsys):
     assert capsys.readouterr().out == (
         "not done: Errors in the input of DHSVM that nobody expected: there "
         "is no file wader.json\n"
-        "not passed: The mass error of DHSVM: 33.3333%, 1.500 mm of 4.50 "
-        "mm\n1 of 27 checks is not passed. 1 check was not done.\n" + end)
+        "not passed: The mass error of DHSVM, without the rounding of its "
+        "sums: 33.3333%, 1.500 mm of 4.50 mm; with the rounding 1.500 mm\n"
+        "1 of 27 checks is not passed. 1 check was not done.\n" + end)
 
 
 def test_a_model_that_the_case_is_not_for(tmp_path, capsys):
@@ -402,11 +405,32 @@ def test_the_basin(made, page):
     text = page.text("basin")
     assert "The basin has 4,276 cells of 28.2 m, 3.390 km" in text
     assert "The elevation comes from 3DEP." in text
-    assert "The polygon that the user gave has 3.436 km" in text
+    assert "The polygon that the user gave has 3.436 km\N{SUPERSCRIPT TWO} " \
+        "in cells of the grid: a cell counts if its middle lies in the " \
+        "polygon." in text
     assert "There is no other place where water leaves the basin." in text
+    assert "lower than the outlet" not in text
     assert "DHSVM does not read the flow directions by which the basin was " \
         "found." in text
     assert "From every cell of this basin that way leads to a channel" in text
+
+
+def test_the_area_of_the_polygon_is_that_of_its_cells(tmp_path):
+    """One whose border cuts through cells has another area of its own."""
+    path = configuration(tmp_path)
+    data = yaml.safe_load(path.read_text())
+    data["grid"]["resolution"] = 30
+    path.write_text(yaml.safe_dump(data))
+    assert main(["build", str(path)]) == 0
+    polygon, = gpd.read_file(data["basin"]["polygon"]).geometry
+    # the grid of the case, 6 km to every side of its corner
+    x, y = read_case(tmp_path / "out" / "standard_case").grid.centres(0, 0)
+    steps = 30 * np.arange(-200, 201)
+    cells = contains_xy(polygon, *np.meshgrid(x + steps, y + steps)).sum()
+    own, counted = polygon.area / 1e6, cells * 900 / 1e6
+    assert f"{own:.3f}" != f"{counted:.3f}"
+    assert f"The polygon that the user gave has {counted:.3f} km" in Page(
+        written(tmp_path)).text("basin")
 
 
 def test_the_channels(made, page):
@@ -510,7 +534,7 @@ def test_the_runs(page):
     balance = {row[0]: row[2:] for row in page.tables["balance"][1:]}
     assert len(balance) == 16
     assert balance["Precip/Inflow"] == ["4.500", "100.00"]
-    assert balance["Final Soil Moisture"] == ["619.903", "13,775.62"]
+    assert balance["Final Soil Moisture"] == ["524.631", "11,658.47"]
     assert balance["Mass Error (mm)"] == ["0.001", "0.02"]
     # each line has its meaning
     assert all(row[1] for row in page.tables["balance"])
@@ -649,8 +673,9 @@ def test_the_constants_and_the_options(page):
     assert "Whether one of the user's was calibrated, and for which basin, " \
         "only the user knows." in text
     options = {row[0]: row[1:] for row in page.tables["options"][1:]}
-    assert options["Shading"] == ["FALSE", "no shadows of the terrain",
-                                  "set by casewright"]
+    assert options["Shading"] == [
+        "FALSE", "every cell gets the sunlight of flat ground",
+        "set by casewright"]
     assert options["Gradient"][2] == "the user, models.dhsvm.gradient"
     assert options["Interpolation"][2] == \
         "a default of casewright, forcing.interpolation"
@@ -788,10 +813,11 @@ def test_what_the_report_does_not_show(made, page):
         "flow." in text
     assert "The first months of DHSVM. It starts cold" in text
     assert "What snow does to the flow of EF5." in text
-    # true for one start of the two runs alone (N3 of the second review)
-    assert "In PNNL's Chiwawa example a run without it had 7% more flow in " \
-        "a year than one with it, when both began with PNNL's first state, " \
-        "and 4% more when each began with the state at its own end." in text
+    # with maps that keep the light (the record of T23)
+    assert "On the Chiwawa, a steep basin of 446 km2, to leave it out " \
+        "changed the flow of a year by at most 1.4% with the default " \
+        "values, in the mean of 6 or 22 years, and took 4 to 7% off the " \
+        "flow of May." in text
     # what no file shows (N4)
     assert "A file that was another one while the model ran and was put " \
         "back later, with its own time, looks untouched here." in text

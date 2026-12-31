@@ -22,7 +22,7 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `standalone_CA/pipeline/channelclass_standalone.py`, `qgis_CA/channelclass.py`, `scripts/legacy/*/channelclass.py` | `channelclass.py` | slope and area classes, and the table of widths and depths |
 | `src/casewright/dhsvm/channel_classes.py` | `channelclass.py`, through `standalone_CA/pipeline/channelclass_standalone.py` | the same |
 | `src/casewright/dhsvm/directions.py`, `tests/test_dhsvm_directions.py` | `DHSVM/sourcecode/SlopeAspect.c` | the rule by which a cell's water goes to one of its eight neighbours; rewritten with numpy to follow the directions without running the model, and in the tests once more cell by cell, to compare the two |
-| `scripts/acceptance/terrain_shading.py` | `DHSVM/program/make_shade_maps_bin.c`, `DHSVM/program/average_shadow_bin.c` at `e6f333d` | seven places of a few words each, and what is put there instead (`CHANGES`, `CHANGES_IN_THE_MEAN`), to make maps of the terrain shading with a part of it left out or put right. The script compiles PNNL's programs from PNNL's own repository; they are not here. The maps of `own_maps` are made without them |
+| `scripts/acceptance/terrain_shading.py` | `DHSVM/program/make_shade_maps_bin.c`, `DHSVM/program/average_shadow_bin.c`, `DHSVM/sourcecode/InitMetMaps.c` at `e6f333d` | nine places of a few words each, and what is put there instead (`CHANGES`, `CHANGES_IN_THE_MEAN`, `KEPT`), to make maps of the terrain shading with a part of it left out or put right, and a DHSVM that uses the map of the sky. The script compiles PNNL's programs from PNNL's own repository; they are not here. The maps of `own_maps` are made without them |
 | `qgis_CA/_archive/rowcolmap.py`, `scripts/legacy/qgis/rowcolmap_legacy_bottom_left.py`, `scripts/legacy/standalone/rowcolmap.py` | `rowcolmap.py` | cell numbering of the stream lines |
 | `qgis_CA/_archive/roadaspect.py`, `scripts/legacy/qgis/rowcolmap_robust.py` | `roadaspect.py`, `rowcolmap.py` | the same, with aspect and length |
 | `qgis_CA/prep_dhsvm_inputs.py`, `scripts/legacy/*/prep_dhsvm_inputs.py`, `scripts/legacy/createstreamnetwork_legacy_*.py`, `scripts/legacy/standalone_CA_pre_tierE/stream_network.py`, `scripts/legacy/standalone_CA_pre_tierE/vector_attrs.py` | `createstreamnetwork.py`, `streammapfile.py` | the sequence of steps, the attribute names and the stream file layout |
@@ -100,7 +100,8 @@ data with their terms.
 `tests/fixtures/taudem/camp_branch.txt`: a table that TauDEM 5.3.8 wrote for
 Camp Branch, from the directions and the elevation of this package.
 `docs/audit/chiwawa_gauge_2026_12_30/`: small tables and three figures. The
-addresses, the dates and the checksums are in `sources.csv` there.
+addresses, the dates and the checksums are in `sources.csv` there. A fourth
+figure, `daily_flow_c.png`, came later, from the same data.
 - The daily flow at the gauge 12456500: USGS, public domain.
 - The precipitation and the snow at three SNOTEL stations: USDA NRCS, taken
   from NOAA's GHCN-Daily; public domain.
@@ -112,6 +113,11 @@ addresses, the dates and the checksums are in `sources.csv` there.
 - The days of the runs, and sums of the precipitation of PNNL's tables: from
   AORC and from PNNL's Chiwawa example, which is under BSD 2-clause
   (`LICENSES/DHSVM-PNNL.txt`).
+
+`docs/audit/dem_2026_12_31/`: small tables of counts, differences and flows.
+They were made from the elevation maps of USGS 3DEP, which are in the public
+domain, with the weather of AORC, SOLUS100 and Annual NLCD, and for the Chiwawa
+from PNNL's example, which is under BSD 2-clause (`LICENSES/DHSVM-PNNL.txt`).
 
 `tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
 any part of the map.

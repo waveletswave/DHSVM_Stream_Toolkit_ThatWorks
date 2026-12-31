@@ -130,12 +130,14 @@ leaves the region.
    that the build checks and changes no DEM (issue #58). PNNL's Chiwawa DEM
    stops it with 234 cells for pyflwdir (0.43%) and 997 for GRASS (1.81%);
    Camp Branch passes (`docs/audit/stranded_water_2026_12_27.md`). Both basins
-   that were tried for the quick start stop it as well, with 2.38 and 0.78%.
+   that were tried for the quick start stop it as well, with 2.38 and 0.78% on
+   a DEM of 1 arc-second, and Cane Creek with 1.40% on the map that the build
+   downloads now (section 2.10).
    So the quick start has a repair that the user runs:
    `docs/examples/lower_dem.py` starts at the lowest cell of each place where
    water stays, follows the flow directions of the case to the first channel
    cell, and lowers each cell on the way that is not below the one before. On
-   Cane Creek that is 17 of 21,675 cells, by 0.58 m at most. It was tried on 64
+   Cane Creek that is 15 of 21,679 cells, by 0.42 m at most. It was tried on 64
    basins in 16 regions, with cells of 30 m and of 10 m, and after it every one
    can be built with `pyflwdir`, and with cells of 30 m all but one with GRASS.
    That includes lakes, dunes and karst, where the water may well stay in the
@@ -788,8 +790,10 @@ runs from such a cell to the next one until it has filled up.
   without the shading and 0.50 with it. With the default values and PNNL's
   weather it is 1.4% less in the year and 7.1% less in May, the highest 1% of
   the days change by 0.2%, and the NSE is 0.51 without it and 0.53 with it.
-  With AORC, in 1998 to 2003, it is 0.3% less in the year and 4.5% less in May
-  (`docs/audit/chiwawa_gauge_2026_12_30.md`).
+  With AORC, in 1998 to 2003, it is 0.3% less in the year and 4.5% less in May.
+  Against maps made from the DEM, without PNNL's programs, it is 0.8% less in
+  the year and 6.8% less in May with PNNL's weather, and 0.1 and 4.2% less with
+  AORC (`docs/audit/chiwawa_gauge_2026_12_30.md`).
 - All three reference basins, from the boundary and the DEM on with one command
   and with either routing engine, run in DHSVM from the first to the last step.
   wader finds what was listed beforehand and nothing else (section 2.4).
@@ -820,8 +824,9 @@ runs from such a cell to the next one until it has filled up.
 
 ### 2.10 Data from public servers
 
-`casewright build` downloads SOLUS100 (T12), Annual NLCD (T14) and AORC
-(T15). The same holds for all of them (`casewright.downloads`):
+`casewright build` downloads the elevations of 3DEP (T26), SOLUS100 (T12),
+Annual NLCD (T14) and AORC (T15). The same holds for all of them
+(`casewright.downloads`):
 
 - **Once.** What a request brings is kept in a folder of its own under
   `case.cache_dir`, by default `cache` beside the configuration. The name of
@@ -855,6 +860,40 @@ runs from such a cell to the next one until it has filled up.
   the map with a squeezed one, both without a word.
 - The tests have a server of their own on the computer that runs them, and
   use no network.
+
+What is particular to the elevations (`casewright.threedep`,
+`docs/audit/dem_2026_12_31.md`):
+
+- **The map of 1/3 arc-second**, about 10 m, serves every size of a cell. A
+  larger cell gets a mean in which its middle counts most (bilinear, as for a
+  file of the user). The map of 1 arc-second is not the mean of it in 120 of
+  150 tiles, but moved. Beside 1 m maps made from lidar it lies 11.4 m off in
+  the median of 19 places and 16.4 m at most, and that of 1/3 arc-second 4.6
+  and 5.8 m (run).
+- **The day.** USGS puts a new file in the place of a tile when it has a new
+  survey there, for half of the tiles in 2026. In the folder `current` of its
+  server the file changes under the same name, so the package takes the files
+  with a day in their names, of each tile the newest up to `dem.as_of`, or the
+  newest that there is. The case names the day of each. A build without `as_of`
+  says which day gives the same map again.
+- **The margin.** The map reaches `dem.margin_m`, 2,000 m, beyond the box
+  around the polygon. The terrain of the three reference basins is the same,
+  cell by cell, with 1,000 and with 5,000 m. For that the width of the mean is
+  taken from the cells at the middle of the basin; GDAL would take it from the
+  part of the map that is read. On land with many closed hollows the basin
+  itself can be another one where the map ends elsewhere: of 64 basins that were
+  drawn on a wider map two are not found again.
+- **Where two tiles meet** both have the same 12 rows of cells. The build
+  compares them in the basin and tells how far they are apart if that is more
+  than 0.1 m, because there can be a step in the terrain. It mends nothing. Of
+  150 pairs of neighbours 6 are more than 1 mm apart, 24.7 m at most.
+- **No elevation, no case.** A polygon that lies partly in another country or
+  in the sea stops the build.
+- **At most 400 million cells of the map** are read, a box of about 180 by 180
+  km. That takes three minutes and 6 GB of memory. A larger one is refused
+  before anything is fetched, and from 50 million cells on the build says how
+  much it fetches.
+- A file of the user is read as before, and gives the same case byte for byte.
 
 ### 2.11 Input of EF5/CREST
 
@@ -1076,12 +1115,15 @@ the input, and has no rule of its own for a value there. What it asks itself:
   its old time; the last part of the report says so;
 - whether the output has the steps of the input and numbers that there can be:
   a flow is never below 0, nor 0 at the outlet in every step;
-- the mass error of DHSVM, whether the lines of its balance add up to that, and
-  what it complains of in the balance that it keeps for each cell;
+- the mass error of DHSVM without the rounding of its own sums, whether the
+  lines of its balance add up, and what it complains of in the balance that it
+  keeps for each cell;
 - whether as much precipitation came into DHSVM as the weather of the case has,
   spread over the cells as DHSVM does it and with its change by the elevation:
   within 0.1% or 0.05 mm, whichever is more (0.0012% at most in the runs of T19
-  of a year or more);
+  of a year or more). With hundreds of thousands of cells that get the same,
+  the sum of DHSVM can be further off for its rounding, and then its balance
+  tells what came in;
 - whether what runs into the channels of DHSVM leaves them at the outlets, but
   for the flow of the first step and for what they hold more at the end
   (section 4): within 0.01% or 0.005 mm, whichever is more. In 35 runs of 1 day
@@ -1112,14 +1154,22 @@ not passed: it is another finding, or the list is wrong. So a new version of
 wader that has other words for the same thing asks for a new list.
 
 **The mass error of DHSVM** may be 0.1% of the precipitation or 0.5 mm,
-whichever is more. T18 had 0.2 mm, which fits runs of one to three years on its
-basins. The 0.5 mm are not in issue #76. They were added when a run of ten days
-showed that the share alone does not hold for a short or a dry one: the error
-comes from DHSVM's rounding (`docs/audit/end_to_end_2026_12_28.md`) and is
-there without rain as well. Chiwawa has up to 0.26 mm of it in ten days of
-August without any, and the 43 runs of T18 have up to 0.44 mm. At first it was
-1 mm, and the review of the pull request found that too much for a short run.
-Where a run passes only by the 0.5 mm, the page says so.
+whichever is more, without the rounding of DHSVM's own sums. DHSVM adds up all
+cells in a number of seven digits, and what that sum of the water in the basin
+is off at the end more than at the start, and that of the precipitation in the
+whole run, stands in its balance as water that was lost or made: 1 mm in a
+month of 20,000 cells, up to 44 mm on the way through a year of 780,000. The
+report adds up the states at the start and at the end again, as DHSVM does it
+and in double precision, and it knows from the case what fell
+(`docs/audit/mass_error_2026_12_31.md`, decided by the maintainer on
+2026-12-31). Before that the whole error was held against the limit. A month of
+Cane Creek was not passed for its rounding, and a DHSVM that loses 1 mm in it
+was passed. If the state at the end is not there, nobody can say how much is
+rounding, and the check is not done, unless even the most that it can be
+changes nothing. The 0.5 mm are not in issue #76. They came when a run of ten
+days showed that a share alone does not hold for a short or a dry run. At first
+it was 1 mm, and the review of the pull request found that too much. Where a
+run passes only by the 0.5 mm, the page says so.
 
 **The area at which channels begin** (issue #94). Part 3 has the constant drop
 test for the channels of the case and for other areas, 1, 1.5, 2, 3, 5 and 7
@@ -1174,7 +1224,8 @@ into the configuration. If the run before began with a state too, the page
 names that one and does not tell how to make it (section 7). All commands, and
 the table of what has to come out, have the output folder of the configuration
 that is printed, and not the name that somebody gave it later, because the
-build goes where the configuration says.
+build goes where the configuration says. If the file for wader's answer has a
+folder of its own there, the commands make it, for nobody else does.
 
 A version that is not out yet has one number for many commits, so the manifest
 keeps the commit of the code (`commit.py`). git says it in a clone, and pip
@@ -1188,11 +1239,13 @@ its configuration names, types what part 10 says, and compares every file.
 no password or key in an address, because they name a person or a machine or
 open a door. As names of users it knows that of the folder in `/home` or
 `/Users`, that of who runs the command, and that of their home folder. Of a
-path the last part is left, behind an ellipsis. Of an output that does not lie
-in the folder of the configuration what is below it is left as well, as in
+path the last part is left, behind an ellipsis, but not if it is the folder of
+a person, on whatever disk that is. Of an output that does not lie in the
+folder of the configuration what is below it is left as well, as in
 `…/out/dhsvm/INPUT`. An ellipsis that somebody wrote is a letter like any
-other, and the path behind it is cut. Section 7 has two kinds of names in which
-a path is not seen, or not all of it. A key is found by the name of its
+other, and the path behind it is cut, as is one right behind the mark of a
+list, `-/home/alice/dem.tif`. Section 7 has four kinds of names in which a path
+is not seen, or not all of it. A key is found by the name of its
 parameter, as in `?token=`; one that stands in the path of an address is not,
 for nothing tells it from a folder. No comment of the configuration, which is
 printed as the program read it. No time of writing, so that a second call
@@ -1202,7 +1255,7 @@ passes a report on has to know that the terms of the data allow it.
 
 **Measured** on four cases, each with both engines: a page has 133 to 324 kB
 and prints on 20 to 25 sheets of A4. A second program reads the files of the
-models itself and computed each of the 1,155 to 1,805 numbers in the tables of
+models itself and computed each of the 1,163 to 1,813 numbers in the tables of
 a page again; none is another. The differences of flow are those of T18.
 Thirty-two mistakes were made on purpose, such as a run that is stopped, a grid
 that EF5 does not find, or an input that somebody changed between the build and
@@ -1358,7 +1411,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | The flow of the reaches in the first step of a run is in no file. The loop that writes their names into the first line of `Streamflow.Only` uses the list of them up, so the line of the first step has its date and no number, and `Stream.Flow` has only the totals of that step | source: `channel.c:613-624`, `633`; run: `docs/audit/m2_report_2026_12_28.md` |
 | In `Aggregated.Values`, the means of the basin, two names of the first line have no number, `NetShort.Story3` and `LongIn.Story3`: the loops go one layer beyond the two that these have, and with the compiler used here (gcc 13.3) nothing is written there. So the numbers after `NetShort.Story2` stand one or two places before their names; from the end of a line the names fit back to `PixelNetShort`. The same step too far divides `LongIn.Story1` and `PixelNetShort` by the number of basin cells twice, there and in `Mass.Balance`: 0.008 W/m2 at a noon with 201 W/m2 of sunlight. DHSVM only writes these means and does not use them | source: `ExecDump.c:1224-1227`, `1295-1301`, `Aggregate.c:214-224`, `data.h:281-286`; run: 62 names over 60 numbers, `docs/audit/aorc_2026_12_27.md` |
 | A small `Mass Error` at the end of a run of years can be DHSVM's own rounding. DHSVM keeps its numbers in single precision, and turns the moisture of each soil layer into a depth of water and back in every step. In three hourly years that made 0.25 mm of water on Arrowwood and 0.04 mm on Camp Branch; with these lines in double precision it is 0.03 mm or less, and the flow changes by 0.01%. So a few tenths of a millimetre in a run of years say nothing about the input | source: `EvapoTranspiration.c:162-171`, `MassBalance.c:81-87`; run: `docs/audit/end_to_end_2026_12_28.md` |
-| The `Mass Error` of a larger basin can be the rounding of one sum. In every step DHSVM adds up the soil water of all cells, one after the other, in a number of single precision, and the balance takes the difference of two such sums. On Cane Creek, 21,675 cells with 1.4 m of water in the soil, the sum is near 30,000 m, where such a number has steps of 2 mm. The error is 1.1 mm after the first day and between 0.2 and 1.5 mm in every step after it. It does not grow with the time, and no water is lost: with that one sum in double precision it is 0.001 mm after a month and 0.017 mm after a year, and the flow and the state at the end are the same byte for byte. It grows with the number of cells and with the water in their soil. On cells of 10 m, 195,232 of them, the same year ends with -4.53 mm, 0.31% of the precipitation, and has -7.66 to 4.85 mm on the way; with the sum in double precision -0.079 mm, and again the same flow | source: `Aggregate.c:148`, `153`, `279`, `data.h:629`; run: `docs/audit/quick_start_2026_12_30.md` |
+| The `Mass Error` of a larger basin can be the rounding of two sums. In every step DHSVM adds up the soil water of all cells, one after the other, in a number of single precision, and the balance takes the difference of two such sums. On Cane Creek, 21,675 cells with 1.4 m of water in the soil, the sum is near 30,000 m, where such a number has steps of 2 mm. The error is 1.1 mm after the first day and between 0.2 and 1.5 mm in every step after it. It does not grow with the time, and no water is lost: with this sum in double precision it is 0.001 mm after a month and 0.017 mm after a year, and the flow and the state at the end are the same byte for byte. It grows with the number of cells and with the water in their soil. On cells of 10 m, 195,232 of them, the same year ends with -4.53 mm, 0.31% of the precipitation, and has -7.66 to 4.85 mm on the way; with the sum in double precision -0.079 mm, and again the same flow. The precipitation of all cells is added up in the same way. Where it is the same in each of them it is rounded to the same side each time: a storm of 100.00 mm over 781,043 cells of 5 m is 98.93 mm in the sum of DHSVM, and as much is missing in its balance. The report takes both out before it judges the mass error (2.12) | source: `Aggregate.c:83`, `148`, `153`, `279`, `data.h:629`; run: `docs/audit/quick_start_2026_12_30.md`, `docs/audit/mass_error_2026_12_31.md` |
 | Two things are not in the state files. The flow of water in the soil between cells starts at 0, so in the first step nothing runs downhill. The canopy has 0 degC in the first step for the longwave radiation under it, so under a warmer one less snow melts and more of the water on it evaporates. A run is parted in a dry time | source: `InitModelState.c:407`, `InitTerrainMaps.c:583`, `591`, `RadiationBalance.c:56`, `217-241`; run: `docs/audit/input_set_2026_12_27.md` |
 | A state file has -9999 outside the basin, and in it for a canopy layer that the class of the cell does not have. DHSVM finds a map by its place in the file: with the state of a case with more layers it reads the wrong maps, without a message | source: `StoreModelState.c:189-196`, `211-218`, `InitModelState.c:97-99`, `FileIOBin.c:90-94`; run: PNNL's `Interception.State` for Chiwawa has -9999 in 12,207 of the 55,046 cells of the basin |
 | Every reach has a line in `Channel.State`. A missing one stops DHSVM with status 55, and one that is not in the network is passed over | source: `ChannelState.c:86-87` |
@@ -1440,7 +1493,6 @@ public descriptions, not on a systematic review.
 | question | needed for |
 |---|---|
 | Forcing and DHSVM input file of Camp Branch and Arrowwood: not in the repository; the maintainer has them | T09, T18, T20 |
-| `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
 | The table for the classes of Annual NLCD is put together from the tables of two other models, three papers and one example case. Only the season of three forests was compared with measurements, and it was changed for that; a class has the same season everywhere. The leaf area of shrub, grass, pasture, crops and wetlands without trees was not compared. The largest month of deciduous forest, 4.7, and of woody wetland, 3.5, is still that of Noah-MP and was not chosen again; mixed forest is the mean of evergreen and deciduous forest and went from 4.3 to 4.4. The understory of a forest has 3.0 all year, where the photographs of 14 sites have 1.0 to 1.3 in summer and about 0.1 in November and March, with next to none taken between; to lower it alone would leave the forest floor without its evaporation. The light under the trees does not follow the leaves, because `light_extinction` has the same number in every month; with `variable_light_transmittance: false` it does, and then, over that understory of 3.0, the leafless months need the area of the wood, 1.0, and not 0.4 (`docs/audit/leaf_area_2026_12_29.md`) | any use of the default values beyond a first run |
 | October of deciduous forest, 2.5, is an upper limit. The photographs count leaves that have turned, and DHSVM lets every leaf transpire. The leafless months were chosen by the water that they give off, and October by the area that was measured, because no data here say how many of its leaves still transpire. With October as it was before, 1.4 and in mixed forest 2.2, Camp Branch with the weather of AORC has 0.8% more flow in the water year 2017 and 3.4% more from November to March (`docs/audit/leaf_area_2026_12_29.md`) | the flow of the fall in deciduous forest |
 | The leaf area of mixed forest in winter, 45% of that in summer, follows from taking half of it for evergreen forest with 4.0 all year. It was not measured: the four mixed forests of the data have 10 to 45%, 30% in the mean, and that in April, before the other trees have leaves. None was visited in winter. With a third of conifers, which gives 30%, the same case has 1.3% more flow; with a sixth 2.6%, and 5.4% more from November to March. What is needed is the share of conifers in the basin (`docs/audit/leaf_area_2026_12_29.md`) | a basin with much mixed forest |
@@ -1457,7 +1509,7 @@ public descriptions, not on a systematic review.
 | The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.2% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`, and `docs/audit/leaf_area_2026_12_29.md` for the numbers). The gauge of Chiwawa cannot make it: 2.5% is little beside what the precipitation of AORC is short of there (`docs/audit/chiwawa_gauge_2026_12_30.md`) | use of AORC with DHSVM |
 | The precipitation of AORC is too low on Chiwawa, by 8% against PRISM's newest mean and by 20% against its oldest (section 2.5), and the build says nothing of it. It could set the mean of the case beside PRISM's newest mean and tell; that of 1981 to 2010 is no test, because until 2015 AORC is made with it. It could also mend it: DHSVM multiplies the precipitation by a map, `Precipitation Multiplier Map` (section 4), and PRISM's mean over AORC's would be one. But the means of PRISM do not agree there either, so a station has to choose between them. Not tried | the user guide, T24; any use of AORC behind the crest of a mountain range |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
-| Terrain shading (slope, aspect and shadows). DHSVM reads maps of it for each month and each step of the day. v0.1 leaves it out, so every cell gets the sunlight of flat, open ground. For the flow of all of Chiwawa that is worth little once the maps keep the light (section 2.9); at a reach of 30 km2 inside it November to March of the water year 1971 has 8 to 10% less without it. PNNL's repository has two programs that make such maps (`DHSVM/program/make_shade_maps_bin.c`, `average_shadow_bin.c`), but not as they are: their maps lose a tenth of the sunlight, and with them the default values fit the gauge worse than with none, with a daily NSE of 0.47 in place of 0.51. The places that have to be mended are in `scripts/acceptance/t23_runs.py` (`MENDED`); `make_shade_maps_netcdf.c`, which does what the first program does for another format, has the same four mistakes, in lines 291, 647, 674 to 676 and 695. What maps of this package would need is in `docs/audit/terrain_shading_2026_12_30.md`, with a function that makes them (`own_maps` in `scripts/acceptance/terrain_shading.py`). The page of the report still gives the 4 to 7% of one year, which come from the late clock and the old snow of PNNL's example | terrain shading, after v0.1; the next change of the report |
+| Terrain shading (slope, aspect and shadows). DHSVM reads maps of it for each month and each step of the day. v0.1 leaves it out, so every cell gets the sunlight of flat, open ground. For the flow of all of Chiwawa that is worth little once the maps keep the light (section 2.9). In small streams inside it the season moves: 28% of the reaches that drain 1 to 10 km2 have over 20% more or less flow in May of the water year 1971. A small basin can face one way as a whole: Camp Branch, 3.4 km2 that face southeast, has 2% more flow in a year without it, and with the light turned as if it faced north 3 to 5% less. PNNL's repository has two programs that make such maps (`DHSVM/program/make_shade_maps_bin.c`, `average_shadow_bin.c`), but not as they are: their maps lose a tenth of the sunlight, and with them the default values fit the gauge worse than with none, with a daily NSE of 0.47 in place of 0.51. The places that have to be mended are in `scripts/acceptance/t23_runs.py` (`MENDED`); `make_shade_maps_netcdf.c`, which does what the first program does for another format, has the same four mistakes, in lines 291, 647, 674 to 676 and 695. What maps of this package would need is in `docs/audit/terrain_shading_2026_12_30.md`, with a function that makes them (`own_maps` in `scripts/acceptance/terrain_shading.py`) | terrain shading, after v0.1 |
 | Authorship and acknowledgements | T25 |
 | Package name; `casewright` is a working name | T25 |
 
@@ -1493,17 +1545,23 @@ change before the merge, and these points for later:
 | More than two runs in a row. Part 10 tells the run before a case. If that one began with a state too, the page names it and does not tell how to make it. It could go on from `build.yaml` to `build.yaml`, but where an output was moved since, nobody knows any more in which folder an older configuration lay, and the page would get longer with each run (fourth review) | somebody who passes on a case after three runs or more |
 | The commit of wader. Its answer does not have it, so the page compares the numbers of the rules. Two versions can have the same numbers and look at other things: between `9145b52` and `f244d3b` wader had the same 38 numbers and six forms of the code for DHSVM (fourth review) | wader, if it writes its commit into `--json` |
 | A folder of a case that is called like the user, such as `first`. The page takes the name for the user's and prints `../~/out/dhsvm/output`. Nothing tells the two apart. What part 10 tells somebody to do holds there too: it says that the place of the state has to be written into the configuration (fourth review). A path in the words of the user gets the same `~`: with a home folder called `camp_branch_aorc` the report of that case names its own folder as `~/camp_branch_again/t19/~/pyflwdir/second` | nothing yet |
-| A path from the root of a disk right behind a Chinese letter, as in `数据来自/srv/x/dem.tif`. The page has all of it, for in `数据/x/dem.tif` nothing tells whether it begins with the `/` or with the folder `数据`. With a space or a colon before it, it is cut like any other, and so is one that goes through the folder of a person or begins with the name of a machine (found after the fifth review) | the user guide, T24: a space before a path |
-| Two names that only look like a folder that is known. With `/data/x/a.tif` in the configuration the page has `… y/z/dem.tif` for `/data/x y/z/dem.tif`, and so the folder `z`. With `/data/dem.tif` it has `..…/x.tif` for `../data/x.tif` (found after the fifth review) | nothing yet |
+| A path from the root of a disk right behind a Chinese letter, as in `数据来自/srv/x/dem.tif`. The page has all of it, for in `数据/x/dem.tif` nothing tells whether it begins with the `/` or with the folder `数据`. With a space or a colon before it, it is cut like any other, and so is one that goes through the folder of a person or begins with the name of a machine (found after the fifth review). For the same reason a relative path is cut where it goes through `home`, `Users`, `media`, `mnt` or `Volumes` right behind such a letter: `数据/media/2016/dem.tif` is `数据…/dem.tif` on the page, in the configuration at its end too, `数据/home/dem.tif` is `数据~`, and `~anna/张三/home/x.tif` is `…/张三~` (second look at #86). Behind another path and a mark such as `，` such a path takes the words before it along: `高程：/srv/x/dem.tif，土壤来自/lab/y/soil.tif` is `高程：…/soil.tif`. Where the configuration names a file in `/lab/y`, both are there (review of #89) | the user guide, T24: a space before a path |
+| A path right behind a word or a number without a space, as in `from/srv/x/a.tif` or `图1/home/bob/a.tif`. The page has all of it, for it looks like a relative path that begins with the folder `from`. Only a folder of a person that the configuration names is cut there. `../../home/bob/x.tif` stays as well if the configuration does not name it, though it leads to the root of the disk. The other way round `-given/raw/dem.tif`, in a list without a space, is `-given…/dem.tif`, because `-given` looks like an option of a program (review of #89) | the user guide, T24: a space before a path |
+| A name that only looks like a folder that is known. With `/data/x/a.tif` in the configuration the page has `… y/z/dem.tif` for `/data/x y/z/dem.tif`, and so the folder `z` (found after the fifth review). A mark such as `，` in the place of the space does the same. With `/data/dem.tif` it has `…/数据…，很大` for `/srv/x/数据/data，很大`, and so the folder `数据` (second look at #86) | nothing yet |
+| A folder with an apostrophe, a comma, a semicolon or a square bracket in its name, or with more than three words, in a path that the configuration does not name. `/lab/O'Brien/x/dem.tif` is `…/O'Brien/x/dem.tif` on the page, for in a message such a sign stands behind a path more often than in one. Where the configuration names a file in that folder, the folder is known and is cut (second look at #86) | nothing yet |
 
 **From the review of the user guide (T24)**, of 2026-12-31:
 
 | point | needed for |
 |---|---|
-| The report takes a mass error above its limit for water that was lost: "Rounding does not explain it: this run loses water or makes some" (`report/outcome.py`). In a month of Cane Creek that is wrong, and with cells of 10 m in a whole year too. The 0.99 and 4.5 mm are the rounding of one sum, and no water is lost (section 4). This rounding depends on the number of cells and on the water in the soil, not on the rain, so 20,000 cells need a year like that one, with 1,483 mm, until the report passes them, and 200,000 need five. The report could add up the soil water of the first and the last state itself, in double precision, or say that it may be rounding. Until then the quick start says it | the first short run of a basin of 20,000 cells or more, and a run of a few years with 200,000 |
+| The report takes the rounding out of two of DHSVM's sums, that of the water in the basin and that of the precipitation. The sums of what evaporates and of what runs into the channels are made in the same way, and no file has them for each cell, so nobody can say how far they are off. With all of them in double precision the mass error of DHSVM was within 0.002 mm of what the report leaves, in the six cases that were tried, and in a year with 781,043 cells the report leaves 0.012 mm in all (`docs/audit/mass_error_2026_12_31.md`). And water that is lost is seen above the limit only, 0.1% of the precipitation or 0.5 mm | a basin of millions of cells; a DHSVM that was changed |
 | The build does not see that a DEM is in feet, because it stops only at values below -500 and above 9,000 (`terrain.py`). With the DEM of Cane Creek in feet the terrain goes through without a word, and every slope of a channel is 3.28 times too steep (run). A key such as `dem.unit` could ask for the unit. The quick start says that it has to be metres | a DEM from a state or a county |
-| A channel cannot end in a hollow of the land. The network comes from the filled DEM, so it crosses a sinkhole, a quarry or a lake without an outlet and goes on behind it, and DHSVM lets the water that comes to it there leave the basin. `lower_dem.py --leave` keeps the DEM of such a place, but not all of its water: in 24 basins of karst, dunes, lakes, potholes and quarries, 145 of 184 hollows deeper than 5 m have a channel, and the water of 48% of the cells that drain to them stays (run). A key could name the places where channels end. The quick start says that there is no way yet | a basin with closed hollows |
+| A channel cannot end in a hollow of the land. The network comes from the filled DEM, so it crosses a sinkhole, a quarry or a lake without an outlet and goes on behind it, and DHSVM lets the water that comes to it there leave the basin. `lower_dem.py --leave` keeps the DEM of such a place, but not all of its water: in 24 basins of karst, dunes, lakes, potholes and quarries, 145 of 184 hollows deeper than 5 m have a channel, and the water of 48% of the cells that drain to them stays (run). A key could name the places where channels end. The quick start says that there is no way yet. It names the file with the channels, because the map in the report has no coordinates and does not mark the places where water stays | a basin with closed hollows |
 | What the size of a cell does to the flow. With the same weather and the same values 392 mm went into the channels of Cane Creek with cells of 10 m and 310 mm with cells of 30 m, in the water year 2020 and from a cold start each. As much evaporated, and the soil kept less of the water (run). The finer DEM is steeper, 0.072 in the mean for 0.061, which lets water run faster through the soil. Whether that is the whole reason, and how much of it is left in later years, is open. The quick start names the two numbers | a choice of the grid for a study, and a calibration that is taken from one grid to another |
+| The same with one map for both sizes. Since T26 the DEMs of 10 m and of 30 m come from the map of 1/3 arc-second, and 392 and 311 mm went into the channels, the numbers that the quick start has now. So the map is not the reason (`docs/audit/dem_2026_12_31.md`) | as above |
+| How the elevations are brought to larger cells. The package takes a mean in which the middle of a cell counts most, and a mean makes slopes gentler: on the Chiwawa, with cells of 90 m, 0.424 in the mean, where single points of the same map have 0.439 and PNNL's own DEM 0.437. With `Gradient = TOPOGRAPHY` DHSVM moves the water in the soil by that slope. In the first four months after a cold start the outlet has 9.8% less water than with PNNL's DEM, and with single points 0.1% less. On Cane Creek, with cells of 30 m, single points give 4.1% more water in the first year than the mean, but the water of more cells stays on the ground, 3.13% for 1.40 (run). Which of them is nearer to a real basin is open, and a key could choose (`docs/audit/dem_2026_12_31.md`) | a calibration, and a comparison of two DEMs |
+| A step between two tiles of 3DEP is told and not mended (section 2.10). What it does to a channel was seen in one basin, Cane Creek, where the tiles are 0.16 m apart in the median and the network is like that of the DEM from before. One pair of 150 is 24.7 m apart, and there a channel can follow the step. Nothing here tells which of the two tiles is right (`docs/audit/dem_2026_12_31.md`) | a basin where two surveys meet |
+| `dem.as_of` goes by the day in the name of a file, and USGS puts files into the bucket days to months later. If one comes with a day before `as_of`, a computer that has no map in its cache gets another one than before. The ETags in the manifests of the two cases show it. The bucket also says when each file came, so a key could ask for that day (`docs/audit/dem_2026_12_31.md`) | the same case on another computer, years later |
 | What newer compilers need for DHSVM and EF5 belongs in the two scripts of wader, as `CFLAGS="${CFLAGS:-} -std=gnu17 -fpermissive"` and the like, so that a setting of the user stays. Then the two lines with `export` can leave the quick start, and the commit of wader that it names moves | the next change of these scripts |
 
 **From the constant drop test (T27)**, of 2026-12-31:

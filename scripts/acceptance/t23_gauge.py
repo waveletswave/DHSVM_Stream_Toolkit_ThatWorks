@@ -5,8 +5,8 @@
 FOLDER has the files of the days, which `t23_runs.py days FOLDER` writes:
 
     gauge_days.csv       USGS 12456500, daily mean flow, ft3/s as it was sent
-    days_RUN.csv         the runs A to F of issue #83, C_in_rows, and the nine
-                         that were added after the comparison
+    days_RUN.csv         the runs A to F of issue #83, C_in_rows, and the
+                         eleven that were added after the comparison
     weather_months.csv   the precipitation of AORC and of PNNL's tables
     station_days.csv     three SNOTEL stations, inches
     trinity_days.csv     the snow of A, C and D in the cell of one of them
@@ -25,9 +25,11 @@ without a network, and writes them into the same folder:
                          with its weather no longer three hours late and no
                          old snow at the start (E_mended); that with maps of
                          the shading that keep the sunlight of the basin
-                         (E_right_maps); and with the same maps C and A,
-                         which have the default values, C also with those
-                         that come with the example (C_pnnl_maps)
+                         (E_right_maps); and C and A, which have the default
+                         values, with the same maps, with maps that owe
+                         nothing to PNNL's programs (C_own_maps, A_own_maps),
+                         and C also with those that come with the example
+                         (C_pnnl_maps)
     rain_check.csv       the precipitation of A, B and F against AORC, read
                          with GDAL alone
     rows_check.csv       C in the pieces of A against C without a stop
@@ -87,12 +89,13 @@ ALL, SIX = (1992, 2013), (1998, 2003)
 # a run with terrain shading, and the one that is the same without it
 SHADED = {"E": "E_no_shading", "E_mended": "E_mended_no_shading",
           "E_right_maps": "E_mended_no_shading",
-          "C_pnnl_maps": "C", "C_right_maps": "C", "A_right_maps": "A"}
+          "C_pnnl_maps": "C", "C_right_maps": "C", "C_own_maps": "C",
+          "A_right_maps": "A", "A_own_maps": "A"}
 RUNS = {"A": ALL, "B": SIX, "C": ALL, "D": ALL, "E": ALL, "F": SIX,
         **dict.fromkeys(("E_no_shading", "E_clock", "E_mended",
                          "E_right_maps", "E_mended_no_shading",
-                         "C_pnnl_maps", "C_right_maps"), ALL),
-        "A_right_maps": SIX}
+                         "C_pnnl_maps", "C_right_maps", "C_own_maps"), ALL),
+        "A_right_maps": SIX, "A_own_maps": SIX}
 SPANS = {ALL: tuple(name for name in RUNS if RUNS[name] == ALL),
          SIX: tuple(RUNS)}
 GOES_ON = 2004, 2009                    # the years of A_goes_on
