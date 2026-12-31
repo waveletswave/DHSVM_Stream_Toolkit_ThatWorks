@@ -36,9 +36,11 @@
 #                     watershed; set DHSVM_FETCH=1 to fetch the source from 3DEP
 #                     first (needs a networked node). prep_dem and clip.py both
 #                     write paths.ELEV_CLIPPED, so stages 2..7 are unchanged.
-# For a data-driven stream threshold, set A_c once before running:
-#   export DHSVM_STREAM_SOURCE_AREA_M2=$(python3 ../diagnostics/drop_analysis.py \
-#          "$OUT/elev_clipped.tif" --emit-area --tmin 50 --tmax 800)
+# The area where a channel begins, A_c in m2, is your choice (paths.py has the
+# CA default):
+#   export DHSVM_STREAM_SOURCE_AREA_M2=47571.5
+# Do not take it from diagnostics/drop_analysis.py, which does not test the
+# streams of the method (docs/audit/constant_drop_2026_12_31.md).
 #
 # Usage:
 #   bash run_pipeline.sh

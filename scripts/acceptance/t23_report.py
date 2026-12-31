@@ -46,8 +46,10 @@ LEFT_OUT = 5                # days at the start, as a report does by default
 RECORD = HERE.parents[1] / "docs" / "audit" / "chiwawa_gauge_2026_12_30"
 SCRIPT = t19.SCRIPT.format("t23_report")
 # what of the first page is neither passed nor does not apply: PNNL's map of
-# the heights ends at the basin, and the flow has no limit
-t19.KNOWN[NAME] = {t19.EDGE: t19.OPEN, t19.FLOWS: t19.OPEN}
+# the heights ends at the basin, the flow has no limit, and the 0.405 km2 of
+# PNNL's channels do not pass the drop test
+t19.KNOWN[NAME, "pyflwdir"] = {t19.EDGE: t19.OPEN, t19.FLOWS: t19.OPEN,
+                               t19.HEADS: t19.FAILED}
 TITLES = {"volume": "All, %", "winter": "Nov to Mar, %",
           "low": "Low flow, %", "high": "High flow, %", "nse": "Daily NSE"}
 

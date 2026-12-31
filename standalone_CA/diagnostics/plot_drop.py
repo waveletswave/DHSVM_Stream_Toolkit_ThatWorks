@@ -9,6 +9,9 @@
 # current visual threshold are marked, so the figure shows at a glance that the
 # visual choice sits inside the band the geomorphic law allows.
 #
+# The sweep that it plots is no constant drop test, and its threshold is wrong:
+# see the head of drop_analysis.py. Kept for the record only.
+#
 # Headless: uses the Agg backend, writes a PNG, no display needed.
 #
 # Run:  python3 plot_drop.py [drop_sweep.csv] [--out drop_sweep.png]

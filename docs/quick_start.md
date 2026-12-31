@@ -614,6 +614,13 @@ What the repair is worth: in the water year 2020 the DEM as it was leaves
 7.5 mm on the ground of Cane Creek and brings 303 mm into the channels, and the
 lowered one 0.3 and 310 mm.
 
+**The area at which channels begin can fail too.** The report says `not passed`
+of the 0.1 km2 here. The streams at the heads drop 7 m in the mean and the
+larger ones 13 m, so some of the small ones may begin where there is no stream.
+The test asks for more than 0.2 km2 on this DEM, and part 3 of the report has
+the numbers. The choice stays yours. If you take another area, take it before
+the repair, which lowers cells only down to the first channel.
+
 ## 8. When a build stops
 
 A build writes nothing unless it can write all. It says what is wrong and what

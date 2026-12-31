@@ -102,9 +102,10 @@ order and two of the next higher one. The order goes up there, because two of
 the highest order meet. TauDEM does not raise it if it comes upon the two lower
 ones first on its way round the cell. The script finds from the flow directions
 alone where that happens. These are the 78 areas, no more and no less, and
-TauDEM has one to four streams of a higher order too few there. A drawing of 14
-cells shows it: TauDEM finds no stream of order 2 in it that ends, and in its
-mirror image two (by hand; `test_two_pairs_that_meet_in_one_cell`).
+TauDEM has one to four streams of a higher order too few there. A drawing of 12
+cells shows it: two streams of order 2 end in it. TauDEM finds both in its
+mirror image, and not in the drawing itself (by hand;
+`test_two_pairs_that_meet_in_one_cell`).
 
 The first trials used TauDEM's whole chain too, from the DEM of Camp Branch on
 (`pitremove`, `d8flowdir`, `aread8`, `dropanalysis`). The numbers were the same
