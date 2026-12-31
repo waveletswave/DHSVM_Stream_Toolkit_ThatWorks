@@ -31,9 +31,10 @@ LONG, SHORT = "1992-2013", "1998-2003"
 # a run with terrain shading: the same without it
 BARE = {"E": "E_no_shading", "E_mended": "E_mended_no_shading",
         "E_right_maps": "E_mended_no_shading", "C_pnnl_maps": "C",
-        "C_right_maps": "C", "A_right_maps": "A"}
+        "C_right_maps": "C", "C_own_maps": "C", "A_right_maps": "A",
+        "A_own_maps": "A"}
 EVERY = [*"ABCDEF", "E_clock", *sorted({*BARE, *BARE.values()} - {*"ACE"})]
-SIX_YEARS = "B", "F", "A_right_maps"
+SIX_YEARS = "B", "F", "A_right_maps", "A_own_maps"
 WITH = {LONG: [name for name in EVERY if name not in SIX_YEARS],
         SHORT: EVERY}
 PLACES = "trinity", "lyman_lake", "pope_ridge"
