@@ -435,10 +435,11 @@ brings them to your grid. A larger cell gets a weighted mean, which makes the
 slopes a little gentler. The map is made of tiles of one degree, and USGS puts
 a new file in the place of a tile when it has a new survey there. Without
 `dem.as_of` the build takes the newest, and its first line has the day to write
-there for the same map again.
+there for the same map again. Take that day and not today's, because some files
+come months after the day in their name.
 
 **A DEM of your own** does as well, with `map: file`; the comments under `dem`
-show how. You need one outside the conterminous United States. It has to reach
+show how. You need one outside the United States. It has to reach
 beyond the basin on every side, by 1 km or more, so that it covers the cells of
 the weather whole. Its elevations have to be in metres. Some states publish
 theirs in feet, North Carolina
@@ -462,8 +463,10 @@ feet every slope comes out 3.28 times too steep.
 
 Everything else has a value that lets a case run, and nothing of it is
 calibrated for your basin (section 9). Outside the conterminous United States
-the four downloads have no data. There, give a DEM, maps and weather of your
-own: the comments under `dem`, `soil`, `vegetation` and `forcing` show how.
+the soil, the land cover and the weather have no data to download. There, give
+your own: the comments under `soil`, `vegetation` and `forcing` show how. The
+map of 3DEP has Alaska, Hawaii and Puerto Rico too, but no case was built there
+yet.
 
 For Cane Creek the changes are these. One month is enough to see whether the
 build goes through; take years later.
@@ -478,7 +481,7 @@ build goes through; take years later.
 ```
 ```diff cane_creek.yaml
 -  # as_of: 2026-12-18       # the map as it was on that day
-+  as_of: 2026-12-18         # the map as it was on that day
++  as_of: 2024-06-11         # the map as it was on that day
 ```
 ```diff cane_creek.yaml
 -  channel_area_m2: 50000    # a channel starts where this area drains
@@ -539,6 +542,8 @@ the water of 304 basin cells, 1.40% of the basin, stayed in 9 places
   x 664635.0 y 3986655.0: 11 cells; 3 lower on the way from there, by 0.421 m at most
 ...
 wrote data/dem_lowered.tif and data/dem_lowered_by.tif, which has how far each cell was lowered
+write this in the configuration, in place of all that it has under dem:
+...
 ```
 
 **Look at these places before you go on**, first at those with a deep cut or
@@ -572,15 +577,18 @@ is a sign and no proof. Gentle hills have more than steep ones: with cells of
 which is on the Piedmont too, has 21%.
 
 The package itself changes no DEM. This is your decision, so write it down
-where the DEM is named. The new one is a file of your own:
+where the DEM is named. The new one is a file of your own, and the case knows
+only from here what it was made of. So take the lines that the program has
+printed at its end:
 
 ```diff cane_creek.yaml
 -  map: 3dep                 # or file, below
--  as_of: 2026-12-18         # the map as it was on that day
+-  as_of: 2024-06-11         # the map as it was on that day
 +  map: file
 +  path: data/dem_lowered.tif
-+  source: USGS 3DEP as of 2026-12-18, lowered with docs/examples/lower_dem.py of casewright
-+  licence: public domain
++  source: '3DEP of USGS, 1/3 arc-second: elevation, in cells of 30 m, 15 of them lowered by up to 0.421 m with docs/examples/lower_dem.py of casewright'
++  version: n37w080 of 2021-03-05, n36w080 of 2024-06-11
++  licence: public domain; USGS asks to be named as the source of what is made from it
 ```
 ```bash
 casewright build cane_creek.yaml

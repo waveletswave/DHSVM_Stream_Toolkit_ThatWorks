@@ -22,10 +22,12 @@ requires-python = ">=3.11"
 license = "MIT AND BSD-2-Clause"
 license-files = ["LICENSE", "LICENSES/DHSVM-PNNL.txt", "LICENSES/WRF.txt"]
 authors = [{name = "Yiyun Song"}]
+# rasterio before 1.4.2 brings a DEM to other cells as float64, and then no
+# case can be written; geopandas before 1.0 does not bring pyogrio along
 dependencies = [
     "numpy>=1.24",
-    "rasterio>=1.3",
-    "geopandas>=0.14",
+    "rasterio>=1.4.2",
+    "geopandas>=1.0",
     "shapely>=2.0",
     "pandas>=2.0",
     "PyYAML>=6.0",

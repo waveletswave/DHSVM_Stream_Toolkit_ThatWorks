@@ -145,8 +145,7 @@ def _build(args):
                                for name in (*settings, SAID, READ, SUMS))):
             if made.exists():           # before the work, not after it
                 raise CaseError(f"{made} exists; it is never overwritten")
-        case, notes = terrain_case(config, say=say)
-        say(*notes)             # also if the build stops after this
+        case, _ = terrain_case(config, say=say)
         notes = check_stranded_water(
             case, config.routing.max_stranded_share) \
             if "dhsvm" in config.models else []

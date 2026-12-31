@@ -41,8 +41,8 @@ from rasterio.crs import CRS
 from rasterio.transform import Affine
 from rasterio.windows import Window, transform
 
-from casewright.downloads import (DownloadError, bucket_list, kept,
-                                  raster)
+from casewright.downloads import (DownloadError, bucket_list, is_kept,
+                                  kept, raster)
 from casewright.grid import RegularGrid, window_under
 from casewright.standard_case import Source
 
@@ -89,6 +89,8 @@ def elevation(bounds, crs, cache, as_of=None, say=None):
 
     ``as_of`` is a day such as 2026-12-18. Of every tile this takes the
     newest file up to that day, and without it the newest one that there is.
+    A map that was fetched without a day serves for that of its newest file
+    too: this is the day that gives the same map again, as the build says.
     ``say`` is told of a large part before it is fetched.
     """
     west, south, east, north = bounds
@@ -105,10 +107,19 @@ def elevation(bounds, crs, cache, as_of=None, say=None):
             f"of 3DEP, and at most {MOST / 1e6:.0f} million are read. {OWN}, "
             "with larger cells")
     rows, cols = window.toslices()
-    found = kept(cache, "3dep", {
-        "address": ADDRESS + FOLDER, "as_of": as_of,
-        "rows": [rows.start, rows.stop], "columns": [cols.start, cols.stop]},
-        lambda folder: _fetch(rows, cols, as_of, folder, say))
+
+    def asked(day):
+        return cache, "3dep", {
+            "address": ADDRESS + FOLDER, "as_of": day,
+            "rows": [rows.start, rows.stop],
+            "columns": [cols.start, cols.stop]}
+    day = as_of
+    if as_of and not is_kept(*asked(as_of)) and is_kept(*asked(None)):
+        newest = kept(*asked(None), None).record["server"].values()
+        if max(said["day"] for said in newest) == as_of:
+            day = None
+    found = kept(*asked(day), lambda folder: _fetch(rows, cols, day, folder,
+                                                    say))
     files = found.record["server"]
     days = {said["tile"]: said["day"] for said in files.values()}
     return Elevation(

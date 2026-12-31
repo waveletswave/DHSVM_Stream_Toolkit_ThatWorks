@@ -65,7 +65,7 @@ def right(t23, tmp_path_factory):
         return np.exp(random.normal(0, size, many))
     feet = noise(0.3) * (150 + 1800 * np.exp(-((since - 240) / 30) ** 2))
     written(pd.DataFrame({
-        "flow_ft3s": feet.round(),
+        "flow_ft3s": np.round(feet),
         "estimated": np.where(random.random(many) < 0.1, "yes", "")}, days),
         folder / "gauge_days.csv", 0)
     for name, years in t23.RUNS.items():

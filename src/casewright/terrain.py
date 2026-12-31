@@ -12,8 +12,8 @@ from rasterio.transform import Affine, array_bounds, from_origin
 from rasterio.warp import Resampling, transform_bounds
 
 from casewright import threedep
-from casewright.basin import (OutletError, derive_basin, describe_outlets,
-                              distance_problems, looked_at,
+from casewright.basin import (BasinError, OutletError, derive_basin,
+                              describe_outlets, distance_problems, looked_at,
                               outlet_problems, polygon_cells)
 from casewright.channels import reach_slopes
 from casewright.grid import RegularGrid, warped
@@ -163,10 +163,12 @@ def check_covered(dem, inside):
             f"sea. {threedep.OWN}")
 
 
-def between_tiles(found, mask, grid):
+def between_tiles(found, mask, grid, name="basin",
+                  then="Look at the channels there"):
     """What is known of the lines where two tiles of 3DEP meet in the basin:
     how far the two are apart, as a Check, and a note where that may be a step
-    in the terrain."""
+    in the terrain. Where no basin is found ``mask`` is the polygon, and the
+    note has another ``name`` for it and ends in other words."""
     lon, lat, higher = found.beside.T
     x, y = Transformer.from_crs(threedep.MAP_CRS, grid.crs, always_xy=True
                                 ).transform(lon, lat)
@@ -182,12 +184,12 @@ def between_tiles(found, mask, grid):
     if largest > STEP:
         at = apart.argmax()
         notes.append(
-            "note: two tiles of the elevation map meet in the basin, and "
+            f"note: two tiles of the elevation map meet in the {name}, and "
             f"they are not of the same terrain: in {apart.size:,} cells that "
             f"both have they differ by {median:.2f} m in the median and "
             f"{largest:.2f} m at most, at x {x[there][at]:.1f} y "
             f"{y[there][at]:.1f}. There may be a step in the terrain along "
-            "that line. Look at the channels there")
+            f"that line. {then}")
     return Check(
         "how far two tiles of the elevation map are apart in the basin, in "
         "the cells that both have",
@@ -217,13 +219,18 @@ def terrain_case(config, crop=True, grass="grass", say=None):
     """Build the case and return (case, notes); notes are lines to show.
 
     The whole DEM is routed. ``crop`` then cuts the case to the basin with
-    MARGIN cells around it, as far as the DEM reaches. ``say`` is that of
-    ``elevations``.
+    MARGIN cells around it, as far as the DEM reaches. ``say`` gets each line
+    as soon as it is known, so a build that stops here has named its map; then
+    ``notes`` is empty.
     """
-    options = config.routing
+    options, notes = config.routing, []
+
+    def tell(*lines):
+        notes.extend(lines) if say is None else say(*lines)
     polygon = read_polygon(config.basin_polygon, config.crs)
     check_true_to_area(polygon, config.crs)
     found = elevations(config, say)
+    tell(*found.notes)
     dem, grid, dem_method = read_dem(found.path, config.crs,
                                      config.resolution, found.scale)
     inside = polygon_cells(polygon, grid)
@@ -231,11 +238,25 @@ def terrain_case(config, crop=True, grass="grass", say=None):
     if found.map is not None:
         check_covered(dem, inside)
     flow = route(dem, grid, options.channel_area, options.engine, grass)
-    basin = derive_basin(flow, inside, grid, options.min_overlap)
+    tell(f"routing: {flow.engine}")
+    try:
+        basin = derive_basin(flow, inside, grid, options.min_overlap)
+    except BasinError:
+        if found.map is not None:
+            tell(*between_tiles(found.map, inside, grid, "polygon",
+                                "Such a step can lead a river another way"
+                                )[1])
+        raise
     check_elevations(dem, basin.mask, found.path)
+    tell(f"basin: {basin.mask.sum()} cells, {basin.area / 1e6:.2f} km2; the "
+         f"polygon has {basin.polygon_area / 1e6:.2f} km2, overlap "
+         f"{basin.overlap:.1%}")
     network = build_network(flow, basin.mask, dem, grid, ("dem",),
                             config.channels.shortest_reach)
-    note = _add_channel_properties(network, flow, dem, config.channels)
+    tell(f"network: {len(network.reaches)} reaches, "
+         f"{len(network.channel_cells)} channel cells",
+         *describe_outlets(network.outlets, grid),
+         *_add_channel_properties(network, flow, dem, config.channels))
 
     problems = outlet_problems(network.outlets, flow.filled, basin.mask,
                                basin.area, options.other_outlets_limit)
@@ -243,23 +264,14 @@ def terrain_case(config, crop=True, grass="grass", say=None):
                                   options.max_outlet_distance)
     checks = looked_at(basin, network.outlets, inside, flow.filled)
     parameters = _parameters(options, config.channels)
-    notes = [*found.notes, f"routing: {flow.engine}",
-             f"basin: {basin.mask.sum()} cells, {basin.area / 1e6:.2f} km2; "
-             f"the polygon has {basin.polygon_area / 1e6:.2f} km2, overlap "
-             f"{basin.overlap:.1%}",
-             f"network: {len(network.reaches)} reaches, "
-             f"{len(network.channel_cells)} channel cells",
-             *describe_outlets(network.outlets, grid)]
-    notes += note
     if basin.touches_edge:
-        notes.append("note: the basin touches the edge of the DEM; its "
-                     "boundary there is the edge and not a divide" + (
-                         "" if found.map is None else ". With a larger "
-                         "dem.margin_m the map reaches farther, unless 3DEP "
-                         "ends there"))
+        tell("note: the basin touches the edge of the DEM; its boundary "
+             "there is the edge and not a divide" + (
+                 "" if found.map is None else ". With a larger dem.margin_m "
+                 "the map reaches farther, unless 3DEP ends there"))
     if found.map is not None:
         checks["dem.tiles"], more = between_tiles(found.map, basin.mask, grid)
-        notes += more
+        tell(*more)
         parameters |= _of_3dep(config)
     if problems and options.on_outlet_problem == "stop":
         raise OutletError("\n".join(
@@ -267,7 +279,7 @@ def terrain_case(config, crop=True, grass="grass", say=None):
             + [f"  - {p}" for p in
                problems + describe_outlets(network.outlets, grid)]
             + ["set routing.on_outlet_problem to report to go on anyway"]))
-    notes += [f"outlet rule broken, allowed: {p}" for p in problems]
+    tell(*(f"outlet rule broken, allowed: {p}" for p in problems))
 
     fields = {
         "basin_mask": Field(basin.mask.astype("uint8"), ("basin", "dem"),

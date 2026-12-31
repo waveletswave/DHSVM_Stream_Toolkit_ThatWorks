@@ -878,8 +878,10 @@ What is particular to the elevations (`casewright.threedep`,
   survey there, for half of the tiles in 2026. In the folder `current` of its
   server the file changes under the same name, so the package takes the files
   with a day in their names, of each tile the newest up to `dem.as_of`, or the
-  newest that there is. The case names the day of each. A build without `as_of`
-  says which day gives the same map again.
+  newest that there is. The case names the day of each, and so does the first
+  line of the build, also where it stops later. A build without `as_of` says
+  which day gives the same map again. With that day in the configuration the
+  next build takes the map that is kept.
 - **The margin.** The map reaches `dem.margin_m`, 2,000 m, beyond the box
   around the polygon. The terrain of the three reference basins is the same,
   cell by cell, with 1,000 and with 5,000 m. For that the width of the mean is
@@ -889,7 +891,8 @@ What is particular to the elevations (`casewright.threedep`,
   drawn on a wider map two are not found again.
 - **Where two tiles meet** both have the same 12 rows of cells. The build
   compares them in the basin and tells how far they are apart if that is more
-  than 0.1 m, because there can be a step in the terrain. It mends nothing. Of
+  than 0.1 m, because there can be a step in the terrain. Where it finds no
+  river for the polygon it compares them in the polygon. It mends nothing. Of
   150 pairs of neighbours 6 are more than 1 mm apart, 24.7 m at most.
 - **No elevation, no case.** A polygon that lies partly in another country or
   in the sea stops the build.
@@ -1567,7 +1570,8 @@ change before the merge, and these points for later:
 | The same with one map for both sizes. Since T26 the DEMs of 10 m and of 30 m come from the map of 1/3 arc-second, and 392 and 311 mm went into the channels, the numbers that the quick start has now. So the map is not the reason (`docs/audit/dem_2026_12_31.md`) | as above |
 | How the elevations are brought to larger cells. The package takes a mean in which the middle of a cell counts most, and a mean makes slopes gentler: on the Chiwawa, with cells of 90 m, 0.424 in the mean, where single points of the same map have 0.439 and PNNL's own DEM 0.437. With `Gradient = TOPOGRAPHY` DHSVM moves the water in the soil by that slope. In the first four months after a cold start the outlet has 9.8% less water than with PNNL's DEM, and with single points 0.1% less. On Cane Creek, with cells of 30 m, single points give 4.1% more water in the first year than the mean, but the water of more cells stays on the ground, 3.13% for 1.40 (run). Which of them is nearer to a real basin is open, and a key could choose (`docs/audit/dem_2026_12_31.md`) | a calibration, and a comparison of two DEMs |
 | A step between two tiles of 3DEP is told and not mended (section 2.10). What it does to a channel was seen in one basin, Cane Creek, where the tiles are 0.16 m apart in the median and the network is like that of the DEM from before. One pair of 150 is 24.7 m apart, and there a channel can follow the step. Nothing here tells which of the two tiles is right (`docs/audit/dem_2026_12_31.md`) | a basin where two surveys meet |
-| `dem.as_of` goes by the day in the name of a file, and USGS puts files into the bucket days to months later. If one comes with a day before `as_of`, a computer that has no map in its cache gets another one than before. The ETags in the manifests of the two cases show it. The bucket also says when each file came, so a key could ask for that day (`docs/audit/dem_2026_12_31.md`) | the same case on another computer, years later |
+| A DEM of 3DEP that was repaired is a file of the user for the case. `lower_dem.py` prints the tiles and their days for its `version`, but the ETags are lost, and the report has no line on how far two tiles are apart, up to 1.25 m on Cane Creek. A key for a raster that is taken off the map, such as the one that the program writes beside the new DEM, would keep both (review of #99) | a repaired DEM where two surveys meet |
+| `dem.as_of` goes by the day in the name of a file, and USGS puts files into the bucket days to months later. If one comes with a day before `as_of`, a computer that has no map in its cache gets another one than before. The ETags in the manifests of the two cases show it. With the day that the build names this is rare, at most 0.7% of the maps with four tiles in the worst of 34 months; with the day of the build itself it is up to 8.3% (review). The time at which the bucket got a file is no help, because a file that is put there again gets a new one: 1,153 of 4,837 have 2022-12-03. A key with the day of each tile would do, and the case has these days (`docs/audit/dem_2026_12_31.md`) | the same case on another computer, years later |
 | What newer compilers need for DHSVM and EF5 belongs in the two scripts of wader, as `CFLAGS="${CFLAGS:-} -std=gnu17 -fpermissive"` and the like, so that a setting of the user stays. Then the two lines with `export` can leave the quick start, and the commit of wader that it names moves | the next change of these scripts |
 
 **From the constant drop test (T27)**, of 2026-12-31:

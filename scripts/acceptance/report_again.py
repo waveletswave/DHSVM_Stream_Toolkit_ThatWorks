@@ -1540,13 +1540,23 @@ class Case:
 
     def records(self, product="*"):
         """{folder: its record} of each download in the cache. A map of 3DEP
-        can be there twice, with a day of the configuration and without."""
+        can be there twice, with a day of the configuration and without. The
+        one without serves for the day of its newest file, if it is alone."""
         cache = self.path.parent / (self.given("case.cache_dir") or "cache")
         found = {path.parent: json.loads(path.read_text()) for path
                  in sorted(cache.glob(f"{product}-*/record.json"))}
         day = self.given("dem.as_of") and str(self.given("dem.as_of"))
+        requests = [record["request"] for record in found.values()]
+
+        def serves(record):
+            asked = record["request"]
+            return asked.get("as_of", day) == day or (
+                asked["as_of"] is None
+                and asked | {"as_of": day} not in requests
+                and day == max(file["day"]
+                               for file in record["server"].values()))
         return {folder: record for folder, record in found.items()
-                if record["request"].get("as_of", day) == day}
+                if serves(record)}
 
     def downloads(self):
         """{checksum: day} of what the cache holds. Every file is read again
@@ -1578,6 +1588,8 @@ class Case:
     def settings(self):
         for name in self.manifest["parameters"]:
             value, origin = self.given(name), "the user"
+            if name == "dem.as_of" and value:       # YAML makes a date of it
+                value = str(value)
             if name == "channels.hydraulic_geometry":
                 a, b, c, d = CURVES[value]
                 yield [name, (f"{value}: width = {{}} A^{{}}; bank height = "
