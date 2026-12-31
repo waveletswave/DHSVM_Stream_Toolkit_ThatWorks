@@ -331,9 +331,11 @@ def make_maps(kind):
             folder / "SkyView.bin")
 
 
-def sun(month, lat, lon, meridian):
+def sun(month, lat, lon, meridian, turn=0):
     """Where the sun is on the 15th of a month, in the middle of every ten
-    minutes of a clock: how far it points up, to the south and to the east."""
+    minutes of a clock: how far it points up, to the south and to the east.
+    With a turn, as land sees it that was turned clockwise by so many
+    degrees."""
     moments = (np.datetime64(f"2000-{month:02d}-15T00:05")
                + np.arange(0, 1440, 10).astype("m8[m]")
                - np.timedelta64(round(4 * meridian), "m"))
@@ -342,9 +344,12 @@ def sun(month, lat, lon, meridian):
             moments, timedelta(0), [lat], [lon]))
     tan, cos = np.tan(np.radians(lat)), np.cos(np.radians(lat))
     # the direction of the sun, from the two parts of its height
+    to_south = swing * np.cos(angle) * tan - constant / tan
+    to_east = -swing * np.sin(angle) / cos
+    back = np.radians(turn)
     return (constant + swing * np.cos(angle),
-            swing * np.cos(angle) * tan - constant / tan,
-            -swing * np.sin(angle) / cos)
+            to_south * np.cos(back) - to_east * np.sin(back),
+            to_east * np.cos(back) + to_south * np.sin(back))
 
 
 def own_maps(folder, dem, cell, where, steps, part=...):
