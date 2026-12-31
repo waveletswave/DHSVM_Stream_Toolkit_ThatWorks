@@ -431,8 +431,8 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   also where the run before was moved since.
 - Status: done, `docs/audit/check_report_2026_12_29.md`: PR #78. What its third
   review asked for, and how to make a case again, came with the second part of
-  T20 (PR #79). What the last reader and the fourth review asked for came in a
-  pull request of its own after that.
+  T20 (PR #79). What the last reader and the fourth review asked for came in
+  PR #86, and what the second look at that one suggests in one more after it.
 
 ## M4
 

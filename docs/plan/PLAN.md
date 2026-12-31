@@ -1142,7 +1142,8 @@ into the configuration. If the run before began with a state too, the page
 names that one and does not tell how to make it (section 7). All commands, and
 the table of what has to come out, have the output folder of the configuration
 that is printed, and not the name that somebody gave it later, because the
-build goes where the configuration says.
+build goes where the configuration says. If the file for wader's answer has a
+folder of its own there, the commands make it, for nobody else does.
 
 A version that is not out yet has one number for many commits, so the manifest
 keeps the commit of the code (`commit.py`). git says it in a clone, and pip
@@ -1156,11 +1157,13 @@ its configuration names, types what part 10 says, and compares every file.
 no password or key in an address, because they name a person or a machine or
 open a door. As names of users it knows that of the folder in `/home` or
 `/Users`, that of who runs the command, and that of their home folder. Of a
-path the last part is left, behind an ellipsis. Of an output that does not lie
-in the folder of the configuration what is below it is left as well, as in
+path the last part is left, behind an ellipsis, but not if it is the folder of
+a person, on whatever disk that is. Of an output that does not lie in the
+folder of the configuration what is below it is left as well, as in
 `…/out/dhsvm/INPUT`. An ellipsis that somebody wrote is a letter like any
-other, and the path behind it is cut. Section 7 has two kinds of names in which
-a path is not seen, or not all of it. A key is found by the name of its
+other, and the path behind it is cut, as is one right behind the mark of a
+list, `-/home/alice/dem.tif`. Section 7 has four kinds of names in which a path
+is not seen, or not all of it. A key is found by the name of its
 parameter, as in `?token=`; one that stands in the path of an address is not,
 for nothing tells it from a folder. No comment of the configuration, which is
 printed as the program read it. No time of writing, so that a second call
@@ -1461,8 +1464,10 @@ change before the merge, and these points for later:
 | More than two runs in a row. Part 10 tells the run before a case. If that one began with a state too, the page names it and does not tell how to make it. It could go on from `build.yaml` to `build.yaml`, but where an output was moved since, nobody knows any more in which folder an older configuration lay, and the page would get longer with each run (fourth review) | somebody who passes on a case after three runs or more |
 | The commit of wader. Its answer does not have it, so the page compares the numbers of the rules. Two versions can have the same numbers and look at other things: between `9145b52` and `f244d3b` wader had the same 38 numbers and six forms of the code for DHSVM (fourth review) | wader, if it writes its commit into `--json` |
 | A folder of a case that is called like the user, such as `first`. The page takes the name for the user's and prints `../~/out/dhsvm/output`. Nothing tells the two apart. What part 10 tells somebody to do holds there too: it says that the place of the state has to be written into the configuration (fourth review). A path in the words of the user gets the same `~`: with a home folder called `camp_branch_aorc` the report of that case names its own folder as `~/camp_branch_again/t19/~/pyflwdir/second` | nothing yet |
-| A path from the root of a disk right behind a Chinese letter, as in `数据来自/srv/x/dem.tif`. The page has all of it, for in `数据/x/dem.tif` nothing tells whether it begins with the `/` or with the folder `数据`. With a space or a colon before it, it is cut like any other, and so is one that goes through the folder of a person or begins with the name of a machine (found after the fifth review) | the user guide, T24: a space before a path |
-| Two names that only look like a folder that is known. With `/data/x/a.tif` in the configuration the page has `… y/z/dem.tif` for `/data/x y/z/dem.tif`, and so the folder `z`. With `/data/dem.tif` it has `..…/x.tif` for `../data/x.tif` (found after the fifth review) | nothing yet |
+| A path from the root of a disk right behind a Chinese letter, as in `数据来自/srv/x/dem.tif`. The page has all of it, for in `数据/x/dem.tif` nothing tells whether it begins with the `/` or with the folder `数据`. With a space or a colon before it, it is cut like any other, and so is one that goes through the folder of a person or begins with the name of a machine (found after the fifth review). For the same reason a relative path is cut where it goes through `home`, `Users`, `media`, `mnt` or `Volumes` right behind such a letter: `数据/media/2016/dem.tif` is `数据…/dem.tif` on the page, in the configuration at its end too, `数据/home/dem.tif` is `数据~`, and `~anna/张三/home/x.tif` is `…/张三~` (second look at #86). Behind another path and a mark such as `，` such a path takes the words before it along: `高程：/srv/x/dem.tif，土壤来自/lab/y/soil.tif` is `高程：…/soil.tif`. Where the configuration names a file in `/lab/y`, both are there (review of #89) | the user guide, T24: a space before a path |
+| A path right behind a word or a number without a space, as in `from/srv/x/a.tif` or `图1/home/bob/a.tif`. The page has all of it, for it looks like a relative path that begins with the folder `from`. Only a folder of a person that the configuration names is cut there. `../../home/bob/x.tif` stays as well if the configuration does not name it, though it leads to the root of the disk. The other way round `-given/raw/dem.tif`, in a list without a space, is `-given…/dem.tif`, because `-given` looks like an option of a program (review of #89) | the user guide, T24: a space before a path |
+| A name that only looks like a folder that is known. With `/data/x/a.tif` in the configuration the page has `… y/z/dem.tif` for `/data/x y/z/dem.tif`, and so the folder `z` (found after the fifth review). A mark such as `，` in the place of the space does the same. With `/data/dem.tif` it has `…/数据…，很大` for `/srv/x/数据/data，很大`, and so the folder `数据` (second look at #86) | nothing yet |
+| A folder with an apostrophe, a comma, a semicolon or a square bracket in its name, or with more than three words, in a path that the configuration does not name. `/lab/O'Brien/x/dem.tif` is `…/O'Brien/x/dem.tif` on the page, for in a message such a sign stands behind a path more often than in one. Where the configuration names a file in that folder, the folder is known and is cut (second look at #86) | nothing yet |
 
 **From the review of the user guide (T24)**, of 2026-12-31:
 

@@ -5,9 +5,11 @@ what was gathered of the small case and reads the part again."""
 
 import copy
 import html
+import os
 import re
 import shlex
 import shutil
+import subprocess
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePath
@@ -1064,38 +1066,67 @@ def named_by(found, output, wader=None):
         data | ({"report": {"wader": wader}} if wader else {}))
 
 
-@pytest.mark.parametrize("output, wader, folder, answer", [
-    ("out", None, "out", "../wader.json"),
-    ("./runs/one/", "wader.json", "runs/one", "../../../wader.json"),
-    ("out", "asked/it.json", "out", "../../asked/it.json"),
-    ("out", "out/it.json", "out", "../it.json"),
-    ("out", "../it.json", "out", "../../../it.json"),
-    ("out", "/data/Jane Doe/it.json", "out", "*/it.json"),
-    ("out", "~/asked/it.json", "out", "~/asked/it.json"),
-    # the name of a user
-    ("out", "anna/it.json", "out", "'../../~/it.json'"),
-    ("../runs/b", "anna/it.json", "../runs/b", "\"$OLDPWD\"/'~/it.json'"),
+# What a configuration calls the output and the file for the answer of wader;
+# and what the page says of them: the output, the folder that the commands have
+# to make for the answer, and its file, seen from the input of DHSVM.
+WAYS = [
+    ("out", None, "out", None, "../wader.json"),
+    ("./runs/one/", "wader.json", "runs/one", None, "../../../wader.json"),
+    ("out", "asked/it.json", "out", "asked", "../../asked/it.json"),
+    ("a/b", "./a/c/it.json", "a/b", "a/c", "../../c/it.json"),
+    ("out", "my case/it.json", "out", "'my case'", "'../../my case/it.json'"),
+    ("out", "out/it.json", "out", None, "../it.json"),
+    ("out", "out/dhsvm/it.json", "out", None, "it.json"),
+    ("out", "out/asked/it.json", "out", "out/asked", "../asked/it.json"),
+    ("deep/runs/second", "deep/it.json", "deep/runs/second", None,
+     "../../../it.json"),
+    ("deep/runs/second", "deep/runs/a/it.json", "deep/runs/second",
+     "deep/runs/a", "../../a/it.json"),
+    ("out", "-asked/it.json", "out", "./-asked", "../../-asked/it.json"),
+    ("out", "-it.json", "out", None, "../../-it.json"),
+    ("out", "../it.json", "out", None, "../../../it.json"),
+    ("out", "../new/it.json", "out", "../new", "../../../new/it.json"),
+    ("out", "/data/Jane Doe/it.json", "out", None, "*/it.json"),
+    ("out", "/it.json", "out", None, "/it.json"),
+    ("out", "~/asked/it.json", "out", "~/asked", "~/asked/it.json"),
+    ("out", "~/it.json", "out", None, "~/it.json"),
+    # the name of a user, which the page has as ~ in the configuration too
+    ("out", "anna/it.json", "out", None, "~/it.json"),
+    ("out", "a/anna/it.json", "out", "'a/~'", "'../../a/~/it.json'"),
+    ("../runs/b", "anna/a/it.json", "../runs/b", "~/a", "~/a/it.json"),
+    ("anna/out", "wader.json", "~/out", None, '"$OLDPWD"/wader.json'),
     # nobody knows what the folder of the configuration will be called; the
     # shell comes from there
-    ("../runs/b", "wader.json", "../runs/b", '"$OLDPWD"/wader.json'),
-    ("../runs/b", "my case/it.json", "../runs/b",
+    ("../runs/b", "wader.json", "../runs/b", None, '"$OLDPWD"/wader.json'),
+    ("../runs/b", "my case/it.json", "../runs/b", "'my case'",
      "\"$OLDPWD\"/'my case/it.json'"),
-    ("../runs/b", None, "../runs/b", "../wader.json"),
-    ("~/runs/b", "wader.json", "~/runs/b", '"$OLDPWD"/wader.json'),
-    ("/data/Jane Doe/b", "wader.json", "*/b", '"$OLDPWD"/wader.json')])
+    ("../runs/b", "../runs/b/it.json", "../runs/b", None,
+     '"$OLDPWD"/../runs/b/it.json'),
+    ("../runs/b", "../new/it.json", "../runs/b", "../new",
+     '"$OLDPWD"/../new/it.json'),
+    ("../runs/b", None, "../runs/b", None, "../wader.json"),
+    ("~/runs/b", "wader.json", "~/runs/b", None, '"$OLDPWD"/wader.json'),
+    ("/data/Jane Doe/b", "wader.json", "*/b", None, '"$OLDPWD"/wader.json'),
+    ("/out", "wader.json", "/out", None, '"$OLDPWD"/wader.json'),
+    ("/out", "a/it.json", "/out", "a", '"$OLDPWD"/a/it.json')]
+
+
+@pytest.mark.parametrize("output, wader, folder, new, answer", WAYS)
 def test_the_commands_go_where_the_configuration_says(
-        found, output, wader, folder, answer):
+        found, output, wader, folder, new, answer):
     """The page has the configuration of the build. The output can have got
     another name since, and the commands had that one; and of an output
     beside the folder of the configuration they had the end alone (review of
-    #86)."""
+    #86). A folder of its own for the answer was made by nobody (second look
+    at #86)."""
     named_by(found, output, wader)
     found.clean = Paths({}, ["anna"])
     folder, answer = (name.replace("*", "\N{HORIZONTAL ELLIPSIS}")
                       for name in (folder, answer))
     commands, shown = pasted(origin.again(found))
     assert commands.splitlines() == [
-        "casewright build case.yaml", f"cd {folder}/dhsvm",
+        "casewright build case.yaml", *([f"mkdir -p {new}"] if new else []),
+        f"cd {folder}/dhsvm",
         f"wader check dhsvm INPUT --json > {answer}", "DHSVM INPUT", "cd -",
         f"cd {folder}/ef5", "ef5 control.txt > ef5.log", "cd -",
         "casewright report case.yaml"]
@@ -1107,6 +1138,85 @@ def test_the_commands_go_where_the_configuration_says(
             "build.sha256", "dhsvm/output/Streamflow.Only",
             "dhsvm/output/Mass.Final.Balance", "ef5/output/discharge.csv"))]
     assert "Jane" not in text
+
+
+PROGRAMS = {                    # what the commands need of each of them
+    "casewright": 'case $1 in build) test -f "$2" && test ! -e "$OUTPUT" && '
+                  'mkdir -p "$OUTPUT/dhsvm" "$OUTPUT/ef5" && '
+                  'touch "$OUTPUT/dhsvm/INPUT";; *) cat "$ANSWER";; esac',
+    "wader": 'test -f "$3" && echo "an answer"', "DHSVM": 'test -f "$1"',
+    "ef5": "true"}
+
+
+@pytest.mark.parametrize("output, wader", [
+    way[:2] for way in WAYS
+    if not any(name and name.startswith("/") for name in way[:2])])
+def test_a_shell_takes_the_commands(found, tmp_path, monkeypatch, output,
+                                    wader):
+    """Somebody types them in a new folder that has the configuration of the
+    page. The answer of wader has to come to where that one says."""
+    named_by(found, output, wader)
+    found.clean = Paths({}, ["anna"])
+    commands, shown = pasted(origin.again(found))
+    case, home, there = (tmp_path / name for name in (
+        "cases/mine", "home", "programs"))
+    for folder in case, home, there:
+        folder.mkdir(parents=True)
+    (case / "case.yaml").write_text(shown)
+    for name, does in PROGRAMS.items():
+        (there / name).write_text(f"#!/bin/sh\n{does}\n")
+        (there / name).chmod(0o755)
+    shown = yaml.safe_load(shown)
+    output = shown["case"]["output_dir"]
+    answer = shown.get("report", {}).get("wader", f"{output}/wader.json")
+    monkeypatch.setenv("HOME", str(home))
+    done = subprocess.run(["sh", "-e"], input=commands, cwd=case, env={
+        "PATH": f"{there}:{os.environ['PATH']}", "HOME": str(home),
+        "OUTPUT": str(case / os.path.expanduser(output)),
+        "ANSWER": str(case / os.path.expanduser(answer))},
+        capture_output=True, text=True, check=False)
+    assert (done.returncode, done.stderr) == (0, ""), commands
+    assert done.stdout.splitlines()[-1] == "an answer"
+
+
+def test_names_that_begin_like_an_option(found, tmp_path):
+    """`cd -out/dhsvm` is an error in a shell (review of #89)."""
+    found.path = tmp_path / "-case.yaml"
+    named_by(found, "-my out", "-a b/it.json")
+    assert pasted(origin.again(found))[0].splitlines() == [
+        "casewright build ./-case.yaml", "mkdir -p './-a b'",
+        "cd './-my out/dhsvm'",
+        "wader check dhsvm INPUT --json > '../../-a b/it.json'",
+        "DHSVM INPUT", "cd -", "cd './-my out/ef5'",
+        "ef5 control.txt > ef5.log", "cd -",
+        "casewright report ./-case.yaml"]
+
+
+@pytest.mark.parametrize("output, wader, told", [
+    ("out", None, False), ("out", "asked/it.json", False),
+    ("out", "/data/Jane Doe/it.json", True), ("/data/Jane/b", None, True),
+    ("/data/Jane/b", "/data/Jane/it.json", True)])
+def test_a_folder_of_the_commands_that_the_page_leaves_out(
+        found, output, wader, told):
+    """`> .../it.json` stops: nobody has that folder (review of #89)."""
+    named_by(found, output, wader)
+    text = read(origin.again(found))[0]
+    assert ("in this order. Take a folder of your own in the place of "
+            "\N{HORIZONTAL ELLIPSIS}, here and in the configuration:"
+            in text) == told
+    assert ("in this order:" in text) != told
+
+
+def test_an_output_that_is_a_link(found, tmp_path):
+    """To a large disk. To whoever types the commands it is a folder."""
+    case, disk = tmp_path / "case", tmp_path / "far" / "away" / "disk"
+    for folder in case, disk:
+        folder.mkdir(parents=True)
+    (case / "out").symlink_to(disk)
+    found.path = case / "case.yaml"
+    named_by(found, "out", "wader.json")
+    assert "wader check dhsvm INPUT --json > ../../wader.json" in \
+        pasted(origin.again(found))[0].splitlines()
 
 
 def test_the_folder_of_the_commands_after_a_change(found):

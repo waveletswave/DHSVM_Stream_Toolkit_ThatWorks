@@ -1449,8 +1449,13 @@ class Case:
         """What has to be typed, one list of lines for each run before this
         one and one for this one, which is asked about and gets a report.
         Each line is a list of words, as a shell has them."""
-        def typed(config, folder, models, answer=None, name=None):
+        def typed(config, folder, models, answer=None, new="", name=None):
+            config, folder, new = (
+                os.path.join(".", name) if name.startswith("-") else name
+                for name in (config, folder, new))
             yield ["casewright", "build", config]
+            if new and "dhsvm" in models:
+                yield ["mkdir", "-p", new]
             for model in models:
                 yield ["cd", f"{folder}/{model}"]
                 if answer and model == "dhsvm":
@@ -1463,17 +1468,20 @@ class Case:
                 yield ["mv", folder, name]
             if answer:
                 yield ["casewright", "report", config]
-        answer = os.path.relpath(self.path.parent / self.report["wader"],
-                                 self.out / "dhsvm")
-        if self.path.parent.name in answer.split("/"):
-            # up and down again, into a folder that has another name elsewhere
-            answer = f"$OLDPWD/{self.report['wader']}"
+        case, out, asked = (Path(os.path.abspath(self.path.parent / name))
+                            for name in ("", self.out, self.report["wader"]))
+        # nobody knows which way leads back into this folder from another one
+        answer = os.path.relpath(asked, out / "dhsvm") \
+            if out.is_relative_to(case) else f"$OLDPWD/{self.report['wader']}"
+        # the folder is there if it is one above this case or its input
+        new = "" if any(place.is_relative_to(asked.parent) for place in (
+            case, out / "dhsvm")) else os.path.dirname(self.report["wader"])
         return [*([*typed(f"before_{self.path.name}", own, [
             model for model, _ in states], name=name)]
             for (case, states), (own, _, name)
             in zip(self.before().items(), self.where_they_were())),
             [*typed(self.path.name, self.given("case.output_dir"),
-                    self.models, answer)]]
+                    self.models, answer, new)]]
 
     def where_they_were(self):
         """For each run before this one the folder that its configuration
@@ -1512,7 +1520,8 @@ class Case:
         """How many files the configuration names, and in which folder they
         lie; and how many the models read. This program knows no case with
         its files in more than one folder."""
-        names = files_in(self.read) + files_in(self.report)
+        names = files_in({key: value for key, value in self.read.items()
+                          if key != "report"}) + files_in(self.report)
         (folder,), number = {name.split("/")[0] for name in names}, len(names)
         yield "again", (
             "The configuration at the end of this part names {} files, which "

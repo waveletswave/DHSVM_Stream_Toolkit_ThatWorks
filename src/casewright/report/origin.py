@@ -396,12 +396,15 @@ def again(found):
         yield from run
     yield tag("h3", "Then this case" if before else "The commands")
     said = leaves(_shown(found))
-    output = str(said["case.output_dir"])
-    folder = found.clean(PurePath(output))
+    folder = found.clean(PurePath(str(said["case.output_dir"])))
+    commands = _commands(config, folder, found.runs, *_answer(
+        found, folder, said.get("report.wader")))
     yield para("The commands, in the folder of ", tag("code", config), " and "
-               "in this order:")
-    yield _commands(config, folder, found.runs, _answer(
-        found, output, said.get("report.wader")))
+               "in this order", *(
+                   [". Take a folder of your own in the place of ",
+                    tag("code", GONE.rstrip("/")), ", here and in the "
+                    "configuration"] if GONE in commands else []), ":")
+    yield commands
     yield tag("h3", "What has to come out")
     yield from _comes_out(found, folder, before)
     yield tag("h3", "The configuration")
@@ -481,13 +484,15 @@ def _blocks(text):
             else para(" ".join(line.strip() for line in lines))
 
 
-def _commands(config, folder, models, answer=None, name=None):
+def _commands(config, folder, models, answer=None, new=None, name=None):
     """What makes the case in the ``folder``, from that of its configuration.
-    One that gets a report has a file for the ``answer`` of wader, and one
-    whose folder has another ``name`` now gets that at the end."""
+    One that gets a report has a file for the ``answer`` of wader, which can
+    need a ``new`` folder, and one whose folder has another ``name`` now gets
+    that at the end."""
     steps = [f"casewright build {_typed(config)}"]
     if "dhsvm" in models:
-        steps += [f"cd {_typed(f'{folder}/dhsvm')}",
+        steps += [*([f"mkdir -p {_typed(new)}"] if new else []),
+                  f"cd {_typed(f'{folder}/dhsvm')}",
                   *([ASK.format(_typed(answer))] if answer else []),
                   "DHSVM INPUT", "cd -"]
     if "ef5" in models:
@@ -503,10 +508,12 @@ def _commands(config, folder, models, answer=None, name=None):
 
 def _typed(name):
     """A name as a shell takes it for one. A ~ in quotes is a letter to it,
-    and what stands for the folders that are left out is no name."""
-    first, slash, rest = str(name).partition("/")
+    and what stands for the folders that are left out is no name. One that
+    begins with - would be an option."""
+    name = str(name)
+    first, slash, rest = name.partition("/")
     if first not in ("~", GONE.rstrip("/"), CAME):
-        return shlex.quote(str(name))
+        return shlex.quote(f"./{name}" if name.startswith("-") else name)
     return first + slash + (rest and shlex.quote(rest))
 
 
@@ -718,8 +725,9 @@ def _still_before(found, config, folders):
 
 
 def _is_whole(name):
-    """Whether a name says where a folder is without a configuration."""
-    return PurePath(name).is_absolute() or name.startswith("~")
+    """Whether a name says where a folder is without a configuration, or did
+    before the page left out what is above it."""
+    return PurePath(name).is_absolute() or name.startswith(("~", GONE))
 
 
 def _codes(names):
@@ -828,17 +836,27 @@ def written(data, clean):
                      width=float("inf")).rstrip()
 
 
-def _answer(found, output, name):
+def _answer(found, folder, name):
     """The file for wader's answer, from the folder of DHSVM's input in the
-    ``output`` folder. The configuration calls it ``name``."""
+    output ``folder``, and the folder that has to be made for it before, None
+    if there is one. The configuration calls the file ``name``. The page has
+    both names without the folders of a disk and the name of a user, and who
+    follows it has a configuration with these."""
     if name is None:
-        return ANSWER
-    if _is_whole(name):
-        return found.clean(name)
-    if _is_whole(output) or ".." in PurePath(output).parts:
-        return f"{CAME}/{found.clean(PurePath(name))}"
-    base = Path(found.path).absolute().parent
-    return found.clean(os.path.relpath(base / name, base / output / "dhsvm"))
+        return ANSWER, None
+    name = PurePath(found.clean(PurePath(name)))
+    beside, asked = name.parent, PurePath(folder, "dhsvm")
+    new = None if (
+        set(beside.parts) <= {".."}         # with none it is that folder
+        or beside in (PurePath("~"), asked, *asked.parents)
+        or beside.is_absolute() or beside.parts[0] == GONE.rstrip("/")
+        ) else beside
+    if _is_whole(str(name)):
+        return name, new
+    if _is_whole(folder) or ".." in asked.parts:
+        return f"{CAME}/{name}", new
+    same = len(os.path.commonprefix([name.parts, asked.parts]))
+    return PurePath(*[".."] * len(asked.parts[same:]), *name.parts[same:]), new
 
 
 # ------------------------------- the limits ----------------------------
