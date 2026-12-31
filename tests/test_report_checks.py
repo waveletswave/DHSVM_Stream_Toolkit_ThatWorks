@@ -1100,6 +1100,10 @@ def test_a_basin_at_the_edge_of_the_elevation_map(case):
     ((1, 0.1, 0.1), PASSED, "at most 0.10 m, in 1 cell"),
     ((5699, 0.159, 1.245), OPEN,
      "at most 1.25 m, and 0.16 m in the median, in 5,699 cells. Somebody has "
+     "to say whether there is a step in the terrain"),
+    # Salt Spring in California: the two agree, but for a part of the line
+    ((9556, 0.04, 4.05), OPEN,
+     "at most 4.05 m, and 0.04 m in the median, in 9,556 cells. Somebody has "
      "to say whether there is a step in the terrain")])
 def test_two_tiles_of_the_elevation_map(case, there, word, said):
     """The build knows it of the map of 3DEP. A file of the user says nothing

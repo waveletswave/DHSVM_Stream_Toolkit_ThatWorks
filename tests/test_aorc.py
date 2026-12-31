@@ -20,8 +20,9 @@ from test_forcing import average, same_forcing, sun
 from test_routing import configuration
 from test_standard_case import case as small_case
 from test_standard_case import same
+from test_threedep import camp_branch_tile
 
-from casewright import aorc, downloads
+from casewright import aorc, downloads, threedep
 from casewright.cli import main
 from casewright.config import Period, parse_config
 from casewright.downloads import DownloadError
@@ -916,6 +917,27 @@ def test_build_from_aorc(server, tmp_path, capsys):
     for name in ("terrain.nc", "forcing.nc"):
         assert (folder / name).read_bytes() == (again / name).read_bytes()
     same_forcing(built.forcing, read_case(again).forcing)
+
+
+def test_build_from_aorc_and_the_map_of_3dep(server, tmp_path, monkeypatch):
+    """The weather needs the elevation of its cells, and the configuration
+    names no file that has it."""
+    path = with_aorc(tmp_path)
+    data = yaml.safe_load(path.read_text())
+    built = []
+    camp_branch_tile(tmp_path / "usgs")
+    with Server(tmp_path / "usgs") as usgs:
+        monkeypatch.setattr(threedep, "ADDRESS", usgs.address)
+        for dem in (data["dem"], {"map": "3dep"}):
+            folder = tmp_path / f"of_{len(built)}"
+            data["case"]["output_dir"], data["dem"] = str(folder), dem
+            path.write_text(yaml.safe_dump(data))
+            assert main(["build", str(path)]) == 0
+            built.append(read_case(folder / "standard_case").forcing)
+    own, theirs = (forcing.elevation[forcing.needed] for forcing in built)
+    assert own.size > 3 and own.std() > 30
+    # the tile is made of the DEM of the fixture
+    assert theirs == pytest.approx(own, abs=3)
 
 
 def test_build_without_a_server(server, tmp_path, capsys):

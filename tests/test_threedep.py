@@ -279,6 +279,29 @@ def test_the_newest_file_and_the_one_of_a_day(server, tmp_path):
         found("1999-01-31")
 
 
+def test_the_day_that_gives_the_same_map_again(server, tmp_path):
+    """The build names it: the day of the newest of its tiles. With that of an
+    older one another computer would take another map, or stop."""
+    west, south, east, north = CORNER
+    gpd.GeoSeries([box(west + 400, south + 400, east - 400, north - 400)],
+                  crs=UTM).to_file(tmp_path / "corner.gpkg")
+    days = {"n36w081": ["20210305"], "n37w082": ["20190101", "20230705"]}
+    publish(server.folder, CORNER, **days)
+    config = replace(load_config(from_3dep(tmp_path, margin_m=300)),
+                     basin_polygon=tmp_path / "corner.gpkg")
+    first = elevations(config)
+    tiles, _ = first.notes[0].split("; as_of: 2024-06-11 in the section dem")
+    assert "n36w081 of 2021-03-05" in tiles
+    assert "n37w082 of 2023-07-05" in tiles
+    # by the time that the other one asks there is a new survey
+    publish(server.folder, CORNER, **days, n36w082=["20240611", "20270101"])
+    other = replace(config, cache_dir=tmp_path / "other")
+    assert elevations(other).map.days["n36w082"] == "2027-01-01"
+    again = elevations(replace(other, dem_as_of="2024-06-11"))
+    assert again.map.days == first.map.days
+    assert again.source.sha256 == first.source.sha256
+
+
 def test_the_source_of_the_values(server, tmp_path):
     publish(server.folder, CORNER, n36w081=["20210305"])
     found = elevation(CORNER, UTM, tmp_path / "cache")
@@ -303,19 +326,37 @@ def test_the_source_of_the_values(server, tmp_path):
 
 
 def test_a_second_time_needs_no_server(server, tmp_path):
-    publish(server.folder, CORNER)
+    publish(server.folder, CORNER, n36w081=["20210305"])
     first = elevation(CORNER, UTM, tmp_path / "cache")
     server.asked = []
     server.busy = 10**6         # the server answers nothing any more
-    second = elevation(CORNER, UTM, tmp_path / "cache")
+    # also with the day by which a build tells the user to ask for it again
+    for as_of in (None, "2024-06-11"):
+        again = elevation(CORNER, UTM, tmp_path / "cache", as_of)
+        assert (first.path, first.source, first.days) == (
+            again.path, again.source, again.days)
+        assert (first.beside == again.beside).all()
     assert server.asked == []
-    assert (first.path, first.source, first.days) == (
-        second.path, second.source, second.days)
-    assert (first.beside == second.beside).all()
     # another box and another day are other requests
-    for bounds, as_of in ((INSIDE, None), (CORNER, "2026-01-01")):
+    for bounds, as_of in ((INSIDE, None), (INSIDE, "2024-06-11"),
+                          (CORNER, "2021-03-05"), (CORNER, "2026-01-01")):
         with pytest.raises(DownloadError, match="503"):
             elevation(bounds, UTM, tmp_path / "cache", as_of)
+
+
+def test_the_map_of_a_day_stays_the_one_that_was_fetched_for_it(server,
+                                                                tmp_path):
+    """Files come to the server months after their day. Another case in the
+    same cache may bring one, and the first case stays as it was."""
+    publish(server.folder, CORNER, n36w081=["20210305"])
+    first = elevation(CORNER, UTM, tmp_path / "cache", "2024-06-11")
+    publish(server.folder, CORNER, n36w081=["20210305", "20230101"])
+    newest = elevation(CORNER, UTM, tmp_path / "cache")
+    assert max(newest.days.values()) == "2024-06-11"
+    assert newest.days["n36w081"] == "2023-01-01"
+    again = elevation(CORNER, UTM, tmp_path / "cache", "2024-06-11")
+    assert (again.path, again.days) == (first.path, first.days)
+    assert again.path != newest.path
 
 
 @pytest.mark.parametrize("other", [
@@ -396,10 +437,26 @@ def test_build_from_the_boundary_alone(server, tmp_path, capsys):
     assert main(["build", str(path)]) == 0
     files = {p.relative_to(again) for p in again.rglob("*") if p.is_file()}
     assert len(files) > 20
-    assert {str(name) for name in files
-            if (again / name).read_bytes() != (first / name).read_bytes()
-            } <= {"standard_case/network.gpkg", "standard_case/manifest.json"}
+    timed = {"standard_case/network.gpkg", "standard_case/manifest.json"}
+    assert {str(name) for name in files if (again / name).read_bytes()
+            != (first / name).read_bytes()} <= timed
     assert read_case(again / "standard_case").sources == case.sources
+    # nor does one with the day that the first build names
+    again.rename(tmp_path / "second")
+    data = yaml.safe_load(path.read_text())
+    data["dem"]["as_of"] = "2022-07-25"
+    path.write_text(yaml.safe_dump(data))
+    capsys.readouterr()
+    assert main(["build", str(path)]) == 0
+    line, *_ = capsys.readouterr().out.splitlines()
+    assert line == (f"{NAMED}2022-07-25; fetched on {today} and kept in "
+                    f"{cache}")
+    assert {str(name) for name in files if (again / name).read_bytes()
+            != (first / name).read_bytes()} <= timed | {"build.txt",
+                                                        "build.yaml"}
+    named = read_case(again / "standard_case")
+    assert named.sources == case.sources
+    assert named.parameters["dem.as_of"].value == "2022-07-25"
 
 
 def test_the_same_map_as_a_file_of_the_user(server, tmp_path, monkeypatch):
@@ -498,56 +555,96 @@ def test_a_part_of_the_basin_without_elevations(server, tmp_path, capsys):
                        r"the 3,\d+ cells of the polygon.* a DEM of your own"):
         terrain_case(load_config(from_3dep(tmp_path)))
     assert main(["build", str(from_3dep(tmp_path))]) == 1
-    assert "3DEP has no elevation" in capsys.readouterr().err
+    said = capsys.readouterr()
+    assert said.err.startswith("casewright: 3DEP has no elevation")
+    assert said.out.startswith(NAMED) and said.out.count("\n") == 1
     # outside the polygon it is no matter
     camp_branch_tile(server.folder, "20230101", lambda values: None)
     terrain_case(load_config(from_3dep(tmp_path, as_of="2023-01-01")))
 
 
-def test_a_step_between_two_tiles_is_told(server, tmp_path, monkeypatch):
+@pytest.fixture
+def meet(monkeypatch):
+    """Two tiles that meet on a line from south to north: ``meet(config, x,
+    higher)`` says how far they are apart on it, at the places in Y."""
+    def put(config, x, higher):
+        lon, lat = Transformer.from_crs(UTM, 4269, always_xy=True).transform(
+            np.full(Y.shape, x), Y)
+        found = replace(elevations(config).map, beside=np.column_stack(
+            [lon, lat, np.broadcast_to(higher, Y.shape)]))
+        monkeypatch.setattr(threedep, "elevation", lambda *_, **__: found)
+    return put
+
+
+NAMED = "dem: 3DEP of USGS, 1/3 arc-second, tile n36w084 of "
+Y = np.linspace(3895000, 3896000, 101)
+STEPS = np.where(Y == Y[40], -1.25, 0.16)
+
+
+def test_a_step_between_two_tiles_is_told(server, tmp_path, meet):
     camp_branch_tile(server.folder)
     config = load_config(from_3dep(tmp_path))
-    found = elevations(config)
-    middle = Transformer.from_crs(UTM, 4269, always_xy=True).transform
-    y = np.linspace(3895000, 3896000, 101)
 
     def told(x, higher):
-        lon, lat = middle(np.full(y.shape, x), y)
-        beside = np.column_stack([lon, lat, np.broadcast_to(higher, y.shape)])
-        monkeypatch.setattr(threedep, "elevation", lambda *_, **__: replace(
-            found.map, beside=beside))
-        case, notes = terrain_case(config)
-        return case.checks["dem.tiles"].found, [
+        meet(config, x, higher)
+        case, notes = terrain_case(config, crop=False)
+        west, east = case.grid.west, case.grid.west + case.grid.cols * 30
+        return west < x < east, case.checks["dem.tiles"].found, [
             v for v in notes if "two tiles" in v]
-    steps = np.where(y == y[40], -1.25, 0.16)
-    counted, notes = told(267500, steps)
+    _, counted, notes = told(267500, STEPS)
     assert counted == {"cells": 101, "median": pytest.approx(0.16),
                        "largest": 1.25}
     note, = notes
-    assert "in 101 cells" in note
+    assert "meet in the basin" in note and "in 101 cells" in note
     assert "0.16 m in the median and 1.25 m at most" in note
-    assert f"x 267500.0 y {y[40]:.1f}" in note
-    # rounding is no step, and a line outside the basin is no matter
-    counted, notes = told(267500, 0.05)
+    assert f"x 267500.0 y {Y[40]:.1f}" in note
+    # rounding is no step
+    _, counted, notes = told(267500, 0.05)
     assert counted["largest"] == pytest.approx(0.05) and not notes
-    counted, notes = told(240000, 5.0)
-    assert counted == {"cells": 0, "median": 0, "largest": 0} and not notes
+    # and a line outside the basin is no matter, on the grid or beyond it
+    for x, there in ((265500, True), (240000, False)):
+        on_grid, counted, notes = told(x, 5.0)
+        assert on_grid == there and not notes
+        assert counted == {"cells": 0, "median": 0, "largest": 0}
 
 
-def test_a_build_that_stops_has_named_the_map(server, tmp_path, monkeypatch,
-                                              capsys):
-    """Water stays in most basins of the first build. Then the user makes a
-    DEM of this map, and has to know its day and its steps."""
-    def stop(*_):
-        raise StrandedWaterError("DHSVM would leave water on the ground")
-    monkeypatch.setattr(cli, "check_stranded_water", stop)
+@pytest.mark.parametrize("why, known, where, then", [
+    # water stays in most basins of the first build. Then the user makes a DEM
+    # of this map, and has to know its day and its steps
+    ("DHSVM would leave water on the ground", ["routing", "basin", "network"],
+     "basin", "Look at the channels there"),
+    # the river leaves the basin elsewhere, or none fits the polygon. A step
+    # can be the reason, and only the user can find out
+    ("the channel network breaks the outlet rule", ["routing", "basin",
+                                                    "network"],
+     "basin", "Look at the channels there"),
+    ("no river drains the polygon's", ["routing"], "polygon",
+     "Such a step can lead a river another way")])
+def test_a_build_that_stops_has_named_the_map(
+        why, known, where, then, server, tmp_path, monkeypatch, meet, capsys):
     camp_branch_tile(server.folder)
-    assert main(["build", str(from_3dep(tmp_path))]) == 1
+    path = from_3dep(tmp_path)
+    data = yaml.safe_load(path.read_text())
+    data["routing"] |= {"the": {"max_outlet_distance": 0.5},
+                        "no": {"min_overlap": 0.999}}.get(why.split()[0], {})
+    path.write_text(yaml.safe_dump(data))
+
+    def stop(*_):
+        raise StrandedWaterError(why)
+    monkeypatch.setattr(cli, "check_stranded_water", stop)
+    meet(load_config(path), 267500, STEPS)
+    assert main(["build", str(path)]) == 1
     said = capsys.readouterr()
-    assert said.err == "casewright: DHSVM would leave water on the ground\n"
+    assert said.err.startswith(f"casewright: {why}")
     first, *others = said.out.splitlines()
+    assert first.startswith(NAMED)
     assert "as_of: 2022-07-25 in the section dem" in first
-    assert any(line.startswith("basin: ") for line in others)
+    assert [line.split(":")[0] for line in others if line.split(":")[0] in (
+        "routing", "basin", "network")] == known
+    note = others[-1]
+    assert f"note: two tiles of the elevation map meet in the {where}" in note
+    assert "1.25 m at most" in note and note.endswith(then)
+    assert len(set(said.out.splitlines())) == len(said.out.splitlines())
     assert not (tmp_path / "out" / "standard_case").exists()
 
 
