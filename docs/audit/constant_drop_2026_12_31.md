@@ -253,9 +253,9 @@ streams of higher orders in the small one:
 | the small basin passes | 67% | 56% | 46% | 32% | 27% | 14% |
 | of so many tests | 522 | 767 | 466 | 563 | 412 | 238 |
 
-The least area that the test suggests for a basin of 2 to 4 km2 is, in the
-median, 10% of that of the whole around it, and for one of 8 to 16 km2 half of
-it.
+In all 62 the least area that the test suggests for a basin of 2 to 4 km2 is, in
+the median, 10% of that of the whole around it, and for one of 8 to 16 km2 half
+of it.
 
 Camp Branch is such a basin. The four larger ones around it, 37 to 59 km2, all
 fail with 0.05 km2, with |t| from 4.4 to 6.4, and their least areas are 0.15,
