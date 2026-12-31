@@ -24,6 +24,7 @@ nothing is named as not looked at, and so is a table that it does not know.
 import argparse
 import csv
 import hashlib
+import heapq
 import json
 import os
 import platform
@@ -56,12 +57,13 @@ DEFAULTS = {        # of the configuration, as its commented example has them
     "routing.max_outlet_distance": 3, "routing.on_outlet_problem": "stop",
     "routing.max_stranded_share": 0, "channels.manning_n": 0.045,
     "channels.min_slope": 0.0001, "channels.shortest_reach_m": 0,
-    "channels.cut_depth": "soil_depth", "channels.cut_depth_fraction": 0.95}
+    "channels.cut_depth": "soil_depth", "channels.cut_depth_fraction": 0.95,
+    "dem.as_of": "newest", "dem.margin_m": 2000}
 SETTING_UNITS = {
     "routing.channel_area_m2": "m2", "routing.max_outlet_distance": "cells",
     "channels.hydraulic_geometry": "m, drainage area in km2",
     "channels.manning_n": "s m-1/3", "channels.min_slope": "m m-1",
-    "channels.shortest_reach_m": "m"}
+    "channels.shortest_reach_m": "m", "dem.margin_m": "m"}
 CURVES = {          # width and depth, Bieger et al. (2015), Table 3
     "appalachian_highlands": (3.12, 0.415, 0.26, 0.287),
     "pacific_mountain_system": (2.76, 0.399, 0.23, 0.294)}
@@ -125,6 +127,7 @@ GOOD, BAD, OPEN = "passed", "not passed", "not done"
 MOST, LEAST = 0.001, 0.5    # of the mass error: of the precipitation, mm
 ROUNDED = 0.05              # mm, by which DHSVM may get more or less of that
 ENDS_AT = 0.01              # mm, by which the lines of the balance may be off
+STEP = 0.1                  # m, between two tiles of a map of elevations
 APART = 0.01                # mm, that nothing explains between two numbers
 #                             for the water at the start
 STAYED = 0.0001, 0.005      # of what runs into the channels, and mm, that
@@ -435,6 +438,24 @@ class Case:
             f"{{}} in the {side}" for side in there), total,
             *there.values()) if there else ()
 
+    def levels(self):
+        """How high the water has to stand in each cell before it runs off
+        over the edge of the map, m: in a hollow as high as its rim."""
+        ground = np.pad(self.terrain["elevation"][:].astype("float64"), 1,
+                        constant_values=np.nan)
+        level = np.where(np.isnan(ground), -np.inf, np.inf)
+        queue = [(-np.inf, *place) for place
+                 in np.argwhere(np.isnan(ground)).tolist()]
+        while queue:
+            high, row, col = heapq.heappop(queue)
+            first = max(row - 1, 0), max(col - 1, 0)
+            for place in np.argwhere(level[first[0]:row + 2, first[1]:col + 2]
+                                     == np.inf) + first:
+                place = tuple(place.tolist())
+                level[place] = max(high, ground[place])
+                heapq.heappush(queue, (level[place], *place))
+        return level[1:-1, 1:-1]
+
     def outlets(self):
         for reach, row, col, height, area in self.rows(
                 "reach_id, row, col, elevation, drainage_area", "outlets",
@@ -454,7 +475,12 @@ class Case:
                       key=lambda row: (-row[2], *row[:2]))
 
     def stranded(self):
-        return map(list, self.lost()[:12])
+        """wader names the lowest cell of a loop and the build the first one,
+        so a place lies between the cells that the loop can reach."""
+        for x, y, cells, turning in self.lost()[:12]:
+            far = (turning - 1) * self.size
+            yield [("{}", (x - far, x + far)), ("{}", (y - far, y + far)),
+                   cells, turning]
 
     def reaches(self):
         rows = np.array(self.rows("reach_id, drainage_area, length, slope, "
@@ -1126,7 +1152,8 @@ class Case:
         """{name of a data set: (the file that the user gave, its section of
         the configuration)}."""
         found = {name: (self.given(f"{name}.{key}"), self.read[name])
-                 for name, key in (("dem", "path"), ("basin", "polygon"))}
+                 for name, key in (("dem", "path"), ("basin", "polygon"))
+                 if key in self.read[name]}
         for name, section in (("soil", self.read.get("soil") or {}),
                               ("soil_depth", (self.read.get("soil") or {}
                                               ).get("depth") or {}),
@@ -1160,10 +1187,11 @@ class Case:
                 yield [name, item["title"], NONE, NONE]
             else:
                 day = kept.get(item["sha256"], "no day that is known")
+                number = len(item["files"])
                 fetched = f"Fetched on {day}" + (
-                    f", from {len(item['files'])} files of the server; "
-                    "manifest.json has the checksum of each."
-                    if item["files"] else ".")
+                    f", from {number} file{'' if number == 1 else 's'} of the"
+                    " server; manifest.json has the checksum of each."
+                    if number else ".")
                 yield [name, "\n".join([item["title"], item["url"], fetched,
                                         item["sha256"]]),
                        item["version"], item["licence"]]
@@ -1175,20 +1203,28 @@ class Case:
                    flow.get("version") or NONE,
                    flow.get("licence") or "not stated"]
 
+    def records(self, product="*"):
+        """{folder: its record} of each download in the cache. A map of 3DEP
+        can be there twice, with a day of the configuration and without."""
+        cache = self.path.parent / (self.given("case.cache_dir") or "cache")
+        found = {path.parent: json.loads(path.read_text()) for path
+                 in sorted(cache.glob(f"{product}-*/record.json"))}
+        day = self.given("dem.as_of") and str(self.given("dem.as_of"))
+        return {folder: record for folder, record in found.items()
+                if record["request"].get("as_of", day) == day}
+
     def downloads(self):
         """{checksum: day} of what the cache holds. Every file is read again
         for its own; that of a year of AORC is the one of the list of those
         of its pieces for the period."""
         found, years = {}, {}
-        cache = self.path.parent / (self.given("case.cache_dir") or "cache")
         begin, end = self.forcing["time_bnds"][:][[0, -1], [0, 1]]
-        for path in sorted(cache.glob("*/record.json")):
-            record = json.loads(path.read_text())
-            (name, checksum), = record["files"].items()
-            if digest(path.parent / name) != checksum:
-                raise SystemExit(f"{path.parent / name} has changed")
+        for folder, record in self.records().items():
             day, asked = record["fetched"][:10], record["request"]
-            found[checksum] = day
+            for name, checksum in record["files"].items():
+                if digest(folder / name) != checksum:
+                    raise SystemExit(f"{folder / name} has changed")
+                found[checksum] = day
             if asked["product"] == "aorc":
                 first = np.datetime64(f"{asked['year']}-01-01", "s").astype(
                     int)
@@ -1523,21 +1559,29 @@ class Case:
         names = files_in({key: value for key, value in self.read.items()
                           if key != "report"}) + files_in(self.report)
         (folder,), number = {name.split("/")[0] for name in names}, len(names)
+        what, were, these = ("file", "it was", "this file") if number == 1 \
+            else ("files", "they were", "all of these files")
         yield "again", (
-            "The configuration at the end of this part names {} files, which "
-            "this report does not have. How they were made") + (
+            f"The configuration at the end of this part names {{}} {what}, "
+            f"which this report does not have. How {were} made") + (
             ", in the words of the user (report.preparation):"
             if self.report.get("preparation") else
             " the configuration does not say (report.preparation)."), number
         yield "again", (
             "For the commands below, save that configuration as "
-            f"{self.path.name}, with all of these files in the folder "
-            f"{folder} beside it.")
+            f"{self.path.name}, with {these} in the folder {folder} beside "
+            "it.")
         cache = self.given("case.cache_dir")
         if cache:
             yield "again", (f"What it downloads it keeps in {cache} "
                             "(case.cache_dir), and any other folder does as "
                             "well.")
+        if self.given("dem.map") == "3dep" and not self.given("dem.as_of"):
+            day = self.manifest["sources"]["dem"]["version"][-10:]
+            yield "again", (
+                "The elevation map was the newest when it was fetched. With "
+                f"as_of: {day} under dem a build takes the same one again, "
+                "also when there is a newer one.")
         yield "again", (
             "the report says the same but for the times of the build"
             + ", of the downloads" * any(
@@ -1637,6 +1681,37 @@ class Case:
         cells, _ = self.polygon()
         return (cells & self.inside).sum() / (cells | self.inside).sum()
 
+    def tiles(self):
+        """How far two tiles of 3DEP are apart in the basin. The cache has the
+        cells that both have beside the map: longitude, latitude and m."""
+        if self.given("dem.map") != "3dep":
+            return
+        folder, = (folder for folder, record in self.records("3dep").items()
+                   if record["files"]["elevation.tif"]
+                   == self.manifest["sources"]["dem"]["sha256"])
+        lon, lat, apart = np.load(folder / "seams.npy").T
+        x, y = pyproj.Transformer.from_crs(
+            4269, self.terrain["crs"].crs_wkt, always_xy=True).transform(
+                lon, lat)
+        there = {(row, col) for row, col in np.argwhere(self.inside)}
+        apart = [abs(m) for m, *place in zip(
+            apart, np.floor((self.y[0] - y) / self.size + 0.5),
+            np.floor((x - self.x[0]) / self.size + 0.5))
+            if tuple(place) in there]
+        most, cells = max(apart, default=0), len(apart)
+        said = f"at most {{}} m, in {{}} cell{'' if cells == 1 else 's'}"
+        if not apart:
+            said = "no two tiles meet in it"
+        elif most > STEP:
+            said = (said.replace(",", ", and {} m in the median,")
+                    + ". Somebody has to say whether there is a step in the "
+                    "terrain", most, np.median(apart), cells)
+        else:
+            said = said, most, cells
+        yield ["Two tiles of the elevation map fit together in the basin",
+               ("at most {} m apart", STEP), said,
+               OPEN if most > STEP else GOOD, "2"]
+
     def checks(self):
         """Those of a case that was built, asked about and run: every line of
         the table on the first page, with its word."""
@@ -1647,10 +1722,10 @@ class Case:
         areas = [row[0] for row in self.rows("drainage_area", "outlets",
                                              "ORDER BY drainage_area DESC")]
         _, row, col, *_ = next(self.outlets())
-        ground = self.terrain["elevation"][:]
-        height = ground[row, col] - ground[self.inside].min()
+        level = self.levels()
+        height = level[row, col] - level[self.inside].min()
         cells, _ = self.polygon()
-        lowest = np.argwhere(cells & (ground == ground[cells].min()))
+        lowest = np.argwhere(cells & (level == level[cells].min()))
         away = int(np.abs(lowest - (row, col)).max(axis=1).min())
         overlap, least = self.overlap(), limit("min_overlap")
         edge, *cells_there = self.at_the_edge() or ("",)
@@ -1663,7 +1738,7 @@ class Case:
              (f"it touches the edge with {edge}. Somebody has to say whether "
               "a part of the basin is missing there", *cells_there)
              if edge else "no cell of it is at the edge",
-             OPEN if edge else GOOD, "2"],
+             OPEN if edge else GOOD, "2"], *self.tiles(),
             ["The outlet is the lowest place of the basin", "0 m above it",
              ("{} m", height), word(height <= 0), "2"],
             ["The outlet is where the polygon has its lowest place",

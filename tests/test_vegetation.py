@@ -984,6 +984,8 @@ def test_the_vegetation_section():
     ({"map": None}, "vegetation.map: is missing"),
     ({"map": "modis"},
      "vegetation.map: must be one of uniform, file, nlcd, got"),
+    ({"map": ["uniform"]},
+     "vegetation.map: must be one of uniform, file, nlcd, got ['uniform']"),
     ({"year": 2015}, "vegetation.year: is not used with map: uniform"),
     ({"class": None}, "vegetation.class: is missing"),
     ({"class": 3}, "vegetation.class: must be text"),

@@ -29,6 +29,7 @@ from casewright.report.rain import SHARE, for_dhsvm, near
 from casewright.report.runs import (ERROR, LEAST, MASS_ERROR, NEGATIVE, RAIN,
                                     RESULTS, allowed, number_of, odd_lines)
 from casewright.standard_case import READ
+from casewright.terrain import STEP
 
 PASSED, FAILED, OPEN = "passed", "not passed", "not done"
 NONE = "does not apply"
@@ -94,7 +95,7 @@ def _basin(found):
         Check("The basin lies inside the elevation map",
               "no cell of it at the edge", _edge(found) if edge else
               "no cell of it is at the edge", OPEN if edge else PASSED,
-              "basin"),
+              "basin"), *_tiles(said),
         Check("The outlet is the lowest place of the basin", "0 m above it",
               f"{height:.2f} m", _word(height <= 0), "basin"),
         Check("The outlet is where the polygon has its lowest place",
@@ -106,6 +107,25 @@ def _basin(found):
               f"{100 * others:.2f}%, at {count(more, 'other outlet')}"
               if more else "there is one outlet",
               _word(others <= limits.other_outlets_limit), "basin")]
+
+
+def _tiles(said):
+    """What the build found where two tiles of the map of 3DEP meet. Of a file
+    of the user it knows no tiles."""
+    if "dem.tiles" not in said:
+        return []
+    cells, median, largest = (said["dem.tiles"][key] for key
+                              in ("cells", "median", "largest"))
+    step = largest > STEP
+    return [Check(
+        "Two tiles of the elevation map fit together in the basin",
+        f"at most {STEP:g} m apart",
+        f"at most {largest:.2f} m"
+        + (f", and {median:.2f} m in the median" if step else "")
+        + f", in {count(cells, 'cell')}"
+        + (". Somebody has to say whether there is a step in the terrain"
+           if step else "") if cells else "no two tiles meet in it",
+        OPEN if step else PASSED, "basin")]
 
 
 def _edge(found):

@@ -19,11 +19,24 @@ grid:
   resolution: 30            # cell size, in the units of the crs
 
 dem:
-  path: data/dem.tif        # should reach beyond the basin on every side
-  # source, version and licence are optional here and in basin; they are
-  # copied into the case
-  source: USGS 3DEP
-  licence: public domain
+  # The elevations of the U.S. Geological Survey (3DEP) for the conterminous
+  # United States, in cells of 1/3 arc-second, about 10 m. The first build
+  # downloads the part around the basin, and a larger cell of the grid takes a
+  # weighted mean. USGS often puts new surveys into this map. Without as_of the
+  # first build takes the newest, and it says which day to write here to get
+  # the same map again.
+  map: 3dep                 # or file, below
+  # as_of: 2026-12-18       # the map as it was on that day
+  # margin_m: 2000          # how far it reaches beyond the basin; the divide
+  #                         # has to lie in it
+
+  # A raster of elevations of your own, instead of that map, on any grid. They
+  # have to be in m, and to reach beyond the basin on every side.
+  # map: file
+  # path: data/dem.tif
+  # source: the survey of 2025  # source, version and licence are optional
+  # licence: public domain      # here and in basin; they are copied into the
+  #                             # case
 
 routing:
   channel_area_m2: 50000    # a channel starts where this area drains
@@ -295,7 +308,7 @@ forcing:
   # basin that lies on an edge of the pieces in which NOAA keeps it. For
   # DHSVM a basin may need 1,000 of its cells at most, which is 500 to 650
   # km2. AORC does not say for what elevation it is; here a cell has the mean
-  # of dem.path over it. From 2016 on the terrain of AORC is smoother than
+  # of the DEM over it. From 2016 on the terrain of AORC is smoother than
   # the land, and the build says how far the two differ; so do not compare
   # the years before 2016 with those after. AORC has no data on June 18,
   # 2024: a period over that day needs fill_gaps_up_to: 25, below. In some

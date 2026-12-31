@@ -1429,6 +1429,28 @@ def test_where_the_files_of_the_configuration_have_to_lie(found, tmp_path):
         "does not say" in text and "save that" not in text
 
 
+def test_how_to_get_the_same_elevation_map_again(found):
+    """USGS puts new surveys into the map, and the first build took the
+    newest."""
+    data = yaml.safe_load(found.read)
+    data["dem"] = {"map": "3dep"}
+    found.manifest["sources"]["dem"]["version"] = "2021-03-05 to 2024-06-11"
+    chosen = {"value": "newest", "units": "", "reason": "configuration"}
+
+    def told():
+        found.read = found.now = yaml.safe_dump(data)
+        return read(origin._there_first(found))[0]
+    # a file of the user has a day of its own, or none
+    assert "as_of" not in told()
+    found.manifest["parameters"]["dem.as_of"] = chosen
+    assert told().endswith(
+        " The elevation map was the newest when it was fetched. With as_of: "
+        "2024-06-11 under dem a build takes the same one again, also when "
+        "there is a newer one.")
+    chosen["value"] = data["dem"]["as_of"] = "2024-06-11"
+    assert "newest" not in told()
+
+
 @pytest.mark.parametrize("names, said", [
     (("given/a.tif", "given/b.gpkg", "given/met/c.txt"),
      ", so given has to be there too, as a copy or a link"),

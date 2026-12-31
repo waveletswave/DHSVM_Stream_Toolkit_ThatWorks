@@ -1,0 +1,8 @@
+asked,said,ok
+the day 2022-07-25,takes 2022-07-25,True
+the day 2026-12-17,takes 2022-07-25,True
+the day 2012-01-31,stops: 3DEP has no file of the tile n36w084 up to 2012-01-31; the first one is of 2012-02-01. Give that day or a later one as dem.as_of,True
+a basin in Canada,"stops: 3DEP has no elevation in 88,446 of the 88,446 cells of the polygon: they lie in another country or in the sea. Give a DEM of your own, with dem.map: file",True
+a basin on both sides of the border with Mexico,"stops: 3DEP has no elevation in 106,630 of the 175,030 cells of the polygon: they lie in another country or in the sea. Give a DEM of your own, with dem.map: file",True
+a basin at sea off Cape Hatteras,"stops: 3DEP has no elevations there: its server has no tile n36w075. It covers the United States. Give a DEM of your own, with dem.map: file",True
+a basin in Switzerland,"stops: the basin does not lie on the map of 3DEP, which covers the United States. Give a DEM of your own, with dem.map: file",True

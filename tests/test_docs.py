@@ -138,7 +138,7 @@ def test_the_commands_of_the_quick_start_exist(script):
     toolkit = "../DHSVM_Stream_Toolkit_ThatWorks/"
     files = {word for words in said for word in words
              if word.startswith(toolkit)}
-    assert len(files) == 5
+    assert len(files) == 4
     for path in files:
         assert (ROOT / path.removeprefix(toolkit)).is_file(), path
 
@@ -160,7 +160,7 @@ def test_a_message_that_is_quoted_is_one_of_the_package():
     page = PAGES[QUICK.name]
     table = page[page.index("| the message has"):page.index("## 9.")]
     quoted = re.findall(r"^\| `([^`]+)`", table, re.MULTILINE)
-    assert len(quoted) == 10
+    assert len(quoted) == 12
     texts = "\n".join(
         node.value for path in (ROOT / "src" / "casewright").rglob("*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))

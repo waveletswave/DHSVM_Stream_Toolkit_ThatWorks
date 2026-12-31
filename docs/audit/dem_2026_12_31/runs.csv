@@ -1,0 +1,13 @@
+basin,engine,dem,precipitation_mm,into_channels_mm,on_the_ground_mm,mass_error_mm,wader_errors,year_pct,nov_mar_pct,nse_of_days,reaches_in_both,inside_year_pct_median,inside_year_pct_most,inside_nov_mar_pct_most,ok
+camp_branch,pyflwdir,before,1696.69,861.882,0.3,-0.027,,,,,,,,,True
+camp_branch,pyflwdir,3dep,1696.537,864.533,0.3,-0.029,,0.31,1.47,0.9976,13.0,0.3,1.68,6.11,True
+camp_branch,grass,before,1696.254,859.429,0.3,-0.032,,,,,,,,,True
+camp_branch,grass,3dep,1696.687,863.791,0.3,-0.028,,0.51,1.74,0.9967,15.0,0.83,7.79,13.12,True
+cane_creek,pyflwdir,before,1483.049,309.644,0.273,1.221,,,,,,,,,True
+cane_creek,pyflwdir,3dep,1483.052,310.603,0.274,1.221,,0.31,0.31,0.9999,71.0,0.04,4.39,11.24,True
+cane_creek,grass,before,1483.049,308.474,0.279,1.222,,,,,,,,,True
+cane_creek,grass,3dep,1483.062,309.562,0.279,1.225,,0.35,0.33,0.9999,63.0,0.15,19.68,25.12,True
+chiwawa,pyflwdir,before,1257.651,520.062,1.347,0.583,DHSVM-NET-014,,,,,,,,True
+chiwawa,pyflwdir,3dep,1255.769,505.06,2.209,0.593,DHSVM-NET-014,-2.87,-6.23,0.9938,294.0,-2.31,108.04,131.29,True
+chiwawa,grass,before,1257.318,515.274,4.032,0.588,DHSVM-NET-014,,,,,,,,True
+chiwawa,grass,3dep,1255.702,504.442,0.325,0.593,DHSVM-NET-014,-2.09,-5.55,0.997,255.0,-2.51,269.5,500.54,True

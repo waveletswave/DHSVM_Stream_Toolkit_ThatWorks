@@ -31,9 +31,10 @@ place and the meridian are at longitude 0, so what remains is the equation of
 time. Beside it stands the same with the sign of that equation turned.
 
 Part 3, the time that the example of `casewright init` takes with nothing
-changed, for the boundary and the DEM of Camp Branch: `casewright build` from
-an empty folder, with its downloads, and DHSVM after it. It depends on the
-machine and the network, so nothing else should run beside it.
+changed, for the boundary of Camp Branch: `casewright build` from an empty
+folder, with its downloads, and DHSVM after it. The DEM is one of the
+downloads since T26; before, that of tests/fixtures/camp_branch was given. It
+depends on the machine and the network, so nothing else should run beside it.
 
 Part 4, the water year 2017 of both basins with the weather of AORC, again
 with more wind. AORC has the wind at 10 m, and DHSVM takes it as that at
@@ -56,7 +57,6 @@ Exit status 1 if a number of part 1 is not that of its record.
 import argparse
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -204,14 +204,13 @@ def noon_rows():
 
 # ----------------------------- the example -----------------------------
 def example_row():
-    """Seconds from the boundary and the DEM to the input of DHSVM, and from
-    there to the end of its run."""
+    """Seconds from the boundary to the input of DHSVM, and from there to the
+    end of its run."""
     folder = t16.empty(Path(os.environ["CB_WORK"]) / "m2_example")
     data, files = folder / "data", camp_branch_files()
     data.mkdir()
     geopandas.read_file(files["basin"]["polygon"]).to_file(
         data / "basin.gpkg")
-    shutil.copy(files["dem"]["path"], data / "dem.tif")
     path = folder / "casewright.yaml"
     path.write_text(template_text(), encoding="utf-8")
     start = time.monotonic()

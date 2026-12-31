@@ -253,7 +253,7 @@ def test_a_file_that_changes_meanwhile_is_not_read(server, tmp_path,
 def test_a_server_that_falls_silent(server, tmp_path, monkeypatch):
     """GDAL waits without end for an answer unless it is told not to. The
     server of this test hangs up after 30 s."""
-    monkeypatch.setattr(solus100, "SILENT", 1)
+    monkeypatch.setattr(downloads, "SILENT", 1)
     grid = make_grid((9, 9), 30.0)
     publish(server.folder, grid, two_soils)
     begun = time.monotonic()
