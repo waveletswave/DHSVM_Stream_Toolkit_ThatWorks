@@ -1998,9 +1998,9 @@ def test_the_rules_are_those_of_the_wader_that_the_acceptance_takes():
 
 
 def test_what_holds_for_this_case_alone_is_said_of_it(found):
-    """Shadows, snow, more than one model, warnings of the build."""
+    """Shading, snow, more than one model, warnings of the build."""
     text = read(origin.limits(found))[0]
-    said = ("What the shadow of the mountains does.",
+    said = ("What terrain shading does (slope, aspect and shadows).",
             "What snow does to the flow of EF5.",
             "Which of the models is right.")
     assert all(line in text for line in said)

@@ -696,17 +696,19 @@ of them it knows to hold there.
   floor of a valley as much as a ridge. So on a single slope the snow melts at
   another time than in the field. The flow of a whole basin changes little,
   because the light that one slope lacks falls on another. On the Chiwawa, a
-  steep basin, a case with the default values has 0.3% less flow in a year
-  without this terrain shading and 4.5% less in May (AORC, six years). With the
-  weather of PNNL's example, in 22 years, it is 1.4 and 7.1%. The highest 1% of
-  the days change by less than 3% ([the comparison with the
-  gauge](audit/chiwawa_gauge_2026_12_30.md)). At a place inside it that drains
-  30 km2, the values of that example give 8 to 10% less from November to March
-  of the water year 1971, so in a small basin that faces one way it can matter
-  more. DHSVM can take maps for this, but the package makes none, and those
-  that PNNL's programs make lose a tenth of the sunlight. The 4 and 7% more
-  flow in a year that the report on a case names are from PNNL's example with
-  its mistakes. Do not rely on them.
+  steep basin of 446 km2, to leave this terrain shading out changes the flow of
+  a year by at most 1.4% with the default values, in the mean of 6 or 22
+  years, and takes 4 to 7% off the flow of May ([the comparison with the
+  gauge](audit/chiwawa_gauge_2026_12_30.md)). A small basin can face one way as
+  a whole: Camp Branch, 3.4 km2 that face southeast, has 2% more flow in a year
+  without it, and with the light turned as if it faced north 3 to 5% less. In
+  small streams with snow the season moves: more than a quarter of those on the
+  Chiwawa that drain 1 to 10 km2 have over 20% more or less flow in May of the
+  water year 1971, but at most 4% in the year (with the values of PNNL's
+  example, [the record on terrain
+  shading](audit/terrain_shading_2026_12_30.md)). DHSVM can take maps for this,
+  but the package makes none, and those that PNNL's programs make lose a tenth
+  of the sunlight.
 - **A land cover map does not show a fire.** Use `vegetation.burn` with a map
   of the burn severity and values of your own.
 - **EF5 needs a calibration before its flow means anything**, most of all

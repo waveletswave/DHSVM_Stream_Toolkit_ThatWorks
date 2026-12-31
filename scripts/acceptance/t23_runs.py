@@ -25,7 +25,7 @@ AORC each water year is a run of its own, from the state that the year before
 left on October 1. A row of years begins cold one year before the first that
 counts. Several rows go side by side, four at a time.
 
-Nine more were added after the flow had been compared, to find the reason of
+Eleven more were added after the flow had been compared, to find the reason of
 what it showed. They change none of the others. `A_goes_on` is A for 2004 and
 2009, where rows of it begin, from the state in which the row before ended; it
 needs A. Five are PNNL's example with something in it changed. In
@@ -37,10 +37,14 @@ no old snow lies in the basin at the start either. In `E_right_maps` its maps
 of the shading are made anew by PNNL's own programs, with what is wrong in
 them mended (MENDED below), for with those that come with it the basin as a
 whole loses a tenth of its sunlight. `E_mended_no_shading` is `E_mended`
-without terrain shading. The last three have terrain shading with the default
+without terrain shading. The last five have terrain shading with the default
 values: `C_right_maps` is C with the maps made anew, `C_pnnl_maps` C with those
-of the example, and `A_right_maps` is A with the maps made anew, in the six
-years of B and F. The maps need gcc.
+of the example, and `C_own_maps` C with maps that owe nothing to PNNL's
+programs (own_maps in terrain_shading.py). `A_right_maps` and `A_own_maps` are
+A with the first and the last of these, in the six years of B and F. The maps
+that are made anew need gcc, and PNNL's two programs for them. They are in
+../src/DHSVM/program beside the folder of CB_DHSVM, so that has to be a DHSVM
+that wader's build_dhsvm.sh built.
 
 - `fetch` gets the days of the gauge and of three snow stations, and reads
   AORC again with GDAL alone: the mean over the basin and the cells of the
@@ -67,7 +71,7 @@ Pacific Standard Time. DHSVM writes no flow for the first step of a run, so
 the first of October is the mean of the other seven steps in a year that is a
 run of its own.
 
-About 38 hours of one core, so 10 hours on four. 1.3 GB of memory for each run
+About 43 hours of one core, so 11 hours on four. 1.3 GB of memory for each run
 with AORC.
 
 Exit status 1 if one of the checks fails.
@@ -111,8 +115,9 @@ import t15_forcing as t15  # noqa: E402
 import t16_input_set as t16  # noqa: E402
 import t18_end_to_end as t18  # noqa: E402
 import t23_gauge as gauge  # noqa: E402
+import terrain_shading  # noqa: E402
 import wader_rules  # noqa: E402
-from common import BASELINE, CASE, CHI, DHSVM  # noqa: E402
+from common import BASELINE, CASE, CHI, DHSVM, grid  # noqa: E402
 
 from casewright import aorc  # noqa: E402
 from casewright.config import template_text  # noqa: E402
@@ -208,7 +213,9 @@ RUNS |= {
     }.items()},
     "C_right_maps": RUNS["C"]._replace(changed=("right_maps",)),
     "C_pnnl_maps": RUNS["C"]._replace(changed=("pnnl_maps",)),
-    "A_right_maps": RUNS["A"]._replace(rows=SIX, changed=("right_maps",))}
+    "C_own_maps": RUNS["C"]._replace(changed=("own_maps",)),
+    "A_right_maps": RUNS["A"]._replace(rows=SIX, changed=("right_maps",)),
+    "A_own_maps": RUNS["A"]._replace(rows=SIX, changed=("own_maps",))}
 # PNNL's two programs for the maps of terrain shading, and the words that are
 # wrong in them. A slope that faces west gets another aspect: 57.3, the
 # degrees of a radian, stands where 2 pi belongs. A ridge is looked for only
@@ -386,10 +393,23 @@ def right_maps(folder):
     return "shade/Shadow"
 
 
+def own_maps(folder):
+    """The maps of the shading made from the DEM without PNNL's programs, in
+    the folder of an input."""
+    (folder / "shade").mkdir()
+    terrain_shading.own_maps(
+        folder / "shade", grid("dem.bin", "<f4").astype(float),
+        terrain_shading.CELL, terrain_shading.place(),
+        timedelta(days=1) // STEP)
+    return "shade/Shadow"
+
+
 def with_shading(folder, changed):
     """Switch terrain shading on in an input of this package, which has none.
     The maps are those of PNNL's example, as they are (pnnl_maps) or made
-    anew (right_maps), so the input needs the grid and the clock of it."""
+    anew (right_maps), or they owe nothing to PNNL's programs (own_maps). All
+    are for the grid and the clock of the example, so the input needs both.
+    """
     path = folder / "INPUT"
     text = path.read_text()
     for key in ("Number of Rows", "Number of Columns", "Extreme North",
@@ -399,10 +419,10 @@ def with_shading(folder, changed):
         if abs(ours - theirs) > 0.01:
             raise SystemExit(f"{key} is {ours}, and {theirs} for the maps")
     maps = CHI / "input" / "shadow"
+    make = {("right_maps",): right_maps, ("own_maps",): own_maps}.get(changed)
     for key, value in (
             ("Shading", "TRUE"),
-            ("Shading Data Path", right_maps(folder)
-             if "right_maps" in changed else maps / "Shadow"),
+            ("Shading Data Path", make(folder) if make else maps / "Shadow"),
             ("Shading Data Extension", "bin"),
             ("Skyview Data Path", maps / "SkyView.bin")):
         text = t12.set_entry(text, "OPTIONS", key, value)

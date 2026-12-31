@@ -649,8 +649,9 @@ def test_the_constants_and_the_options(page):
     assert "Whether one of the user's was calibrated, and for which basin, " \
         "only the user knows." in text
     options = {row[0]: row[1:] for row in page.tables["options"][1:]}
-    assert options["Shading"] == ["FALSE", "no shadows of the terrain",
-                                  "set by casewright"]
+    assert options["Shading"] == [
+        "FALSE", "every cell gets the sunlight of flat ground",
+        "set by casewright"]
     assert options["Gradient"][2] == "the user, models.dhsvm.gradient"
     assert options["Interpolation"][2] == \
         "a default of casewright, forcing.interpolation"
@@ -788,10 +789,11 @@ def test_what_the_report_does_not_show(made, page):
         "flow." in text
     assert "The first months of DHSVM. It starts cold" in text
     assert "What snow does to the flow of EF5." in text
-    # true for one start of the two runs alone (N3 of the second review)
-    assert "In PNNL's Chiwawa example a run without it had 7% more flow in " \
-        "a year than one with it, when both began with PNNL's first state, " \
-        "and 4% more when each began with the state at its own end." in text
+    # with maps that keep the light (the record of T23)
+    assert "On the Chiwawa, a steep basin of 446 km2, to leave it out " \
+        "changed the flow of a year by at most 1.4% with the default " \
+        "values, in the mean of 6 or 22 years, and took 4 to 7% off the " \
+        "flow of May." in text
     # what no file shows (N4)
     assert "A file that was another one while the model ran and was put " \
         "back later, with its own time, looks untouched here." in text

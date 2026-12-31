@@ -610,6 +610,15 @@ def test_the_maps_of_the_shading_are_made_by_mended_programs(runs, pnnl):
         for month in range(1, 13)]
 
 
+def test_two_scripts_mend_the_same_words(runs):
+    """Nothing here runs the programs, so a place that is mended otherwise in
+    one of the two scripts has to be seen in their words."""
+    other = script("terrain_shading")
+    assert runs.MENDED == {
+        "make_shade_maps_bin": other.CHANGES["mended_all"],
+        "average_shadow_bin": other.CHANGES_IN_THE_MEAN["mended_all"]}
+
+
 def test_a_program_that_is_not_the_one_of_the_example_is_told(
         runs, pnnl, tmp_path):
     path = tmp_path / "input" / "shadow" / "Shadow.05.bin"
@@ -642,6 +651,15 @@ def built(runs, pnnl, tmp_path, monkeypatch):
         return folder, None
     monkeypatch.setattr(runs.t16, "build", build)
 
+    def own_maps(folder, *given):
+        made.given = given
+        for month in range(1, 13):
+            (folder / f"Shadow.{month:02d}.bin").touch()
+    monkeypatch.setattr(runs.terrain_shading, "own_maps", own_maps)
+    monkeypatch.setattr(runs.terrain_shading, "BASELINE", tmp_path / "INPUT")
+    monkeypatch.setattr(runs, "grid", lambda *asked: SimpleNamespace(
+        astype=lambda kind: (*asked, kind)))
+
     def made(name):
         (tmp_path / name).mkdir()
         ready, whole = runs.made(SimpleNamespace(
@@ -650,13 +668,14 @@ def built(runs, pnnl, tmp_path, monkeypatch):
         assert ready == tmp_path / name / "out" / "dhsvm"
         assert whole == ready.parent
         return (ready / "INPUT").read_text().splitlines()
-    made.area = {"north": 500.004, "meridian": -120}
+    made.area, made.given = {"north": 500.004, "meridian": -120}, None
     return made
 
 
 @pytest.mark.parametrize("name, maps", [
     ("C_pnnl_maps", "{}/input/shadow/Shadow"),
-    ("C_right_maps", "shade/Shadow"), ("A_right_maps", "shade/Shadow")])
+    ("C_right_maps", "shade/Shadow"), ("C_own_maps", "shade/Shadow"),
+    ("A_right_maps", "shade/Shadow"), ("A_own_maps", "shade/Shadow")])
 def test_an_input_with_terrain_shading_is_the_same_otherwise(
         t23, runs, built, tmp_path, name, maps):
     bare = t23.SHADED[name]
@@ -671,13 +690,17 @@ def test_an_input_with_terrain_shading_is_the_same_otherwise(
         "Shading = FALSE   # no shadows"]
     shade = tmp_path / name / "out" / "dhsvm" / "shade"
     assert len([*shade.glob("Shadow.*")]) == (12 if maps[0] == "s" else 0)
+    # the DEM of the example, its cells of 90 m, where it is, the meridian of
+    # its clock, and eight steps a day
+    assert built.given == ((("dem.bin", "<f4", float), 90, [48, -121, -120], 8)
+                           if name.endswith("own_maps") else None)
 
 
 def test_a_run_with_terrain_shading_begins_as_the_one_without_it(t23, runs):
     for name, bare in t23.SHADED.items():
         one, other = runs.RUNS[name], runs.RUNS[bare]
         assert set(one.changed) - set(other.changed) <= {
-            "right_maps", "pnnl_maps"}
+            "right_maps", "pnnl_maps", "own_maps"}
         assert set(other.changed) - set(one.changed) <= {"no_shading"}
         assert one._replace(rows=(), changed=()) == other._replace(
             rows=(), changed=())

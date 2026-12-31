@@ -5,8 +5,10 @@
 FOLDER has the days, the tables of t23_gauge.py and those of t23_prism.py. It
 gets
 
-    daily_flow.png         the flow of every day beside the gauge, with the
-                           precipitation above it, and the summed difference
+    daily_flow.png         the flow of every day of A and D beside the gauge,
+                           with the precipitation above it, and the summed
+                           difference of A, C and D
+    daily_flow_c.png       the same for C alone, on the same axes
     flow_shares.png        the days sorted by their flow, and the mean flow of
                            each month with its difference from the gauge
     precipitation_map.png  the mean precipitation of PRISM, its oldest and its
@@ -28,6 +30,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import Patch  # noqa: E402
 from matplotlib.patheffects import withStroke  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -44,6 +47,7 @@ LINES = {
     "D": ("D: PNNL's weather and values", "#2FA084", "#1F7A64", 1.1, DASH,
           "^")}
 DAILY = "A", "D"                        # at most three lines with the gauge
+WEATHER = {"A": "AORC", "C": "PNNL's weather"}
 STRIPS = (1992, 1998), (1999, 2005), (2006, 2013)
 YEARS_WIDE = 8
 DAY = pd.Timedelta(days=1)
@@ -75,16 +79,24 @@ def signed(text):
     return text.replace("-", "\N{MINUS SIGN}")
 
 
-def key(fig, runs, x, y, marker=False):
-    """Which line is which, above the panels."""
-    lines = [Line2D([], [], color=INK, lw=1.4)] + [
-        Line2D([], [], color=LINES[run][1], lw=LINES[run][3] + 0.4,
-               ls=LINES[run][4], marker=LINES[run][5] if marker else "",
-               ms=3.5) for run in runs]
-    fig.legend(lines, ["Gauge", *(LINES[run][0] for run in runs)],
-               loc="upper left", bbox_to_anchor=(x, y), ncols=len(lines),
-               handlelength=2.2, columnspacing=1.5, handletextpad=0.6,
-               borderpad=0)
+def key(fig, x, *rows, marker=False):
+    """What is what, above the panels, in rows at the heights that are given:
+    each a height and its entries, which are runs, "Gauge", or a sign with
+    its words."""
+    for y, *entries in rows:
+        signs = []
+        for entry in entries:
+            if entry == "Gauge":
+                entry = Line2D([], [], color=INK, lw=1.4), entry
+            elif isinstance(entry, str):
+                words, colour, _, width, dash, sign = LINES[entry[0]]
+                entry = Line2D([], [], color=colour, lw=width + 0.4, ls=dash,
+                               marker=sign if marker else "",
+                               ms=3.5), words + entry[1:]
+            signs.append(entry)
+        fig.legend(*zip(*signs), loc="upper left", bbox_to_anchor=(x, y),
+                   ncols=len(signs), handlelength=2.2, columnspacing=1.5,
+                   handletextpad=0.6, borderpad=0)
 
 
 def log_flow(ax, low, high):
@@ -114,27 +126,31 @@ def water_years(ax, first, last, every=1):
                     fontsize=7)
 
 
-def daily_flow(data):
-    """Every day of the 22 years in three strips, and below them how much
-    water a run has more or less than the gauge up to a day."""
-    gauge, rain = data.gauge, data.runs["A"]["precipitation_mm"]
+def daily_flow(data, runs=DAILY, below=tuple(LINES)):
+    """Every day of the 22 years in three strips, with the precipitation of
+    the first of the ``runs``, and under them how much water each run of
+    ``below`` has more or less than the gauge up to a day. The axes are the
+    same for any choice of runs."""
+    gauge = data.gauge
     flows = {run: data.flows[run] for run in LINES}
-    shown = pd.concat([gauge, *(flows[run] for run in DAILY)])
+    rains = {run: data.runs[run]["precipitation_mm"] for run in WEATHER}
+    rain = rains[runs[0]]
+    shown = pd.concat([gauge, *flows.values()])
     low, high = 0.8 * shown.min(), 1.25 * shown.max()
-    fig = plt.figure(figsize=(7.2, 8.6))
+    fig = plt.figure(figsize=(7.2, 8.7))
     rows = fig.add_gridspec(
         11, 1, height_ratios=[0.42, 1.5, 0.26] * 3 + [0.12, 1.25],
-        left=0.085, right=0.985, top=0.955, bottom=0.04, hspace=0.06)
+        left=0.085, right=0.985, top=0.94, bottom=0.04, hspace=0.06)
     for i, (first, last) in enumerate(STRIPS):
         days = period(first, last)
         above, flow = (fig.add_subplot(rows[3 * i + j]) for j in (0, 1))
         above.bar(days + DAY / 2, rain[days], width=1.0, color=RAIN, lw=0)
-        above.set_ylim(1.05 * rain.max(), 0)
+        above.set_ylim(1.05 * pd.concat(rains).max(), 0)
         above.set_yticks([0, 100])
         above.set_ylabel("Precip.\n(mm/day)")
         for side in ("top", "bottom"):
             above.spines[side].set_visible(False)
-        for run in DAILY:
+        for run in runs:
             _, colour, _, width, dash, _ = LINES[run]
             flow.plot(days + DAY / 2, flows[run][days], color=colour,
                       lw=width, ls=dash, zorder=3)
@@ -152,7 +168,8 @@ def daily_flow(data):
     ends = {}
     for run, (_, colour, dark, width, dash, _) in LINES.items():
         summed = (flows[run] - gauge).cumsum() / 1000
-        ax.plot(summed.index + DAY, summed, color=colour, lw=width, ls=dash)
+        ax.plot(summed.index + DAY, summed, color=colour, lw=width, ls=dash,
+                visible=run in below)
         ends[run] = summed.iloc[-1], dark, percent(flows[run].sum(),
                                                    gauge.sum())
     span = np.subtract(*ax.get_ylim()[::-1])
@@ -162,7 +179,8 @@ def daily_flow(data):
         at = end if at is None else min(end, at - 0.1 * span)
         ax.text(summed.index[-1] + 60 * DAY, at, signed(
             f"{run}  {end:+.1f} m, {share:+.0f}%"), color=dark, va="center",
-            fontsize=8, bbox={"fc": "white", "ec": "none", "pad": 0.8})
+            fontsize=8, bbox={"fc": "white", "ec": "none", "pad": 0.8},
+            visible=run in below)
     low, high = ax.get_ylim()
     ax.set_ylim(min(low, at - 0.08 * span), high)
     ax.set_xlim(gauge.index[0], gauge.index[-1] + pd.DateOffset(months=34))
@@ -170,7 +188,10 @@ def daily_flow(data):
     ax.set_ylabel("Run less gauge,\nsummed (m)")
     ax.set_xlabel("Water year, October to September", labelpad=10)
     grid(ax)
-    key(fig, LINES, 0.076, 0.985)
+    key(fig, 0.076, (0.986, "Gauge", *runs), (
+        0.967, *(f"{run} (bottom panel only)" for run in below
+                 if run not in runs),
+        (Patch(color=RAIN), f"Precipitation of {WEATHER[runs[0]]}")))
     return fig
 
 
@@ -219,7 +240,7 @@ def flow_shares(data):
     mean.set_ylim(bottom=0)
     for ax in (curve, mean, less):
         grid(ax)
-    key(fig, LINES, 0.062, 0.985, marker=True)
+    key(fig, 0.062, (0.985, "Gauge", *LINES), marker=True)
     return fig
 
 
@@ -286,11 +307,12 @@ def main():
     folder = Path(sys.argv[1])
     style()
     data = Days(folder)
-    for name, draw, given in (
+    for name, draw, *given in (
             ("daily_flow", daily_flow, data),
+            ("daily_flow_c", daily_flow, data, ("C",), ("C",)),
             ("flow_shares", flow_shares, data),
             ("precipitation_map", precipitation_map, folder)):
-        fig = draw(given)
+        fig = draw(*given)
         fig.savefig(folder / f"{name}.png")
         plt.close(fig)
         print(folder / f"{name}.png")
