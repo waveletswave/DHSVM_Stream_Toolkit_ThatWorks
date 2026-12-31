@@ -384,10 +384,11 @@ Version 0.1 has none. If a later one makes them, for `Shading = TRUE`:
   beside a gauge. There the flow without the shading is 0.6% less than with the
   maps put right, 0.1% less in May and 2.6% more on the highest 1% of the days.
 - What a user of this package gets on Chiwawa: every number of Chiwawa above is
-  of PNNL's soil and vegetation. #87 has runs with the default values, too.
-  Without the shading the year there has 1.4% less flow with PNNL's weather
-  (1992 to 2013) and 0.3% less with AORC (1998 to 2003), and May 7.1 and 4.5%
-  less, beside PNNL's maps put right.
+  of PNNL's soil and vegetation. T23 has runs with the default values, too
+  (`chiwawa_gauge_2026_12_30.md`). Beside maps made as `own` is, the year there
+  has 0.8% less flow without the shading with PNNL's weather (1992 to 2013) and
+  0.1% less with AORC (1998 to 2003), and May 6.8 and 4.2% less. Beside PNNL's
+  maps put right it is 1.4 and 0.3%, and 7.1 and 4.5% in May.
 - Small streams in other years. Their numbers are those of 1971.
 - A real basin that faces north. For Camp Branch only the light was turned.
   Its trees, its soil and its snow stay those of a slope to the southeast.
