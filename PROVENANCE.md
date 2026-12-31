@@ -72,11 +72,12 @@ that its notice stays with full or partial copies; it is in
 |---|---|
 | `standalone_CA/pipeline/segments_from_raster.py`, `network_files.py` | network built from the stream and direction rasters; writes DHSVM's file formats, and takes the class table from `channelclass_standalone.py` |
 | `standalone_CA/pipeline/slope_fill.py`, `slope.py`, `hydrology.py`, `clip.py`, `bins.py`, `paths.py`, `compare*.py`, `run_*.sh` | call GRASS as a program where they need it |
-| `standalone_CA/diagnostics/drop_analysis.py`, `check_network_orientation.py`, and the remaining diagnostics | drop analysis after Broscoe (1959) and Tarboton et al. (1991), with pyflwdir |
+| `standalone_CA/diagnostics/drop_analysis.py`, `check_network_orientation.py`, and the remaining diagnostics | a drop analysis with pyflwdir that was meant to follow Broscoe (1959) and Tarboton et al. (1991) and does not (`docs/audit/constant_drop_2026_12_31.md`) |
 | `standalone_CA/prep/`, `standalone_CA/run/*.py`, `standalone_CA/tests/` | |
 | `qgis_CA/` and `scripts/legacy/`, files not listed above | burn severity, vegetation maps, area block, plots |
 | `scripts/diagnostics/` | `cross_engine/compare_engines.py` imports and runs a WW-DHSVM checkout (Zhi Li, UConn) |
 | `src/casewright/ef5/`, `scripts/acceptance/crest_again.py` | written from the source of chrimerss/EF5, public domain, which they cite line by line; none of its code is copied |
+| `src/casewright/constant_drop.py` | the constant drop test, written from Tarboton, Bras and Rodriguez-Iturbe (1991), Hydrological Processes 5, 81-100, doi:10.1002/hyp.3360050107, and Tarboton and Ames (2001), doi:10.1061/40569(2001)166. TauDEM, GPL-3, was run beside it as a program, and none of its code is here |
 | `src/casewright/ef5/uniform_rain.py` | its control file follows `tests/mass_balance/basin_test.py` of chrimerss/EF5, public domain |
 | `src/casewright/`, files not listed above | `segments.py` and `dhsvm/stream_files.py` are moved from `standalone_CA/pipeline/` |
 
@@ -96,6 +97,8 @@ is not distributed here; scripts fetch it from upstream. Two reports,
 tables that were made from it. Those of `docs/reports/camp_branch_aorc.html`
 were made from USGS 3DEP, SOLUS100, Annual NLCD and AORC; each report names its
 data with their terms.
+`tests/fixtures/taudem/camp_branch.txt`: a table that TauDEM 5.3.8 wrote for
+Camp Branch, from the directions and the elevation of this package.
 `docs/audit/chiwawa_gauge_2026_12_30/`: small tables and three figures. The
 addresses, the dates and the checksums are in `sources.csv` there.
 - The daily flow at the gauge 12456500: USGS, public domain.

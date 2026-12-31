@@ -280,7 +280,9 @@ helps DHSVM alone.
 **The support area.** `drop_analysis.py` with the terrain of the case names
 99,000 m2 for Camp Branch and 171,000 m2 for Cane Creek, and no area between
 10 and 300 cells for Black Gore Creek. The page names the method and leaves
-the choice to the user.
+the choice to the user. (2026-12-31: that script does not test the streams of
+the method, and these numbers are wrong. The report has the test since then,
+and the page names that: `constant_drop_2026_12_31.md`.)
 
 ## The mass error of a short run, and of a fine grid
 

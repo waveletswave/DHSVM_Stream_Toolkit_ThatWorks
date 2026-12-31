@@ -218,7 +218,7 @@ casewright report camp_branch.yaml
 ```
 ```text
 not done: The flow beside another run or a gauge: the configuration names none to compare with, report.flows
-Nothing that was looked at is out of order: 19 checks passed. 1 check was not done.
+Nothing that was looked at is out of order: 20 checks passed. 1 check was not done.
 wrote /home/you/first/output/report.html
 ...
 ```
@@ -368,7 +368,7 @@ casewright report both.yaml
 ...
 Result: 0 error(s), 0 warning(s) from 3 rule(s): 3 pass, 0 fail, 0 skipped, 0 not evaluated
 ...
-Nothing that was looked at is out of order: 26 checks passed. 1 check was not done.
+Nothing that was looked at is out of order: 27 checks passed. 1 check was not done.
 ...
 ```
 
@@ -455,7 +455,7 @@ feet every slope comes out 3.28 times too steep.
 | `basin.polygon`, `dem.path` | your two files. Say in `dem.source` where the DEM is from; the case and the report keep it |
 | `grid.crs` | a system in metres that is true to area at the basin, such as its UTM zone. The zone is (longitude + 180) / 6, rounded up, and in the north its number is EPSG:32600 plus the zone. Here (-79.2 + 180) / 6 = 16.8 gives zone 17, `EPSG:32617` |
 | `grid.resolution` | the size of a cell in m. DHSVM took half a minute for a year of Camp Branch, 3,766 cells of 30 m, and three minutes for one of Cane Creek, 21,675 cells. With cells of 10 m Cane Creek has nine times as many, and a year took half an hour. The flow is not the same either: 392 mm in that first year in place of 310 |
-| `routing.channel_area_m2` | a channel begins where this area drains, so it says how many channels there are. The example has 0.05 km2, for a steep and wet basin. Compare the map in the report with the streams of a topographic map. [`stream_threshold.md`](../standalone_CA/docs/stream_threshold.md) tells how to find the number from the DEM |
+| `routing.channel_area_m2` | a channel begins where this area drains, so it says how many channels there are. The example has 0.05 km2, for a steep and wet basin. Compare the map in the report with the streams of a topographic map. The report also tests the area on the DEM and says in part 3 from which one on nothing speaks against it. That is a lower limit, and in a small basin it says little |
 | `channels.hydraulic_geometry` | the region that the width and the depth of the channels are taken from; the file lists the seven |
 | `vegetation.year` | the year of the land cover map, from 1985 on; before a fire or a clearing, if the case is for the time before it |
 | `period` | the start and the end, in UTC. Begin at midnight of the clock below, which is 05:00 UTC for -75. The weather, AORC, begins in February 1979. Each year is about 1 GB to download, and up to four times that for a basin on an edge of the pieces in which NOAA keeps it |

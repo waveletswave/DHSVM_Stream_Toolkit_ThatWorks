@@ -96,6 +96,19 @@ def test_two_of_order_2_make_one_of_order_3():
                          (3, (1, 3), None)]
 
 
+def test_two_pairs_that_meet_in_one_cell():
+    """Two of order 1 from the east and the north, and two of order 2. TauDEM
+    5.3.8 makes this cell one of order 2, because it sees the two of order 1
+    first."""
+    assert orders(".v.v.",
+                  ">>>v<",
+                  ".>'v.",
+                  "..^v.") == [
+        (1, (0, 1), (1, 1)), (1, (0, 3), (1, 3)), (1, (1, 0), (1, 1)),
+        (1, (1, 4), (1, 3)), (1, (2, 1), (2, 2)), (1, (3, 2), (2, 2)),
+        (2, (1, 1), (1, 3)), (2, (2, 2), (1, 3)), (3, (1, 3), None)]
+
+
 def test_two_outlets_and_a_channel_that_ends_on_the_ground():
     # the second one drains to a cell that is no channel
     assert orders("v..>>.",

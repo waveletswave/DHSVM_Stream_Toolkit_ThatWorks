@@ -16,5 +16,10 @@ on the WW-DHSVM network, and the DHSVM evaluation tables of the
   (`oA`), Tier E (`nA`) and WW-DHSVM (`wA`) runs from `tierE_eval_CA.py` and
   `tierE_eval_AR.py`.
 
+The sweeps, and the "drop analysis objective" in the four `comparison_` files,
+are wrong, found on 2026-12-31: they take each link between two confluences for
+a stream (`docs/audit/constant_drop_2026_12_31.md`). The files stay as they
+came out.
+
 The WW-DHSVM rasters (`ww_rasters/`, GeoTIFF) are not versioned; the script
 regenerates them.

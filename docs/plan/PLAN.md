@@ -144,6 +144,15 @@ leaves the region.
    comes to them: the 2.38% of Cane Creek become 21% with cells of 10 m, and
    29% with channels that begin at 1 km2 in place of 0.1
    (`docs/audit/quick_start_2026_12_30.md`).
+9. **Where channels begin** is the choice of the user, `routing.channel_area_m2`,
+   0.05 km2 in the example. The package chooses nothing there. The check report
+   says whether the area passes the constant drop test of Tarboton, Bras and
+   Rodriguez-Iturbe (1991), doi:10.1002/hyp.3360050107, and from which area on
+   the test finds nothing against it (issue #94, section 2.12). On 64 basins of
+   41 to 60 km2 in 16 landscapes 0.05 km2 passes in 13, 0.1 in 30, 0.2 in 40 and
+   0.3 in 47. That it passes on Camp Branch says little, for there are 20
+   streams of order 1 and 8 of higher orders; the four larger basins around it
+   ask for 0.1 to 0.3 km2 (`docs/audit/constant_drop_2026_12_31.md`).
 
 ### 2.4 Checks
 
@@ -1083,7 +1092,9 @@ the input, and has no rule of its own for a value there. What it asks itself:
   configuration names, or with none. It goes on without a grid of the state
   that is not there and says so in its log alone;
 - of how many days or steps a comparison of flows is. One that has less than
-  half of the run, or not all that it was asked for, is not done.
+  half of the run, or not all that it was asked for, is not done;
+- whether the area at which channels begin passes the constant drop test. With
+  fewer than five streams of order 1, or of higher orders, that is not done.
 
 wader has to be asked after the build and before the run, because a run leaves
 output that `DHSVM-RUN-003` warns of. Its answer counts if it is about this
@@ -1105,6 +1116,22 @@ there without rain as well. Chiwawa has up to 0.26 mm of it in ten days of
 August without any, and the 43 runs of T18 have up to 0.44 mm. At first it was
 1 mm, and the review of the pull request found that too much for a short run.
 Where a run passes only by the 0.5 mm, the page says so.
+
+**The area at which channels begin** (issue #94). Part 3 has the constant drop
+test for the channels of the case and for other areas, 1, 1.5, 2, 3, 5 and 7
+times each power of ten, from five cells up to where a group has fewer than
+five streams. A stream is the whole way of one Strahler order. Its drop is
+taken on the surface that the flow directions follow, and the stream that
+leaves the basin does not count. The mean of order 1 is held against that of
+all higher orders with Student's t and one variance; below 2 it passes, as in
+the papers and in TauDEM. The least area that the report suggests is the place
+that parts best the areas that fail from those that pass, and not, as in
+TauDEM, the smallest one that passes, which can be a single one by chance. The
+test names no upper end. In a small basin it lets areas pass that it refuses in
+a larger one of the same land, so the page calls the suggestion a lower limit,
+and says so where the streams are few. With GRASS there is no suggestion: it
+draws channels by an accumulation that the case does not keep. The report
+changes neither the area nor its default.
 
 **Flow.** At each point the report gives the volume of the whole time, of each
 year, of November to March and of each month, the low and the high flow, and
@@ -1473,6 +1500,13 @@ change before the merge, and these points for later:
 | A channel cannot end in a hollow of the land. The network comes from the filled DEM, so it crosses a sinkhole, a quarry or a lake without an outlet and goes on behind it, and DHSVM lets the water that comes to it there leave the basin. `lower_dem.py --leave` keeps the DEM of such a place, but not all of its water: in 24 basins of karst, dunes, lakes, potholes and quarries, 145 of 184 hollows deeper than 5 m have a channel, and the water of 48% of the cells that drain to them stays (run). A key could name the places where channels end. The quick start says that there is no way yet | a basin with closed hollows |
 | What the size of a cell does to the flow. With the same weather and the same values 392 mm went into the channels of Cane Creek with cells of 10 m and 310 mm with cells of 30 m, in the water year 2020 and from a cold start each. As much evaporated, and the soil kept less of the water (run). The finer DEM is steeper, 0.072 in the mean for 0.061, which lets water run faster through the soil. Whether that is the whole reason, and how much of it is left in later years, is open. The quick start names the two numbers | a choice of the grid for a study, and a calibration that is taken from one grid to another |
 | What newer compilers need for DHSVM and EF5 belongs in the two scripts of wader, as `CFLAGS="${CFLAGS:-} -std=gnu17 -fpermissive"` and the like, so that a setting of the user stays. Then the two lines with `export` can leave the quick start, and the commit of wader that it names moves | the next change of these scripts |
+
+**From the constant drop test (T27)**, of 2026-12-31:
+
+| point | needed for |
+|---|---|
+| The example lets a channel begin at 0.05 km2, chosen by eye for Camp Branch. The constant drop test refuses that in 51 of 64 basins of 41 to 60 km2, where the least area it suggests is 0.15 km2 in the median and 0.05 to 0.5 in 8 of 10. The report says so, and the default stays: what the area is worth for the flow was not tried here, and the test is no measurement of where channels begin (`docs/audit/constant_drop_2026_12_31.md`) | another default; T28 has better evidence |
+| With GRASS the report suggests no area. GRASS spreads what a cell drains over several lower ones and begins a channel by that count, which the case does not keep. The area along the flow directions is no stand-in: on Chiwawa the channels that GRASS draws pass from 0.3 km2 on, and those by that area from 0.5. The case could keep the count, as `accumulation` beside `drainage_area` | a suggestion for a case with GRASS |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
 Results made with the earlier pipeline stay reproducible from the tag

@@ -1,0 +1,218 @@
+# The constant drop test of the check report (T27, issue #94), 2026-12-31
+
+`casewright` at the commit of this record, pyflwdir 0.6.0, GRASS 8.3.2, TauDEM
+5.3.8 of conda-forge. Script: `scripts/acceptance/t27_constant_drop.py`, about
+3 minutes; its tables are in `constant_drop_2026_12_31/`. Public data only.
+
+The check report now says whether `routing.channel_area_m2`, the area at which
+channels begin, passes the constant drop test of Tarboton, Bras and
+Rodriguez-Iturbe (1991), and from which area on the test finds nothing against
+it. It only tells. The user's area, the default and what `casewright build`
+writes are as before.
+
+- In 4,291 of 4,369 trials the numbers of the package are those of TauDEM, the
+  program of the first author of the test. In the other 78 TauDEM makes a
+  mistake where four channels meet in one cell.
+- **`standalone_CA/diagnostics/drop_analysis.py` does not do this test.** It
+  takes every link between two confluences for a stream. Its result for Camp
+  Branch, 120 cells or 0.095 km2, is wrong, and so is the sentence that the 60
+  cells of the default do not pass.
+- The area of the Camp Branch case, 0.048 km2, passes. That says little,
+  because there are only 20 streams of order 1 and 8 of higher orders.
+- PNNL's area for Chiwawa, 0.405 km2, just fails: |t| is 2.09. From 0.5 km2 on
+  every area passes.
+- On 64 basins of 41 to 60 km2 the default of 0.05 km2 passes in 13. The least
+  area that the test suggests there is 0.15 km2 in the median.
+
+## The test
+
+A stream has order 1 from its head on, and one more below the place where two
+of the same order meet (Strahler). In a network that fits the land the streams
+of every order drop about as far in the mean. Where channels begin too high on
+the slopes there are many short streams of order 1, and they drop less. The
+test holds the mean drop of order 1 against that of all higher orders, with
+Student's t and one variance for both groups. |t| below 2 passes (Tarboton and
+others 1991, doi:10.1002/hyp.3360050107; Tarboton and Ames 2001,
+doi:10.1061/40569(2001)166).
+
+Two things decide the result, and TauDEM has them in the same way:
+
+- **A stream is the whole way of one order**, through every place where a
+  smaller one joins it.
+- **The stream that leaves the basin does not count.** The outlet cuts it at
+  any place, so its drop is not known.
+
+## What is wrong in the old script
+
+`old_script.csv`: |t| on the clipped DEM of Camp Branch on which the script was
+tried, with the streams of order 1 and of higher orders, and what is left as
+one fault after the other is taken away. In each column all faults to the left
+of it are mended.
+
+| area, cells | the script | 2. without the line that has no length | 1. whole streams | 3. without the one that leaves the basin | 4. one variance |
+|---|---|---|---|---|---|
+| 10 | 8.01 (101 and 90) | 7.95 (101 and 89) | 1.48 (101 and 17) | 1.27 (101 and 16) | 1.64 (101 and 16) |
+| 20 | 6.11 (42 and 38) | 6.04 (42 and 37) | 0.65 (42 and 9) | 0.54 (42 and 8) | 0.51 (42 and 8) |
+| 40 | 4.14 (25 and 23) | 4.04 (25 and 22) | 0.93 (25 and 9) | 1.25 (25 and 8) | 0.92 (25 and 8) |
+| 60 | 2.80 (16 and 14) | 2.63 (16 and 13) | 0.55 (16 and 5) | 0.44 (16 and 4) | 0.27 (16 and 4) |
+| 90 | 2.02 (10 and 9) | 1.81 (10 and 8) | 0.14 (10 and 4) | 1.10 (10 and 3) | 0.65 (10 and 3) |
+| 120 | 1.92 (9 and 8) | 1.71 (9 and 7) | 0.63 (9 and 3) | 0.58 (9 and 2) | 0.42 (9 and 2) |
+| 200 | 1.10 (5 and 4) | 0.60 (5 and 3) | 0.60 (5 and 3) | 0.79 (5 and 2) | 0.61 (5 and 2) |
+
+1. **Links for streams.** The links of a stream of a higher order are short
+   pieces of it. At 10 cells they drop 25 m in the mean and the streams of
+   order 1 drop 93 m, so the script finds that order 1 drops too far. Whole
+   streams of higher orders drop further than those of order 1, by no more than
+   chance explains, from 10 cells on. This fault alone makes the result.
+2. pyflwdir gives a line without length at the outlet, from version 0.5.2 on,
+   and the script counts it as a stream that drops 0 m.
+3. It counts the stream that the outlet cuts off.
+4. It uses Welch's t, with two variances. The papers and TauDEM use one.
+5. It takes the first of three areas in a row that pass. That rule is its own.
+
+The fault that was found on 2026-09-23, orders that were kept from one area to
+the next, was a real one and stays mended. But the table that was called
+corrected then is wrong as well, and so is what was taken from it: 120 cells or
+0.095 km2 as the objective of Camp Branch, and the areas for Arrowwood in the
+guide of the earlier pipeline. The sweeps of the comparison with WW-DHSVM were
+made with a port of the same method. These documents now say so where the
+numbers stand: the README, `stream_threshold.md`, `validation_log.md` and
+`NEW_WATERSHED_GUIDE.md` in `standalone_CA/docs/`, the two records of
+2026-09-23, and the record of the quick start. The script has a warning at its
+head and is otherwise as it was, with its test, for the record of what was
+done. No result of a model rests on it: both basins have always had 60 cells.
+
+## Beside TauDEM
+
+`taudem.csv`. TauDEM got the flow directions and the elevation of each case.
+`aread8` and `dropanalysis` ran on them, for 60 areas from 5 to 500 cells. It
+leaves out the areas at which a group has fewer than two streams.
+
+| cases | areas | with another number of streams | means apart by at most, m | t apart by at most |
+|---|---|---|---|---|
+| Camp Branch, pyflwdir | 54 | 0 | 0.00003 | 0.000008 |
+| Camp Branch, GRASS | 55 | 0 | 0.00002 | 0.000003 |
+| Cane Creek, pyflwdir | 60 | 0 | 0.000004 | 0.00002 |
+| Chiwawa, pyflwdir | 60 | 0 | 0.0002 | 0.00003 |
+| Chiwawa, GRASS | 60 | 0 | 0.0002 | 0.00003 |
+| 68 basins of 41 to 60 km2, pyflwdir | 4,080 | 78 in 25 basins | 0.0001 | 0.00008 |
+
+At each of the 78 areas there is a cell in which four channels meet, two of one
+order and two of the next higher one. The order goes up there, because two of
+the highest order meet. TauDEM does not raise it if it comes upon the two lower
+ones first on its way round the cell. The script finds from the flow directions
+alone where that happens. These are the 78 areas, no more and no less, and
+TauDEM has one to four streams of a higher order too few there. A drawing of 14
+cells shows it: TauDEM finds no stream of order 2 in it that ends, and in its
+mirror image two (by hand; `test_two_pairs_that_meet_in_one_cell`).
+
+The first trials used TauDEM's whole chain too, from the DEM of Camp Branch on
+(`pitremove`, `d8flowdir`, `aread8`, `dropanalysis`). The numbers were the same
+(by hand).
+
+## What the report says of known cases
+
+`basins.csv`, its first rows, and `areas.csv`.
+
+| case | area, km2 | streams of order 1, of higher orders | their mean drop, m | \|t\| | word on the first page | suggested, km2 |
+|---|---|---|---|---|---|---|
+| Camp Branch, pyflwdir | 0.048 | 20 and 8 | 77 and 113 | 1.40 | passed, with streams that are few | 0.01 or more, but 0.02 fails |
+| Camp Branch, GRASS | 0.048 | 13 and 2 | | | not done, too few streams | no other area can be tried |
+| Cane Creek, pyflwdir | 0.1 | 55 and 15 | 7 and 13 | 3.51 | not passed | more than 0.2 |
+| Chiwawa, pyflwdir | 0.405 | 257 and 61 | 228 and 292 | 2.09 | not passed | 0.5 or more |
+| Chiwawa, GRASS | 0.405 | 181 and 49 | 289 and 272 | 0.51 | passed | no other area can be tried |
+| Chiwawa, pyflwdir, another area | 0.5 | 213 and 55 | 236 and 270 | 1.04 | passed | |
+
+## In 64 basins
+
+The 64 basins that `t24_landscapes.py` chose for the quick start, 41 to 60 km2
+in 16 landscapes, cells of 30 m, pyflwdir (`basins.csv`, `areas.csv`):
+
+| channels begin at, km2 | basins of 64 in which that passes |
+|---|---|
+| 0.05, the default | 13 |
+| 0.1 | 30 |
+| 0.2 | 40 |
+| 0.3 | 47 |
+
+The least area that the test suggests is 0.15 km2 in the median and 0.05 to 0.5
+in 8 of 10 basins. In three, one each in Nevada, Georgia and North Dakota, no
+area up to the last one that was tried does better than failing. It depends on
+the land: in the coal country of West Virginia 0.05 km2 passes in 3 of 4 basins,
+and in 8 of the 16 landscapes in none. Where a basin fails, the streams of
+higher orders drop further than those of order 1, by 68% in the median and by 29
+to 124% in 8 of 10 such tests. In the dunes of Nebraska it is the other way round: with 0.05 km2
+the streams of order 1 drop further.
+
+## A small basin says little
+
+With few streams only a large difference shows, so a small basin passes where a
+large one of the same land fails. In 46 of 68 basins, the 64 and four around
+Camp Branch, |t| is 3 or more at 0.05 km2. Basins inside these 46, at the same
+0.05 km2 (`small_basins.csv`):
+
+| size, km2 | basins | with five streams in each group | of these pass |
+|---|---|---|---|
+| 2 to 4 | 386 | 139 | 108, or 78% |
+| 8 to 16 | 99 | 99 | 43, or 43% |
+
+At all areas at which |t| of the whole basin is 3 or more, by the number of
+streams of higher orders in the small one:
+
+| streams of higher orders | 5 to 9 | 10 to 19 | 20 to 29 | 30 to 49 | 50 to 99 | 100 or more |
+|---|---|---|---|---|---|---|
+| the small basin passes | 68% | 56% | 47% | 34% | 30% | 14% |
+| of so many tests | 731 | 1,083 | 620 | 730 | 510 | 287 |
+
+The least area that the test suggests for a basin of 2 to 4 km2 is, in the
+median, 7% of that of the whole around it, and for one of 8 to 16 km2 33%.
+
+Camp Branch is such a basin. The four larger ones around it, 53 to 60 km2, all
+fail with 0.05 km2, with |t| from 4.4 to 7.8, and their least areas are 0.1,
+0.15, 0.2 and 0.3 km2.
+
+So the page says of a pass from few streams that it says little, and calls what
+it suggests a lower limit. It has the words "which are few" where chance alone
+explains a difference of more than half of the mean drop of order 1.
+
+## How the report comes to its suggestion
+
+- **The areas**: 1, 1.5, 2, 3, 5 and 7 times each power of ten, from five cells
+  up to where one of the two groups has fewer than five streams.
+- **The least one** is the place that parts best those that fail from those that
+  pass, with the fewest on the wrong side, and of equally good ones the largest.
+  In 40 of the 64 basins none is on the wrong side, in 13 one, in 11 two to
+  four. TauDEM names the smallest area that passes. In 20 of the 64 basins that
+  is one that passes alone among others that fail. On Camp Branch it is 14, 15
+  or 20 cells, depending on which areas are tried (by hand).
+- **No upper end.** The test finds nothing against a network that is too coarse.
+- **The surface** is the one that the flow directions follow, with the pits
+  filled. With the elevation of the source t is another one by 0.025 in the
+  median of 941 tests, and the verdict in 18. The largest differences, up to
+  4.8, are in the karst of Kentucky.
+- **Nothing with GRASS.** GRASS begins a channel by an accumulation of its own,
+  which spreads what a cell drains over several lower ones, and the case does
+  not keep it. The area along the flow directions is no stand-in (`grass.csv`):
+  on Chiwawa the channels that GRASS draws pass from 0.3 km2 on, and those by
+  that area from 0.5. So with GRASS the report tests the channels of the case
+  and suggests no area.
+
+## Nothing else changes
+
+Camp Branch with the weather of AORC, for DHSVM and EF5, and Chiwawa, each with
+both engines, were built with `main` at `9ccce7b` and with this code (by hand).
+All files of the input of the models are the same byte for byte: 17,562 files
+for each case of Camp Branch and 33 for each of Chiwawa, all but three. These
+have the time and the place of the build: `build.txt` names the folder that was
+written to, `manifest.json` the commit and the time, and `network.gpkg` the
+time in `last_change`; its other 22 tables are the same.
+
+@ACCEPTANCE
+
+## What this does not show
+
+- What the area is worth for the flow. A case with other channels was not run.
+- Where channels begin. The test asks whether the network fits the elevation
+  map. A comparison with mapped streams is T28.
+- Whether 0.05 km2 should stay the default. This record has reasons against it,
+  and the maintainer decides (PLAN.md, section 7).

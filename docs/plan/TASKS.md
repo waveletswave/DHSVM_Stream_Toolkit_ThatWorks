@@ -557,6 +557,36 @@ only.
   T23.
 - Status: `docs/audit/quick_start_2026_12_30.md`.
 
+**T27 Does the area at which channels begin fit the terrain?** Issue #94. The
+check report says whether `routing.channel_area_m2` passes the constant drop
+test, and from which area on the test finds nothing against it. It changes no
+value of the user and no default. The maintainer asked for it on 2026-12-31.
+- Accepted when: the numbers are those of TauDEM's DropAnalysis at each of 60
+  areas on Camp Branch, Cane Creek and Chiwawa; `report_again.py` gets every
+  number of the page again, with the streams found in another way; the standard
+  case and the input of the models are the same byte for byte as before; each
+  of the words passed, not passed and not done stands on a real case.
+- `standalone_CA/diagnostics/drop_analysis.py` is no source for it: it takes
+  each link between two confluences for a stream. Its result for Camp Branch,
+  0.095 km2, is wrong, and so are the documents that had it. They say so now.
+- Result: all of it is met. The area of the Camp Branch case passes, but its
+  streams are few. PNNL's area for Chiwawa, 0.405 km2, just fails, |t| 2.09,
+  and from 0.5 km2 on every area passes.
+- Status: `docs/audit/constant_drop_2026_12_31.md`.
+
 **T25 Release v0.1.0.**
 - Accepted when: authorship and acknowledgements are confirmed, and the
   maintainer says yes.
+
+## After v0.1
+
+**T28 Channel heads and drainage density beside the National Hydrography
+Dataset.** The drop test asks only whether a network fits the elevation map.
+Where streams are mapped, the channels of a case can be held against them: how
+far the heads lie apart, and how many kilometres of channel there are for each
+km2. The maintainer asked for it on 2026-12-31.
+- NHD is no truth either. Its small streams were drawn by many hands and rules,
+  so its density changes at the edges of maps, and it says where a stream was
+  drawn and not where a channel begins. The task says first what the comparison
+  can show and what not.
+- Its issue comes before the work.

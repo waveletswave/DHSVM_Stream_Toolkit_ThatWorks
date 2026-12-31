@@ -200,6 +200,8 @@ Both networks are valid DHSVM drainage networks: a single outlet (segment 41, do
 
 ## Resolution test: A_c at 10 m
 
+Withdrawn once more 2026-12-31: the corrected objective that the next paragraph names is wrong as well, because the script takes links for streams (docs/audit/constant_drop_2026_12_31.md).
+
 Withdrawn 2026-09-23: every drop-analysis objective in this section was computed with the Strahler orders of the first threshold reused for all the others (pyflwdir's stream_order cache; docs/audit/drop_analysis_strahler_cache_2026_09_23.md). The corrected CA 28 m objective is 120 cells, 0.0951 km2; the 10 m analysis was not repeated. The text below is kept as the record of what was done.
 
 The physical-area stream threshold (line A) predicts that holding the support area A_c fixed, rather than the cell count, keeps the extracted network in the same geomorphic regime as grid resolution changes. This was tested by repeating the channel-initiation analysis on a 10 m DEM.
@@ -274,8 +276,14 @@ Regression test (2026-09-23): `standalone_CA/tests/test_ca28m_regression.py` rer
 
 ## Drop analysis: Strahler order cache (2026-09-23)
 
+Wrong as well, see "Constant drop test" (2026-12-31) at the end: with whole Strahler streams the 60-cell default passes, and 120 cells is no objective.
+
 `diagnostics/drop_analysis.py` reused the Strahler orders of its first threshold for every later one (pyflwdir's `stream_order` caches the map and ignores the mask on later calls, 0.5.5 to 0.5.12). Fixed by computing the order with `pyflwdir.streams.strahler_order` per threshold. On the CA 28 m fixture the corrected objective is 120 cells (0.0951 km2; band 120 to 600; abs t 2.80 at the 60-cell default), not 50 cells; the earlier CA 10 m and AR 10 m / 30 m objectives are withdrawn. The default A_c stays at 60 cells as a visual choice. `tests/test_drop_analysis.py` pins the corrected sweep. Record: docs/audit/drop_analysis_strahler_cache_2026_09_23.md.
 
 ## Cross-engine comparison with WW-DHSVM (2026-09-23)
 
 The Tier E network was compared with the network WW-DHSVM (Zhi Li, UConn; pyflwdir priority-flood fill and D8, its own segment builder and basin-scaled class table) draws on the same grid, DEM and support area (A_c = 60 cells, no burning), with `scripts/diagnostics/cross_engine/compare_engines.py` against the fork branch `feat-channel-initiation`. CA: 231 cells / 22 segments (Toolkit) against 266 / 30 (WW-DHSVM), 153 common cells, 84 of the 97 Toolkit cells above 300 cells of MFD accumulation shared, the disagreement in the headwaters where D8 concentrates what MFD spreads; the Toolkit's two mouth outlets against WW-DHSVM's one at (68, 68). AR: 170 / 19 against 203 / 29, 151 common, the same outlet cell. Both WW-DHSVM networks pass the Toolkit diagnostic (0 hard failures) and WW-DHSVM's own checks; the ported drop analysis gives the same CA objective (120 cells) and no usable AR objective (the Toolkit's own sweep selects 150 cells on AR; the two sweeps differ at a single threshold, 150 cells, where |t| straddles 2). DHSVM with the WW-DHSVM network on the April manuscript inputs (`wA_S4h`, `wA_LAI70`, `wA_LAI20`, AR `wA_S4h`): three-year Q moves by 0.015 to 0.077% against Tier E (daily RMSE 0.03 to 0.05 mm/d, r 0.9998 to 0.9999), the CA stitched metrics from 0.682 / 0.841 / 2.309 / -0.3 to 0.681 / 0.841 / 2.311 / -0.3 and the AR overall metrics from 0.601 / 0.777 / 1.962 / -3.5 to 0.596 / 0.774 / 1.975 / -3.5; R12 holds to floating-point precision on the single WW-DHSVM outlet. A change of network engine does not reach the manuscript's numbers. Record: docs/audit/cross_engine_comparison_2026_09_23.md, evidence in docs/audit/cross_engine_2026_09_23/.
+
+## Constant drop test (2026-12-31)
+
+No result of a model changes. `diagnostics/drop_analysis.py` was held against the papers and against TauDEM 5.3.8. It takes each link between two confluences for a stream, where the method takes the whole way of one Strahler order; it counts a line without length at the outlet; and it counts the stream that the outlet cuts off. So its objective of 120 cells (0.0951 km2) for CA at 28 m is no result of the method, and neither is the sentence that the 60-cell default fails: with whole streams that default passes (abs t 1.4, from 20 streams of first order and 8 of higher ones, on the terrain that casewright draws). The script and its test stay as the record of what was done. The test itself is now in casewright, in the check report, which says whether the area of a case passes and changes nothing. Record: docs/audit/constant_drop_2026_12_31.md.

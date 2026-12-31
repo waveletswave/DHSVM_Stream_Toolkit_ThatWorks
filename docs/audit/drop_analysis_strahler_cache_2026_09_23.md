@@ -1,5 +1,13 @@
 # Drop analysis: Strahler order cached across the threshold sweep (2026-09-23)
 
+**Not the last word (2026-12-31).** The cache was a fault and is mended, but
+the table that this record calls corrected is wrong too. The script takes each
+link between two confluences for a stream, not the whole way of one Strahler
+order. With the streams of the method the 60 cells of the default pass the
+test, and neither 120 cells nor 0.0951 km2 is an objective of any kind:
+[constant_drop_2026_12_31.md](constant_drop_2026_12_31.md). The text below is
+kept as it was.
+
 ## Finding
 
 `diagnostics/drop_analysis.py` sweeps support-area thresholds and, for each,
