@@ -28,7 +28,10 @@ NAMES = ("January February March April May June July August September "
          "October November December").split()
 COLD = {"January", "February", "March", "November", "December"}
 LONG, SHORT = "1992-2013", "1998-2003"
-EVERY = [*"ABCDEF", "E_no_shadows"]
+# PNNL's example with terrain shading: the same without it
+BARE = {"E": "E_no_shading", "E_mended": "E_mended_no_shading",
+        "E_right_maps": "E_mended_no_shading"}
+EVERY = [*"ABCDEF", "E_clock", *sorted({*BARE, *BARE.values()} - {"E"})]
 WITH = {LONG: [name for name in EVERY if name not in ("B", "F")],
         SHORT: EVERY}
 PLACES = "trinity", "lyman_lake", "pope_ridge"
@@ -322,6 +325,36 @@ def water(files):
     return found
 
 
+def shading(files):
+    found = {}
+    for shaded, bare in BARE.items():
+        both = []
+        for name in (shaded, bare):
+            flow, snow = files.flow[name], files.of(name, "snow_mm")
+            air = files.of(name, "evapotranspiration_mm")
+            row = {str(year): math.fsum(mm for day, mm in flow
+                                        if year_of(day) == year)
+                   for year in range(1992, 2014)}
+            row["year"] = mean(row.values())
+            for number, month in enumerate(NAMES, 1):
+                row[month] = math.fsum(
+                    mm for day, mm in flow if day.month == number) / 22
+            row["Nov-Mar"] = math.fsum(row[month] for month in COLD)
+            row["highest 1%"] = upper([mm for _, mm in flow])
+            row["evaporates"] = math.fsum(mm for _, mm in air) / 22
+            for month, last in (("May", (5, 31)), ("June", (6, 30))):
+                row[f"snow at the end of {month}"] = mean(
+                    mm for day, mm in snow if (day.month, day.day) == last)
+            row["snow left 2013"] = snow[-1][1]
+            row["snow left 1992"] = dict(snow)[date(1992, 9, 30)]
+            both.append(row)
+        for part, old in both[0].items():
+            found[shaded, part] = {
+                "with_mm": old, "without_mm": both[1][part],
+                "difference_pct": more(both[1][part], old)}
+    return found
+
+
 def months(files, column):
     """{first day of a month: a column of the weather}."""
     return {date.fromisoformat(row["day"]): float(row[column])
@@ -427,6 +460,7 @@ TABLES = {
     "low_high": (("run", "years"), low_high),
     "time": (("run", "years"), time),
     "water": (("run", "water_year"), water),
+    "shading": (("example", "part"), shading),
     "rain_check": (("run", "water_year"), rain_check),
     "rows_check": (("water_year",), rows_check),
     "rows_of_a": (("water_year",), rows_of_a)}

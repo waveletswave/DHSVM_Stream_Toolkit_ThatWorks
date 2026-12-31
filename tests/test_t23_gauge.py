@@ -134,10 +134,10 @@ def test_the_second_program_makes_the_same_tables(again, right):
     ("INCH", 1.0, {"station_rain", "station_snow"}),
     # the area of the gauge taken for that of the basin
     ("BASIN_KM2", 170 * 1.609344 ** 2, {
-        "volume", "fit", "years", "low_high", "water", "rows_check",
-        "rows_of_a"}),
+        "volume", "fit", "years", "low_high", "water", "shading",
+        "rows_check", "rows_of_a"}),
     # November left out of the winter
-    ("WINTER", (12, 1, 2, 3), {"volume", "station_rain"})])
+    ("WINTER", (12, 1, 2, 3), {"volume", "shading", "station_rain"})])
 def test_a_wrong_number_is_found_by_the_second_program(
         t23, again, folder, monkeypatch, name, value, told):
     monkeypatch.setattr(t23, name, value)
@@ -278,6 +278,34 @@ def test_the_winter_and_the_months_add_up(right):
         "year", "Nov-Mar")]
     assert sum(months) == pytest.approx(parts["year"], abs=1)
     assert sum(months[1:6]) == pytest.approx(parts["Nov-Mar"], abs=0.5)
+
+
+def test_what_terrain_shading_changes(t23, folder):
+    days = pd.read_csv(folder / "days_E.csv", index_col="day")
+    days["flow_m3s"] *= 0.9
+    days["snow_mm"] *= 2
+    days["evapotranspiration_mm"] += 0.5        # in each of 8,036 days
+    days.to_csv(folder / "days_E_no_shading.csv")
+    t23.write(t23.tables_of(t23.Days(folder)), folder)
+
+    def row(part, example="E"):
+        return table(folder, "shading", example=example, part=part)
+    for part in ("year", "Nov-Mar", "May", "highest 1%", "1992", "2013"):
+        assert row(part)["difference_pct"] == "-10.0"
+    for part in ("snow at the end of May", "snow at the end of June",
+                 "snow left 1992", "snow left 2013"):
+        assert row(part)["difference_pct"] == "100.0"
+    last = days["snow_mm"]["2013-09-30"]
+    assert float(row("snow left 2013")["without_mm"]) == pytest.approx(
+        last, abs=0.051)
+    air = row("evaporates")
+    assert float(air["without_mm"]) - float(air["with_mm"]) == pytest.approx(
+        0.5 * 8036 / 22, abs=0.11)
+    # the other two pairs have nothing to do with it, and one run without
+    # shading stands beside both of them
+    others = [row("year", name) for name in ("E_mended", "E_right_maps")]
+    assert others[0]["without_mm"] == others[1]["without_mm"]
+    assert "-10.0" not in [other["difference_pct"] for other in others]
 
 
 # ----------------------------- the criteria ----------------------------
@@ -431,34 +459,149 @@ def test_a_row_that_goes_on_starts_where_the_one_before_ended(
     assert runs.beginning("A", (2004, 2008)) is None
 
 
-def test_the_example_without_shadows_is_the_example_otherwise(
-        runs, tmp_path, monkeypatch):
-    text = ("[OPTIONS]\nShading = TRUE   # TRUE or FALSE\n"
-            "Shading data path = shadow\n\n[TIME]\n"
-            "Model Start = 10/01/1970-00\nModel End = 09/30/1971-21\n\n"
-            "[OUTPUT]\nOutput Directory = there/\n")
-    (tmp_path / "INPUT").write_text(text)
-    (tmp_path / "modelstate").mkdir()
+@pytest.fixture
+def pnnl(runs, tmp_path, monkeypatch):
+    """A case that has what is changed in PNNL's: an INPUT file, two tables of
+    weather with their number of the record, a state on 2 x 3 cells, and the
+    programs for the maps of the shading, of which only the words are there
+    that are changed. No program runs: a map has the words of the last one."""
+    (tmp_path / "INPUT").write_text(
+        "[OPTIONS]\nShading = TRUE   # TRUE or FALSE\n"
+        "Shading data path = there/Shadow\n\n[AREA]\n"
+        "Center Latitude = 48\nCenter Longitude = -121\n"
+        "Time Zone Meridian = -120\nNumber of Rows = 2\n"
+        "Number of Columns = 3\nGrid spacing = 90\n\n[TIME]\n"
+        "Model Start = 10/01/1970-00\nModel End = 09/30/1971-21\n\n"
+        "[METEOROLOGY]\nMet File Path = LivnehForcing/\n\n"
+        "[OUTPUT]\nOutput Directory = there/\n")
+    for name in ("modelstate", "LivnehForcing", "program", "input/shadow"):
+        (tmp_path / name).mkdir(parents=True)
+    for name in ("Snow", "Soil"):
+        np.arange(1, 19, dtype="<f4").tofile(
+            tmp_path / "modelstate" / f"{name}.State.10.01.1970.bin")
+    for name in ("data_north", "data_south"):
+        (tmp_path / "LivnehForcing" / name).write_text("".join(
+            f"{time:%m/%d/%Y-%H} {time:%m/%d/%Y-%H} {name}\n"
+            for time in pd.date_range("1990-12-30", "1993-01-02", freq="3h")))
+    for name, changes in runs.MENDED.items():
+        words = "".join(f"{old}\n" for old, _ in changes)
+        (tmp_path / "program" / f"{name}.c").write_text(words)
+    for month in range(1, 13):
+        (tmp_path / "input" / "shadow" / f"Shadow.{month:02d}.bin"
+         ).write_text(words)
     monkeypatch.setattr(runs, "BASELINE", tmp_path / "INPUT")
     monkeypatch.setattr(runs, "CHI", tmp_path)
-    basin = SimpleNamespace(tag=lambda day: f"{day:%m.%d.%Y}", start=datetime(
-        1970, 10, 1))
-    said = {}
-    for bare in (False, True):
-        folder = tmp_path / str(bare)
+    monkeypatch.setattr(runs, "PROGRAMS", tmp_path / "program")
+    basin = SimpleNamespace(
+        tag=lambda day: f"{day:%m.%d.%Y}", start=datetime(1970, 10, 1),
+        mask=np.array([[0, 1, 1], [1, 0, 1]], "u1"))
+
+    def order(words, **_):
+        example.orders.append([str(word) for word in words])
+        if words[0] != "gcc":
+            shutil.copy(f"{words[0]}.c", words[2])
+    monkeypatch.setattr(runs.subprocess, "run", order)
+
+    def example(name):
+        folder = tmp_path / name
         folder.mkdir()
-        runs.example(basin, folder, 1992, 1992, bare)
-        said[bare] = (folder / "INPUT").read_text().splitlines()
-    assert "Shading = TRUE   # TRUE or FALSE" in said[False]
-    changed = [pair for pair in zip(said[False], said[True])
-               if pair[0] != pair[1]]
-    assert len(said[False]) == len(said[True]) and len(changed) == 1
-    assert changed[0][1].split("#")[0].split() == ["Shading", "=", "FALSE"]
-    assert runs.RUNS["E_no_shadows"] == runs.RUNS["E"]._replace(bare=True)
+        return runs.example(basin, folder, 1992, 1992,
+                            runs.RUNS[name].changed)
+    example.orders = []
+    return example
+
+
+CLOCK = "Met File Path = weather/"
+
+
+@pytest.mark.parametrize("name, changed, old_snow", [
+    ("E_no_shading", ["Shading = FALSE"], True),
+    ("E_clock", [CLOCK], True), ("E_mended", [CLOCK], False),
+    ("E_mended_no_shading", ["Shading = FALSE", CLOCK], False),
+    ("E_right_maps", ["Shading data path = shade/Shadow", CLOCK], False)])
+def test_a_changed_example_is_the_example_otherwise(runs, pnnl, name,
+                                                    changed, old_snow):
+    old, new = pnnl("E"), pnnl(name)
+    lines = [(folder / "INPUT").read_text().splitlines()
+             for folder in (old, new)]
+    assert "Shading = TRUE   # TRUE or FALSE" in lines[0]
+    assert "Met File Path = LivnehForcing/" in lines[0]
+    assert len(lines[0]) == len(lines[1])
+    assert [" ".join(b.split("#")[0].split())
+            for a, b in zip(*lines) if a != b] == changed
+    # the weather is that of three hours later, from the first step to a day
+    # after the last one
+    assert (new / "weather").exists() == (CLOCK in changed)
+    for path in new.glob("weather/*"):
+        table = [line.split() for line in path.read_text().splitlines()]
+        steps = pd.date_range("1991-10-01", "1992-10-01 21:00", freq="3h")
+        assert table == [[f"{time:%m/%d/%Y-%H}",
+                          f"{time + timedelta(hours=3):%m/%d/%Y-%H}",
+                          path.name] for time in steps]
+    # and no snow is left in the basin, where that is wanted
+    for path in sorted((old / "state").iterdir()):
+        a, b = (np.fromfile(folder / "state" / path.name, "<f4")
+                for folder in (old, new))
+        if not old_snow and path.name.startswith("Snow"):
+            assert [*b] == [1, 0, 0, 0, 5, 0, 7, 0, 0, 0, 11, 0, 13, 0, 0,
+                            0, 17, 0]
+        else:
+            assert [*a] == [*b] == [*range(1, 19)]
+    assert runs.RUNS[name] == runs.RUNS["E"]._replace(
+        changed=runs.RUNS[name].changed)
+
+
+def test_the_maps_of_the_shading_are_made_by_mended_programs(runs, pnnl):
+    folder = pnnl("E_right_maps")
+    for name, changes in runs.MENDED.items():
+        assert (folder / "shade" / f"{name}.c").read_text() == "".join(
+            f"{new}\n" for _, new in changes)
+    assert sorted(path.name for path in folder.glob("shade/Shadow.*")) == [
+        f"Shadow.{month:02d}.bin" for month in range(1, 13)]
+    assert (folder / "shade" / "Shadow.07.bin").read_text() == (
+        folder / "shade" / "average_shadow_bin.c").read_text()
+    assert not (folder / "again").exists()
+    # the programs want the longitude before the latitude
+    make = [order for order in pnnl.orders if order[0].endswith(
+        "shade/make_shade_maps_bin")]
+    assert [order[3:] for order in make] == [
+        ["2", "3", "90", "-121", "48", "-120", "2000", f"{month}", "15", "1"]
+        for month in range(1, 13)]
+
+
+def test_a_program_that_is_not_the_one_of_the_example_is_told(
+        runs, pnnl, tmp_path):
+    path = tmp_path / "input" / "shadow" / "Shadow.05.bin"
+    path.write_text("another map")
+    with pytest.raises(SystemExit, match="Shadow.05.bin is not made again"):
+        pnnl("E_right_maps")
+
+
+def test_words_that_a_program_no_longer_has_are_told(runs, pnnl, tmp_path):
+    path = tmp_path / "program" / "make_shade_maps_bin.c"
+    path.write_text(path.read_text().replace("57.29578", "2 * PI"))
+    with pytest.raises(SystemExit, match=(
+            r"make_shade_maps_bin.c does not have once: 57.29578")):
+        pnnl("E_right_maps")
+
+
+@pytest.mark.parametrize("name, stamp", [
+    ("E", "start"), ("E_no_shading", "start"), ("E_clock", "end"),
+    ("E_mended", "end"), ("E_right_maps", "end"),
+    ("E_mended_no_shading", "end")])
+def test_wader_has_nothing_against_a_clock_that_was_put_right(
+        runs, monkeypatch, name, stamp):
+    asked = []
+    monkeypatch.setattr(runs, "wader_rules", SimpleNamespace(
+        results=lambda ready: None, rows=lambda basin, found: [],
+        rules=lambda: set(), problems=lambda rows, basin, engine, stamp,
+        only: asked.append((engine, stamp)) or []))
+    assert runs.wader(name, None) == ([], [])
+    assert asked == [("pnnl", stamp)]
 
 
 HEAD = ("Date NetWaterIn1(mm) Precip(m) IExcess(m) Swq TotalET CanopyInt "
-        "TotSoilMoist SnowVaporFlux CanopySnowVaporFlux")
+        "TotSoilMoist SnowVaporFlux CanopySnowVaporFlux PixelShortIn")
 
 
 def kept(folder, first, last, **water):
@@ -557,6 +700,25 @@ def test_the_parts_of_the_evapotranspiration(runs, tmp_path, monkeypatch,
         "transpired_by_trees_mm": 40, "transpired_below_trees_mm": 30,
         "off_wet_leaves_mm": 30, "from_soil_mm": 5, "from_snow_mm": 10,
         "total_mm": 115})
+
+
+def test_the_sunlight_of_a_run(runs, t23, tmp_path, monkeypatch):
+    monkeypatch.setattr(runs, "WORK", tmp_path)
+    monkeypatch.setitem(runs.RUNS, "A", runs.Run(
+        "aorc", "defaults", "pyflwdir", ((1993, 1993),), True))
+    monkeypatch.setattr(t23, "RUNS", {"A": (1993, 1993)})
+    monkeypatch.setattr(t23, "SPANS", {(1993, 1993): ("A",)})
+    for year, october in ((1992, 1e6), (1993, 100)):
+        kept(runs.folder_of("kept", "A", (1993, 1993), (year, year)), year,
+             year, PixelShortIn=lambda i, october=october: (
+                 october if i < 8 * 31 else 2 * october))
+    row, = runs.sunlight()["sunlight"]
+    assert row["run"] == "A" and row["years"] == "1993-1993"
+    assert list(row)[2:] == ["year", *t23.MONTHS]
+    assert row["October"] == 100 and row["November"] == 200
+    assert row["September"] == 200
+    # each step counts once, and the first year does not count
+    assert row["year"] == pytest.approx((31 * 100 + 334 * 200) / 365, abs=0.05)
 
 
 def test_a_piece_that_lacks_a_step_stops_the_days(runs, tmp_path,

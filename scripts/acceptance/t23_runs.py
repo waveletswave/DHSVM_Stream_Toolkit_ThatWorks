@@ -25,11 +25,19 @@ AORC each water year is a run of its own, from the state that the year before
 left on October 1. A row of years begins cold one year before the first that
 counts. Several rows go side by side, four at a time.
 
-Two more were added after the flow had been compared, to find the reason of
+Six more were added after the flow had been compared, to find the reason of
 what it showed. They change none of the others. `A_goes_on` is A for 2004 and
 2009, where rows of it begin, from the state in which the row before ended; it
-needs A. `E_no_shadows` is E without the shadows of the terrain, which only
-PNNL's example has.
+needs A. The other five are PNNL's example with something in it changed. In
+`E_no_shading` it has no terrain shading, as A to D have none: every cell gets
+the sunlight of flat, open ground, whatever its slope, its aspect and the
+ridges around it. And three faults of the example are put right, one after the
+other. In `E_clock` its weather is no longer three hours late. In `E_mended`
+no old snow lies in the basin at the start either. In `E_right_maps` its maps
+of the shading are made anew by PNNL's own programs, with what is wrong in
+them mended (MENDED below), for with those that come with it the basin as a
+whole loses a tenth of its sunlight. `E_mended_no_shading` is `E_mended`
+without terrain shading. The maps need gcc.
 
 - `fetch` gets the days of the gauge and of three snow stations, and reads
   AORC again with GDAL alone: the mean over the basin and the cells of the
@@ -48,16 +56,16 @@ PNNL's example has.
   cells that they have read, and looks whether the eight pieces of NOAA's
   store around theirs have one.
 - `days` writes the files of the days into a folder, with the tables of the
-  checks and two of what the evapotranspiration is made of. t23_gauge.py
-  makes all other tables from the days.
+  checks, two of what the evapotranspiration is made of and one of the
+  sunlight. t23_gauge.py makes all other tables from the days.
 
 A step of DHSVM has the time of its start, and a day of these files is one of
 Pacific Standard Time. DHSVM writes no flow for the first step of a run, so
 the first of October is the mean of the other seven steps in a year that is a
 run of its own.
 
-About 26 hours of one core; less than 7 hours on four. 1.3 GB of memory for
-each run with AORC.
+About 33 hours of one core, so 8 to 9 hours on four. 1.3 GB of memory for each
+run with AORC.
 
 Exit status 1 if one of the checks fails.
 """
@@ -101,7 +109,7 @@ import t16_input_set as t16  # noqa: E402
 import t18_end_to_end as t18  # noqa: E402
 import t23_gauge as gauge  # noqa: E402
 import wader_rules  # noqa: E402
-from common import BASELINE, CASE, CHI  # noqa: E402
+from common import BASELINE, CASE, CHI, DHSVM  # noqa: E402
 
 from casewright import aorc  # noqa: E402
 from casewright.config import template_text  # noqa: E402
@@ -159,7 +167,7 @@ class Run(NamedTuple):
     rows: tuple             # the water years that count, in rows
     by_year: bool           # each water year a run of its own
     after: str = ""         # the run whose row before it goes on from
-    bare: bool = False      # the example without the shadows of its terrain
+    changed: tuple = ()     # what is not as in PNNL's example; see example()
 
 
 RUNS = {
@@ -178,15 +186,40 @@ RUNS |= {f"C_{what}": Run("pnnl", what, "pyflwdir", ((ONE_YEAR,) * 2,), False)
          for what in SINGLE}
 FORESTS = ("evergreen_forest", "deciduous_forest", "mixed_forest",
            "woody_wetland")
-# Two that were added after the comparison, to find the reason of what it
+# Those that were added after the comparison, to find the reason of what it
 # showed: A in the two years that the rows change most in C, from the state
-# in which the row before them ended, and E without shadows, as A to D are
+# in which the row before them ended; E without terrain shading, as A to D
+# are; E with one fault after the other put right; and without terrain
+# shading when its clock and its old snow are right
 RUNS |= {
     "A_goes_on": Run("aorc", "defaults", "pyflwdir",
                      tuple((first, first) for first, _ in ROWS[2:]), True,
                      after="A"),
-    "E_no_shadows": Run("pnnl", "example", "pnnl", WHOLE, False,
-                        bare=True)}
+    **{name: RUNS["E"]._replace(changed=changed) for name, changed in {
+        "E_no_shading": ("no_shading",),
+        "E_clock": ("clock",),
+        "E_mended": ("clock", "no_old_snow"),
+        "E_mended_no_shading": ("clock", "no_old_snow", "no_shading"),
+        "E_right_maps": ("clock", "no_old_snow", "right_maps"),
+    }.items()}}
+# PNNL's two programs for the maps of terrain shading, and the words that are
+# wrong in them. A slope that faces west gets another aspect: 57.3, the
+# degrees of a radian, stands where 2 pi belongs. A ridge is looked for only
+# as far as its height times the tangent of the sun's altitude, and the shadow
+# is as long as the height divided by it. The light is that on a square metre
+# of the slope, and DHSVM counts light, snow and water by the map. And both
+# programs cut off the decimals
+PROGRAMS = DHSVM.parents[1] / "src" / "DHSVM" / "program"
+MENDED = {
+    "make_shade_maps_bin": (
+        ("57.29578 + (*aspect)", "2 * PI + (*aspect)"),
+        ("tan(sal)*(max_elev - start_elev)",
+         "(max_elev - start_elev)/tan(sal)"),
+        ("*cos(slope[ny][nx]));",
+         "*cos(slope[ny][nx])) / cos(slope[ny][nx]);"),
+        ("sinesolaraltitude / 11.47)", "sinesolaraltitude / 11.47 + 0.5)")),
+    "average_shadow_bin": (
+        ("(unsigned char)temp[k]", "(unsigned char)(temp[k] + 0.5)"),)}
 
 
 def pieces(run, row):
@@ -288,10 +321,61 @@ class Chiwawa(t16.Chiwawa):
         return data
 
 
-def example(basin, folder, first, last, bare=False):
+def a_step_earlier(folder, start, end):
+    """PNNL's tables with each stamp one step earlier, for the steps of a run
+    and the day after it."""
+    for path in sorted((CHI / "LivnehForcing").iterdir()):
+        with open(path) as whole, open(folder / path.name, "w") as part:
+            for line in whole:
+                if not start.year <= int(line[6:10]) <= end.year:
+                    continue
+                stamp, numbers = line.split(maxsplit=1)
+                time = datetime.strptime(stamp, "%m/%d/%Y-%H") - STEP
+                if start <= time < end + timedelta(days=1):
+                    part.write(f"{time:%m/%d/%Y-%H} {numbers}")
+
+
+def shade_maps(folder, changes):
+    """The maps of terrain shading of PNNL's example, by PNNL's two programs
+    with some of their words changed: for the 15th of each month by the hour,
+    then the mean of the three hours of a step."""
+    folder.mkdir()
+    for name in MENDED:
+        words = (PROGRAMS / f"{name}.c").read_text()
+        for old, new in changes.get(name, ()):
+            if words.count(old) != 1:
+                raise SystemExit(f"{name}.c does not have once: {old}")
+            words = words.replace(old, new)
+        (folder / f"{name}.c").write_text(words)
+        subprocess.run(["gcc", "-w", "-O2", f"{name}.c", "-o", name, "-lm"],
+                       cwd=folder, check=True)
+    area = t12.entries(BASELINE.read_text(), "AREA")
+    size = area["Number of Rows"], area["Number of Columns"]
+    place = [area[key] for key in ("Grid spacing", "Center Longitude",
+                                   "Center Latitude", "Time Zone Meridian")]
+    make, average = (folder / name for name in MENDED)
+    hourly = folder / "hourly"
+    for month in range(1, 13):
+        for order in (
+                (make, CHI / "input" / "dem.bin", hourly, *size, *place,
+                 "2000", f"{month}", "15", "1"),
+                (average, hourly, folder / f"Shadow.{month:02d}.bin", "24",
+                 "8", *size)):
+            subprocess.run(order, check=True, stdout=subprocess.DEVNULL)
+    hourly.unlink()
+
+
+def example(basin, folder, first, last, changed=()):
     """PNNL's INPUT file as it is, for other years: the start, the end, and
-    the section [OUTPUT]. It begins with the state that comes with it. If it
-    is bare, the shadows of the terrain are switched off."""
+    the section [OUTPUT]. It begins with the state that comes with it. What
+    `changed` names is not as in the example:
+
+    - no_shading: the terrain shading is switched off;
+    - clock: each stamp of the weather is one step earlier. It is the end of
+      its three hours, and DHSVM takes it as their start;
+    - no_old_snow: no snow lies in the basin at the start, on October 1;
+    - right_maps: the maps of the shading are made anew, see MENDED.
+    """
     text = BASELINE.read_text()
     start, end = period(first, last)
     head, foot = t12.section(text, "OUTPUT")
@@ -305,14 +389,34 @@ def example(basin, folder, first, last, bare=False):
         ""]) + text[foot:]
     for key, moment in (("Model Start", start), ("Model End", end - STEP)):
         text = t12.set_entry(text, "TIME", key, f"{moment:%m/%d/%Y-%H}")
-    if bare:
+    if "no_shading" in changed:
         text = t12.set_entry(text, "OPTIONS", "Shading", "FALSE")
+    if "clock" in changed:
+        text = t12.set_entry(text, "METEOROLOGY", "Met File Path", "weather/")
+        (folder / "weather").mkdir()
+        a_step_earlier(folder / "weather", start, end)
+    if "right_maps" in changed:
+        # with nothing changed the programs make the maps of the example
+        shade_maps(folder / "again", {})
+        for path in (folder / "again").glob("Shadow.*"):
+            if path.read_bytes() != (CHI / "input" / "shadow" / path.name
+                                     ).read_bytes():
+                raise SystemExit(f"PNNL's {path.name} is not made again")
+        shutil.rmtree(folder / "again")
+        shade_maps(folder / "shade", MENDED)
+        text = t12.set_entry(text, "OPTIONS", "Shading data path",
+                             "shade/Shadow")
     (folder / "output").mkdir()
     (folder / "state").mkdir()
     old = basin.tag(basin.start)
     for path in (CHI / "modelstate").glob(f"*.State.{old}*"):
         shutil.copy(path, folder / "state" / path.name.replace(
             old, basin.tag(start)))
+    if "no_old_snow" in changed:
+        path, = (folder / "state").glob("Snow.State.*")
+        maps = np.fromfile(path, "<f4").reshape(-1, *basin.mask.shape)
+        maps[:, basin.mask > 0] = 0
+        maps.tofile(path)
     (folder / "INPUT").write_text(text)
     return folder
 
@@ -324,7 +428,7 @@ def made(basin, name, folder, first, last, state):
     if run.values == "example":
         # its INPUT file names its files from two folders below the case
         folder = t16.empty(CASE / "run" / f"t23_{name}")
-        return example(basin, folder, first, last, run.bare), folder
+        return example(basin, folder, first, last, run.changed), folder
     path = folder / "case.yaml"
     path.write_text(yaml.safe_dump(basin.configuration_of(
         run, folder, first, last, state), sort_keys=False))
@@ -352,8 +456,9 @@ def wader(name, ready):
     rows = wader_rules.rows("chiwawa", wader_rules.results(ready))
     if run.values != "example":
         return rows, wader_rules.problems(rows, "chiwawa", run.engine, None)
-    wrong = wader_rules.problems(rows, "chiwawa", run.engine, "start",
-                                 only=wader_rules.rules() - set(FEWER))
+    wrong = wader_rules.problems(
+        rows, "chiwawa", run.engine, "end" if "clock" in run.changed
+        else "start", only=wader_rules.rules() - set(FEWER))
     return rows, wrong + [
         f"{row['rule']}: {row['errors']} errors, {row['warnings']} warnings"
         for row in rows if row["rule"] in FEWER
@@ -843,6 +948,36 @@ def evaporation():
             for name in ("C", *(f"C_{what}" for what in SINGLE), "D")]}
 
 
+def sunlight():
+    """The sunlight that comes to the ground or to the trees above it, W/m2:
+    the mean of the basin and of the years that are compared, for the whole
+    year and for each month."""
+    found = {}
+    for name in gauge.RUNS:
+        for row in RUNS[name].rows:
+            for piece in pieces(RUNS[name], row):
+                head, lines = packed(folder_of("kept", name, row, piece)
+                                     / "Mass.Balance.gz")
+                place = head.index("PixelShortIn")
+                found.setdefault(name, []).append(pd.Series(
+                    [float(line[place]) for line in lines],
+                    pd.to_datetime([line[0] for line in lines],
+                                   format="%m/%d/%Y-%H:%M:%S"))[
+                    period(row[0], row[0])[0]:])
+    rows = []
+    for span, names in gauge.SPANS.items():
+        start, end = period(*span)
+        for name in names:
+            light = pd.concat(found[name])
+            light = light[(light.index >= start) & (light.index < end)]
+            months = light.groupby(light.index.month).mean()
+            rows.append({"run": name, "years": gauge.text(span),
+                         "year": round(light.mean(), 1),
+                         **{month: round(months[(i + 9) % 12 + 1], 1)
+                            for i, month in enumerate(gauge.MONTHS)}})
+    return {"sunlight": rows}
+
+
 def trinity_days(names=("A", "C", "D")):
     """The snow in the cell of Trinity at the end of each day, mm."""
     first, last = gauge.OF_TRINITY
@@ -950,7 +1085,8 @@ def write_days(folder):
     pd.DataFrame([json.loads(path.read_text()) for path in sorted(
         WORK.glob("*.source"))]).to_csv(folder / "sources.csv", index=False,
                                         lineterminator="\n")
-    for name, rows in {**check_rows(), **evaporation()}.items():
+    for name, rows in {**check_rows(), **evaporation(), **sunlight()
+                       }.items():
         pd.DataFrame(rows).to_csv(folder / f"{name}.csv", index=False,
                                   lineterminator="\n")
     for name in ("second_build.csv", "values.csv", "holes.csv"):
