@@ -1060,6 +1060,8 @@ def test_the_soil_section():
     ({"map": None}, "soil.map: is missing"),
     ({"map": "polaris"},
      "soil.map: must be one of uniform, file, solus100, got"),
+    ({"map": ["uniform"]},
+     "soil.map: must be one of uniform, file, solus100, got ['uniform']"),
     ({"map": "solus100"}, "soil.class: is not used with map: solus100"),
     ({"map": "solus100", "class": None, "path": "soil.tif"},
      "soil.path: is not used with map: solus100"),
@@ -1184,8 +1186,10 @@ def test_the_template_has_a_soil_section(tmp_path):
     # the soil, which DHSVM needs, and all that follows stay as they are
     before, after = template_text().split("\n  depth:\n")
     after = "\n  depth:\n" + after
+    head, section = before.split("\nsoil:\n")
     text, found = re.subn(r"(?m)^  # (cache_dir:|missing_in_basin: stop)",
-                          r"  \1", before.split("\n  # map:")[0])
+                          r"  \1", head + "\nsoil:\n"
+                          + section.split("\n  # map:")[0])
     assert found == 2
     path.write_text(text + "\n  layers_m: [0.10, 0.30, 0.60]\n" + after,
                     encoding="utf-8")
@@ -1193,7 +1197,7 @@ def test_the_template_has_a_soil_section(tmp_path):
     assert (same.cache_dir, same.soil.missing_in_basin) == (config.cache_dir,
                                                             "stop")
     # the other two kinds of map, each in place of the active one
-    others = re.findall(r"(?m)^  # map: \w+\n(?:  # .*\n)*", before)
+    others = re.findall(r"(?m)^  # map: \w+\n(?:  # .*\n)*", section)
     kinds = {}
     for lines in others:
         lines = re.sub(r"(?m)^  # ", "  ", lines)

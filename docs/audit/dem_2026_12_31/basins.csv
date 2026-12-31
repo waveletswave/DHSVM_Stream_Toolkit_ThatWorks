@@ -1,0 +1,13 @@
+basin,engine,dem,cells,km2,overlap_pct,cells_in_one_only,cells_from_the_edge,reaches,channel_cells,mean_m,outlet_m,stays_pct,places,tiles_apart_m,outlet_cells_away,ok
+camp_branch,pyflwdir,before,3766,3.389,96.25,145,3,35,266,1186.33,830.97,0.0,0,,1.0,True
+camp_branch,pyflwdir,3dep,3806,3.425,97.69,89,3,34,263,1182.62,824.77,0.0,0,0.0,1.0,True
+camp_branch,grass,before,3788,3.409,96.31,143,3,19,211,1184.07,830.97,0.0,0,,1.0,True
+camp_branch,grass,3dep,3801,3.421,97.31,104,3,26,230,1183.67,824.77,0.0,0,0.0,1.0,True
+cane_creek,pyflwdir,before,21675,19.508,99.0,218,3,108,1118,196.22,159.69,2.38,11,,0.0,True
+cane_creek,pyflwdir,3dep,21679,19.511,99.06,206,3,114,1131,196.23,159.51,1.4,9,1.245,0.0,True
+cane_creek,grass,before,21665,19.498,98.81,260,3,92,1057,196.2,159.69,1.59,9,,0.0,True
+cane_creek,grass,3dep,21654,19.489,98.81,259,3,90,1059,196.2,159.51,1.23,7,1.245,0.0,True
+chiwawa,pyflwdir,before,55056,445.954,99.98,12,1,506,4113,1377.21,643.28,0.43,8,,1.0,False
+chiwawa,pyflwdir,3dep,55146,446.683,98.93,590,4,538,4120,1373.72,644.72,1.22,10,0.0,1.0,False
+chiwawa,grass,before,55033,445.767,99.42,319,2,353,3660,1377.21,643.28,1.81,12,,0.4,True
+chiwawa,grass,3dep,55048,445.889,98.64,756,5,332,3511,1373.42,643.15,0.2,3,0.0,0.4,True

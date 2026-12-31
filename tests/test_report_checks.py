@@ -910,6 +910,25 @@ def test_a_basin_at_the_edge_of_the_elevation_map(case):
         text)
 
 
+@pytest.mark.parametrize("there, word, said", [
+    ((0, 0.0, 0.0), PASSED, "no two tiles meet in it"),
+    ((23964, 0.0, 0.0), PASSED, "at most 0.00 m, in 23,964 cells"),
+    ((1, 0.1, 0.1), PASSED, "at most 0.10 m, in 1 cell"),
+    ((5699, 0.159, 1.245), OPEN,
+     "at most 1.25 m, and 0.16 m in the median, in 5,699 cells. Somebody has "
+     "to say whether there is a step in the terrain")])
+def test_two_tiles_of_the_elevation_map(case, there, word, said):
+    """The build knows it of the map of 3DEP. A file of the user says nothing
+    of tiles."""
+    what = "Two tiles of the elevation map fit together in the basin"
+    assert what not in found(case)
+
+    def change(seen):
+        seen.manifest["checks"]["dem.tiles"] = {
+            "found": dict(zip(("cells", "median", "largest"), there))}
+    assert judged(case, change)[what] == (word, said)
+
+
 def test_a_case_of_an_older_build(case):
     def change(seen):
         del seen.manifest["checks"]["basin.outline"]

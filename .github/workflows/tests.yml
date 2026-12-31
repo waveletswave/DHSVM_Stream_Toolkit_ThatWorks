@@ -63,5 +63,5 @@ jobs:
           casewright init case/casewright.yaml && exit 1  # no such folder
           mkdir -p case/data
           casewright init case/casewright.yaml
-          touch case/data/basin.gpkg case/data/dem.tif
+          touch case/data/basin.gpkg
           casewright validate case/casewright.yaml

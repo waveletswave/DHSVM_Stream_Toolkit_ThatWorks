@@ -130,12 +130,14 @@ leaves the region.
    that the build checks and changes no DEM (issue #58). PNNL's Chiwawa DEM
    stops it with 234 cells for pyflwdir (0.43%) and 997 for GRASS (1.81%);
    Camp Branch passes (`docs/audit/stranded_water_2026_12_27.md`). Both basins
-   that were tried for the quick start stop it as well, with 2.38 and 0.78%.
+   that were tried for the quick start stop it as well, with 2.38 and 0.78% on
+   a DEM of 1 arc-second, and Cane Creek with 1.40% on the map that the build
+   downloads now (section 2.10).
    So the quick start has a repair that the user runs:
    `docs/examples/lower_dem.py` starts at the lowest cell of each place where
    water stays, follows the flow directions of the case to the first channel
    cell, and lowers each cell on the way that is not below the one before. On
-   Cane Creek that is 17 of 21,675 cells, by 0.58 m at most. It was tried on 64
+   Cane Creek that is 15 of 21,679 cells, by 0.42 m at most. It was tried on 64
    basins in 16 regions, with cells of 30 m and of 10 m, and after it every one
    can be built with `pyflwdir`, and with cells of 30 m all but one with GRASS.
    That includes lakes, dunes and karst, where the water may well stay in the
@@ -809,8 +811,9 @@ runs from such a cell to the next one until it has filled up.
 
 ### 2.10 Data from public servers
 
-`casewright build` downloads SOLUS100 (T12), Annual NLCD (T14) and AORC
-(T15). The same holds for all of them (`casewright.downloads`):
+`casewright build` downloads the elevations of 3DEP (T26), SOLUS100 (T12),
+Annual NLCD (T14) and AORC (T15). The same holds for all of them
+(`casewright.downloads`):
 
 - **Once.** What a request brings is kept in a folder of its own under
   `case.cache_dir`, by default `cache` beside the configuration. The name of
@@ -844,6 +847,39 @@ runs from such a cell to the next one until it has filled up.
   the map with a squeezed one, both without a word.
 - The tests have a server of their own on the computer that runs them, and
   use no network.
+
+What is particular to the elevations (`casewright.threedep`,
+`docs/audit/dem_2026_12_31.md`):
+
+- **The map of 1/3 arc-second**, about 10 m, serves every size of a cell. A
+  larger cell gets the mean. The map of 1 arc-second is not the mean of it in
+  120 of 150 tiles, but moved. Beside 1 m maps made from lidar it lies 11.9 m
+  off in the median of 19 places and 18.5 m at most, and that of 1/3 arc-second
+  4.9 and 6.9 m (run).
+- **The day.** USGS puts a new file in the place of a tile when it has a new
+  survey there, for half of the tiles in 2026. In the folder `current` of its
+  server the file changes under the same name, so the package takes the files
+  with a day in their names, of each tile the newest up to `dem.as_of`, or the
+  newest that there is. The case names the day of each. A build without `as_of`
+  says which day gives the same map again.
+- **The margin.** The map reaches `dem.margin_m`, 2,000 m, beyond the box
+  around the polygon. The terrain of the three reference basins is the same,
+  cell by cell, with 1,000 and with 5,000 m. For that the width of the mean is
+  taken from the cells at the middle of the basin; GDAL would take it from the
+  part of the map that is read. On land with many closed hollows the basin
+  itself can be another one where the map ends elsewhere: of 64 basins that were
+  drawn on a wider map two are not found again.
+- **Where two tiles meet** both have the same 12 rows of cells. The build
+  compares them in the basin and tells how far they are apart if that is more
+  than 0.1 m, because there can be a step in the terrain. It mends nothing. Of
+  150 pairs of neighbours 6 are more than 1 mm apart, 24.7 m at most.
+- **No elevation, no case.** A polygon that lies partly in another country or
+  in the sea stops the build.
+- **At most 400 million cells of the map** are read, a box of about 180 by 180
+  km. That takes three minutes and 6 GB of memory. A larger one is refused
+  before anything is fetched, and from 50 million cells on the build says how
+  much it fetches.
+- A file of the user is read as before, and gives the same case byte for byte.
 
 ### 2.11 Input of EF5/CREST
 
@@ -1408,7 +1444,6 @@ public descriptions, not on a systematic review.
 | question | needed for |
 |---|---|
 | Forcing and DHSVM input file of Camp Branch and Arrowwood: not in the repository; the maintainer has them | T09, T18, T20 |
-| `seamless-3dep` 0.5 needs Python 3.12; on 3.11 pip installs 0.4.1. Pin 0.4.x, or raise the minimum version | first task that downloads a DEM |
 | The table for the classes of Annual NLCD is put together from the tables of two other models, three papers and one example case. Only the season of three forests was compared with measurements, and it was changed for that; a class has the same season everywhere. The leaf area of shrub, grass, pasture, crops and wetlands without trees was not compared. The largest month of deciduous forest, 4.7, and of woody wetland, 3.5, is still that of Noah-MP and was not chosen again; mixed forest is the mean of evergreen and deciduous forest and went from 4.3 to 4.4. The understory of a forest has 3.0 all year, where the photographs of 14 sites have 1.0 to 1.3 in summer and about 0.1 in November and March, with next to none taken between; to lower it alone would leave the forest floor without its evaporation. The light under the trees does not follow the leaves, because `light_extinction` has the same number in every month; with `variable_light_transmittance: false` it does, and then, over that understory of 3.0, the leafless months need the area of the wood, 1.0, and not 0.4 (`docs/audit/leaf_area_2026_12_29.md`) | any use of the default values beyond a first run |
 | October of deciduous forest, 2.5, is an upper limit. The photographs count leaves that have turned, and DHSVM lets every leaf transpire. The leafless months were chosen by the water that they give off, and October by the area that was measured, because no data here say how many of its leaves still transpire. With October as it was before, 1.4 and in mixed forest 2.2, Camp Branch with the weather of AORC has 0.8% more flow in the water year 2017 and 3.4% more from November to March (`docs/audit/leaf_area_2026_12_29.md`) | the flow of the fall in deciduous forest |
 | The leaf area of mixed forest in winter, 45% of that in summer, follows from taking half of it for evergreen forest with 4.0 all year. It was not measured: the four mixed forests of the data have 10 to 45%, 30% in the mean, and that in April, before the other trees have leaves. None was visited in winter. With a third of conifers, which gives 30%, the same case has 1.3% more flow; with a sixth 2.6%, and 5.4% more from November to March. What is needed is the share of conifers in the basin (`docs/audit/leaf_area_2026_12_29.md`) | a basin with much mixed forest |
@@ -1472,6 +1507,9 @@ change before the merge, and these points for later:
 | The build does not see that a DEM is in feet, because it stops only at values below -500 and above 9,000 (`terrain.py`). With the DEM of Cane Creek in feet the terrain goes through without a word, and every slope of a channel is 3.28 times too steep (run). A key such as `dem.unit` could ask for the unit. The quick start says that it has to be metres | a DEM from a state or a county |
 | A channel cannot end in a hollow of the land. The network comes from the filled DEM, so it crosses a sinkhole, a quarry or a lake without an outlet and goes on behind it, and DHSVM lets the water that comes to it there leave the basin. `lower_dem.py --leave` keeps the DEM of such a place, but not all of its water: in 24 basins of karst, dunes, lakes, potholes and quarries, 145 of 184 hollows deeper than 5 m have a channel, and the water of 48% of the cells that drain to them stays (run). A key could name the places where channels end. The quick start says that there is no way yet | a basin with closed hollows |
 | What the size of a cell does to the flow. With the same weather and the same values 392 mm went into the channels of Cane Creek with cells of 10 m and 310 mm with cells of 30 m, in the water year 2020 and from a cold start each. As much evaporated, and the soil kept less of the water (run). The finer DEM is steeper, 0.072 in the mean for 0.061, which lets water run faster through the soil. Whether that is the whole reason, and how much of it is left in later years, is open. The quick start names the two numbers | a choice of the grid for a study, and a calibration that is taken from one grid to another |
+| The same with one map for both sizes. Since T26 the DEMs of 10 m and of 30 m come from the map of 1/3 arc-second, and 392 and 311 mm went into the channels, the numbers that the quick start has now. So the map is not the reason (`docs/audit/dem_2026_12_31.md`) | as above |
+| A step between two tiles of 3DEP is told and not mended (section 2.10). What it does to a channel was seen in one basin, Cane Creek, where the tiles are 0.16 m apart in the median and the network is like that of the DEM from before. One pair of 150 is 24.7 m apart, and there a channel can follow the step. Nothing here tells which of the two tiles is right (`docs/audit/dem_2026_12_31.md`) | a basin where two surveys meet |
+| `dem.as_of` goes by the day in the name of a file, and USGS puts files into the bucket days to months later. If one comes with a day before `as_of`, a computer that has no map in its cache gets another one than before. The ETags in the manifests of the two cases show it. The bucket also says when each file came, so a key could ask for that day (`docs/audit/dem_2026_12_31.md`) | the same case on another computer, years later |
 | What newer compilers need for DHSVM and EF5 belongs in the two scripts of wader, as `CFLAGS="${CFLAGS:-} -std=gnu17 -fpermissive"` and the like, so that a setting of the user stays. Then the two lines with `export` can leave the quick start, and the commit of wader that it names moves | the next change of these scripts |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.

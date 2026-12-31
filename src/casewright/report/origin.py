@@ -29,6 +29,7 @@ from casewright.report.wader import KNOWN_AT, RULES
 from casewright.standard_case import (CANOPY_LAYERS, MANIFEST, READ, SAID,
                                       SOIL_VALUES, SUMS, checksum,
                                       layer_values)
+from casewright.terrain import NEWEST
 from casewright.vegetation import CONFIGURATION
 
 NOT_STATED = "not stated"
@@ -443,7 +444,20 @@ def _there_first(found):
             [" What it downloads it keeps in ",
              tag("code", found.clean(cache)), " (case.cache_dir), and any "
              "other folder does as well."]
-            if cache else []))
+            if cache else []), *_newest(found))
+
+
+def _newest(found):
+    """How to get the elevation map of 3DEP again, if the configuration does
+    not name its day."""
+    chosen = found.manifest["parameters"].get("dem.as_of")
+    if chosen is None or chosen["value"] != NEWEST:
+        return []
+    *_, day = found.manifest["sources"]["dem"]["version"].split()
+    return [" The elevation map was the newest when it was fetched. With ",
+            tag("code", f"as_of: {day}"), " under ", tag("code", "dem"),
+            " a build takes the same one again, also when there is a newer "
+            "one."]
 
 
 def named(data):

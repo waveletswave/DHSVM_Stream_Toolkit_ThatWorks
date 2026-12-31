@@ -1,6 +1,8 @@
 """Terrain and channel network of a standard case, from a configuration."""
 
 from functools import partial
+from pathlib import Path
+from typing import NamedTuple
 
 import geopandas as gpd
 import numpy as np
@@ -9,6 +11,7 @@ from pyproj import Proj, Transformer
 from rasterio.transform import Affine, array_bounds, from_origin
 from rasterio.warp import Resampling, transform_bounds
 
+from casewright import threedep
 from casewright.basin import (OutletError, derive_basin, describe_outlets,
                               distance_problems, looked_at,
                               outlet_problems, polygon_cells)
@@ -16,32 +19,91 @@ from casewright.channels import reach_slopes
 from casewright.grid import RegularGrid, warped
 from casewright.network import build_network
 from casewright.routing import downstream_cell, route
-from casewright.standard_case import (Field, Parameter, StandardCase,
-                                      file_source)
+from casewright.standard_case import (Check, Field, Parameter, Source,
+                                      StandardCase, file_source)
 
 MARGIN = 1      # cells of terrain kept around the basin in the case
 AREA_ERROR = 0.01   # largest error in area from the coordinate system
 # Wider than the land surface of the Earth, in m
 LOWEST, HIGHEST = -500.0, 9000.0
+STEP = 0.1      # m between two tiles of a map that the user is told of
+MANY = 4        # tiles that are named one by one
+NEWEST = "newest"           # what the case has for no dem.as_of
 
 
 class InputError(Exception):
     """An input file is there and cannot be used."""
 
 
-def read_dem(path, crs, resolution):
+class Dem(NamedTuple):
+    """The elevations that a case is made from."""
+
+    path: Path              # a raster, m
+    source: Source
+    notes: list             # lines to show
+    map: threedep.Elevation | None = None       # None: a file of the user
+    scale: tuple | None = None          # of its cells: see grid.warped
+
+
+def elevations(config, say=None):
+    """The DEM of a configuration. What the cache folder does not have of the
+    map of 3DEP yet is fetched into it, and ``say`` is told if that takes
+    long."""
+    if config.dem_path is not None:
+        return Dem(config.dem_path, file_source(config.dem_path,
+                                                config.dem_source), [])
+    west, south, east, north = gpd.GeoSeries(read_polygon(
+        config.basin_polygon, config.crs)).total_bounds
+    more = config.dem_margin
+    found = threedep.elevation(
+        (west - more, south - more, east + more, north + more), config.crs,
+        config.cache_dir, config.dem_as_of, say)
+    days = found.days
+    tiles = f"{len(days)} tiles of {found.source.version}" \
+        if len(days) > MANY else "tile " * (len(days) == 1) + ", ".join(
+            f"{tile} of {day}" for tile, day in days.items())
+    again = "" if config.dem_as_of else (
+        f"; as_of: {max(days.values())} in the section dem gives the same "
+        "map again")
+    notes = [f"dem: 3DEP of USGS, 1/3 arc-second, {tiles}; fetched on "
+             f"{found.source.retrieved} and kept in {config.cache_dir}{again}"]
+    scale = _scale((west + east) / 2, (south + north) / 2, config)
+    if min(scale) > 1:
+        wide, high = (part * config.resolution for part in scale)
+        notes.append(
+            f"note: a cell of that map is {wide:.1f} m wide and {high:.1f} m "
+            f"high here. Cells of {config.resolution:g} m are interpolated "
+            "and show no more of the land")
+    return Dem(found.path, found.source, notes, found, scale)
+
+
+def _scale(x, y, config):
+    """How many cells of the grid one of the map of 3DEP is wide and high at
+    the middle of the basin. What of the map is read depends on the margin,
+    and the terrain of the basin must not."""
+    move = Transformer.from_crs(config.crs, threedep.MAP_CRS, always_xy=True)
+    lon, lat = move.transform(x, y)
+    step = 1 / threedep.PER_DEGREE
+    xs, ys = move.transform([lon, lon + step, lon], [lat, lat, lat + step],
+                            direction="INVERSE")
+    return tuple(round(float(np.hypot(xs[i] - xs[0], ys[i] - ys[0]))
+                       / config.resolution, 4) for i in (1, 2))
+
+
+def read_dem(path, crs, resolution, scale=None):
     """Return (elevation, grid, method) in the wanted coordinate system.
 
     A DEM that has the coordinate system and cell size already is taken as
     it is, on its own cells. Any other is resampled to cells whose edges are
     multiples of the cell size, by bilinear interpolation (which averages
-    when the new cells are larger). Cells without data are NaN. A raster
-    stored from south to north is turned.
+    when the new cells are larger; ``scale`` is that of ``warped``). Cells
+    without data are NaN. A raster stored from south to north is turned.
     """
     with rasterio.open(path) as src:
         if src.crs is None:
             raise InputError(f"{path}: names no coordinate system")
-        values = src.read(1, masked=True).astype("float32").filled(np.nan)
+        values = src.read(1, masked=True).astype(
+            "float32", copy=False).filled(np.nan)
         t = src.transform
         if t.b or t.d or t.a <= 0:
             raise InputError(f"{path}: the raster is rotated or mirrored; "
@@ -62,7 +124,7 @@ def read_dem(path, crs, resolution):
                  int(np.ceil((east - west) / resolution)))
         transform = from_origin(west, north, resolution, resolution)
         out = warped(values, t, src.crs, shape, transform, crs,
-                     Resampling.bilinear, np.nan)
+                     Resampling.bilinear, np.nan, scale)
     return (out, RegularGrid.from_transform(crs, transform, shape),
             f"resampled to {resolution:g} m, bilinear{turned}")
 
@@ -90,6 +152,49 @@ def check_elevations(dem, inside, path):
             "unit the metre?")
 
 
+def check_covered(dem, inside):
+    """Stop where the map of 3DEP has no elevation in the polygon. The basin
+    would end there."""
+    empty = int(np.isnan(dem[inside]).sum())
+    if empty:
+        raise InputError(
+            f"3DEP has no elevation in {empty:,} of the {inside.sum():,} "
+            "cells of the polygon: they lie in another country or in the "
+            f"sea. {threedep.OWN}")
+
+
+def between_tiles(found, mask, grid):
+    """What is known of the lines where two tiles of 3DEP meet in the basin:
+    how far the two are apart, as a Check, and a note where that may be a step
+    in the terrain."""
+    lon, lat, higher = found.beside.T
+    x, y = Transformer.from_crs(threedep.MAP_CRS, grid.crs, always_xy=True
+                                ).transform(lon, lat)
+    rows, cols = (np.floor(v).astype(int) for v in (
+        (grid.north - y) / grid.dy, (x - grid.west) / grid.dx))
+    there = (rows >= 0) & (rows < grid.rows) & (cols >= 0) & (cols
+                                                              < grid.cols)
+    there[there] = mask[rows[there], cols[there]]
+    apart = np.abs(higher[there])
+    median = float(np.median(apart)) if apart.size else 0.0
+    largest = float(apart.max(initial=0))
+    notes = []
+    if largest > STEP:
+        at = apart.argmax()
+        notes.append(
+            "note: two tiles of the elevation map meet in the basin, and "
+            f"they are not of the same terrain: in {apart.size:,} cells that "
+            f"both have they differ by {median:.2f} m in the median and "
+            f"{largest:.2f} m at most, at x {x[there][at]:.1f} y "
+            f"{y[there][at]:.1f}. There may be a step in the terrain along "
+            "that line. Look at the channels there")
+    return Check(
+        "how far two tiles of the elevation map are apart in the basin, in "
+        "the cells that both have",
+        {"cells": "cells of the map", "median": "m", "largest": "m"},
+        {"cells": apart.size, "median": median, "largest": largest}), notes
+
+
 def check_true_to_area(geometries, crs):
     """Stop if areas on the grid are not areas on the ground.
 
@@ -108,22 +213,26 @@ def check_true_to_area(geometries, crs):
             "Use the UTM zone of the basin or an equal-area system")
 
 
-def terrain_case(config, crop=True, grass="grass"):
+def terrain_case(config, crop=True, grass="grass", say=None):
     """Build the case and return (case, notes); notes are lines to show.
 
     The whole DEM is routed. ``crop`` then cuts the case to the basin with
-    MARGIN cells around it, as far as the DEM reaches.
+    MARGIN cells around it, as far as the DEM reaches. ``say`` is that of
+    ``elevations``.
     """
     options = config.routing
     polygon = read_polygon(config.basin_polygon, config.crs)
     check_true_to_area(polygon, config.crs)
-    dem, grid, dem_method = read_dem(config.dem_path, config.crs,
-                                     config.resolution)
+    found = elevations(config, say)
+    dem, grid, dem_method = read_dem(found.path, config.crs,
+                                     config.resolution, found.scale)
     inside = polygon_cells(polygon, grid)
-    check_elevations(dem, inside, config.dem_path)
+    check_elevations(dem, inside, found.path)
+    if found.map is not None:
+        check_covered(dem, inside)
     flow = route(dem, grid, options.channel_area, options.engine, grass)
     basin = derive_basin(flow, inside, grid, options.min_overlap)
-    check_elevations(dem, basin.mask, config.dem_path)
+    check_elevations(dem, basin.mask, found.path)
     network = build_network(flow, basin.mask, dem, grid, ("dem",),
                             config.channels.shortest_reach)
     note = _add_channel_properties(network, flow, dem, config.channels)
@@ -132,7 +241,9 @@ def terrain_case(config, crop=True, grass="grass"):
                                basin.area, options.other_outlets_limit)
     problems += distance_problems(basin.outlet, inside, flow.filled,
                                   options.max_outlet_distance)
-    notes = [f"routing: {flow.engine}",
+    checks = looked_at(basin, network.outlets, inside, flow.filled)
+    parameters = _parameters(options, config.channels)
+    notes = [*found.notes, f"routing: {flow.engine}",
              f"basin: {basin.mask.sum()} cells, {basin.area / 1e6:.2f} km2; "
              f"the polygon has {basin.polygon_area / 1e6:.2f} km2, overlap "
              f"{basin.overlap:.1%}",
@@ -142,7 +253,14 @@ def terrain_case(config, crop=True, grass="grass"):
     notes += note
     if basin.touches_edge:
         notes.append("note: the basin touches the edge of the DEM; its "
-                     "boundary there is the edge and not a divide")
+                     "boundary there is the edge and not a divide" + (
+                         "" if found.map is None else ". With a larger "
+                         "dem.margin_m the map reaches farther, unless 3DEP "
+                         "ends there"))
+    if found.map is not None:
+        checks["dem.tiles"], more = between_tiles(found.map, basin.mask, grid)
+        notes += more
+        parameters |= _of_3dep(config)
     if problems and options.on_outlet_problem == "stop":
         raise OutletError("\n".join(
             ["the channel network breaks the outlet rule:"]
@@ -166,12 +284,11 @@ def terrain_case(config, crop=True, grass="grass"):
             flow.filled, ("dem",), f"depressions filled, {flow.engine}")
     case = StandardCase(
         name=config.name, grid=grid, fields=fields, network=network,
-        sources={"dem": file_source(config.dem_path, config.dem_source),
+        sources={"dem": found.source,
                  "basin": file_source(config.basin_polygon,
                                       config.basin_source)},
-        parameters=_parameters(options, config.channels),
-        software={"routing": flow.engine},
-        checks=looked_at(basin, network.outlets, inside, flow.filled))
+        parameters=parameters, software={"routing": flow.engine},
+        checks=checks)
     return (_crop(case) if crop else case), notes
 
 
@@ -229,6 +346,13 @@ def _parameters(options, channels):
         "channels.shortest_reach_m": Parameter(channels.shortest_reach, "m",
                                                chosen),
     }
+
+
+def _of_3dep(config):
+    chosen = "configuration"
+    return {"dem.map": Parameter("3dep", "", chosen),
+            "dem.as_of": Parameter(config.dem_as_of or NEWEST, "", chosen),
+            "dem.margin_m": Parameter(config.dem_margin, "m", chosen)}
 
 
 def _crop(case):

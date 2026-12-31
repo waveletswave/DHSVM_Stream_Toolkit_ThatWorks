@@ -160,7 +160,8 @@ def resampled(values, where, crs, grid, resampling):
                   grid.transform, grid.crs, resampling, np.nan)
 
 
-def warped(values, where, crs, shape, to, to_crs, resampling, beside):
+def warped(values, where, crs, shape, to, to_crs, resampling, beside,
+           scale=None):
     """``values`` of a raster with the transform ``where`` in ``crs`` on
     ``shape`` cells with the transform ``to`` in ``to_crs``. A cell without
     a value of the raster gets ``beside``; so does the raster's own.
@@ -171,7 +172,13 @@ def warped(values, where, crs, shape, to, to_crs, resampling, beside):
     has a tolerance for that from version 1.5 on, which needs Python 3.12;
     before, it drops the argument without a word. A WarpedVRT has it in every
     version.
+
+    ``scale`` is how many of the new cells one of the raster is wide and high.
+    From it follows how many cells of the raster a new one is made of, where
+    it is larger. By default GDAL counts the cells of the two rasters for it,
+    and a cell then changes with the size of the raster around it.
     """
+    wide = {} if scale is None else dict(zip(("XSCALE", "YSCALE"), scale))
     with MemoryFile() as file:
         with file.open(driver="GTiff", count=1, height=values.shape[0],
                        width=values.shape[1], dtype=values.dtype,
@@ -180,5 +187,5 @@ def warped(values, where, crs, shape, to, to_crs, resampling, beside):
         with file.open() as source, WarpedVRT(
                 source, src_crs=crs, crs=to_crs, transform=to,
                 height=shape[0], width=shape[1], resampling=resampling,
-                tolerance=PLACE) as seen:
+                tolerance=PLACE, **wide) as seen:
             return seen.read(1)

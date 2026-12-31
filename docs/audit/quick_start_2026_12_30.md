@@ -9,6 +9,11 @@ and `t24_mass_error.py`; tables in `quick_start_2026_12_30/`. Public data only.
 Brought up to date on 2026-12-31, after the two reviews of pull request #85.
 What is marked with (review) was measured in them and not repeated here.
 
+What stands here was made with the DEM that the page let its reader download, of
+1 arc-second for cells of 30 m. Since T26 the build takes the elevations from
+the map of 1/3 arc-second. The page, `t24_repair.py` and `t24_landscapes.py`
+changed with it, and their new numbers are in `dem_2026_12_31.md`.
+
 ## The quick start on a new computer
 
 `t24_quick_start.py write` takes the boxes out of the page in their order and

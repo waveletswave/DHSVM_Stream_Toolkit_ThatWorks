@@ -110,6 +110,11 @@ addresses, the dates and the checksums are in `sources.csv` there.
   AORC and from PNNL's Chiwawa example, which is under BSD 2-clause
   (`LICENSES/DHSVM-PNNL.txt`).
 
+`docs/audit/dem_2026_12_31/`: small tables of counts, differences and flows.
+They were made from the elevation maps of USGS 3DEP, which are in the public
+domain, with the weather of AORC, SOLUS100 and Annual NLCD, and for the Chiwawa
+from PNNL's example, which is under BSD 2-clause (`LICENSES/DHSVM-PNNL.txt`).
+
 `tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
 any part of the map.
 `tests/fixtures/leaf_area/`: small tables made from three published sets of

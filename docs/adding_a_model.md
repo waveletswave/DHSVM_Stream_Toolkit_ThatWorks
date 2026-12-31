@@ -77,7 +77,7 @@ package stays as it is.
 | `case.grid` | rows from north to south, columns from west to east; `west` and `north` are the outer edges of the first cell, `dx` and `dy` its size in m; `centres(row, col)` gives x and y |
 | `case.fields[name].values` | a raster on this grid |
 | `basin_mask` | 1 in the basin, 0 outside |
-| `elevation` | m, the DEM as the user gave it; NaN where it has no data |
+| `elevation` | m, the DEM of the user or of 3DEP as it is, nothing filled; NaN where it has no data |
 | `flow_direction` | ESRI codes: 1 east, 2 south-east, 4 south and so on to 128 north-east; 0 where the water goes to no other cell, 255 without data. The outlet keeps the code of the next cell, which is outside the basin; `case.network.outlets` says where it is |
 | `drainage_area` | m2, with the cell itself |
 | `soil_class`, `vegetation_class` | the number of the class, from 1 on: class i is `case.soil.classes[i - 1]` or `case.vegetation.classes[i - 1]` |
