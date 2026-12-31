@@ -219,6 +219,12 @@ the map is uneven. On Chiwawa it has 1.6 km for each km2 just south of 48
 degrees north, where one of its sheets ends, and 0.7 just north of it, in bands
 1.4 km wide (by hand).
 
+**It changes with time too.** The copy of 2012 that NHDPlus High Resolution
+keeps has 1.11 km for each km2 on Chiwawa and not 1.62, because most of the
+lines of today were drawn or changed from 2018 to 2023. That is still 13% more
+than PNNL's area gives. On Camp Branch, around it and on Cane Creek the two
+copies have the same (by hand).
+
 **This is no reason against the default.** With 0.05 km2 there are more km of
 channel than mapped streams in 59 of the 62 basins, 1.7 times as many in the
 median of the hills and twice as many around Camp Branch. The field had twice as
@@ -339,7 +345,9 @@ more in the present words they notice every one.
 
 ## What this does not show
 
-- What the area is worth for the flow. A case with other channels was not run.
+- What the area is worth for the flow. Issue #96 has first runs of DHSVM with
+  other areas, one year on two basins.
 - Where channels begin. Neither the test nor the map says it, and nobody was in
-  the field. How far the heads of a case lie from mapped ones is T28.
+  the field. How far the heads of a case lie from mapped ones is T28, with first
+  numbers in the same issue.
 - Whether the map is right in these basins.

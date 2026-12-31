@@ -586,10 +586,10 @@ value of the user and no default. The maintainer asked for it on 2026-12-31.
 ## After v0.1
 
 **T28 Channel heads and drainage density beside the National Hydrography
-Dataset.** The drop test knows heights alone. Where streams are mapped, the
-channels of a case can be held against them: how far the heads lie apart, and
-how many kilometres of channel there are for each km2. The maintainer asked for
-it on 2026-12-31.
+Dataset.** Issue #96. The drop test knows heights alone. Where streams are
+mapped, the channels of a case can be held against them: how far the heads lie
+apart, and how many kilometres of channel there are for each km2. The maintainer
+asked for it on 2026-12-31.
 - NHD is no truth either. Its small streams were drawn by many hands and rules,
   so its density changes at the edges of maps, and it says where a stream was
   drawn and not where a channel begins. The task says first what the comparison
@@ -597,4 +597,6 @@ it on 2026-12-31.
 - The kilometres for each km2 are in the record of T27 already, for 65 basins.
   Open are the heads, surveys in the field, and whether the report should hold a
   case in the United States against the map by itself.
-- Its issue comes before the work.
+- The issue was written before the work. It says what a map can show and what
+  not, and has first trials: what drains to the places where mapped streams
+  begin, and what DHSVM does with other areas on two basins.
