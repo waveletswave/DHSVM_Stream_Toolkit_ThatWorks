@@ -206,10 +206,10 @@ The 5% would not do for all rows: with cells of 30 m, 10 of the 28 basins in
 hills and mountains have more than that if channels begin at 0.5 km2, and 15 if
 they begin at 1 km2. So the program takes the 5 and the 10% times the root of
 the area in units of 0.1 km2, in whole percent. That is the limit in the table.
-In no row does it put more than three basins more on the wrong side than the
-best limit for that row would. With cells of 30 m the repair was made with each
-of the four areas, and after one run every one of the 64 can be built each
-time.
+The root was read off these counts, and nothing else speaks for it. In no row
+does it put more than three basins more on the wrong side than the best limit
+for that row would. With cells of 30 m the repair was made with each of the
+four areas, and after one run every one of the 64 can be built each time.
 
 Most of the hills above the limit are gentle ones. With cells of 10 m they are
 in every row the four basins of the Piedmont in Georgia, with 11 to 22, 19 to
