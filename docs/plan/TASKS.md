@@ -507,9 +507,25 @@ only.
   minutes and the build 0.8 GB of memory, so many years are built and run in
   parts.
 
-**T24 Documentation: quick start, adding a model.**
+**T24 Documentation: quick start, adding a model.** `docs/quick_start.md` and
+`docs/adding_a_model.md`.
 - Accepted when: a new environment gets through the quick start by following
   the text.
+- `scripts/acceptance/t24_quick_start.py` takes the commands out of the page,
+  types them in a new computer from the first line to the last, and holds what
+  comes out beside what the page shows. Every command works and every shown
+  line comes out, on Ubuntu 24.04 and 26.04.
+- The page on models has a whole small model. `tests/test_docs.py` puts it
+  into a copy of the package, runs its tests, builds a case and lets it run.
+- `docs/examples/lower_dem.py` repairs a DEM where water would stay, from each
+  place down to the first channel. It was tried on 64 basins in 16 regions
+  (`scripts/acceptance/t24_landscapes.py`). Every one can be built then with
+  pyflwdir, with cells of 30 m and of 10 m, and all but one with GRASS and
+  cells of 30 m, where the program says why not.
+- What sections 5, 8 and 9 of the quick start say of the precipitation of AORC
+  and its gaps, of the warm-up and of the sunlight on slopes has the numbers of
+  T23.
+- Status: `docs/audit/quick_start_2026_12_30.md`.
 
 **T25 Release v0.1.0.**
 - Accepted when: authorship and acknowledgements are confirmed, and the

@@ -1,0 +1,360 @@
+# The user guide, followed on a new computer (T24, issue #84), 2026-12-30
+
+`casewright` 0.1.0.dev0 at the commit of this record, wader `ca3fdf2`,
+DHSVM-PNNL `e6f333d`, EF5 `ac5b513`. Pages: `docs/quick_start.md` and
+`docs/adding_a_model.md`. Scripts in `scripts/acceptance/`:
+`t24_quick_start.py`, `t24_boundary.py`, `t24_repair.py`, `t24_landscapes.py`
+and `t24_mass_error.py`; tables in `quick_start_2026_12_30/`. Public data only.
+
+Brought up to date on 2026-12-31, after the review of pull request #85. What
+is marked with (review) was measured in it and not repeated here.
+
+## The quick start on a new computer
+
+`t24_quick_start.py write` takes the boxes out of the page in their order and
+makes a script of them that types the commands and changes the files. Nothing
+is added, and a change whose place is not in the file exactly once fails. The
+script ran in the home folder of a new user, in a container made from the
+plain image of Ubuntu with `sudo` in it. Before the first line there was no
+Python, no git and no compiler. `t24_quick_start.py check` then holds what
+came out beside what the page shows, character by character but for `...`.
+
+| section of the page | Ubuntu 24.04, s | Ubuntu 26.04, s |
+|---|---|---|
+| 1. install | 121 | 78 |
+| 2. build DHSVM, install wader | 10 | 9 |
+| 3. a first case: build with downloads, wader, one year of DHSVM | 79 | 73 |
+| 4. the flow and the report | 1 | 2 |
+| 5. a second case from the state of the first | 31 | 31 |
+| 6. build EF5, a case for both models, one year of each | 98 | 109 |
+| 7. a basin of one's own | 36 | 34 |
+| all | 376 | 336 |
+
+4 cores, 15 GB of memory, in a data centre, so the downloads are fast. Python
+3.12.3, CMake 3.28.3 and GCC 13.3.0 in the first system, Python 3.14.4, CMake
+4.2.3 and GCC 15.2.0 in the second.
+
+In both every command ended with status 0, but for the two builds of section
+7 of which the page says that they stop, and all that the page shows came out.
+wader had no error and no warning in 40 rules for DHSVM and 3 for EF5. The
+runoff of every month was the same in both systems to 0.1 mm.
+
+Two things are not as on the computer of a reader. The clone of this
+repository came from the branch of this record, because the page is not on
+`main` before it is merged. And the container reached the network through a
+proxy, whose certificate it was given.
+
+These are the walks of 2026-12-31, from the commit `345db14`. The commands of
+the page and what it shows have not changed since. Two messages of
+`lower_dem.py` have, and it prints and writes for Cane Creek what it did in
+both walks, byte for byte (by hand). An earlier form of the page, with the
+first form of `lower_dem.py`, went through on 2026-12-30, twice on Ubuntu 24.04
+and once on 26.04. The review typed that form in two new systems of its own,
+and all 15 boxes that show what comes out agreed there too (review).
+
+The very first walk found four boxes that did not show what comes out: the
+number of checks in two reports, the water balance that DHSVM puts on the
+screen, and the numbers of the second basin, which had been made with a
+slightly larger DEM. No command failed.
+
+## Compilers
+
+| system | CMake | GCC | DHSVM as it is written | EF5 as it is written |
+|---|---|---|---|---|
+| Ubuntu 24.04 | 3.28.3 | 13.3.0 | builds | builds |
+| Ubuntu 24.04 with its package `gcc-14` | 3.28.3 | 14.2.0 | GCC stops at a function without a type and at one that is not declared (`DHSVM/program/fixroads.c:18`, `:48`), and where a pointer is set from a number (`DHSVM/sourcecode/DHSVMChannel.c:107`, the classes of roads, the misplaced parenthesis in PLAN.md section 4) | not tried |
+| Debian 13 (review) | 4.5 | 14.2 | stops, and with `CMAKE_POLICY_VERSION_MINIMUM` alone it stops too | not tried |
+| Ubuntu 26.04 | 4.2.3 | 15.2.0 | CMake stops: "Compatibility with CMake < 3.5 has been removed". With `CMAKE_POLICY_VERSION_MINIMUM=3.5` GCC stops at a function without a type and at one that is not declared (`DHSVM/program/fixroads.c:18`, `:48`) | builds |
+| conda-forge on Ubuntu 24.04 | 4.5.1 | 16.2.0 | the same | GCC stops at `-Werror=unused-but-set-variable` (`CRESTModel.cpp:287`, `CRESTPhysModel.cpp:354`) |
+
+The page therefore sets `CMAKE_POLICY_VERSION_MINIMUM=3.5` and
+`CFLAGS="-std=gnu17 -fpermissive"` before DHSVM is built and
+`CXXFLAGS="-g -O2 -Wno-error"` before EF5 is. With them each builds wherever
+it was tried. Where they are not needed they change nothing: on Ubuntu 24.04
+the program of DHSVM is the same byte for byte with and without them, and that
+of EF5 has the same machine code (run). `-Wno-implicit-function-declaration`,
+of which the script of wader speaks, is not enough for GCC 14 and 15.
+
+## A basin of one's own
+
+Two basins were taken before anything was known of how they would go. Boundary
+from the 1/3 arc-second DEM of 3DEP by `t24_boundary.py`, case from that of 1
+arc-second on cells of 30 m, `pyflwdir`.
+
+| | Cane Creek, North Carolina | Black Gore Creek, Colorado |
+|---|---|---|
+| gauge, published area | USGS 02096846, 7.54 mi2 | USGS 09066000, 12.5 mi2 |
+| `grid.crs`, `time_zone_meridian` | EPSG:32617, -75 | EPSG:32613, -105 |
+| `routing.channel_area_m2` | 100,000 | 50,000 |
+| `channels.hydraulic_geometry` | `appalachian_highlands` | `rocky_mountain_system` |
+| first build | stops: 515 of 21,675 cells (2.38%) lead to no channel, in 11 places | stops: 283 of 36,068 cells (0.78%), in 3 places |
+| `lower_dem.py` | 17 cells lower, at most 0.58 m, 4,248 m3 in all | 4 cells lower, at most 9.01 m, 9,988 m3 in all |
+| second build | stops: SOLUS100 has no value in 79 cells | stops: SOLUS100 has no value in 115 cells |
+| third build, `missing_in_basin: nearest` | 21,675 cells, 108 reaches | 36,077 cells, 361 reaches |
+
+So a user meets both stops at once on a basin that nobody has prepared, and
+the page leads through them. The basin can change by a few cells after the
+repair, because the new DEM is filled and routed again. On Black Gore Creek it
+gained 9.
+
+**What the repair is worth** (`t24_repair.py`, `repair.csv`): Cane Creek in the
+water year 2020, from a cold start, with the DEM as it is (and
+`max_stranded_share: 0.03`) and with the lowered one. The page had another
+repair at first. It followed the water of every cell down to the outlet and
+lowered each that was not below the one before. But DHSVM takes the water off
+the ground in the first cell that has a channel (`DHSVMChannel.c:240-251`,
+source), so what lies below that needs no repair. The review found this, and
+the program now starts at the places where water stays and ends at the first
+channel.
+
+| | as it is | first form | as it is now |
+|---|---|---|---|
+| cells that are lower | | 172 | 17 |
+| of them with a channel | | 141 | 3 |
+| the deepest cut, m | | 2.08 | 0.58 |
+| volume, m3 | | 44,156 | 4,248 |
+| slopes of the channels | 0.0021 to 0.0602 | 0.0025 to 0.0499 (review) | 0.0021 to 0.0602 |
+| errors of wader | 11, `DHSVM-NET-014` | 0 | 0 |
+| precipitation, mm | 1,483.05 | 1,483.05 | 1,483.05 |
+| into the channels, mm | 302.7 | 309.7 | 309.6 |
+| left on the ground at the end, mm | 7.46 | 0.27 | 0.27 |
+| mass error, mm | 1.22 | 1.22 | 1.22 |
+
+On Black Gore Creek it is 4 cells in place of 174, 9.01 m at most in both.
+
+**64 basins in 16 regions** (`t24_landscapes.py`, `landscapes_*.csv`). The
+program changes the user's own data, so it was tried where the land is not like
+that of the two examples. The regions are those of the review. In each the
+script draws the four largest basins of at most 60 km2 from the 1 arc-second
+DEM, 46,113 to 66,666 cells of 30 m, and again from the 1/3 arc-second DEM,
+351,320 to 599,991 cells of 10 m. The table is that of `pyflwdir`, the engine
+that the package takes by default.
+
+| region | 30 m: cells whose water stays, % | places | cells lowered, % at most | deepest cut, m | 10 m: cells whose water stays, % | places | cells lowered, % at most | deepest cut, m |
+|---|---|---|---|---|---|---|---|---|
+| Basin and Range, Nevada | 0.0 to 0.2 | 0 to 3 | 0.02 | 0.5 | 0.1 to 0.5 | 1 to 18 | 0.02 | 4.3 |
+| Rocky Mountains, Colorado | 0.1 to 1.6 | 1 to 24 | 0.09 | 9.0 | 2.3 to 6.5 | 59 to 391 | 0.21 | 10.0 |
+| land with quarries, Pennsylvania | 0.0 to 3.1 | 1 to 31 | 0.12 | 10.7 | 6.0 to 16.4 | 222 to 549 | 0.31 | 16.4 |
+| Palouse, Washington | 0.4 to 1.3 | 4 to 7 | 0.03 | 5.5 | 3.2 to 7.6 | 79 to 142 | 0.07 | 2.5 |
+| mountains with mines, West Virginia | 0.5 to 1.9 | 7 to 22 | 0.11 | 33.5 | 4.7 to 9.0 | 134 to 329 | 0.18 | 37.7 |
+| Sierra Nevada, California | 0.1 to 3.1 | 2 to 26 | 0.08 | 4.1 | 2.2 to 7.2 | 43 to 214 | 0.13 | 5.6 |
+| Piedmont, Georgia | 2.4 to 9.3 | 23 to 65 | 0.31 | 8.1 | 18.6 to 31.3 | 439 to 907 | 0.97 | 13.0 |
+| lakes, Maine | 3.8 to 9.1 | 49 to 93 | 1.08 | 2.4 | 11.5 to 23.9 | 463 to 876 | 1.46 | 5.0 |
+| Mississippi valley, Louisiana | 2.2 to 17.2 | 31 to 205 | 0.61 | 5.9 | 28.3 to 49.1 | 870 to 1,857 | 0.78 | 6.0 |
+| coastal plain, North Carolina | 10.7 to 37.5 | 150 to 755 | 2.97 | 1.6 | 45.7 to 76.1 | 2,740 to 11,906 | 7.55 | 3.1 |
+| farm land, Iowa | 16.0 to 30.2 | 207 to 441 | 1.79 | 6.4 | 34.2 to 56.0 | 1,136 to 2,652 | 2.41 | 7.1 |
+| karst, Kentucky | 8.8 to 57.1 | 106 to 772 | 14.03 | 36.0 | 22.6 to 76.7 | 643 to 2,949 | 14.01 | 29.4 |
+| lakes, Minnesota | 29.9 to 38.5 | 316 to 432 | 4.51 | 11.4 | 54.7 to 64.8 | 2,517 to 4,212 | 4.74 | 14.2 |
+| karst, Florida | 33.0 to 54.9 | 421 to 518 | 3.61 | 29.4 | 64.8 to 70.0 | 2,564 to 4,714 | 7.93 | 33.8 |
+| potholes, North Dakota | 34.4 to 47.3 | 276 to 575 | 4.01 | 9.7 | 51.5 to 67.5 | 1,250 to 2,785 | 4.56 | 9.2 |
+| Sand Hills, Nebraska | 28.8 to 47.6 | 363 to 536 | 6.16 | 11.9 | 64.7 to 74.8 | 3,489 to 4,019 | 9.85 | 14.6 |
+
+With cells of 30 m water stays somewhere in 61 of the 64, with cells of 10 m in
+all. After one run of the program the check of the build finds none in any of
+them, and no cell is lower but on the ways that the program names. In 25 of 30
+m and 41 of 10 m the water then stayed at places where it had not before,
+because with a lower DEM a channel can begin elsewhere. The program looks for
+these by itself.
+
+With the flow directions of GRASS (`--engine grass`) the script draws other
+basins on flat land, 64 again, on cells of 30 m. Water stays in fewer of their
+cells: 3.5% at most in hills and mountains, and 1.6 to 34.6% in the other land.
+All but one can be built after one run. In that one, among the lakes of
+Minnesota, the river leaves the basin elsewhere once the DEM is lower, and the
+build would stop at the polygon. The program says so and writes nothing. GRASS
+was not tried with cells of 10 m.
+
+The program finds a way out of a sinkhole as well as out of a pond behind a
+road, and it cannot tell them apart. That is why the page gives a sign for
+where to stop, for each size of a cell. The first seven rows are the hills and
+mountains.
+
+| water stays in | hills and mountains | the other land |
+|---|---|---|
+| more than 5% of the cells of 30 m | 1 of 28 | 34 of 36 |
+| the same, with GRASS | 0 of 28 | 31 of 35 |
+| more than 5% of the cells of 10 m | 16 of 28 | 36 of 36 |
+| more than 10% of the cells of 10 m | 6 of 28 | 36 of 36 |
+| more than 20% of the cells of 10 m | 3 of 28 | 33 of 36 |
+
+So the 5% that the page had for every grid hold for cells of 30 m alone. A
+finer DEM shows more of the small dams and hollows, in hills too. With cells of
+10 m the page and the program take 10%, which leaves out none of the other
+land. Cane Creek, on the Piedmont, has 2.4% with cells of 30 m, and 20.9% in
+142 places with cells of 10 m, where 375 of 195,232 cells were lowered, by 1.69
+m at most (by hand).
+
+The sign is one for the basin and not for a place: the cuts of 33.5 m in West
+Virginia and of 10.7 m in Pennsylvania are in basins with 0.5 and 3.1% of the
+cells of 30 m. So the program names every place with its deepest cut and writes
+a raster of what it lowered, and `--leave` keeps a place as it is.
+
+**Lowering or raising.** A trial raised the cells behind a barrier until the
+water ran off. On Cane Creek, with a slightly larger DEM, that changed 246
+cells and left 0.27 mm on the ground with 308.6 mm into the channels. The page
+lowers, because that changes fewer cells, and because the water does pass below
+a road that crosses a valley.
+
+**Is the way there in the field?** The lowered cells were held beside the 1/3
+arc-second DEM, whose cells are 10 m (`t24_repair.py`, `--fine`). On Cane Creek
+13 of the 17 are no lower than the lowest ground of that DEM in the same cell,
+3 are lower by less than 0.25 m and one by 1.35 m. So they are valleys for
+which a cell of 30 m is too wide. On Black Gore Creek it is 3 of the 4. The
+fourth is near Vail Pass, 106.2152 W, 39.5337 N, where the cut is 5.0 m below
+the ground of the finer DEM too. Something closes the valley there. Whether it
+is the embankment of a road was not looked at.
+
+**The boundary of a gauge.** The page names the NLDI of the U.S. Geological
+Survey. Its first address, with `splitCatchment=true`, gave an error for each
+of 30 gauges on 2026-12-31, and the one that the page has now gave a boundary
+for each (review). That boundary holds all catchments above the end of the
+reach on which the gauge lies (reported, from the
+[page of the service](https://api.water.usgs.gov/docs/nldi/basin)). The areas
+that the review got were held beside the drainage areas that the Survey
+publishes (`api.waterdata.usgs.gov`, by hand): 26 of the 30 differ by less than
+8%, the others by 8.5% (11180960), 9.7% (01350140), 11.6% (06746095) and 54.8%
+(10172800, 16.8 km2 for 10.9). The build goes on with 26 of them, stops with 3
+because the outlet is 4 to 8 cells from the end of the boundary, and with one
+because only 87.5% overlap (review).
+
+**A DEM in feet.** The repaired DEM of Cane Creek was turned into US survey
+feet. The terrain of the case goes through without a message, and the slopes of
+the channels are 0.0070 to 0.1976 in place of 0.0021 to 0.0602 (by hand).
+
+**One more record in `stream.map`** for a cell of each loop also gives the
+water a way out (review of M2). The page does not offer it. It changes a file
+that the build wrote, so the checksums of the case no longer hold, and it
+helps DHSVM alone.
+
+**The support area.** `drop_analysis.py` with the terrain of the case names
+99,000 m2 for Camp Branch and 171,000 m2 for Cane Creek, and no area between
+10 and 300 cells for Black Gore Creek. The page names the method and leaves
+the choice to the user.
+
+## The mass error of a short run, and of a fine grid
+
+Section 7 of the page builds one month. When DHSVM has run on it, the report on
+the case has a line that is not passed: "The mass error of DHSVM: 0.8727%,
+0.985 mm of 113 mm", where 0.1% or 0.5 mm are allowed, and part 8 says that
+rounding does not explain it (found by the review). But it is rounding. In
+every step DHSVM adds up the soil water of all cells, one after the other, in a
+number of single precision (`Aggregate.c:148`, `153`, `data.h:629`, source).
+Here the sum is near 30,000 m, and there such a number has steps of 2 mm.
+`t24_mass_error.py` builds a copy of DHSVM in which that one sum is in double
+precision and runs the case again.
+
+The error is there after the first day, 1.1 mm without any rain, and does not
+grow with the length of the run. In a year it is 0.08% of the precipitation,
+and the report passes it.
+
+**How far that reaches.** The rounding depends on the number of cells and on
+the water in their soil, and what is allowed depends on the precipitation. So
+the same basin was run on cells of 10 m as well: the 1/3 arc-second DEM,
+lowered with the program of the page, `resolution: 10`, the water year 2020,
+and all else as before. DHSVM took 31 minutes for it, beside other programs.
+There the sum is near 270,000 m at the start, and a number of single precision
+has steps of 31 mm.
+
+| Cane Creek, lowered DEM | 30 m, October 2019 | 30 m, water year 2020 | 10 m, water year 2020 |
+|---|---|---|---|
+| cells | 21,675 | 21,675 | 195,232 |
+| precipitation, mm | 112.9 | 1,483.0 | 1,483.2 |
+| mass error of DHSVM at the end, mm | 0.985 | 1.221 | -4.528 |
+| on the way, mm | 0.01 to 1.33 | 0.01 to 1.49 | -7.66 to 4.85 |
+| the report on the case | not passed, 0.87% | passed, 0.08% | not passed, 0.31% |
+| at the end, with the sum in double precision, mm | 0.001 | 0.017 | -0.079 |
+| the largest on the way, mm | 0.002 | 0.019 | 0.079 |
+| flow of every reach, and the state at the end | the same, byte for byte | the same, byte for byte | the same, byte for byte |
+
+So a year is long enough for this basin on cells of 30 m, but not much less.
+Had the run ended sooner, the report would pass every end from August 22 on. On
+cells of 10 m it would pass no more than 28% of the ends in the last three
+months of the year. To be sure of it that run needs 7,700 mm of rain, which are
+five such years. A basin nine times as large needs as much on cells of 30 m,
+and a basin with less rain needs more time (from the numbers above, not run).
+The page says this and names the script that tells rounding from water that is
+lost. In the second of the new systems above, with GCC 15 and in a new shell,
+the script took 37 s for the month and gave the same numbers. What the report
+says of it is a matter of T19 (PLAN.md, section 7).
+
+## EF5 beside another program
+
+EF5 takes a thread for each core, and the threads wait for each other after
+every loop over the cells (`KinematicRoute.cpp:216-232`, source). The water
+year 2020 of Cane Creek on 4 cores, `ef5 control.txt`, by hand:
+
+| | time, s |
+|---|---|
+| alone | 20 |
+| alone, `OMP_NUM_THREADS=1` | 43 |
+| beside a DHSVM | 144 |
+| beside a DHSVM, `OMP_NUM_THREADS=1` | 44 |
+| beside a DHSVM, `OMP_NUM_THREADS=3` | 22 |
+| two at once | stopped after 305, when each had done 14 of 366 days |
+| two at once, each with `OMP_NUM_THREADS=2` | 28 |
+
+The flow at the outlet is the same in all of them, to the six decimals that
+EF5 writes. EF5 adds to `output/discharge.csv` where that file is there already
+(`Simulator.cpp:1090`, source; run), so a second run in the same folder leaves
+each time in it twice. The report on the case does not pass such a table, and
+the page tells its reader to delete the file first.
+
+## The page about models
+
+`tests/test_docs.py` puts the code of the page into a copy of the package. The
+five tests that the page has pass there. A case with the terrain of Camp
+Branch, `capacity_mm: 30` and one day of 51.5 mm is built, and the bucket runs
+from the files that were written: 174,598.504 m3 of rain, 72,890.637 m3 of
+flow and 101,707.866 m3 left, which add up within 0.001 m3. By hand: 3 mm have
+fallen before the hour with 40 mm, 13 of the 43 mm do not fit, and neither do
+the 8.5 mm after it, so 21.5 of 51.5 mm run off, 41.7%.
+
+What the page says about the rest of the package was seen in such a copy.
+Without its own branch in `_settings_of` a third model ends `validate` with a
+traceback, because the function takes every model but DHSVM for EF5.
+`casewright report` passes over a third model, and ends with a `KeyError` if a
+file of its folder was changed after the build (`report/look.py`, `altered`).
+Neither matters for the two models that are there.
+
+The checklist at the end of the page asks for all tests of the package. With
+the bucket put into the repository itself, and not into a copy, two of them
+fail (review; repeated here): one of `tests/test_dhsvm_input.py` expects the
+message that names the two models, and `test_the_model_of_the_page_works` puts
+the same lines in again. The page now says what to do with both.
+
+## Not shown
+
+- macOS, Windows, and Linux other than Ubuntu. The settings for the compilers
+  were tried on Debian 13 (review), the first two lines of the page were not.
+- A computer that is not a container.
+- StreamStats, which the page names for a boundary. What it says of it is from
+  its own page (reported). The NLDI was asked in the review; this sandbox does
+  not reach it.
+- The numbers of the Chiwawa in sections 5, 8 and 9 of the page: what AORC
+  lacks there, how long the start is seen, what the default conifers use, and
+  what the sunlight of flat ground is worth. They are those of T23 (issue #83),
+  and none of its runs was repeated here. Each was looked up in the record of
+  T23, and those of the flow and the smallest and the largest year of AORC,
+  734.6 and 1,751.0 mm, were computed again from its tables (by hand). The 424
+  and 485 mm that two basins nearby evaporate are table 2 of USGS SIR
+  2007-5007, 16.7 and 19.1 inches (reported).
+- What terrain shading (slope, aspect and shadows) is worth in a basin other
+  than the Chiwawa. The page had other numbers of T23 for this at first. They
+  came from three mistakes in PNNL's example, late weather, old snow and maps
+  that lose a tenth of the sunlight, and T23 ran the 22 years again with all
+  three put right. From the daily flows of these runs, `E_right_maps` and
+  `E_mended_no_shading`, without the shading against with it: the year -0.65%,
+  in single years -0.32 to -1.46%; May -0.06%, in single years -3.4 to 4.3%;
+  the highest 1% of the days 2.64%, and the four highest days of single years
+  -6.1 to 11.7%; the daily efficiency beside the gauge 0.480 and 0.501 (by
+  hand). The 8 to 10% at 30 km2 are -7.66 and -9.71%, the second year with two
+  sets of maps, from the tables of pull request #88.
+- What the size of a cell does to the flow. In the water year 2020, from a cold
+  start each, 392 mm went into the channels of Cane Creek with cells of 10 m
+  and 310 mm with cells of 30 m, and 936 and 938 mm evaporated (run). The soil
+  had 150 and 237 mm more water at the end than at the start. The finer DEM is
+  steeper, 0.072 in the mean for 0.061 (by hand), and that lets water run
+  faster through the soil. Whether this is the whole reason, and how much of it
+  is left in later years, was not looked at.
+- Whether a reader understands the page. The script types what is there; it
+  does not get lost.
