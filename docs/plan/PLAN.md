@@ -1075,11 +1075,16 @@ showed that whoever types what they read begins with something missing.
 A build writes into no folder that is there. So the output of the run before
 may have another name by now, or another place, and the commands of that run
 alone leave no state where this case looks for it. The names in the two
-configurations say which name it needs, and the last command gives it that one.
-Where they do not say it, as with a path from the root of a disk, the page says
-that somebody has to write the place of the state into the configuration. If
-the run before began with a state too, the page names that one and does not
-tell how to make it (section 7).
+configurations say which name it needs, and the last command, a `mv`, gives it
+that one. A folder that has this name from an earlier time has to be moved away
+first, and the page says so, for `mv` would put the output into it without a
+word. Where the configurations do not say the name, as with a path from the
+root of a disk, the page says that somebody has to write the place of the state
+into the configuration. If the run before began with a state too, the page
+names that one and does not tell how to make it (section 7). All commands, and
+the table of what has to come out, have the output folder of the configuration
+that is printed, and not the name that somebody gave it later, because the
+build goes where the configuration says.
 
 A version that is not out yet has one number for many commits, so the manifest
 keeps the commit of the code (`commit.py`). git says it in a clone, and pip
@@ -1092,14 +1097,18 @@ its configuration names, types what part 10 says, and compares every file.
 **What it leaves out.** No path from the root of a disk, no name of a user, and
 no password or key in an address, because they name a person or a machine or
 open a door. As names of users it knows that of the folder in `/home` or
-`/Users`, that of who runs the command, and that of their home folder. A key
-is found by the name of its parameter, as in `?token=`; one that stands in the
-path of an address is not, for nothing tells it from a folder. No comment of
-the configuration, which is printed as the program read it. No time of writing,
-so that a second call writes the same bytes. No script. What it does have are
-the places of the weather, the precipitation and the flow. The command says so
-each time: whoever passes a report on has to know that the terms of the data
-allow it.
+`/Users`, that of who runs the command, and that of their home folder. Of a
+path the last part is left, behind an ellipsis. Of an output that does not lie
+in the folder of the configuration what is below it is left as well, as in
+`…/out/dhsvm/INPUT`. An ellipsis that somebody wrote is a letter like any
+other, and the path behind it is cut. Section 7 has two kinds of names in which
+a path is not seen, or not all of it. A key is found by the name of its
+parameter, as in `?token=`; one that stands in the path of an address is not,
+for nothing tells it from a folder. No comment of the configuration, which is
+printed as the program read it. No time of writing, so that a second call
+writes the same bytes. No script. What it does have are the places of the
+weather, the precipitation and the flow. The command says so each time: whoever
+passes a report on has to know that the terms of the data allow it.
 
 **Measured** on four cases, each with both engines: a page has 133 to 324 kB
 and prints on 20 to 25 sheets of A4. A second program reads the files of the
@@ -1389,6 +1398,8 @@ change before the merge, and these points for later:
 | More than two runs in a row. Part 10 tells the run before a case. If that one began with a state too, the page names it and does not tell how to make it. It could go on from `build.yaml` to `build.yaml`, but where an output was moved since, nobody knows any more in which folder an older configuration lay, and the page would get longer with each run (fourth review) | somebody who passes on a case after three runs or more |
 | The commit of wader. Its answer does not have it, so the page compares the numbers of the rules. Two versions can have the same numbers and look at other things: between `9145b52` and `f244d3b` wader had the same 38 numbers and six forms of the code for DHSVM (fourth review) | wader, if it writes its commit into `--json` |
 | A folder of a case that is called like the user, such as `first`. The page takes the name for the user's and prints `../~/out/dhsvm/output`. Nothing tells the two apart. What part 10 tells somebody to do holds there too: it says that the place of the state has to be written into the configuration (fourth review). A path in the words of the user gets the same `~`: with a home folder called `camp_branch_aorc` the report of that case names its own folder as `~/camp_branch_again/t19/~/pyflwdir/second` | nothing yet |
+| A path from the root of a disk right behind a Chinese letter, as in `数据来自/srv/x/dem.tif`. The page has all of it, for in `数据/x/dem.tif` nothing tells whether it begins with the `/` or with the folder `数据`. With a space or a colon before it, it is cut like any other, and so is one that goes through the folder of a person or begins with the name of a machine (found after the fifth review) | the user guide, T24: a space before a path |
+| Two names that only look like a folder that is known. With `/data/x/a.tif` in the configuration the page has `… y/z/dem.tif` for `/data/x y/z/dem.tif`, and so the folder `z`. With `/data/dem.tif` it has `..…/x.tif` for `../data/x.tif` (found after the fifth review) | nothing yet |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
 Results made with the earlier pipeline stay reproducible from the tag

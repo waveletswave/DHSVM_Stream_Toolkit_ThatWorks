@@ -325,7 +325,7 @@ def test_folders_of_the_configuration_with_a_space(tmp_path):
     ("/data/dem.tif", "a\ue000/home/alice/x/dem.tif, a\ue001/home/alice",
      "a\ufffd*/dem.tif, a\ufffd~")])
 def test_what_is_told_behind_an_ellipsis(tmp_path, named, text, said):
-    """Only what lies in the output (YYs' review of #86). The configuration
+    """Only what lies in the output (review of #86). The configuration
     named /data/dem.tif, and everything below /data was printed."""
     clean = Paths.of(tmp_path / "runs" / "out", tmp_path / "case",
                      {"dem": {"path": named}})

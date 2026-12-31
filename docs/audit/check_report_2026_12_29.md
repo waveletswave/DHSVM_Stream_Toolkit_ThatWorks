@@ -19,7 +19,7 @@ first:
 | C | Camp Branch with the file of a station, as in T18 | DHSVM | the present case |
 | D | Arrowwood, likewise | DHSVM | the present case |
 
-The report is as it is after four reviews and three tests with readers who had
+The report is as it is after five reviews and three tests with readers who had
 seen nothing of the work. What these found stands where it belongs.
 
 The reports of A and B are in `docs/reports/`. The files of C and D are not
@@ -186,7 +186,7 @@ The page says both now. It has the names in both configurations, and from these
 it follows in which folder the run before has to be made and which name its
 output needs at the end. Where they do not say it, somebody has to write the
 place of the state into the configuration, and the page says so. The acceptance
-makes a day of Chiwawa in six such ways, types what each page says in empty
+makes a day of Chiwawa in seven such ways, types what each page says in empty
 folders, and compares every file and every line (`by_its_report.csv`):
 
 | the run before | what the page says of it |
@@ -195,11 +195,32 @@ folders, and compares every file and every line (`by_its_report.csv`):
 | its output got another name, in another folder | the same with `mv out spinup`, and that its configuration belongs into `../first` |
 | its output went to another folder | the same with `mv out warm`, and that its configuration belongs into `..` |
 | its folder has a name with a space | the same with `mv 'my runs/first' 'my runs/warm'`; the names in the other commands have quotes too |
+| both outputs go to `../runs`, beside the folder of the configuration | the commands with `../runs/first` and `../runs/second`. From there the file for wader's answer lies in the folder of the configuration, whose name the page leaves out, so the command says `"$OLDPWD"/wader.json` |
 | the configuration has the whole path of the state | no such path is printed. The commands leave the state in `out/dhsvm/output`, and its place has to be written into the configuration, as `models.dhsvm.start.folder` |
 | it begins with a state too | that this state was in `../zero/out/dhsvm/output`, and that the page does not tell how to make it. It was given here |
 
-In each of the six the 52 files that DHSVM read, the 20 that it wrote and the
-387 lines of the report came out as they were.
+In each of the seven the 52 files that DHSVM read, the 20 that it wrote and the
+386 to 388 lines of the report came out as they were.
+
+The seventh came with the fifth review. That one put together eight names of
+the output with twenty places of the state, and did each time what the page
+says. In 100 of these 160 ways the page gives the place, and all are right. In
+the other 60 it says that the place has to be written into the configuration.
+The review had three suggestions, and the page has them now:
+
+- Whoever makes the case a second time in the same place has a folder `warm`
+  there from the first time. `mv out warm` puts the new output into it without
+  a word, and the case starts from the old state. The page says to move that
+  folder away as well.
+- The commands and the table of the checksums had the name that the output has
+  now. If somebody changed it after the run, they did not fit the configuration
+  below them, which is what the build follows. Now they follow it too. A shell
+  typed them for 80 ways to name the output and the file for wader's answer, in
+  a folder with another name and with stand-ins for the programs. Each file
+  came to where the configuration says (by hand).
+- What has to lie in the folder of the run before was told without the files
+  whose names begin with `../`. They are on that list now, and the page says
+  that these names count from there.
 
 **Which code made a case.** The third reader had asked for the commit. The
 fourth review installed the package in seven ways and found two in which the
@@ -212,6 +233,42 @@ pip took it from here. Of any other commit the page says that it is not known
 to be in this repository. The page also said that the 40 rules in wader's
 answer "are those" of `ca3fdf2`. The report compares their numbers and nothing
 else, and says so now.
+
+## What the page has of a path
+
+Of a path from the root of a disk the page has the last part, `…/dem.tif`. Of
+an output that does not lie in the folder of the configuration it has what is
+below it as well, `…/out/dhsvm/INPUT`, because that says which file it is. The
+change after the fourth reader's test (`31748e5`) did this by leaving all that
+stands behind an ellipsis as it was. The fifth review found that the page then
+had the names of folders and of users:
+
+| the configuration names | a text says | the page had | and has now |
+|---|---|---|---|
+| `/data/dem.tif` | `/data/clients/acme/dem.tif` | `…/clients/acme/dem.tif` | `…/dem.tif` |
+| `/home/readme.txt` | `/home/bob/x/y.tif` | `…/bob/x/y.tif` | `…/y.tif` |
+| | `数据来自…/home/alice/secret/dem_raw.tif` | the same | `数据来自……/dem_raw.tif` |
+
+None of the reports of the four cases has an ellipsis, so none had such a name.
+What the page itself cuts has two letters of its own now while a text is
+cleaned, one for the folders above the output and one for a folder that is
+known. Only behind the first of them the path stays. An ellipsis in a text is a
+letter like any other.
+
+Chinese showed another gap, which was there before too. A sentence has no space
+before a path, as in `数据来自/home/alice/secret/dem_raw.tif`, and to Python a
+Chinese letter is one of a word. So this was no path, and the page had all of
+it. It is one now where it names a person or a machine: `/home`, `/Users`,
+`/media`, `C:\`, `\\server`, `~anna`, `sftp://`. Any other path right behind
+such a letter stays as it is, for in `数据/x/dem.tif` nothing tells whether it
+begins with the `/` or with the folder `数据` (PLAN.md, section 7).
+
+To see whether the page now has anything that it left out before that change,
+60,000 texts were put together at random, each with the name of a folder that
+nobody should see, and around it known folders, ellipses, addresses, English
+and Chinese words. The code before the change (`2e37702`) and this one cleaned
+them, and then 60,000 others. No text has the name now that did not have it
+before, and 473 and 472 have lost it (by hand).
 
 ## What was changed in the specification
 
@@ -375,8 +432,8 @@ not descend. It makes the commands, the configuration and the checksums of part
 10 as well, compares the words of the user there with those in the
 configuration, and sees whether the changes that the page names turn that
 configuration into the one of the run before. It does the same for the reports
-of the six cases whose run before was moved, and for those of the sixteen short
-runs, which lack much of what a year has, such as a winter or any
+of the seven cases whose run before was moved, and for those of the sixteen
+short runs, which lack much of what a year has, such as a winter or any
 precipitation. The short runs have 1,039 to 1,449 numbers in each, and none is
 another (`short_runs.csv`).
 
@@ -454,7 +511,9 @@ in none and the second in 4. Made again here, that is so, and the right flow
 passes in all 33 runs that were looked at (by hand). The review also ran DHSVM
 with two outlets, which no case here has. The first line of `Stream.Flow` is
 the sum of both, and in a day the 1.146 mm that leave are those that the
-balance asks for.
+balance asks for. The fifth review found a run that this limit cannot judge, a
+cold start of one day: but for the first step 0.004 mm leave the basin in it,
+and 0 would pass.
 
 **What the shadows of the mountains are worth.** The page, the README and the
 plan said that a year on Chiwawa has 7% more flow without them. The second
@@ -472,10 +531,10 @@ gives both numbers now.
 
 ## The tests
 
-2,356 tests pass with Python 3.12 and with 3.11, and none is skipped. 728 of
+2,410 tests pass with Python 3.12 and with 3.11, and none is skipped. 782 of
 them came with this task, 44 of these after the test with the third reader, 46
-after the third review, 18 after the test with the fourth reader and 46 after
-the fourth review; 98 are those of the second part of T20.
+after the third review, 18 after the test with the fourth reader, 46 after the
+fourth review and 54 after the fifth; 98 are those of the second part of T20.
 
 To see whether the tests would notice a fault, 385 small changes were made in
 the new code, one at a time: a limit moved, a sign turned, a line left out, a
@@ -498,7 +557,9 @@ difference with any file that a build writes, and the other 11 have a test now.
 Another 110 were made in what changed after the fourth review. The tests did
 not notice 6 of these at first. One was in code that made no difference and is
 gone, one makes no difference with a list that pip writes, and the other 4 have
-a test now.
+a test now. Another 76 were made in what changed after the fifth review. The
+tests did not notice 13 of these at first. One makes no difference, and the
+other 12 have a test now.
 
 Three cases were found in which the command stopped with an error of Python and
 wrote no page. A model that has just begun has files that are there and still
@@ -520,14 +581,23 @@ The pages were read on the screen and on paper, A4 and Letter.
 
 ## The last run
 
-The tables here, the mistakes, the short runs and the two pages in
-`docs/reports/` come from one run of `t19_report.py` at `a18fc2e`, on
-2026-12-30 from 08:38 to 09:01 UTC, and the pages name that commit. It has the
+The tables here, the mistakes and the short runs come from one run of
+`t19_report.py` at `a18fc2e`, on 2026-12-30 from 08:38 to 09:01 UTC. It has the
 second part of T20 and what was changed after the third reader's test
 (`a7047e7`), after the third review (`d20b187`), after the fourth reader's test
 (`31748e5`) and after the fourth review. The run made every build again and
 every run of both models, those of PNNL's case and of the present cases too.
-All criteria are met. The commit was on GitHub before the run began, for of any
+All criteria are met.
+
+What was changed after the fifth review (`77b2c0a`) is only how the page is
+written. So the script ran again for A and B alone, on 2026-12-31 from 01:37 to
+01:56 UTC. All criteria are met. The two pages in `docs/reports/` and
+`by_its_report.csv` come from this run, and the pages name that commit. But for
+that and for the times they are those of `a18fc2e`. The reports of C and D,
+written again by the new code, are the same byte for byte. The other tables of
+this run are those of the first but for one thing: the second program counts
+one number more on each page, because `77b2c0a` has digits in three places and
+`a18fc2e` in two. Each commit was on GitHub before its run began, for of any
 other one the pages would say that it is not known there.
 
 No model sees these changes. The script keeps 33 folders that a build wrote.
@@ -559,16 +629,21 @@ written. The script gives it a fixed one. So all twelve that it writes for
 Chiwawa in one run are the same file, and somebody else can make the checksum
 in the report of B again.
 
-What the two pages say was done as well (by hand). The lines at the start of
-part 10 were typed as they stand there, for A and for B: each in an empty home
-folder, from a new clone, with the packages that pip finds today and with
-nothing but public files. Only what `setup.sh` fetches and builds was there
-already, because that computer has no access to the other repositories. All
-criteria were met. The checksums that part 10 has under "What has to come out"
-were the same, and each page was the one of the acceptance but for its times,
-and that of A for the days on which its data were fetched. Both ran at the same
-time. Alone on four cores A takes 11 minutes, its downloads among them, and B
-9, without EF5.
+What the two pages say was done as well (by hand), with those of `a18fc2e`. The
+lines at the start of part 10 were typed as they stand there, for A and for B:
+each in an empty home folder, from a new clone, with the packages that pip
+finds today and with nothing but public files. Only what `setup.sh` fetches and
+builds was there already, because that computer has no access to the other
+repositories. All criteria were met. The checksums that part 10 has under "What
+has to come out" were the same, and each page was the one of the acceptance but
+for its times, and that of A for the days on which its data were fetched. Both
+ran at the same time. Alone on four cores A takes 11 minutes, its downloads
+among them, and B 9, without EF5.
+
+The fifth review typed the lines of B on another computer, with all that
+`setup.sh` fetches and builds. That and the clone took 2 minutes and a half,
+and the script 11 minutes beside other tests. The three checksums were those of
+the page, and the new page was another one in two times alone.
 
 The other way was done for B (by hand): the files in `given/`, the two
 configurations as the page has them, and its commands one after the other. The

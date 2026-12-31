@@ -1087,8 +1087,8 @@ def test_the_commands_go_where_the_configuration_says(
         found, output, wader, folder, answer):
     """The page has the configuration of the build. The output can have got
     another name since, and the commands had that one; and of an output
-    beside the folder of the configuration they had the end alone (YYs'
-    review of #86)."""
+    beside the folder of the configuration they had the end alone (review of
+    #86)."""
     named_by(found, output, wader)
     found.clean = Paths({}, ["anna"])
     folder, answer = (name.replace("*", "\N{HORIZONTAL ELLIPSIS}")
@@ -1554,7 +1554,7 @@ def test_an_output_that_has_another_name_now(after, name, output, there,
         "order. The last one gives the output the name under which " \
         "case.yaml looks for it: casewright build before_case.yaml" in text
     assert commands[-2:] == ["cd -", last]
-    # who does it a second time has that one too (YYs' review of #86)
+    # who does it a second time has that one too (review of #86)
     assert f"If there is a folder {shlex.split(last)[-1]} already, from an " \
         "earlier time, move it away as well: mv would put the new output " \
         "into it, and case.yaml would start from the old state. The " \
