@@ -281,10 +281,10 @@ def on_slopes(case, around=3):
 
 
 def wall(dem, case):
-    """A wall of 20 m around a cell, and so no way out of it."""
+    """A wall of 20 m around a cell, two cells thick, and so no way out."""
     row, col = on_slopes(case)[0]
     kept = dem[row, col]
-    dem[row - 1:row + 2, col - 1:col + 2] += 20
+    dem[row - 2:row + 3, col - 2:col + 3] += 20
     dem[row, col] = kept
 
 
@@ -297,21 +297,24 @@ PLACE = re.compile(r"x (\S+) y (\S+): (\d+) cells?;")
 
 
 def test_a_dam_is_lowered_and_the_case_can_be_built(tmp_path, capsys):
-    """The build stops and names a place, and lower_dem.py the same one.
-    After it the build goes through."""
+    """The build stops and names a place, and lower_dem.py the same one,
+    also from another folder. After it the build goes through."""
     path, data, dem = camp_branch_with(tmp_path, wall)
     assert main(["build", str(path)]) == 1
     said = capsys.readouterr().err
     assert "DHSVM would leave water on the ground" in said
     place, = PLACE.findall(said)
-    said = example("lower_dem.py", path.name, "lowered.tif", folder=tmp_path)
+    here = tmp_path.name
+    said = example("lower_dem.py", f"{here}/{path.name}",
+                   f"{here}/lowered.tif", folder=tmp_path.parent)
     assert PLACE.findall(said) == [place]
     lowered, crs, transform = raster(tmp_path / "lowered.tif")
     assert crs == load_config(path).crs
     assert transform == raster(tmp_path / "changed.tif")[2]
     fall = np.nan_to_num(dem - lowered)
     count = (fall > 0).sum()
-    assert (fall >= 0).all() and 1 <= count < 20 and fall.max() < 20.1
+    assert (fall >= 0).all() and 1 < count < 20 and fall.max() < 20.1
+    assert fall[fall > 0].min() < fall.max() - 1
     assert f"\n{count} cells are lower now" in said
     assert f"{count} lower on the way" in said
     assert f"by {fall.max():.3f} m at most" in said
@@ -353,6 +356,20 @@ def test_the_new_dem_says_what_map_it_was_made_of(script, lower_dem,
                               ("new.tif", ".", "new.tif"),
                               ("new.tif", "own", tmp_path / "new.tif")):
         assert lower_dem.named(Path(dem), Path(folder)) == Path(name)
+
+
+def test_a_new_dem_of_a_file_of_which_nothing_is_known(lower_dem, tmp_path):
+    """What is not known is left out, so that the lines can be read."""
+    (tmp_path / "dem.tif").touch()
+    data = yaml.safe_load(template_text())
+    data["dem"] = {"path": "dem.tif"}
+    data["dem"] = yaml.safe_load(lower_dem.section(
+        parse_config(data, tmp_path), Path("new.tif"), 2, 1.5))
+    assert data["dem"] == {
+        "map": "file", "path": "new.tif", "source": "dem.tif, in cells of 30 "
+        "m, 2 of them lowered by up to 1.500 m with docs/examples/"
+        "lower_dem.py of casewright"}
+    assert parse_config(data, tmp_path).dem_path == tmp_path / "new.tif"
 
 
 def flat(dem, case):

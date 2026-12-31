@@ -646,6 +646,10 @@ def test_a_build_that_stops_has_named_the_map(
     assert "1.25 m at most" in note and note.endswith(then)
     assert len(set(said.out.splitlines())) == len(said.out.splitlines())
     assert not (tmp_path / "out" / "standard_case").exists()
+    # a line beside the basin and the polygon is no matter here either
+    meet(load_config(path), 265500, 5.0)
+    assert main(["build", str(path)]) == 1
+    assert "two tiles" not in capsys.readouterr().out
 
 
 def test_the_basin_must_fit_the_polygon_with_any_map(server, tmp_path):
