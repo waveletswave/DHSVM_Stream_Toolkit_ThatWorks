@@ -12,7 +12,7 @@ Here the flow that DHSVM gives for Chiwawa is compared with a measured one,
 that of USGS 12456500, Chiwawa River near Plain, Washington, in the 22 water
 years 1992 to 2013. Nothing is calibrated, and no number of the flow is a
 condition. No year, no run and no measure was changed after the flow had been
-compared. Two runs were added then, to find the reason of what had come out.
+compared. Six runs were added then, to find the reason of what had come out.
 
 ## In short
 
@@ -22,22 +22,26 @@ compared. Two runs were added then, to find the reason of what had come out.
   to 48%. The single days have an NSE of 0.55 and a KGE of 0.40. The mean of
   the other years on the same day of the calendar has 0.63 and 0.72, so this
   run says less about a day than the calendar does.
-- **AORC has too little precipitation behind the crest of the Cascades**, by
-  110 to 315 mm a year. The gauge, two of the three maps of PRISM and the one
-  snow station in the basin say so without a model. It is likely to be the
-  larger part of what is missing.
+- **AORC has too little precipitation behind the crest of the Cascades.** It
+  has 110 mm a year less than the newest of PRISM's three mean maps and 315 mm
+  less than the oldest. The gauge, these two maps and the one snow station in
+  the basin say so without a model. It is likely to be the larger part of what
+  is missing.
 - **The default trees use more water than there is for them.** A evaporates
   559 mm a year. The precipitation of PRISM, by its newest and its oldest mean,
   less the measured flow leaves 322 and 526 mm, and in the neighbourhood 400 to
   600 mm evaporate (*reported*).
-- **PNNL's example fits much better, which does not make its values right.** It
-  has 1% too much flow, an NSE of 0.77 and a KGE of 0.86. Its precipitation is
-  too low as well, and it evaporates 219 mm a year, half of what its neighbours
-  do. The two mistakes cancel.
-- **Without the shadows of the mountains the days go wrong.** This package
-  leaves them out. PNNL's example without them has an NSE of 0.51 in place of
-  0.77. Its snow melts too soon and too fast: May has 37% too much water, and
-  the highest 1% of the days 48%.
+- **PNNL's example fits much better, and for reasons that are wrong.** It has
+  1% too much flow, an NSE of 0.77 and a KGE of 0.86. For the year two mistakes
+  cancel: its precipitation is too low, and it evaporates 219 mm, half of what
+  its neighbours do. For the days two others hold its snow back: it reads its
+  weather three hours late, and its maps of the terrain shading (slope, aspect
+  and shadows) lose a tenth of the sunlight. With these put right the NSE is
+  0.50, and the calendar has 0.63.
+- **Terrain shading is not what is missing most.** This package leaves it out.
+  In PNNL's example with its mistakes put right the days have an NSE of 0.50
+  with it and 0.48 without it. Either way the snow melts too fast: May has 45%
+  too much water, and the highest 1% of the days 47 and 51%.
 - The other routing engine changes the flow of a year by 1.2% and its NSE by
   0.006.
 - Two of the nine criteria are not met, each by a little and for a reason that
@@ -63,7 +67,7 @@ in mm over its own area.
 | B | AORC | those of PNNL's example | pyflwdir | 1998-2003 |
 | C | PNNL's 13 tables | the defaults of this package | pyflwdir | 1992-2013 |
 | D | PNNL's | those of PNNL's example | pyflwdir | 1992-2013 |
-| E | PNNL's | PNNL's example as it is, with its shadows | PNNL's | 1992-2013 |
+| E | PNNL's | PNNL's example as it is, with terrain shading | PNNL's | 1992-2013 |
 | F | AORC | the defaults of this package | GRASS | 1998-2003 |
 
 A is what a user gets: the configuration of `casewright init` with the
@@ -73,10 +77,16 @@ with the other routing engine. B and F have six years, those for which Sun et
 al. (2018) calibrated DHSVM at this gauge, because a year with AORC takes half
 an hour.
 
-Two runs were added after the comparison, and are in no table of A to F. *E
-without shadows* (`E_no_shadows`) is E with `Shading = FALSE`, all 22 years. *A
+Six runs were added after the comparison, and are in no table of A to F. *A
 that goes on* (`A_goes_on`) is A in the years 2004 and 2009, with which two of
-its rows begin, from the state at the end of the row before.
+its rows begin, from the state at the end of the row before. *E without terrain
+shading* (`E_no_shading`) is E with `Shading = FALSE`, all 22 years. The other
+four came on 2026-12-31, after a review of this record. In them three things
+that are wrong in PNNL's example are put right one after the other, again in
+all years: its weather no longer comes three hours late (`E_clock`), no old
+snow lies in the basin at the start either (`E_mended`), and its maps of the
+terrain shading keep the sunlight, too (`E_right_maps`). `E_mended_no_shading`
+is `E_mended` without terrain shading.
 
 **What A sets that the example of `casewright init` does not:** the files and
 the grid of the basin; the hydraulic geometry `pacific_mountain_system`;
@@ -110,7 +120,8 @@ of precipitation and PNNL's weather 1,325. AORC is the warmer of the two, with
 
 E takes the stamps of PNNL's tables as the start of the three hours, as the
 example does, and so reads its weather three hours late
-(`forcing_2026_12_27.md`). C and D take them as the end, which is right.
+(`forcing_2026_12_27.md`). C and D take them as the end, which is right. What
+that does to E is told below ("Why PNNL's example fits the days so well").
 
 **Holes of AORC.** NOAA's store is made of pieces of 128 by 256 cells. The one
 of Chiwawa has no value for some whole days of UTC, each time in one variable
@@ -153,7 +164,7 @@ came to `main` after that. The merged code, `45c4bad`, writes the same input
 for A in 2013, but for the words of two comments in DHSVM's `INPUT`. From a new
 clone of this branch, with the soil and the land cover downloaded again, one of
 the short runs, `C_cover`, gave its output and its last state once more, each
-file byte for byte. All 76 pieces of the runs took 26 hours of one core.
+file byte for byte. All 80 pieces of the runs took 33 hours of one core.
 
 ## Whether the comparison is right
 
@@ -162,12 +173,12 @@ file byte for byte. All 76 pieces of the runs took 26 hours of one core.
 | 1. every day of the gauge once | 8,036 of 8,036 | `t23_runs.py days` |
 | 2. a second build writes the same files | 2,668 files of A, B, F and C in rows for 1998, each with the same content (`second_build.csv`) | `t23_runs.py again` |
 | 3. the precipitation of a year of A, B and F is that of AORC by GDAL within 0.1% | 33 of 34 years; **not met** by F in 1998, with 0.112% | `t23_gauge.py`, `rain_check.csv` |
-| 4. wader finds only what is expected | nothing else in 76 inputs, with 40 rules at `94c5b3c` | `t23_runs.py run`, `wader.csv` |
-| 5. every run ends well, mass error within 0.1% or 0.5 mm | 76 of 76; the largest mass error is 0.04% of the precipitation | `t23_runs.py run`, `runs.csv` |
+| 4. wader finds only what is expected | nothing else in 80 inputs, with 40 rules at `94c5b3c` | `t23_runs.py run`, `wader.csv` |
+| 5. every run ends well, mass error within 0.1% or 0.5 mm | 80 of 80; the largest mass error is 0.04% of the precipitation | `t23_runs.py run`, `runs.csv` |
 | 6. the rows change no year of C by more than 0.1% | 20 of 22 years; **not met** in 2004, with 0.22%, and in 2009, with 0.95% | `t23_gauge.py`, `rows_check.csv` |
-| 7. a second program finds every number again | all 5,020 | `t23_again.py` |
-| 8. tests find mistakes made on purpose | 62 tests | `pytest tests/test_t23_gauge.py` |
-| 9. nothing changed after the comparison | no run, no year and no measure; two runs were added (below) | the history of issue #83 and of this branch |
+| 7. a second program finds every number again | all 8,090 | `t23_again.py` |
+| 8. tests find mistakes made on purpose | 77 tests | `pytest tests/test_t23_gauge.py` |
+| 9. nothing changed after the comparison | no run, no year and no measure; six runs were added (above) | the history of issue #83 and of this branch |
 
 Two of them are not met.
 
@@ -216,11 +227,11 @@ gauge itself.
 | 1992 to 2013, mm a year | gauge | A | C | D | E |
 |---|---|---|---|---|---|
 | year | 1,076 | 719 (-33%) | 636 (-41%) | 1,060 (-2%) | 1,085 (+1%) |
-| November to March | 183 | 201 (+10%) | 93 (-49%) | 95 (-48%) | 98 (-47%) |
-| April | 106 | 68 (-36%) | 32 (-70%) | 71 (-34%) | 57 (-47%) |
+| November to March | 183 | 201 (+10%) | 93 (-49%) | 95 (-48%) | 97 (-47%) |
+| April | 106 | 67 (-36%) | 32 (-70%) | 71 (-34%) | 57 (-47%) |
 | May | 268 | 137 (-49%) | 106 (-60%) | 389 (+45%) | 300 (+12%) |
 | June | 270 | 154 (-43%) | 206 (-24%) | 317 (+18%) | 295 (+10%) |
-| July | 147 | 80 (-46%) | 110 (-25%) | 100 (-32%) | 180 (+23%) |
+| July | 147 | 80 (-45%) | 110 (-25%) | 100 (-32%) | 180 (+23%) |
 | August | 50 | 31 (-38%) | 38 (-24%) | 36 (-28%) | 80 (+60%) |
 | the highest 1% of the days, mm in all | 1,586 | 883 (-44%) | 1,136 (-28%) | 2,396 (+51%) | 1,613 (+2%) |
 | a low day (5th percentile), mm | 0.46 | 0.50 (+9%) | 0.33 (-28%) | 0.28 (-39%) | 0.30 (-35%) |
@@ -244,8 +255,8 @@ gauge itself.
   16 to 48% with AORC, by 20 to 56% with PNNL's weather. With PNNL's values
   the mean is within 5% of the gauge, and the single years lie between -25%
   and +28%.
-- *The days.* Of the runs over all years only E does better than the calendar.
-  In the six years B does so too.
+- *The days.* Of the runs over all years only E does better than the calendar,
+  and for reasons that are wrong (below). In the six years B does so too.
 - *The season.* From April to July A lacks 351 mm, nearly all of what it lacks
   in a year. In the winter it has a little too much. With PNNL's weather only
   half of the winter's flow is there, whatever the values are. AORC is 1.2 degC
@@ -274,48 +285,86 @@ gauge itself.
   0.9995 against those of A (by hand). What separates the runs from the gauge
   is not the routing.
 
-**What the shadows of the mountains are worth.** D has the values of E, nearly
-its precipitation and nearly its flow of the year, and yet its days fit far
-worse. One thing that sets them apart is known to matter: PNNL's example has
-the shadows of its terrain, and this package leaves them out (PLAN.md, section
-7). So E was run once more with nothing changed but `Shading = FALSE`
-(`E_no_shadows`, added after the comparison).
+**Why PNNL's example fits the days so well.** D has the values of E, nearly its
+precipitation and nearly its flow of the year, and yet its days fit far worse.
+PNNL's example has terrain shading (slope, aspect and shadows), and this
+package leaves it out (PLAN.md, section 7). DHSVM reads for each month and each
+step of the day a map of how much of the direct sunlight a cell gets, with all
+three in one number (`MakeLocalMetData.c:174-208`, *source*). Without the maps
+(`Shading = FALSE`) every cell gets the sunlight of flat, open ground, a north
+slope as much as a south slope. So E was run once more with nothing changed but
+that (`E_no_shading`). It is then nearly where D is.
 
-| 1992 to 2013 | gauge | E | E without shadows | D |
-|---|---|---|---|---|
-| year, mm | 1,076 | 1,085 (+1%) | 1,070 (-1%) | 1,060 (-2%) |
-| April | 106 | 57 | 57 | 71 |
-| May | 268 | 300 | 368 | 389 |
-| June | 270 | 295 | 341 | 317 |
-| July | 147 | 180 | 118 | 100 |
-| August | 50 | 80 | 40 | 36 |
-| the highest 1% of the days | 1,586 | 1,613 (+2%) | 2,341 (+48%) | 2,396 (+51%) |
-| NSE | | 0.77 | 0.51 | 0.48 |
-| KGE | | 0.86 | 0.59 | 0.58 |
+That is not what terrain shading is worth here. Three things are wrong in the
+example, and two of them act through these maps. They were put right one after
+the other, each time for all years:
 
-Without its shadows PNNL's example is nearly where D is. Its days fit hardly
-better, May has 37% too much water in place of 45%, and the highest days 48% in
-place of 51%. So what D lacks is the shadows; the network of PNNL and its clock
-matter little. In the narrow valleys of this basin the shadows keep the sun
-from the snow in spring. On July 1 the snow still holds 435 mm of water with
-them and 63 mm without, in the mean of the basin and of the years (by hand,
-from DHSVM's `Aggregated.Values`). So without them July and August have 20 and
-19% less water than the gauge. With them they have 23 and 60% more, so PNNL's
-example is not right about the summer either.
+| 1992 to 2013, mm a year | gauge | E, as it is | E without its maps | E, its clock right | and no old snow | and maps that keep the light | the same without maps |
+|---|---|---|---|---|---|---|---|
+| run |  | `E` | `E_no_shading` | `E_clock` | `E_mended` | `E_right_maps` | `E_mended_no_shading` |
+| year | 1,076 | 1,085 (+1%) | 1,070 (-1%) | 1,084 (+1%) | 1,081 (0%) | 1,065 (-1%) | 1,058 (-2%) |
+| November to March | 183 | 97 (-47%) | 93 (-49%) | 96 (-48%) | 96 (-48%) | 95 (-48%) | 95 (-48%) |
+| April | 106 | 57 (-47%) | 57 (-46%) | 58 (-46%) | 58 (-46%) | 70 (-34%) | 70 (-34%) |
+| May | 268 | 300 (+12%) | 368 (+37%) | 329 (+23%) | 329 (+23%) | 389 (+45%) | 389 (+45%) |
+| June | 270 | 295 (+10%) | 341 (+27%) | 356 (+32%) | 355 (+32%) | 320 (+19%) | 318 (+18%) |
+| July | 147 | 180 (+23%) | 118 (-20%) | 139 (-6%) | 138 (-6%) | 103 (-30%) | 100 (-32%) |
+| August | 50 | 80 (+60%) | 40 (-19%) | 48 (-3%) | 48 (-4%) | 37 (-27%) | 36 (-29%) |
+| the highest 1% of the days, mm in all | 1,586 | 1,613 (+2%) | 2,341 (+48%) | 2,160 (+36%) | 2,160 (+36%) | 2,335 (+47%) | 2,396 (+51%) |
+| NSE of the days |  | 0.77 | 0.51 | 0.61 | 0.61 | 0.50 | 0.48 |
+| KGE of the days |  | 0.86 | 0.59 | 0.67 | 0.67 | 0.59 | 0.58 |
+| snow at the end of June, mm |  | 435 | 63 | 112 | 96 | 51 | 47 |
+| sunlight on the basin in May, W/m2 |  | 291 | 309 | 287 | 287 | 318 | 320 |
 
-For the year the shadows matter less. Without them it has 1% less flow in the
-mean, and in single years between 10% less and 3% more. Two things go against
-each other. Without the shadows 30 mm more evaporate in a year. With them 15 mm
-more stay behind as snow. On 3% of the basin, high and steep cells, it outlasts
-the summer and grows from year to year: from 77 mm in the mean of the basin at
-the start of the run to 439 mm at its end, with 46 m of water in one cell (by
-hand, from DHSVM's `Snow.State`). The map of 2002 has ice and lasting snow on
-0.8%. The 4 to 7% more flow in a year that this repository gave so far is that
-of the water year 1971 alone (`check_report_2026_12_29.md`).
+- *The clock is worth the most.* E reads its weather three hours late. So DHSVM
+  puts the light of noon on the map of the afternoon, and that of the afternoon
+  on the map of the evening, when the sun stands low in the west. In May a
+  tenth of the basin then gets less than 47% of the sunlight of flat ground and
+  another tenth more than 176%. With the right clock and the same maps these
+  are 77 and 100% (by hand, with the direct and the diffuse light split as
+  DHSVM does it). The basin as a whole gets as much in April and May with
+  either clock, within 2% (`sunlight.csv`). But on its dark slopes the snow
+  stays: 435 mm are left at the end of June in the mean of the basin, and 112
+  with the right clock. That spreads the melt over May, June and July much as
+  at the gauge, for a wrong reason. With the right clock the NSE is 0.61 in
+  place of 0.77. Without the maps the clock matters little: 0.51 with the late
+  one and 0.48 with the right one.
+- *The maps come next.* PNNL's program gives the light on a square metre of the
+  slope, and DHSVM counts light, snow and water by the square metre of the map.
+  The program also turns each slope that faces west by 43 degrees, looks for a
+  ridge not far enough, and cuts off the decimals
+  (`terrain_shading_2026_12_30.md`, for the water year 1971). So the basin as a
+  whole gets a tenth less sunlight in May than flat ground would, and its snow
+  stays longer. With these places mended the same program makes maps that keep
+  the light (`MENDED` in `t23_runs.py`), and the NSE falls from 0.61 to 0.50.
+- *The old snow hardly matters for the days.* The first state of the example
+  has 77 mm of it. In E it grows to 439 mm, on 3% of the basin, high and steep
+  cells, with 46 m of water in one of them (by hand, from DHSVM's
+  `Snow.State`). The map of 2002 has ice and lasting snow on 0.8%. That is the
+  clock, too: with the right one 55 mm are left at the end.
+- *Nothing else sets E apart from D.* With all three put right and without the
+  maps it is D again: 1,058 and 1,060 mm a year, and an NSE of 0.48 for both.
+  So PNNL's own network does not matter here.
 
-Every case of this package goes without the shadows, so A, B, C and F do too. A
-and C do not show it in the same way: they have too little snow, and their May
-is too low and not too high.
+With all three put right, terrain shading is worth little for this flow.
+Without it May is the same within 0.1%, the highest 1% of the days have 2.6%
+more and the year 0.6% less, with 0.3 to 1.5% less in the single years. The NSE
+is 0.48 in place of 0.50 (`shading.csv`, `fit.csv`). In 1971 it is much the
+same (`terrain_shading_2026_12_30.md`): what one slope lacks in light another
+has. Inside the basin that does not hold, nor in a small basin that faces one
+way. The 4 to 7% more flow in a year without the shading that this repository
+gave so far (`check_report_2026_12_29.md`) come from the late clock and the old
+snow.
+
+So the good fit of PNNL's example does not show that its values are right, nor
+that terrain shading is what this package lacks most here. With its mistakes
+put right its snow melts too fast beside the gauge, with terrain shading and
+without it. With it May has 45% too much water, the highest 1% of the days 47%,
+and July 30% too little. These runs do not say why. Whether PNNL set the values
+of the example with these maps and this clock is not known.
+
+Every case of this package goes without terrain shading, so A, B, C and F do
+too. A and C do not show such a fast melt: they have too little snow, and their
+flow is too low in every month from April to August.
 
 ![The days sorted by their flow, and the months](chiwawa_gauge_2026_12_30/flow_shares.png)
 
@@ -446,9 +495,11 @@ too, and the rest (by hand).
   1991 to 2020 alike (1,570 to 1,670, by hand). At Lyman Lake and Pope Ridge
   all three maps are within 3% of what was measured in the years of each that
   the station has (by hand, in the catchment that the station lies in).
-- *So AORC lacks 110 to 315 mm a year*, and more likely the upper half of that
-  than the lower. With the highest map 526 mm evaporate and with the newest
-  322. The 424 and 485 mm of the neighbours lie between them.
+- *So AORC lacks 110 mm a year by the newest map and 315 mm by the highest*,
+  and more likely the upper half of that range than the lower. With the highest
+  map 526 mm evaporate and with the newest 322, and the 424 and 485 mm of the
+  neighbours lie between them. The flow is not exact either: were it a tenth
+  more or less than the gauge has, the 526 mm would be 419 or 634 mm.
 - *AORC has the precipitation of the crest, and loses it too fast in the
   valley behind.* North of Trinity it has as much as PRISM, whichever map is
   taken, and in the rest 73%, 96% or 87% of it.
@@ -558,12 +609,16 @@ are precipitation that is missing, and the rest is what the trees use too much.
 
 **What a user should do before the flow of a basin like this is believed.**
 
-1. Set the precipitation of the case beside PRISM's means. The EPA has them for
-   every small catchment, and `t23_prism.py` shows how. Where they do not agree
-   with each other, a station has to decide.
-2. Where there is a gauge, take its flow from the precipitation, over many
-   years. What is left has to be what a forest there evaporates. Here that
-   alone shows the mistake, before any run.
+1. Where there is a gauge, begin with it. Take its mean flow from the
+   precipitation of the same years, and take many of them: 31,557.6 times the
+   flow in m3/s over the area in km2 is mm a year. What is left has to be what
+   a forest there evaporates. Here that alone shows the mistake, before any
+   run.
+2. Set the precipitation of the case beside PRISM's means. The EPA has them for
+   every small catchment, and `t23_prism.py` shows how. One year is not enough
+   for that either: the 22 years of AORC lie between 735 and 1,751 mm here. By
+   the newest map alone nobody would see much, since AORC has 92% of it. Where
+   the maps do not agree with each other, a station has to decide.
 3. Ask a station that lies in the basin. On the crest, at Lyman Lake, AORC has
    9% more than was measured, and in the valley behind it, at Trinity, 40%
    less. Where AORC is wrong, give the case the weather of stations or a grid
@@ -571,11 +626,11 @@ are precipitation that is missing, and the rest is what the trees use too much.
 4. Give the run two years to warm up, or more. After one year 0.1 to 0.9% of
    the flow of the next one were missing here, and after two less than 0.1%.
 
-**What would help most** is outside this task: the shadows of the terrain,
-which DHSVM can read from maps; the precipitation of AORC times a map, which
-DHSVM can read too (`Precipitation Multiplier Map`); and a least resistance and
-a cover of the conifers from what was measured for such forests. PLAN.md,
-section 7, has all three.
+**What would help most** is outside this task: the precipitation of AORC times
+a map, which DHSVM can read (`Precipitation Multiplier Map`), and a least
+resistance and a cover of the conifers from what was measured for such forests.
+Terrain shading, which DHSVM reads from maps too, is worth less here than it
+seemed. PLAN.md, section 7, has all three.
 
 ## The check report with the gauge
 
@@ -633,8 +688,11 @@ one, which is half of the page.
   of it.
 - *Which part of the gap is whose.* The table above divides it by what others
   found elsewhere.
-- *What the shadows would do in A and C.* That was asked of PNNL's example
+- *What terrain shading would do in A and C.* That was asked of PNNL's example
   alone.
+- *Why the snow of D melts so fast.* The gauge says that it does, and that
+  PNNL's example is slower only because of what is wrong in it. The reason can
+  lie in the weather, in the values, or in how DHSVM melts snow.
 - *Any other basin.* AORC is too low here, in the lee of the crest of the
   Cascades, between 1992 and 2013. Whether it is so elsewhere has to be asked
   there. At Camp Branch in North Carolina it is not. There the three means of
@@ -643,13 +701,14 @@ one, which is half of the page.
 - *Any other years.* From 2016 on AORC stands on another terrain and is made in
   another way (`aorc_2026_12_27.md`). Its precipitation is then no longer held
   to a climate (Fall et al. 2023, sections 2.4.1.3 and 3.3.1, *reported*), and
-  in mountains it is not what it was. In the cell of Trinity it has 60% of what
-  the station measured in 2011 to 2015, 75% in 2016 to 2019 and 102% in 2020 to
-  2024. At Camp Branch it has 98% of nClimGrid in 1980 to 2015 and 79% in 2016
-  to 2022; at the wet gauges near it 95% of what they measured in 1985 to 2015
-  and 80% in 2016 to 2024 (Highlands), 103% and 90% (Coweeta). In the drier
-  valleys it does not fall like that: 99% and 96% (Murphy), 100% and 102%
-  (Cullowhee), 100% and 119% (Franklin). All of this is by hand, from
+  in the two mountain basins that were looked at it is not what it was. In the
+  cell of Trinity it has 60% of what the station measured in 2011 to 2015, 75%
+  in 2016 to 2019 and 102% in 2020 to 2024. At Camp Branch it has 98% of
+  nClimGrid in 1980 to 2015 and 79% in 2016 to 2022; at the wet gauges near it
+  95% of what they measured in 1985 to 2015 and 80% in 2016 to 2024
+  (Highlands), 103% and 90% (Coweeta). In the drier valleys it does not fall
+  like that: 99% and 96% (Murphy), 100% and 102% (Cullowhee), 100% and 119%
+  (Franklin). These are calendar years, and all of this is by hand, from
   GHCN-Daily and AORC by GDAL. So years of AORC before and after 2016 should
   not be compared where such a step matters, for instance before and after a
   fire.
@@ -668,10 +727,11 @@ one, which is half of the page.
 
 The heads of the scripts name the programs, the folders and the variables that
 they need. Everything they read is public. With four runs side by side `run`
-takes less than 7 hours, with the two runs that were added; it can be stopped
-and given again. `run C_cover` alone takes about 7 minutes, and what it prints
-has to be in its row of `runs.csv`. The three programs that compare need
-neither DHSVM nor a network, only the files of the days in this folder.
+takes 8 to 9 hours, with the six runs that were added; it can be stopped and
+given again. The maps of `E_right_maps` need gcc. `run C_cover` alone takes
+about 7 minutes, and what it prints has to be in its row of `runs.csv`. The
+three programs that compare need neither DHSVM nor a network, only the files of
+the days in this folder.
 
 ```bash
 # the data: the gauge, the snow stations and AORC

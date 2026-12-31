@@ -517,9 +517,13 @@ only.
 - Result: with AORC and every default the flow is 33% too low in the mean of
   the 22 years, 719 mm a year where the gauge has 1,076. The single days have a
   Nash-Sutcliffe efficiency of 0.55, and the mean of the other years on the
-  same day has 0.63. PNNL's example is within 1% and has 0.77, without its
-  shadows 0.51. AORC lacks 110 to 315 mm of precipitation a year there, and the
-  default conifers use more water than is left for them.
+  same day has 0.63. PNNL's example is within 1% and has 0.77, for reasons that
+  are wrong: it reads its weather three hours late, and its maps of the terrain
+  shading (slope, aspect and shadows) lose a tenth of the sunlight. With these
+  put right it has 0.50, and without the shading 0.48. AORC has 110 mm of
+  precipitation a year less there than the newest mean of PRISM and 315 mm less
+  than the oldest, and the default conifers use more water than is left for
+  them.
 - Status: done, `docs/audit/chiwawa_gauge_2026_12_30.md`. Two of the nine
   criteria are not met, each by a little, and the record says why. The page of
   the check report with the gauge is `docs/reports/chiwawa_gauge.html`.

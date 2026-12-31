@@ -277,20 +277,22 @@ bucket on.
   2010 (Fall et al. 2023, sections 2.2 and 2.4.1, *reported*), and that is the
   lowest of three: 1,305 mm there, where the means of 1971 to 2000 and of 1991
   to 2020 have 1,603 and 1,398 mm. The one station in the basin speaks for the
-  highest. So AORC lacks 110 to 315 mm a year, in the valley behind the crest
-  of the Cascades. The build cannot see that. A user can: the EPA has PRISM's
-  means for every reach of a river (NHDPlus, StreamCat), and where one has a
-  gauge, the precipitation less the flow of many years is what is left to
-  evaporate (`docs/audit/chiwawa_gauge_2026_12_30.md`).
-- *Its precipitation in mountains is not the same in all years.* From 2016 on
-  it is no longer held to a climate (Fall et al. 2023, section 2.4.1,
-  *reported*). In the cell of the snow station Trinity on Chiwawa AORC has 60%
-  of what the station measured in 2011 to 2015, 75% in 2016 to 2019 and 102% in
-  2020 to 2024. At Camp Branch it has 98% of NOAA's nClimGrid in 1980 to 2015
-  and 79% in 2016 to 2022 (by hand, `docs/audit/chiwawa_gauge_2026_12_30.md`).
-  So years before and after 2016 are not to be compared with AORC alone where a
-  fifth of the precipitation matters, for instance before and after the fire of
-  that year.
+  highest. So AORC lacks 110 mm a year by the newest of the three and 315 mm by
+  the oldest, in the valley behind the crest of the Cascades. The build cannot
+  see that. A user can: where there is a gauge, the precipitation less the flow
+  of many years is what is left to evaporate, and the EPA has PRISM's means for
+  every reach of a river (NHDPlus, StreamCat)
+  (`docs/audit/chiwawa_gauge_2026_12_30.md`).
+- *Its precipitation is not made in the same way in all years.* From 2016 on it
+  is no longer held to a climate (Fall et al. 2023, section 2.4.1, *reported*).
+  In the two mountain basins that were looked at it changed: in the cell of the
+  snow station Trinity on Chiwawa AORC has 60% of what the station measured in
+  2011 to 2015, 75% in 2016 to 2019 and 102% in 2020 to 2024, and at Camp
+  Branch 98% of NOAA's nClimGrid in 1980 to 2015 and 79% in 2016 to 2022
+  (calendar years, by hand, `docs/audit/chiwawa_gauge_2026_12_30.md`). So years
+  before and after 2016 are not to be compared with AORC alone where a fifth of
+  the precipitation matters, for instance before and after the fire of that
+  year.
 
 **For DHSVM** both forms become stations, one entry and one file for each,
 with `Outside = TRUE`. In that mode the elevation is the one in the input
@@ -745,15 +747,19 @@ runs from such a cell to the next one until it has filled up.
   own state files, the package writes the whole input, and DHSVM writes the
   same output files, byte for byte, as with the input written by hand with
   the same shading and the same digits of the coordinates.
-- PNNL's Chiwawa case has the shadows of its terrain, which v0.1 leaves out.
-  Without them the year at the outlet has 7% more flow, November to March 5%
-  less, and the highest 1% of the steps 27% more, where both runs begin with
-  PNNL's first state; the daily flow has a Nash-Sutcliffe efficiency of 0.81
-  against the case with them. Where each run begins with the state at its own
-  end, as the cases of this package do, these are 4% more, 13% less, 29% more
-  and 0.78 (`docs/audit/check_report_2026_12_29.md`). That is the water year
-  1971 alone. In the mean of the water years 1992 to 2013 the year has 1% less
-  without them and the highest 1% of the days 45% more
+- PNNL's Chiwawa case has terrain shading (slope, aspect and shadows), which
+  v0.1 leaves out. What that is worth cannot be read from the case as it is,
+  for three things are wrong in it: it reads its weather three hours late, its
+  first state holds old snow, and its maps of the shading lose a tenth of the
+  sunlight. As it is, the year at the outlet has 4 to 7% more flow without the
+  shading and the highest 1% of the steps 26 to 29% more, in the water year
+  1971 (`docs/audit/check_report_2026_12_29.md`). With all three put right the
+  year has 0.6% less, November to March 2.4% less, May 0.7% more and the
+  highest 1% of the steps 3.9% more
+  (`docs/audit/terrain_shading_2026_12_30.md`). In the mean of the water years
+  1992 to 2013 it is 0.6% less in the year, 0.1% less in May and 2.6% more on
+  the highest 1% of the days, and the daily NSE beside the gauge is 0.48
+  without the shading and 0.50 with it
   (`docs/audit/chiwawa_gauge_2026_12_30.md`).
 - All three reference basins, from the boundary and the DEM on with one command
   and with either routing engine, run in DHSVM from the first to the last step.
@@ -761,7 +767,7 @@ runs from such a cell to the next one until it has filled up.
 - Such runs come near to the present cases when they have the same numbers for
   soil, vegetation and constants and start from their own states (T18). The
   flow volume differs by at most 4.45% on Chiwawa, from PNNL's case without
-  its shadows, 2.50% on Camp Branch, and 4.15% on Arrowwood, but for its
+  terrain shading, 2.50% on Camp Branch, and 4.15% on Arrowwood, but for its
   smallest place, of 0.13 km2, where it is 5.79%. That is at the outlet and at
   three places inside, for the whole period, each year and November to March,
   with both engines. The 4.45% on Chiwawa is less flow, because PNNL's first
@@ -1372,8 +1378,7 @@ public descriptions, not on a systematic review.
 | The precipitation of AORC is too low on Chiwawa, by 8% against PRISM's newest mean and by 20% against its oldest (section 2.5), and the build says nothing of it. It could set the mean of the case beside PRISM's and tell. It could also mend it: DHSVM multiplies the precipitation by a map, `Precipitation Multiplier Map` (section 4), and PRISM's mean over AORC's would be one. But the means of PRISM do not agree there either, so a station has to choose between them. Not tried | the user guide, T24; any use of AORC behind the crest of a mountain range |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
 | How a user repairs a DEM that stops the build for water that reaches no channel. A fill alone does not: it leaves flats | the user guide, T24 |
-| Shading. DHSVM reads maps of the shadows for each month and hour and one of the visible sky; its repository has programs that make them (`DHSVM/program/make_shade_maps_bin.c`). v0.1 leaves them out, and on Chiwawa that is worth 4 to 7% of the flow of the year and more than a quarter of its highest flows (section 2.9) | a basin with deep valleys, after v0.1 |
-| The shadows over many years. In the mean of 22 years PNNL's example of Chiwawa has without them 22% more flow in May, 45% more on the highest 1% of the days and 1% less in a year, and its daily NSE beside the gauge falls from 0.77 to 0.51 (`docs/audit/chiwawa_gauge_2026_12_30.md`). So they are worth more for the days, and less for the year, than the 4 to 7% of the one year above, which is what the page of the report gives | the maps of the shadows, after v0.1; the next change of the report |
+| Terrain shading (slope, aspect and shadows). DHSVM reads maps of it for each month and each step of the day. v0.1 leaves it out, so every cell gets the sunlight of flat, open ground. For the flow of all of Chiwawa that is worth little once the maps keep the light (section 2.9); at a reach of 30 km2 inside it the winter of 1971 has 10% less flow without it. PNNL's repository has two programs that make such maps (`DHSVM/program/make_shade_maps_bin.c`, `average_shadow_bin.c`), but not as they are: their maps lose a tenth of the sunlight. The places that have to be mended are in `scripts/acceptance/t23_runs.py` (`MENDED`), and what maps of this package would need is in `docs/audit/terrain_shading_2026_12_30.md`. The page of the report still gives the 4 to 7% of one year, which come from the late clock and the old snow of PNNL's example | terrain shading, after v0.1; the next change of the report |
 | Authorship and acknowledgements | T25 |
 | Package name; `casewright` is a working name | T25 |
 
