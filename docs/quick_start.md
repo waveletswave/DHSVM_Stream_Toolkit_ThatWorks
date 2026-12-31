@@ -667,10 +667,11 @@ of them it knows to hold there.
   fell like that.
 - **Nothing is calibrated.** The values of a soil and of a vegetation class
   come from tables, papers and one example of PNNL. A first case shows whether
-  the input is in order, not how much water the basin has. The rest of what is
-  missing on the Chiwawa is likely what the default conifers use too much: 559
-  mm evaporate in a year, and the precipitation of PRISM less the flow of the
-  gauge leaves 526 by the wettest of its three means.
+  the input is in order, not how much water the basin has. The default conifers
+  probably use too much water. On the Chiwawa 559 mm evaporate in a year with
+  the weather of AORC and 683 mm with that of PNNL's example, where models of
+  places nearby have 424 to 580 mm ([the comparison with the
+  gauge](audit/chiwawa_gauge_2026_12_30.md)).
 - **Look at the moisture threshold of the trees.** In soil that is drier than
   this number the stomata begin to close. The package has 0.3 m3/m3 for every
   overstory, from PNNL's example. Sandy loam holds 0.222 at field capacity and
@@ -684,13 +685,13 @@ of them it knows to hold there.
   floor of a valley as much as a ridge. So on a single slope the snow melts at
   another time than in the field. The flow of a whole basin changes little,
   because the light that one slope lacks falls on another. On the Chiwawa, a
-  basin with deep valleys, there is as much flow in May without this terrain
-  shading, 2.6% more on the highest 1% of the days (6% less to 12% more in
-  single years) and 0.6% less in a year. That is the mean of 22 years of PNNL's
-  example with its mistakes put right
-  ([issue #83](https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks/issues/83)).
-  At a place inside it that drains 30 km2, November to March of the water year
-  1971 has 8 to 10% less, so in a small basin that faces one way it can matter
+  steep basin, a case with the default values has 0.3% less flow in a year
+  without this terrain shading and 4.5% less in May (AORC, six years). With the
+  weather of PNNL's example, in 22 years, it is 1.4 and 7.1%. The highest 1% of
+  the days change by less than 3% ([the comparison with the
+  gauge](audit/chiwawa_gauge_2026_12_30.md)). At a place inside it that drains
+  30 km2, the values of that example give 8 to 10% less from November to March
+  of the water year 1971, so in a small basin that faces one way it can matter
   more. DHSVM can take maps for this, but the package makes none, and those
   that PNNL's programs make lose a tenth of the sunlight. The 4 and 7% more
   flow in a year that the report on a case names are from PNNL's example with

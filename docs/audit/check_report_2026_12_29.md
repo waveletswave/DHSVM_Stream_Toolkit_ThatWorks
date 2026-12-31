@@ -713,6 +713,7 @@ whoever wants to be the reader should go to the file first.
   that report again. With one of the four grids of the snow's first state away
   while EF5 runs, the first page says that EF5 did not find 1 of the 8 grids of
   its state.
-- A comparison with a gauge. The report takes one, and tests have one; the
-  first real one is T23.
+- A comparison with a gauge. The report takes one, and tests have one. The
+  first real one came with T23: `docs/reports/chiwawa_gauge.html`, described in
+  `chiwawa_gauge_2026_12_30.md`.
 - Other browsers than Chromium, and paper that was in a printer.

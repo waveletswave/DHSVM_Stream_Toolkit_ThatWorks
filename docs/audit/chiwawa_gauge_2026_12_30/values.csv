@@ -1,0 +1,13 @@
+mean_of_the_basin,defaults,pnnl
+classes_of_vegetation,12.0,1.0
+classes_of_soil,2.0,1.0
+ice_and_lasting_snow_pct,0.79,0.0
+covered_by_trees_pct,73.23,15.0
+leaf_area_of_trees_january,3.91,5.0
+leaf_area_of_trees_july,3.99,5.0
+least_resistance_of_trees_s_m,139.07,666.0
+leaf_area_of_low_plants_january,2.38,3.0
+leaf_area_of_low_plants_july,2.74,3.0
+soil_depth_m,2.48,1.31
+root_depth_m,1.0,0.4
+water_for_roots_mm,123.08,40.4

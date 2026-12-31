@@ -860,10 +860,12 @@ class Case:
     def at_the_start(self):
         """The water of the first state, mm, as wader finds it in its files
         and as DHSVM has to find it there, each as (what wader says, the same
-        computed here). DHSVM leaves out the soil that the channels take out
-        of their cells: a channel takes its width times its length, down to
-        its cut. And it adds up in numbers of 4 bytes, cell after cell and
-        from the top down. None if wader does not say it."""
+        computed here). Where a root zone is drier than the wilting point of
+        the lowest one, DHSVM begins with that (InitModelState.c:334-338).
+        It leaves out the soil that the channels take out of their cells: a
+        channel takes its width times its length, down to its cut. And it
+        adds up in numbers of 4 bytes, cell after cell and from the top down.
+        None if wader does not say it."""
         said = {result["rule"]["id"]: result.get("metrics", {})
                 for result in self.wader["results"]} if self.wader else {}
         there = {name: value for rule in ("DHSVM-STA-003", "DHSVM-STA-004")
@@ -875,8 +877,12 @@ class Case:
                             "<f4").reshape(-1, *shape)
         depth = np.fromfile(folder / "input" / "soil_depth.bin",
                             "<f4").reshape(shape)
-        plants = np.fromfile(folder / "input" / "vegetation_class.bin",
-                             "u1").reshape(shape)
+        plants, soils = (np.fromfile(folder / "input" / f"{name}_class.bin",
+                                     "u1").reshape(shape)
+                         for name in ("vegetation", "soil"))
+        wilted = {kind: float(self.dhsvm["SOILS"][f"Wilting Point {kind}"][0]
+                              .split()[-1])
+                  for kind in np.unique(soils[self.inside])}
         length, face, land = np.zeros((3, *shape))
         for col, row, _, long, cut, wide in self.channels("Map", 6):
             here = int(row), int(col)
@@ -888,7 +894,8 @@ class Case:
             zones = [float(part) for part in self.dhsvm["VEGETATION"][
                 f"Root Zone Depths {plants[row, col]}"][0].split()]
             thick = np.array([*zones, depth[row, col] - sum(zones)])
-            moist = state[:len(thick), row, col]
+            moist = state[:len(thick), row, col].copy()
+            moist[:-1] = np.maximum(moist[:-1], wilted[soils[row, col]])
             whole.append(moist * thick)
             cut = face[row, col] / length[row, col] if length[row, col] else 0
             taken = np.diff(np.minimum(np.cumsum([0, *thick]), cut))
@@ -1029,7 +1036,8 @@ class Case:
                 first + rest, last + rest - np.timedelta64(1, "s"))]
             name = " to ".join(f"{item:%b %Y}" for item in ends) \
                 if ends[0].year < ends[1].year else f"{ends[0].year}"
-            years[name] = percent(new[here].sum(), old[here].sum())
+            if here.any():          # a year that both flows have a part of
+                years[name] = percent(new[here].sum(), old[here].sum())
             first = last
         return {
             "all": percent(new.sum(), old.sum()),
@@ -1094,18 +1102,23 @@ class Case:
             found = [self.differences(begin, *both)
                      for *_, both in [(p[:4], p[4:]) for p in places]]
             limited = any(place[3] is not None for place in places)
-            several = len(found[0]["years"]) > 1
+            # each year and each month that one of the places has
+            years, months = (list(dict.fromkeys(
+                name for one in found for name in one[part]))
+                for part in ("years", "months"))
+            several = len(years) > 1
             made[f"flow_{i}"] = [[
                 name, here, NONE if there is None else there,
                 *([NONE if limit is None else limit] if limited
                   else []), signed(one["all"]),
-                *(map(signed, one["years"].values()) if several else ()),
+                *(signed(one["years"].get(year)) for year in years
+                  if several),
                 *(signed(one[key]) for key in ("winter", "low", "high")),
                 one["nse"]]
                 for (name, here, there, limit, *_), one in zip(places, found)]
             made[f"flow_{i}_months"] = [
-                [month, *(signed(one["months"][month]) for one in found)]
-                for month in found[0]["months"]]
+                [month, *(signed(one["months"].get(month)) for one in found)]
+                for month in months]
         return made
 
     # --------------------- sources and parameters ----------------------
@@ -2253,10 +2266,28 @@ def pieces(text):
 
 
 def shared(times, new, others, old):
-    """The times that both flows have, with a number in each."""
+    """The times that both flows have, with a number in each. The flow with
+    the shorter steps is added up to those of the other one."""
+    step, theirs = np.diff(times).min(), np.diff(others).min()
+    if step < theirs:
+        times, new = others, added_up(times, new, others, theirs)
+    elif theirs < step:
+        others, old = times, added_up(others, old, times, step)
     _, i, j = np.intersect1d(times, others, return_indices=True)
     known = ~np.isnan(new[i]) & ~np.isnan(old[j])
     return times[i][known], new[i][known], old[j][known]
+
+
+def added_up(times, flow, longer, step):
+    """The water that a flow has in each of some longer steps, NaN where it
+    does not have all of it."""
+    where = np.searchsorted(longer, times, side="right") - 1
+    inside = where >= 0
+    inside[inside] = times[inside] < longer[where[inside]] + step
+    inside &= ~np.isnan(flow)
+    sums, count = (np.bincount(where[inside], weights, len(longer))
+                   for weights in (flow[inside], None))
+    return np.where(count == step / np.diff(times).min(), sums, np.nan)
 
 
 def as_read(printed, own, where=""):

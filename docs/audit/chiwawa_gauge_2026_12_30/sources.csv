@@ -1,0 +1,10 @@
+file,address,fetched,bytes,sha256
+gauge.json,https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/items?f=json&monitoring_location_id=USGS-12456500&parameter_code=00060&statistic_id=00003&time=1991-10-01%2F2013-09-30&limit=10000,2026-12-30,3704316,461092e086482cf8b68bbad59cc383d49ed5ce4ba3d314554f81508b1808e20a
+lyman_lake.csv,https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_station/USS0020A23S.csv,2026-12-30,3357002,fb40d14437d9a4df20f760671afcb07aeb9a4fa3550575e0e7efe8a3645ad54b
+nhdplus_catchments.7z,https://dmap-data-commons-ow.s3.amazonaws.com/NHDPlusV21/Data/NHDPlusPN/NHDPlusV21_PN_17_NHDPlusCatchment_02.7z,2026-12-30,320671823,5cfe6bd84e86a1934d001323db019fd1400afa096934c19aac2264244a1c385f
+nhdplus_gages.7z,https://dmap-data-commons-ow.s3.amazonaws.com/NHDPlusV21/Data/NationalData/NHDPlusV21_NationalData_GageLoc_05.7z,2026-12-30,1137984,46d1c61d1cad025bb90f5d4a9f717020adb52e17e0b189d2d6ef67dd5060d840
+nhdplus_precipitation.7z,https://dmap-data-commons-ow.s3.amazonaws.com/NHDPlusV21/Data/NHDPlusPN/NHDPlusV21_PN_17_VPUAttributeExtension_06.7z,2026-12-30,145808431,6b88c854ece73d545b159ccecb6ccdac165e9bd84bffdca9519f70e50eb25290
+nhdplus_rivers.7z,https://dmap-data-commons-ow.s3.amazonaws.com/NHDPlusV21/Data/NHDPlusPN/NHDPlusV21_PN_17_NHDPlusAttributes_10.7z,2026-12-30,22721496,f080b63266f0b2ac7f5b51e48f8155f63a408a3f6d98815594605094f54b890e
+pope_ridge.csv,https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_station/USS0020B24S.csv,2026-12-30,3438573,68bb1928626adbf664f7675d3a8bb4236d98114fb29479507e70c2fd1d6d3899
+streamcat_washington.parquet,https://dmap-data-commons-ow.s3.amazonaws.com/data/streamcat/CASTool_State_SC/WA_CASTool_StreamCatMetrics.parquet,2026-12-30,142139846,6fdd24a44fa919ed5023edb294cb788cb2756ff05470bbc19671977b9c18c58c
+trinity.csv,https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_station/USS0020A46S.csv,2026-12-30,1411247,12650f662570ed888a207ec07b66b4aa98c536e245ec1f778d0e3ea50366576e

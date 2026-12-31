@@ -34,6 +34,7 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `src/casewright/template.yaml`, `src/casewright/dhsvm/settings.py` | `TestCase/Chiwawa/INPUT.Chiwawa.Baseline` at `e6f333d` | thirteen of its constants, as the example of the section `models.dhsvm`, and `Snow LAI Multiplier`, which DHSVM asks for and does not use. The reference height of the example is that of `standalone_CA/run/CA.dhs.template`; the depth of the surface snow and the albedo of fresh snow are DHSVM's own values (`InitConstants.c:127`, `600`). All fourteen that it has stand in `CHIWAWA` as well, so that the build and the report can say which numbers of a case are those of another basin. `CHIWAWA_FIXED` has its values of three numbers that this package writes by itself, and `CHIWAWA_MAP` the corners of its grid (`[AREA]`), by which the report tells whether a case lies there |
 | `tests/fixtures/dhsvm/keys.csv` | `DHSVM/sourcecode/*.c` at `e6f333d` | the names of the keys that DHSVM looks for in its input file, each with its place in the source; made from it by `scripts/acceptance/t16_input_set.py` |
 | `src/casewright/soil_depth.py`, `src/casewright/template.yaml` | `soildepthscript.py` at `e6f333d`, lines 41 to 52 and 67 to 78 | the depth formula and its nine numbers: the weights, maxima and powers of the three terms. The slope, the unit of the area term and the checks are written here; the head of the file says what differs |
+| `scripts/acceptance/t23_runs.py` | `DHSVM/program/make_shade_maps_bin.c`, `DHSVM/program/average_shadow_bin.c` at `e6f333d` | five places of a few words each, and what is put there instead (`MENDED`), to make maps of the terrain shading that keep the sunlight. The script compiles PNNL's programs from its own repository; they are not here |
 
 ## Values from WRF
 
@@ -90,10 +91,25 @@ new file and add the file to the table above. `LICENSES/DHSVM-PNNL.txt` is in
 
 `standalone_CA/tests/fixtures/CA_28m/`: Camp Branch rasters derived from the
 USGS 3DEP elevation model, and this pipeline's own output. PNNL's Chiwawa case
-is not distributed here; scripts fetch it from upstream. One report,
-`docs/reports/chiwawa.html`, has maps, charts and tables that were made from
-it. Those of `docs/reports/camp_branch_aorc.html` were made from USGS 3DEP,
-SOLUS100, Annual NLCD and AORC; each report names its data with their terms.
+is not distributed here; scripts fetch it from upstream. Two reports,
+`docs/reports/chiwawa.html` and `chiwawa_gauge.html`, have maps, charts and
+tables that were made from it. Those of `docs/reports/camp_branch_aorc.html`
+were made from USGS 3DEP, SOLUS100, Annual NLCD and AORC; each report names its
+data with their terms.
+`docs/audit/chiwawa_gauge_2026_12_30/`: small tables and three figures. The
+addresses, the dates and the checksums are in `sources.csv` there.
+- The daily flow at the gauge 12456500: USGS, public domain.
+- The precipitation and the snow at three SNOTEL stations: USDA NRCS, taken
+  from NOAA's GHCN-Daily; public domain.
+- Sums of the precipitation of AORC: NOAA, free for any use.
+- Means of PRISM in the cells of AORC: PRISM Group, Oregon State University,
+  https://prism.oregonstate.edu, accessed 2026-12-30 through NHDPlus Version 2
+  and StreamCat of the EPA. PRISM allows to reproduce and to distribute its
+  data with this note.
+- The days of the runs, and sums of the precipitation of PNNL's tables: from
+  AORC and from PNNL's Chiwawa example, which is under BSD 2-clause
+  (`LICENSES/DHSVM-PNNL.txt`).
+
 `tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
 any part of the map.
 `tests/fixtures/leaf_area/`: small tables made from three published sets of
