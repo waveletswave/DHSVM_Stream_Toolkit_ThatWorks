@@ -541,8 +541,8 @@ DEM, and add `--leave X Y` with the two numbers of its line, once for each such
 place. It then gives the share of the basin that has to be allowed with
 `routing.max_stranded_share`. A channel of the case that crosses such a place
 still carries its water away, and there is no way yet to end a channel there.
-The map in the report of the case shows where the channels are, also before
-DHSVM has run.
+To see which places have one, lay the channels over the same photograph. The
+build writes them to `output/standard_case/network.gpkg`, layer `reaches`.
 
 **How much of the basin the build names is a first sign.** With cells of 30 m
 and channels that begin at 0.1 km2, as here, 27 of 28 basins in hills and

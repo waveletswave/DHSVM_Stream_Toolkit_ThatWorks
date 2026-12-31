@@ -6,8 +6,9 @@ DHSVM-PNNL `e6f333d`, EF5 `ac5b513`. Pages: `docs/quick_start.md` and
 `t24_quick_start.py`, `t24_boundary.py`, `t24_repair.py`, `t24_landscapes.py`
 and `t24_mass_error.py`; tables in `quick_start_2026_12_30/`. Public data only.
 
-Brought up to date on 2026-12-31, after the two reviews of pull request #85.
-What is marked with (review) was measured in them and not repeated here.
+Brought up to date on 2026-12-31, after the two reviews of pull request #85 and
+the one of #90. What is marked with (review) was measured in them and not
+repeated here.
 
 ## The quick start on a new computer
 
@@ -206,10 +207,33 @@ The 5% would not do for all rows: with cells of 30 m, 10 of the 28 basins in
 hills and mountains have more than that if channels begin at 0.5 km2, and 15 if
 they begin at 1 km2. So the program takes the 5 and the 10% times the root of
 the area in units of 0.1 km2, in whole percent. That is the limit in the table.
-The root was read off these counts, and nothing else speaks for it. In no row
-does it put more than three basins more on the wrong side than the best limit
-for that row would. With cells of 30 m the repair was made with each of the
-four areas, and after one run every one of the 64 can be built each time.
+The root was read off these counts. In no row does it put more than three
+basins more on the wrong side than the best limit for that row would. With
+cells of 30 m the repair was made with each of the four areas, and after one
+run every one of the 64 can be built each time.
+
+The root does as well on land that had no part in it. The review of #90 drew 64
+other basins in the same way, with cells of 30 m, four in each of 16 regions.
+Half of these regions are hills and mountains. A basin there that is above the
+limit is on the wrong side, and so is one of the other land that is not
+(review).
+
+| channels begin at, km2 | the limit | hills above it, of 32 | other land above it, of 32 | on the wrong side | on the wrong side of 5% for every area |
+|---|---|---|---|---|---|
+| 0.05 | 4% | 1 | 29 | 4 | 4 |
+| 0.1 | 5% | 1 | 31 | 2 | 2 |
+| 0.5 | 11% | 3 | 31 | 4 | 11 |
+| 1 | 16% | 6 | 31 | 7 | 13 |
+
+With 0.025, 0.2, 2 and 5 km2 the root puts at most five of 64 basins more on
+the wrong side than the best limit for each (review). A power of 0.6 or 0.7 in
+place of the root would do a little better, with 40 and 42 basins on the wrong
+side in the eight rows of the first table, in place of 44 of 512 (by hand), and
+with 11 and 9 in the second, in place of 17 of 256 (review). The root stays,
+because it is easy to remember, and because its mistakes with a large area are
+notes too many and not notes that are missing. The way of the water to the
+first cell of a channel grows with the power 0.44 of the area (median of 32
+basins, 0.30 to 0.56, review), so longer ways explain a part of the growth.
 
 Most of the hills above the limit are gentle ones. With cells of 10 m they are
 in every row the four basins of the Piedmont in Georgia, with 11 to 22, 19 to
@@ -239,6 +263,13 @@ basin has a channel, and with the channels of the case the water of 125,058, or
 of 3,748 cells (review; repeated here by hand for more basins). The page says
 this. The package has no key that ends a channel in such a place (PLAN.md,
 section 7).
+
+The page sent the user to the map in the report to see where the channels are.
+But that map has no coordinates and does not mark where water stays, so nobody
+finds a place on it by its X and Y (found by the review of #90). Now the page
+names `network.gpkg` of the standard case. In the 12 basins with quarries and
+on the karst 87 of 104 hollows deeper than 5 m have a channel, and the lines of
+its layer `reaches` cross the same 87 (by hand).
 
 **Lowering or raising.** A trial raised the cells behind a barrier until the
 water ran off. On Cane Creek, with a slightly larger DEM, that changed 246
@@ -324,8 +355,8 @@ months of the year. To be sure of it that run needs 7,700 mm of rain, a little
 more than five such years. A basin nine times as large needs as much on cells
 of 30 m, and a basin with less rain needs more time (from the numbers above,
 not run).
-The page says this and names the script that tells rounding from water that is
-lost. In the second of the new systems above, with GCC 15 and in a new shell,
+The page says this and names the script that takes the rounding of this sum
+out. In the second of the new systems above, with GCC 15 and in a new shell,
 the script took 37 s for the month and gave the same numbers. What is left with
 the exact sum has to be within the limit of the report. It is small, but it
 does grow with the time, because DHSVM has other numbers in single precision:
@@ -333,6 +364,15 @@ in the run with cells of 10 m it comes above 0.1 mm in the fifteenth month
 (review), and in three years of Arrowwood to 0.25 mm
 (`end_to_end_2026_12_28.md`). What the report says of the mass error is a
 matter of T19 (PLAN.md, section 7).
+
+What is left can be water that was lost as well, as long as it is less than the
+report allows. The script said all the same that no water is lost (found by the
+review of #90). A DHSVM that was changed to lose a little water of the top
+layer in every step shows it: in the month it has a mass error of 0.605 mm,
+which the report does not pass, and with the exact sum -0.310 mm. So the script
+now says how much is left and that the report allows it, and no more than that.
+It fails with a larger loss, -1.667 mm with the exact sum, and where one bit of
+the state at the end is another one (all by hand).
 
 ## EF5 beside another program
 
