@@ -26,8 +26,8 @@ Three things of the example change and no other:
 Each of these eight ways runs the water year 1971 three times in a row, the
 second and third time from the state at the end of the time before.
 
-What in the maps does it is seen with eight other sets of them, which PNNL's
-own programs make from the DEM of the example with some of their words changed
+What in the maps does it is seen with other sets of them. PNNL's own programs
+make eight from the DEM of the example, with some of their words changed
 (CHANGES below). With the right clock and no old snow the year runs twice in a
 row with each:
 
@@ -55,6 +55,12 @@ row with each:
   mean of three hours;
 - `dim`: as `flat`, with 9% less direct light everywhere. That is what the
   slopes lose in `mended`: their mean cosine is 0.91.
+
+One set more owes nothing to PNNL's programs, to see whether `mended_all` is
+right:
+
+- `own`: the direct light on a square metre of the map over that on flat
+  ground, both summed over the three hours of a step (own_maps below).
 
 The run without the maps is compared with each run that has some and is like
 it in all else: without the first five days, for the year, November to March
@@ -94,8 +100,8 @@ light.csv                what each set of maps multiplies the direct light by,
                          the sky: the mean of the basin, 1 for flat, open
                          ground
 
-39 runs of DHSVM, four at a time, in about half an hour. No other script may
-use CHI_WORK meanwhile. Exit status 1 if a criterion fails.
+41 runs of DHSVM, four at a time, in about 40 minutes. No other script may use
+CHI_WORK meanwhile. Exit status 1 if a criterion fails.
 """
 
 import argparse
@@ -118,6 +124,8 @@ sys.path.insert(0, str(HERE.parent / "diagnostics" / "chiwawa_ef5"))
 from common import (BASELINE, CASE, CHI, DHSVM, INTERIOR,  # noqa: E402
                     KM2, START_TAG, TOOLKIT, add_save, grid, set_entries,
                     streamflow)
+
+from casewright.sun import _course  # noqa: E402
 
 RUNS = CASE / "run"         # as deep below the case as PNNL's paths need it
 START, END = datetime(1970, 10, 1), datetime(1971, 10, 1)
@@ -148,6 +156,7 @@ CHANGES = {"pnnl": (), "slope": (OPEN,), "ridges": (LEVEL,),
            "dim": (LEVEL, OPEN, DIM)}
 CHANGES_IN_THE_MEAN = {"mended_all": (NEAREST_MEAN,)}
 WITH_THE_SKY = ("pnnl", "sky", "mended", "mended_area", "mended_all")
+MAPS = (*CHANGES, "own")
 FLAT = 255 / 11.47          # flat ground in a map (MakeLocalMetData.c:208)
 SAME_MAPS = 0.1             # %, cells of PNNL's maps that may be others
 
@@ -171,7 +180,7 @@ class Way(NamedTuple):
 
 WAYS = [Way(*way) for way in product(("late", "right"), ("yes", "no"),
                                      ("pnnl", "none"))]
-WAYS += [Way("right", "no", maps) for maps in CHANGES if maps != "pnnl"]
+WAYS += [Way("right", "no", maps) for maps in MAPS if maps != "pnnl"]
 RUN = [(way, year) for way in WAYS for year in way.years()]
 IN_T18 = {Way("late", "yes", "pnnl"): "present",
           Way("late", "yes", "none"): "no_shadows",
@@ -219,6 +228,8 @@ def make_maps(kind):
     for the 15th of each month by the hour, then the mean of three hours, and
     the part of the sky, seen in eight directions."""
     folder = empty(RUNS / "shading_maps" / kind)
+    if kind == "own":
+        return own_maps(folder)
     size = [entry("Number of Rows"), entry("Number of Columns")]
     cell = entry("Grid spacing")
 
@@ -247,6 +258,57 @@ def make_maps(kind):
     else:
         np.ones(grid("mask.bin", "u1").shape, "<f4").tofile(
             folder / "SkyView.bin")
+
+
+def own_maps(folder):
+    """The maps without PNNL's programs, for the 15th of each month. The sun
+    is that of casewright/sun.py in the middle of every ten minutes, the slope
+    that between the neighbours on either side, and a ridge is looked for in
+    steps of a cell up to the edge of the grid."""
+    dem = grid("dem.bin", "<f4").astype(float)
+    cell, lat, lon, meridian = (float(entry(name)) for name in (
+        "Grid spacing", "Center Latitude", "Center Longitude",
+        "Time Zone Meridian"))
+    south, east = np.gradient(dem, cell)
+    here = np.indices(dem.shape) + 0.5
+    size = np.reshape(dem.shape, (2, 1, 1))
+    tan, cos = np.tan(np.radians(lat)), np.cos(np.radians(lat))
+
+    def lit(up, to_south, to_east):
+        """The cells from which no ridge hides the sun."""
+        across, free = np.hypot(to_south, to_east), np.ones(dem.shape, bool)
+        towards = np.reshape((to_south, to_east), (2, 1, 1)) / across
+        for step in range(1, 1 + int(np.ptp(dem) * across / up / cell)):
+            there = here + step * towards
+            look = free & ((there >= 0) & (there < size)).all(0)
+            if not look.any():
+                break
+            row, column = there[:, look].astype(int)
+            free[look] = dem[row, column] - dem[look] <= step * cell * (
+                up / across)
+        return free
+
+    for month in range(1, 13):
+        moments = (np.datetime64(f"2000-{month:02d}-15T00:05")
+                   + np.arange(0, 1440, 10).astype("m8[m]")
+                   - np.timedelta64(round(4 * meridian), "m"))
+        angle, _, constant, swing, *_ = (
+            np.squeeze(part) for part in _course(
+                moments, timedelta(0), [lat], [lon]))
+        # the direction of the sun, from the two parts of its height
+        up = constant + swing * np.cos(angle)
+        to_south = swing * np.cos(angle) * tan - constant / tan
+        to_east = -swing * np.sin(angle) / cos
+        light, ground = np.zeros((8, *dem.shape)), np.zeros((8, 1, 1))
+        for moment in np.flatnonzero(up > 0):
+            sun = up[moment], to_south[moment], to_east[moment]
+            light[moment // 18] += lit(*sun) * np.maximum(
+                sun[0] - sun[1] * south - sun[2] * east, 0)
+            ground[moment // 18] += sun[0]
+        share = np.divide(light, ground, out=light, where=ground > 0)
+        np.minimum(np.rint(share * FLAT), 255).astype("u1").tofile(
+            folder / f"Shadow.{month:02d}.bin")
+    np.ones(dem.shape, "<f4").tofile(folder / "SkyView.bin")
 
 
 def input_file(way):
@@ -396,7 +458,7 @@ def near_rows():
     def second(maps):
         return flows(Way("right", "no", maps).run(2))[START + LEFT_OUT:]
     right, rows = second("mended_all"), []
-    for maps in ("none", *CHANGES):
+    for maps in ("none", *MAPS):
         if maps not in ("mended_all", "sky"):
             new = second(maps)
             rows += [{"maps": maps, "point": point,
@@ -433,7 +495,7 @@ def light_rows():
     """The mean of the basin of what is in each set of maps."""
     mask = grid("mask.bin", "u1") > 0
     rows = []
-    for kind, month in product(CHANGES, range(1, 13)):
+    for kind, month in product(MAPS, range(1, 13)):
         folder = RUNS / "shading_maps" / kind
         maps = np.fromfile(folder / f"Shadow.{month:02d}.bin", "u1"
                            ).reshape(-1, *mask.shape)[:, mask]
@@ -514,7 +576,7 @@ def main():
     add_save(CHI / "input" / "stream.network.dat",
              RUNS / "shading_stream.network.dat", INTERIOR)
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(make_maps, CHANGES))
+        list(pool.map(make_maps, MAPS))
         list(pool.map(run_years, WAYS))
 
     made = tables()

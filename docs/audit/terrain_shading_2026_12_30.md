@@ -1,7 +1,7 @@
 # What terrain shading is worth on Chiwawa, 2026-12-30
 
 DHSVM-PNNL `e6f333d`, PNNL's Chiwawa case, water year 1971. Script:
-`scripts/acceptance/terrain_shading.py`, about half an hour; tables in
+`scripts/acceptance/terrain_shading.py`, about 40 minutes; tables in
 `terrain_shading_2026_12_30/`.
 
 This package writes `Shading = FALSE`. Without terrain shading the year on
@@ -20,6 +20,7 @@ with the review and show one thing more:
   aspect or the shadows. It is light that gets lost in PNNL's maps, a tenth of
   what falls on the basin. With maps that keep it, May has 0.7% more without
   the shading, the highest 1% of the steps 3.9% more, and the year 0.6% less.
+  Maps made without PNNL's programs give 0.2% more, 2.6% more and 0.3% less.
 
 ## What the switch turns off
 
@@ -58,8 +59,8 @@ Three things of the example change, and no other:
 | maps | `pnnl`: `Shading = TRUE` with its maps | `none`: `Shading = FALSE`, as this package has it |
 
 All eight ways ran the water year three times in a row, the second and third
-time from the state at the end of the time before. Another 15 runs have other
-sets of maps, see "Most of it is lost light". In all 39 DHSVM ended with
+time from the state at the end of the time before. Another 17 runs have other
+sets of maps, see "Most of it is lost light". In all 41 DHSVM ended with
 status 0, with a record for each of the 2,920 steps, no NaN, and a mass error
 of at most 0.10 mm (limit 1 mm). Nine of them had been made for T18, too, and
 have the same water balance, to the last digit that DHSVM prints (`runs.csv`).
@@ -136,9 +137,10 @@ the map. On January 15 it is 0.98 and 1.09, because the basin as a whole is
 tilted to the south, by 2 degrees.
 
 PNNL's programs make other maps when some words in them are changed (`CHANGES`
-in the script). With the right clock and no old snow, the run without maps
-against the one with each set, at the outlet, second year (`flow_change.csv`,
-`flow_change_monthly.csv`, `runs.csv`):
+in the script), and one set is made without them (`own`). With the right clock
+and no old snow, the run without maps against the one with each set, at the
+outlet, second year (`flow_change.csv`, `flow_change_monthly.csv`,
+`runs.csv`):
 
 | maps | what they hold | sunlight on the basin, W/m2 | year | November to March | May | highest 1% of the steps | daily NSE | snow at the end of May, mm |
 |---|---|---|---|---|---|---|---|---|
@@ -146,6 +148,7 @@ against the one with each set, at the outlet, second year (`flow_change.csv`,
 | `mended` | the same, two faults put right (next section) | 192.0 | -1.3% | -5.3% | +20.6% | +36.7% | 0.912 | 443 |
 | `mended_area` | and for a square metre of the map | 207.5 | -0.9% | -3.3% | +4.1% | +10.0% | 0.993 | 335 |
 | **`mended_all`** | **and to the nearest whole number** | **212.9** | **-0.6%** | **-2.4%** | **+0.7%** | **+3.9%** | **0.998** | **306** |
+| `own` | slope, aspect and shadows, made without PNNL's programs | 215.8 | -0.3% | -1.9% | +0.2% | +2.6% | 0.997 | 297 |
 | `dim` | flat ground, no ridge, 9% less direct light everywhere | 194.0 | -1.2% | -1.5% | +13.8% | +26.3% | 0.940 | 400 |
 | `flat` | flat ground, no ridge | 208.9 | -0.2% | 0.0% | +2.2% | +3.9% | 0.998 | 312 |
 | `slope` | slope and aspect | 194.9 | -0.7% | -3.8% | +20.1% | +35.5% | 0.921 | 428 |
@@ -158,6 +161,15 @@ against the one with each set, at the outlet, second year (`flow_change.csv`,
   less without them and the highest 1% of the steps 2.7 to 4.5% more. The
   smallest reach differs most: 9.7% less from November to March, 5.1% less in
   May.
+- *Maps that owe nothing to PNNL's programs say the same* (`own`). The script
+  makes them from the DEM (`own_maps`): the direct light on a square metre of
+  the map, summed over the three hours of a step, divided by the same sum for
+  flat ground. In the 37 steps of 96 in which the sun is up all the time the
+  mean of the basin is within 0.02 of that of `mended_all` (by hand). At
+  sunrise and sunset it is higher, 1.21 in place of 0.74 from 06 to 09 h in
+  January, for dark hours take nothing away (`light.csv`). Inside the basin the
+  year has at most 0.5% less without maps, the highest 1% of the steps 1.5 to
+  3.1% more, and the smallest reach 7.7% less from November to March.
 - *Without maps DHSVM is nearer to that than with PNNL's.* Against `mended_all`
   the daily flow has an efficiency of 0.998 without maps and of 0.931 with
   PNNL's, and at the smallest reach of 0.984 and 0.869
@@ -177,7 +189,7 @@ against the one with each set, at the outlet, second year (`flow_change.csv`,
 - *What `flat` does comes mostly from the hours.* A map is the mean of three
   hourly ones. At sunrise and sunset one or two of them are dark, though the
   sunlight in the tables is a mean with the dark hours in it already.
-  `mended_all` has this in it, too.
+  `mended_all` has this in it, too, and `own` has not.
 
 ## Two faults in the program that makes the maps
 
@@ -215,13 +227,15 @@ Version 0.1 has none. If a later one makes them, for `Shading = TRUE`:
 - the hours of the clock with which DHSVM reads the weather;
 - no map of the sky, as long as DHSVM puts 1 in it.
 
+`own_maps` in the script does all of this.
+
 ## What this does not show
 
 - One water year, one basin, and two model runs against each other. T23 (pull
   request 87) has the pair of runs over 22 years and compares it with a gauge.
 - The maps are those of the 15th of each month. The sun of DHSVM is up to 33
   minutes off (`input_set_2026_12_27.md`), and that of the program is off in
-  the same way.
+  the same way. That of `own` is on time.
 - What the map of the sky would do if DHSVM used it. That was not run.
 - Light that one slope throws on another is in neither.
 - PNNL's channel network is on both sides.
