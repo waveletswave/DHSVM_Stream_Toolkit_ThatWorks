@@ -153,8 +153,9 @@ def test_the_command(case, capsys):
     assert capsys.readouterr().out == (
         "not done: Errors in the input of DHSVM that nobody expected: there "
         "is no file wader.json\n"
-        "not passed: The mass error of DHSVM: 33.3333%, 1.500 mm of 4.50 "
-        "mm\n1 of 26 checks is not passed. 1 check was not done.\n" + end)
+        "not passed: The mass error of DHSVM, without the rounding of its "
+        "sums: 33.3333%, 1.500 mm of 4.50 mm; with the rounding 1.500 mm\n"
+        "1 of 26 checks is not passed. 1 check was not done.\n" + end)
 
 
 def test_a_model_that_the_case_is_not_for(tmp_path, capsys):
@@ -510,7 +511,7 @@ def test_the_runs(page):
     balance = {row[0]: row[2:] for row in page.tables["balance"][1:]}
     assert len(balance) == 16
     assert balance["Precip/Inflow"] == ["4.500", "100.00"]
-    assert balance["Final Soil Moisture"] == ["619.903", "13,775.62"]
+    assert balance["Final Soil Moisture"] == ["524.631", "11,658.47"]
     assert balance["Mass Error (mm)"] == ["0.001", "0.02"]
     # each line has its meaning
     assert all(row[1] for row in page.tables["balance"])

@@ -17,10 +17,11 @@ from casewright.report.look import (MEASURED, MODEL, MODELS,
 from casewright.report.page import (NOTHING, SQUARE, count, items, join,
                                     number, para, plain, signed, table, tag)
 from casewright.report.runs import (BALANCE, ERROR, FLOWS, INTO, LEAST,
-                                    MASS_ERROR, RAIN, STREAMFLOW, allowed,
+                                    MASS_ERROR, RAIN, STREAMFLOW, lost,
                                     odd_lines)
+from casewright.report.storage import FIRST as AT_FIRST
+from casewright.report.storage import LAST as AT_LAST
 
-AT_FIRST = "Initial Storage"    # a line of DHSVM's balance
 FIRST = {"DHSVM-STA-003", "DHSVM-STA-004"}      # wader's of the first state
 ASK = "wader check dhsvm INPUT --json > {}"
 ANSWER = "../wader.json"        # if the configuration names no file
@@ -46,7 +47,7 @@ TERMS = {
     "RoadInt": "flow into the ditches of roads",
     "Storage Change": "how much more water the basin holds at the end",
     AT_FIRST: "in the basin at the start",
-    "Final Storage": "in the basin at the end",
+    AT_LAST: "in the basin at the end",
     "Final SWQ": "of it in the snow",
     "Final Soil Moisture": "of it in the soil",
     "Final Surface": "of it on the ground",
@@ -288,22 +289,13 @@ def _balance(found, run):
     if rain and found.case.forcing:
         yield para("The precipitation here is what DHSVM got. It can differ "
                    "a little from the sum in part 4: DHSVM changes it with "
-                   "the elevation of each cell, and it takes each place of "
-                   "the weather to lie on the middle of its cell.")
+                   "the elevation of each cell, takes each place of the "
+                   "weather to lie on the middle of its cell, and rounds its "
+                   "sum.")
     yield from _two_ways(found, run)
     yield from _through_the_channels(found, run)
-    error = run.of_balance(ERROR)
-    if error is not None:
-        part = f", {number(100 * abs(error) / rain, 4)}% of the " \
-            "precipitation" if rain else ""
-        yield para(
-            f"What does not add up is {number(abs(error), 3)} mm{part}. "
-            + ("On the three basins on which it was looked into, it was the "
-               "rounding of a program that calculates with seven digits."
-               if abs(error) <= allowed(rain or 0) else
-               f"That is more than {MASS_ERROR:g}% of the precipitation and "
-               f"more than {LEAST:g} mm. Rounding does not explain it: this "
-               "run loses water or makes some."))
+    if run.of_balance(ERROR) is not None:
+        yield para(_what_is_left(run))
     odd = odd_lines(run.balance)
     if odd:
         yield para(tag("strong", "The lines do not add up: "),
@@ -319,20 +311,61 @@ def _balance(found, run):
             "second need be no mistake.")
 
 
+def _what_is_left(run):
+    """What does not add up in the balance of DHSVM, with the rounding of its
+    sums and without it."""
+    error, rain, off, left = (run.of_balance(ERROR), run.of_balance(RAIN),
+                              run.rounding, run.left)
+
+    def share(part):
+        return f", {number(100 * abs(part) / rain, 4)}% of the " \
+            "precipitation" if rain else ""
+    text = (
+        f"What does not add up is {number(abs(error), 3)} mm by DHSVM's own "
+        f"balance{share(error)}. That number includes a rounding: in each "
+        "step DHSVM adds up the water in all "
+        + (f"{off.cells:,} " if off.cells else "") + "cells, one after the "
+        "other, in a number of seven digits. ")
+    more = (f"more than {MASS_ERROR:g}% of the precipitation and more than "
+            f"{LEAST:g} mm")
+    loses = "this run loses water." if (
+        error if left is None else left) < 0 else "this run makes water."
+    if left is None:
+        return text + (
+            "This sum can be off at the start and at the end"
+            + (f", by up to {number(off.most, 2)} mm together"
+               if off.most else "")
+            + f", and nobody can say by how much it is: {off.unknown}."
+        ) + {None: " So water can be lost here, or none.", False: "",
+             True: f" But even without that much, {more} are left: {loses}"
+             }[lost(run)]
+    return text + (
+        f"This sum is off by {signed(off.start, 3)} mm at the start and by "
+        f"{signed(off.end, 3)} mm at the end, and the balance takes the one "
+        "from the other. "
+        + (f"The precipitation is added up in the same way, and that sum is "
+           f"off by {signed(run.rain_off, 3)} mm in the whole run. "
+           if rain and run.rain_off is not None else "")
+        + f"Added up with more digits, {number(abs(left), 3)} mm are left"
+        f"{share(left)}."
+    ) + (f" That is {more}. Rounding does not explain it: {loses}"
+         if lost(run) else "")
+
+
 def _two_ways(found, run):
     """Why wader has another number for the water at the start."""
     if found.no_answer or run.of_balance(AT_FIRST) is None or not FIRST & {
             rule.id for rule in found.answer.rules
             if rule.outcome in (rules.PASSED, rules.FOUND)}:
         return
+    start = run.rounding.start
     yield para(
-        f"{AT_FIRST} is less than what wader finds in the files of the first "
-        f"state (part 5, {' and '.join(sorted(FIRST))}), and neither is "
-        "wrong: a channel takes a part of the soil of its cell away. DHSVM "
-        "leaves the water of that part out, and wader counts it. What is "
-        "left between the two is rounding: DHSVM adds up the cells of the "
-        "basin with seven digits, and over many cells that can come to some "
-        "tenths of a mm.")
+        f"{AT_FIRST} is another number than wader finds in the files of the "
+        f"first state (part 5, {' and '.join(sorted(FIRST))}), and neither "
+        "is wrong: a channel takes a part of the soil of its cell away. DHSVM "
+        "leaves the water of that part out, and wader counts it. What else "
+        "lies between the two is the rounding of DHSVM's sum"
+        + ("." if start is None else f", {signed(start, 3)} mm."))
 
 
 @dataclass(frozen=True)

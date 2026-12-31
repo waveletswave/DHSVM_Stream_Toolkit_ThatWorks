@@ -50,6 +50,8 @@ from casewright.ef5.input_set import CONTROL, DISCHARGE, STATES
 from casewright.ef5.input_set import OUTLET as GAUGE
 from casewright.ef5.terrain import EF5Error
 from casewright.report.flow import Series
+from casewright.report.rain import most, near
+from casewright.report.storage import Rounding, rounding
 
 BALANCE, STREAMFLOW = "Mass.Final.Balance", "Streamflow.Only"
 FLOWS = "Stream.Flow"       # what runs into each reach and out of it
@@ -63,8 +65,9 @@ LINES = (("Total Inflow", (RAIN, "SnowVaporFlux"), ()),
          (ERROR, ("Storage Change", "Total Outflow"), ("Total Inflow",)))
 ADDS_UP = 0.01              # mm
 NEGATIVE = "Negative soil moisture"     # what DHSVM says of it
-# What the mass error of DHSVM may come to: a share of the precipitation or, if
-# that is less, a part of a mm, because DHSVM rounds in dry days too.
+# What the mass error of DHSVM may come to without the rounding of its sums of
+# the water in the basin: a share of the precipitation or, if that is less, a
+# part of a mm, because DHSVM rounds its other numbers in dry days too.
 MASS_ERROR, LEAST = 0.1, 0.5        # %, mm
 RESULTS = "results.json"
 SECOND = timedelta(seconds=1)
@@ -99,6 +102,9 @@ class Run:
     newer: list = field(default_factory=list)       # files of the input
     wrong: list = field(default_factory=list)       # with the output, words
     balance: list = field(default_factory=list)     # (name, mm), of DHSVM
+    rounding: Rounding | None = None        # of its sums, with a balance
+    asked: float | None = None  # mm, the precipitation that the case has for
+    #                             DHSVM, if anybody can say
     first: float | None = None  # m3 that leave its channels in the first step
     more: float | None = None   # m3 that they hold more at the end than at
     #                             the start. None where no file says it
@@ -120,6 +126,39 @@ class Run:
     def of_balance(self, name):
         """A number of the balance, mm; None if it is not there."""
         return dict(self.balance).get(name)
+
+    @property
+    def rain_most(self):
+        """How far DHSVM's sum of the precipitation can be off, mm, for its
+        rounding."""
+        cells = self.rounding.cells if self.rounding else None
+        return most(self.asked, cells or 0, self.steps)
+
+    @property
+    def rain_off(self):
+        """How far DHSVM's sum of the precipitation is off, mm: what it has
+        more than the case. None if nobody can say, if that is more than a
+        rounding, and if it is much and the balance adds up with this sum and
+        not with what the case has: then something else came in."""
+        got, error = self.of_balance(RAIN), self.of_balance(ERROR)
+        off = self.rounding
+        if None in (got, error, self.asked, off) or off.unknown:
+            return None
+        more, rest = got - self.asked, error - off.change
+        if abs(more) > self.rain_most or not near(got, self.asked) \
+                and abs(rest) <= allowed(got) < abs(rest + more):
+            return None
+        return more
+
+    @property
+    def left(self):
+        """What does not add up in the balance of DHSVM, mm, without the
+        rounding of its sums, in as many digits as DHSVM writes; None if
+        nobody can say."""
+        if self.rounding is None or self.rounding.unknown:
+            return None
+        return round(self.of_balance(ERROR) - self.rounding.change
+                     + (self.rain_off or 0), 3)
 
 
 # --------------------------------- DHSVM -------------------------------
@@ -201,6 +240,8 @@ def dhsvm(folder, reaches):
     if balance.is_file():
         run.balance, run.log = read_balance(balance), complaints(balance)
         run.finished = run.done == run.steps and bool(run.balance)
+        run.rounding = rounding(folder, entries, dict(run.balance), run.begin,
+                                run.end)
         path = balance
     run.first = read_first_step(folder / OUTPUT / FLOWS)
     start, end = (read_channels(folder / place / (
@@ -310,6 +351,22 @@ def complaints(path):
 def allowed(rain):
     """How large the mass error may be, mm, with this precipitation."""
     return max(LEAST, rain * MASS_ERROR / 100)
+
+
+def lost(run):
+    """Whether more does not add up in the balance of DHSVM than may be,
+    without the rounding of its sums: then it lost water or made some. None if
+    nobody can say how large that rounding is and it can be the reason, or can
+    hide it."""
+    error, off = run.of_balance(ERROR), run.rounding
+    may_be = allowed(run.of_balance(RAIN) or 0)
+    if run.left is not None:
+        return not abs(run.left) <= may_be          # or no number
+    if off is None or off.most is None:
+        return None
+    if abs(error) - off.most > may_be:
+        return True
+    return False if abs(error) + off.most <= may_be else None
 
 
 def odd_lines(balance):

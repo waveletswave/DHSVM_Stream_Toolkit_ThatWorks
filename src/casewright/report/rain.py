@@ -15,8 +15,18 @@ to cell (InitMetSources.c:182-183). There the station is alone, the first one
 if there are several. Elsewhere it has a weight of one byte
 (CalcWeights.c:114-138), and of stations that are equally near the first is
 the nearest one (147-175). All of that is done here too. What is left is that
-DHSVM adds up in numbers of 4 bytes. In the runs of T19 that made 0.0012% at
-most in a year or more, and less than 0.001 mm in 1 to 30 days.
+DHSVM adds up in numbers of 4 bytes, first the cells of each step
+(Aggregate.c:83) and then the steps (MassBalance.c:81-89). In the runs of T19,
+with up to 55,000 cells, that made 0.0012% at most in a year or more, and less
+than 0.001 mm in 1 to 30 days.
+
+It can make much more where there are many cells and all get the same. Each
+partial sum is rounded by half a step at most, which is 2^-24 of it, and always
+to the same side as long as the step is the same. For n like numbers that comes
+to n x 2^-25 of their sum: 0.2% with 55,000 cells, 2.3% with 780,000. An even
+storm of 100 mm over so many cells is 98.93 mm in the sum of DHSVM
+(docs/audit/mass_error_2026_12_31.md). What the sum lacks then is missing in
+its balance as well.
 """
 
 import numpy as np
@@ -24,6 +34,8 @@ import numpy as np
 from casewright.forcing import needed_cells
 
 SHARE, LEAST = 0.1, 0.05        # %, mm: how far the two may be apart
+OF_EACH = 2.0 ** -25            # of a sum, for each number that is added
+WRITTEN = 0.0005                # mm, half of the last digit in the balance
 BYTE = 255
 BLOCK = 20_000_000              # numbers that are in memory at a time
 
@@ -31,6 +43,12 @@ BLOCK = 20_000_000              # numbers that are in memory at a time
 def near(got, asked):
     """Whether DHSVM ``got`` what it should, mm, but for its rounding."""
     return abs(got - asked) <= max(LEAST, asked * SHARE / 100)
+
+
+def most(asked, cells, steps):
+    """How far the sum of DHSVM can be off for its rounding, mm, if so much
+    came in."""
+    return asked * (cells + steps) * OF_EACH + WRITTEN
 
 
 def for_dhsvm(case, rate):

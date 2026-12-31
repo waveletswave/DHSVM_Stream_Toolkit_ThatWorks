@@ -25,9 +25,9 @@ from casewright.report.outcome import (LOST, ROUNDED, as_it_should,
 from casewright.report.page import (NOTHING, SQUARE, count, number, plain,
                                     signed)
 from casewright.report.rain import LEAST as LEAST_RAIN
-from casewright.report.rain import SHARE, for_dhsvm, near
+from casewright.report.rain import SHARE, near
 from casewright.report.runs import (ERROR, LEAST, MASS_ERROR, NEGATIVE, RAIN,
-                                    RESULTS, allowed, number_of, odd_lines)
+                                    RESULTS, lost, odd_lines)
 from casewright.standard_case import READ
 
 PASSED, FAILED, OPEN = "passed", "not passed", "not done"
@@ -314,46 +314,51 @@ def _dhsvm(found):
     run, made = _run(found, "dhsvm", "balance after the last one")
     if run is None:
         return made
-    return [*made, *_balance(run), *_rain(found, run),
-            *_channels(found, run)]
+    return [*made, *_balance(run), *_rain(run), *_channels(found, run)]
 
 
 def _balance(run):
-    """Whether the water of DHSVM adds up, by what it says of it."""
+    """Whether the water of DHSVM adds up, by what it says of it, and what it
+    says besides."""
     error, rain = run.of_balance(ERROR), run.of_balance(RAIN)
-    what = "The mass error of DHSVM"
+    what = "The mass error of DHSVM, without the rounding of its sums"
     limit = (f"at most {MASS_ERROR:g}% of the precipitation or {LEAST:g} mm, "
              "whichever is more")
     if error is None or rain is None:
         return [Check(what, limit, "DHSVM did not write its balance", OPEN,
                       "runs")]
-    error, good = abs(error), abs(error) <= allowed(rain)
-    text, above = f"{error:.3f} mm, without any precipitation", ""
+    known, wrong, off = run.left is not None, lost(run), run.rounding
+    size, much = abs(run.left if known else error), rain * MASS_ERROR / 100
+    text = f"{size:.3f} mm, without any precipitation"
     if rain:
-        text = (f"{number(100 * error / rain, 4)}%, {error:.3f} mm of "
+        text = (f"{number(100 * size / rain, 4)}%, {size:.3f} mm of "
                 f"{number(rain, 0 if rain >= 10 else 2)} mm")
-        above = f"above {MASS_ERROR:g}%, and "
-    if good and error > rain * MASS_ERROR / 100:
-        text += (f"; {above}passed only because it is not above "
-                 f"{LEAST:g} mm")
+    if wrong is False and size + (0 if known else off.most) > much:
+        text += ("; " + f"above {MASS_ERROR:g}%, and " * bool(
+            rain and size > much) + "passed only because it is not above "
+            f"{LEAST:g} mm")
+    if known:
+        text += f"; with the rounding {abs(error):.3f} mm"
+    else:
+        text += (". It has the rounding in it, " + (
+            f"up to {number(off.most, 2)} mm, " if off.most else "")
+            + f"and nobody can say how much that is: {off.unknown}")
     odd = odd_lines(run.balance)
     if odd:
         text += "; its lines do not add up: " + "; ".join(odd)
-    return [Check(what, limit, text, _word(good and not odd), "runs"),
+    return [Check(what, limit, text, FAILED if wrong or odd else OPEN
+                  if wrong is None else PASSED, "runs"),
             Check("What DHSVM says of its own balance", "no error",
                   "; ".join(run.log) or "none", PASSED if not run.log else
                   FAILED if any(NEGATIVE in text for text in run.log)
                   else OPEN, "runs")]
 
 
-def _rain(found, run):
+def _rain(run):
     """Whether as much came into DHSVM as the weather of the case has."""
-    got = run.of_balance(RAIN)
+    got, asked = run.of_balance(RAIN), run.asked
     if got is None:
         return []
-    own = [item for item in found.entries if item.section == "CONSTANTS"]
-    asked = for_dhsvm(found.case, number_of(own,
-                                            "Precipitation Lapse Rate"))
     what = "DHSVM got the precipitation of the case"
     limit = (f"within {SHARE:g}% or {LEAST_RAIN:g} mm, whichever is more, "
              "with its change by the elevation")
@@ -361,9 +366,25 @@ def _rain(found, run):
         return [Check(what, limit, "the lapse rate of the input takes more "
                       "away than there is, and DHSVM goes on with 0 there",
                       OPEN, "runs")]
-    return [Check(what, limit, f"{number(got, 2)} mm, and the case has "
-                  f"{number(asked, 2)} mm",
-                  _word(near(got, asked)), "runs")]
+    text = f"{number(got, 2)} mm, and the case has {number(asked, 2)} mm"
+    word = _word(near(got, asked))
+    if word == FAILED and abs(got - asked) <= run.rain_most:
+        may_be = ("the sum of DHSVM can be off by "
+                  f"{number(run.rain_most, 2)} mm")
+        if run.rain_off is not None and not lost(run):
+            word = PASSED
+            text += (f"; passed only because {may_be} for its rounding, and "
+                     "its balance adds up with what the case has")
+        elif run.left is None or run.rain_off is not None:
+            word = OPEN
+            text += (f". For its rounding {may_be}, and its balance does not "
+                     "tell what came in")
+        else:               # it adds up with what DHSVM says came in
+            more = run.left + got - asked
+            text += (f". For its rounding {may_be}, but then "
+                     f"{number(abs(more), 3)} mm of water are "
+                     + ("lost" if more < 0 else "made"))
+    return [Check(what, limit, text, word, "runs")]
 
 
 def _channels(found, run):

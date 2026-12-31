@@ -432,7 +432,8 @@ models:
     # Optional, with the defaults for the first two:
     # output:
     #   streamflow: outlets   # or all, for the flow of every reach
-    #   state_at_end: true    # for a run that goes on from there
+    #   state_at_end: true    # for a run that goes on from there, and for the
+    #                         # report, which checks the mass error with it
     #   pixels:               # a file with every time step for a place
     #     - {name: ridge, x: 266633, y: 3896366}
     #   maps:                 # at these times, each the end of a step. A
