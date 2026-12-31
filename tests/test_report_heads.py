@@ -175,6 +175,9 @@ def test_a_round_area_stands_once_in_the_table(tmp_path):
      f"The test suggests 0.03 {SQUARE} or more. From there on every area "
      f"passes, and below it only 0.015 {SQUARE} does. It names no",
      "all the same"),
+    (with_t(0.015, -1), [-3, -1, 1],    # that of the case is just this one
+     f"The test suggests 0.015 {SQUARE} or more. From there on every area "
+     "passes, and below it none does. It names no", "all the same"),
     (with_t(0.015, -1.9), [-3, -1.9, -2.5, 1, 1],
      f"below it only 0.015 {SQUARE} does. The area of this case is smaller "
      "and passes all the same. It names no", "fails"),
@@ -304,6 +307,27 @@ def test_the_marks_are_the_rows_of_the_table(camp_branch):
             f"suggested: 0.01 {SQUARE} or more"} <= set(texts)
 
 
+@pytest.mark.parametrize("t, full", [(-1.9, True), (-2.1, False)])
+def test_the_key_of_the_chart(camp_branch, t, full):
+    """A mark and its words, from left to right."""
+    found = drawn(figures.drops(other(
+        camp_branch, with_t(0.05, t), [-3, -1]).drops))
+    marks = sorted([(float(item.get("cx")), item.get("fill"))
+                    for item in found["circle"] if not len(item)])
+    assert [color for _, color in marks] == [figures.WATER, "#ffffff"]
+    own = [item for item in found["path"]
+           if not len(item) and item.get("stroke") == figures.INK]
+    assert [item.get("fill") for item in own] == [
+        figures.INK if full else "#ffffff"]
+    marks.append((float(re.match(r"M(\S+)", own[0].get("d"))[1]), ""))
+    words = [(float(item.get("x")), item.text) for item in found["text"]
+             if item.text in ("passed", "not passed", "this case")]
+    assert [text for _, text in words] == ["passed", "not passed",
+                                           "this case"]
+    for (mark, _), (begins, _) in zip(marks, words):
+        assert 5 < begins - mark < 15
+
+
 def places(svg):
     """{area: (x, y)} of the round marks."""
     return {float(item[0].text.split()[0]): (float(item.get("cx")),
@@ -326,6 +350,16 @@ def test_the_axes(camp_branch):
     assert (y[2], y[1]) == pytest.approx((
         float(band.get("y")), float(band.get("y"))
         + float(band.get("height"))), abs=0.2)
+    # the names of the areas stand below their marks
+    named = {item.text: (float(item.get("x")), float(item.get("y")))
+             for item in drawn(svg)["text"]
+             if re.fullmatch(r"[\d.]+", item.text)
+             and float(item.get("y")) > max(b for _, b in where.values())}
+    assert list(named) == ["0.01", "0.02", "0.05", "0.1", "0.2", "0.5", "1"]
+    assert (named["0.01"][0], named["0.02"][0]) == pytest.approx(
+        (x[0], x[2]), abs=0.1)
+    assert named["1"][0] - named["0.01"][0] == pytest.approx(
+        each * math.log(100), abs=0.5)
     # nothing is outside of the picture
     wide, high = map(float, ElementTree.fromstring(svg).get(
         "viewBox").split()[2:])

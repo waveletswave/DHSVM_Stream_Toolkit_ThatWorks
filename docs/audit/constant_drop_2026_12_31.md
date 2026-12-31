@@ -2,7 +2,8 @@
 
 `casewright` at the commit of this record, pyflwdir 0.6.0, GRASS 8.3.2, TauDEM
 5.3.8 of conda-forge. Script: `scripts/acceptance/t27_constant_drop.py`, about
-3 minutes; its tables are in `constant_drop_2026_12_31/`. Public data only.
+2 minutes on 4 cores; its tables are in `constant_drop_2026_12_31/`. Public data
+only.
 
 The check report now says whether `routing.channel_area_m2`, the area at which
 channels begin, passes the constant drop test of Tarboton, Bras and
@@ -142,8 +143,8 @@ area up to the last one that was tried does better than failing. It depends on
 the land: in the coal country of West Virginia 0.05 km2 passes in 3 of 4 basins,
 and in 8 of the 16 landscapes in none. Where a basin fails, the streams of
 higher orders drop further than those of order 1, by 68% in the median and by 29
-to 124% in 8 of 10 such tests. In the dunes of Nebraska it is the other way round: with 0.05 km2
-the streams of order 1 drop further.
+to 124% in 8 of 10 such tests. In the dunes of Nebraska it is the other way
+round: with 0.05 km2 the streams of order 1 drop further.
 
 ## A small basin says little
 
@@ -208,7 +209,40 @@ have the time and the place of the build: `build.txt` names the folder that was
 written to, `manifest.json` the commit and the time, and `network.gpkg` the
 time in `last_change`; its other 22 tables are the same.
 
-@ACCEPTANCE
+## The report and the second program
+
+`t19_report.py` with Camp Branch (the weather of AORC) and Chiwawa, each with
+both engines, from the builds on: 22 minutes, on 2026-12-31 at `a493345`. All
+criteria are met.
+
+| case | passed | not passed | not done | numbers that the second program found again | of these new |
+|---|---|---|---|---|---|
+| Camp Branch, pyflwdir | 27 | 0 | 1 | 1,399 | 70 |
+| Camp Branch, GRASS | 26 | 0 | 2 | 1,328 | 13 |
+| Chiwawa, pyflwdir | 22 | 2 | 1 | 1,875 | 99 |
+| Chiwawa, GRASS | 23 | 1 | 1 | 1,821 | 16 |
+
+- `report_again.py` shares no code with the package. It takes the streams of
+  order 1 out of the network, then those that are of order 1 in what is left,
+  and so on. No number of these pages is another one by it, and none of 16 runs
+  of 1 to 30 days.
+- The flows of Chiwawa, the mass errors of the short runs, and what the page
+  says of 32 deliberate mistakes are those of the last run
+  ([check_report_2026_12_29.md](check_report_2026_12_29.md)).
+- A page is one file without a script, of 334 kB at most. It has 23 to 27
+  pages on paper, one or two more than before, and nothing is cut there.
+
+By hand: the second program beside the new line, text and table alone, for 82
+cases that no model has run. These are Camp Branch with six areas and with
+GRASS, Cane Creek with four and with GRASS, Chiwawa with both engines, and the
+68 basins. 7,657 cells and 243 sentences are the same. Nine mistakes were then
+put into the package one by one, among them links for streams, the stream that
+leaves the basin, and Welch's t. It sees eight. The ninth, areas from four
+cells on in place of five, changes nothing in these cases, and a test has it.
+
+Small changes in the new code of the package, 297, one at a time (by hand): the
+tests missed 96 at first. They notice 33 of these now. Of the rest 51 move a
+label or a line of the chart, and 12 change nothing that can come up.
 
 ## What this does not show
 

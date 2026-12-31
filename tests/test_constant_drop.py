@@ -115,6 +115,16 @@ def test_two_outlets_and_a_channel_that_ends_on_the_ground():
                   "v.....") == [(1, (0, 0), None), (1, (0, 3), None)]
 
 
+def test_two_that_meet_in_the_first_cell_of_the_grid():
+    drawing = "<<", "^."
+    assert orders(*drawing) == [
+        (1, (0, 1), (0, 0)), (1, (1, 0), (0, 0)), (2, (0, 0), None)]
+    to, drains, channels = drawn(*drawing)
+    test = constant_drop.drop_test(to, drains, np.array([1.0, 3, 6, 0]),
+                                   channels, 1.0)
+    assert sorted(test.first) == [2, 5] and test.higher.size == 0
+
+
 def test_directions_that_leave_the_basin():
     inside = np.array([[True, True], [True, False]])
     to = constant_drop.downstream(np.array([[1, 4], [128, 1]]), inside)
@@ -123,6 +133,10 @@ def test_directions_that_leave_the_basin():
     to = constant_drop.downstream(np.array([[64, 0, 255]]),
                                   np.ones((1, 3), dtype=bool))
     assert to.tolist() == [-1, -1, -1]
+    # on every side of the grid
+    for code in ARROWS.values():
+        assert constant_drop.downstream(np.array([[code]]), np.array(
+            [[True]])).tolist() == [-1]
 
 
 # --------------------------------- drops -------------------------------
@@ -181,6 +195,9 @@ def test_the_limit_is_no_pass():
     below, above = (replace(test, higher=test.higher + more)
                     for more in (-1e-6, 1e-6))
     assert below.passes and not above.passes
+    # and one that is 2 to the last digit: the error of the two means is 5
+    just = DropTest(1.0, np.array([-3.0, 3]), np.array([6.0, 14]))
+    assert just.t == -2 and not just.passes
 
 
 def test_groups_without_any_variance():
@@ -207,6 +224,7 @@ def test_areas_are_round_and_six_in_each_power_of_ten():
         5000, 7000, 10000, 15000, 20000, 30000, 50000, 70000, 100000, 150000,
         200000]
     assert list(constant_drop.areas(5, 30)) == [5, 7, 10, 15, 20, 30]
+    assert list(constant_drop.areas(7, 10)) == [7, 10]
     assert list(constant_drop.areas(40500, 40600)) == []
 
 
@@ -266,15 +284,34 @@ def test_camp_branch_has_few_streams(case):
         [], [20000]]
 
 
+def arrays(case):
+    """Of each cell: the one that it drains to, how many cells drain through
+    it, and its height with the pits filled."""
+    inside = case.fields["basin_mask"].values == 1
+    return (constant_drop.downstream(case.fields["flow_direction"].values,
+                                     inside),
+            np.rint(np.where(inside, case.fields["drainage_area"].values, 0)
+                    / (case.grid.dx * case.grid.dy)).ravel(),
+            case.fields["elevation_routing"].values.astype(float).ravel())
+
+
+@pytest.mark.parametrize("cell, area, least", [
+    (225.0, 1500, 7),           # 1,000 m2 are more than four cells and less
+    (190.0, 1000, 6),           # than five, and more than five
+    (100.0, 500, 5)])           # just five
+def test_the_smallest_area_that_is_tried(case, cell, area, least):
+    """If the cells of this case had so many m2."""
+    to, cells, height = arrays(case)
+    first = next(constant_drop.of_areas(to, cell * cells, height, cell))
+    assert first.area == area
+    known = constant_drop.drop_test(to, cells, height, cells >= least, least)
+    assert first.streams == known.streams and first.means == known.means
+
+
 def test_the_numbers_are_those_of_taudem(case):
     """TauDEM 5.3.8 on the directions and the filled elevation of this case,
     for 60 areas from 5 to 300 cells. See the README of the fixture."""
-    inside = case.fields["basin_mask"].values == 1
-    to = constant_drop.downstream(case.fields["flow_direction"].values,
-                                  inside)
-    cells = np.rint(np.where(inside, case.fields["drainage_area"].values, 0)
-                    / (case.grid.dx * case.grid.dy)).ravel()
-    height = case.fields["elevation_routing"].values.astype(float).ravel()
+    to, cells, height = arrays(case)
     with open(TAUDEM) as lines:
         rows = [[float(number) for number in row]
                 for row in list(csv.reader(lines))[1:-1]]
@@ -311,6 +348,16 @@ def test_channels_that_are_not_those_of_the_area(case):
     drops = constant_drop.of_case(other)
     assert not drops.known and not drops.others and drops.least is None
     assert drops.own.streams != constant_drop.of_case(case).own.streams
+
+
+def test_a_channel_begins_where_just_the_area_drains(case):
+    """As on Chiwawa, where 50 cells of 90 m are the 0.405 km2 of PNNL."""
+    cells = case.network.channel_cells
+    least = case.fields["drainage_area"].values[cells.row, cells.col].min()
+    known = case.parameters["routing.channel_area_m2"]
+    assert constant_drop.of_case(replace(case, parameters={
+        **case.parameters, "routing.channel_area_m2": replace(
+            known, value=float(least))})).known
 
 
 def test_the_area_is_the_one_that_the_case_was_made_with(case):

@@ -140,7 +140,7 @@ export DHSVM_DEM_RES=10
 
 python3 standalone_CA/prep/fetch_dem.py "$DHSVM_DEM_SOURCE" --res 10 --watershed "$DHSVM_WATERSHED"
 python3 standalone_CA/prep/prep_dem.py "$DHSVM_DEM_SOURCE"
-export DHSVM_STREAM_SOURCE_AREA_M2=<A_C>    # m2, where a channel begins: your choice
+export DHSVM_STREAM_SOURCE_AREA_M2=47571.5  # m2, where a channel begins: your choice, here that of CA
 bash standalone_CA/pipeline/run_pipeline.sh
 python3 standalone_CA/diagnostics/quicklook.py --run-dir "$DHSVM_OUT" --boundary "$DHSVM_WATERSHED" --out "$DHSVM_OUT/quicklook.png" --title "yourbasin"
 ```
