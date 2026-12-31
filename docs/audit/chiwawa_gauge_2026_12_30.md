@@ -187,7 +187,7 @@ each file byte for byte. All 89 pieces of the runs took 38 hours of one core.
 | 5. every run ends well, mass error within 0.1% or 0.5 mm | 89 of 89; the largest mass error is 0.04% of the precipitation | `t23_runs.py run`, `runs.csv` |
 | 6. the rows change no year of C by more than 0.1% | 20 of 22 years; **not met** in 2004, with 0.22%, and in 2009, with 0.95% | `t23_gauge.py`, `rows_check.csv` |
 | 7. a second program finds every number again | all 11,683 | `t23_again.py` |
-| 8. tests find mistakes made on purpose | 87 tests | `pytest tests/test_t23_gauge.py` |
+| 8. tests find mistakes made on purpose | 88 tests | `pytest tests/test_t23_gauge.py` |
 | 9. nothing changed after the comparison | no run, no year and no measure; nine runs were added (above) | the history of issue #83 and of this branch |
 
 Two of them are not met.
@@ -256,15 +256,15 @@ of the other 21 years on that day, from the gauge itself.
 | the single days, 1992 to 2013 | calendar | A | C | D | E |
 |---|---|---|---|---|---|
 | NSE | 0.63 | 0.55 | 0.51 | 0.48 | 0.77 |
-| NSE without the estimated days | 0.61 | 0.52 | 0.47 | 0.45 | 0.76 |
-| KGE | 0.72 | 0.40 | 0.43 | 0.58 | 0.86 |
+| NSE without the estimated days | 0.61 | 0.52 | 0.47 | 0.45 | 0.75 |
+| KGE | 0.72 | 0.40 | 0.43 | 0.59 | 0.86 |
 | its correlation | 0.80 | 0.85 | 0.80 | 0.87 | 0.90 |
 | its spread | 0.82 | 0.52 | 0.66 | 1.39 | 1.09 |
 
 | 1998 to 2003 | gauge | calendar | A | F | B | C | D | E |
 |---|---|---|---|---|---|---|---|---|
 | year, mm | 1,090 | | 723 | 714 | 1,041 | 651 | 1,069 | 1,098 |
-| against the gauge | | | -34% | -34% | -5% | -40% | -2% | +1% |
+| against the gauge | | | -34% | -35% | -5% | -40% | -2% | +1% |
 | NSE | | 0.62 | 0.48 | 0.48 | 0.67 | 0.60 | 0.52 | 0.81 |
 | KGE | | 0.69 | 0.37 | 0.36 | 0.74 | 0.45 | 0.62 | 0.89 |
 
@@ -323,7 +323,7 @@ the other, each time for all years:
 | November to March | 183 | 97 (-47%) | 93 (-49%) | 96 (-48%) | 96 (-48%) | 95 (-48%) | 95 (-48%) |
 | April | 106 | 57 (-47%) | 57 (-46%) | 58 (-46%) | 58 (-46%) | 70 (-34%) | 70 (-34%) |
 | May | 268 | 300 (+12%) | 368 (+37%) | 329 (+23%) | 329 (+23%) | 389 (+45%) | 389 (+45%) |
-| June | 270 | 295 (+10%) | 341 (+27%) | 356 (+32%) | 355 (+32%) | 320 (+19%) | 318 (+18%) |
+| June | 270 | 295 (+10%) | 341 (+27%) | 355 (+32%) | 355 (+32%) | 320 (+19%) | 318 (+18%) |
 | July | 147 | 180 (+23%) | 118 (-20%) | 139 (-6%) | 138 (-6%) | 103 (-30%) | 100 (-32%) |
 | August | 50 | 80 (+60%) | 40 (-19%) | 48 (-3%) | 48 (-4%) | 37 (-27%) | 36 (-29%) |
 | the highest 1% of the days, mm in all | 1,586 | 1,613 (+2%) | 2,341 (+48%) | 2,160 (+36%) | 2,160 (+36%) | 2,335 (+47%) | 2,396 (+51%) |
@@ -336,13 +336,14 @@ the other, each time for all years:
   puts the light of noon on the map of the afternoon, and that of the afternoon
   on the map of the evening, when the sun stands low in the west. In May a
   tenth of the basin then gets less than 47% of the sunlight of flat ground and
-  another tenth more than 176%. With the right clock and the same maps these
+  another tenth more than 146%. With the right clock and the same maps these
   are 77 and 100% (by hand, with the direct and the diffuse light split as
-  DHSVM does it). The basin as a whole gets as much in April and May with
-  either clock, within 2% (`sunlight.csv`). But on its dark slopes the snow
-  stays: 435 mm are left at the end of June in the mean of the basin, and 112
-  with the right clock. That spreads the melt over May, June and July much as
-  at the gauge, for a wrong reason. With the right clock the NSE is 0.61 in
+  DHSVM does it, and with its limit of 1,360 W/m2 for both together on a cell,
+  `MakeLocalMetData.c:216-217`). The basin as a whole gets as much in April and
+  May with either clock, within 2% (`sunlight.csv`). But on its dark slopes the
+  snow stays: 435 mm are left at the end of June in the mean of the basin, and
+  112 with the right clock. That spreads the melt over May, June and July much
+  as at the gauge, for a wrong reason. With the right clock the NSE is 0.61 in
   place of 0.77. Without the maps the clock matters little: 0.51 with the late
   one and 0.48 with the right one.
 - *The maps come next.* PNNL's program gives the light on a square metre of the
@@ -394,11 +395,11 @@ the maps that keep the light as well, for C in all years and for A in six:
 | mm a year | gauge | C | with maps that keep the light | with PNNL's maps | gauge, 1998 to 2003 | A | with maps that keep the light |
 |---|---|---|---|---|---|---|---|
 | run |  | `C` | `C_right_maps` | `C_pnnl_maps` |  | `A` | `A_right_maps` |
-| year | 1,076 | 636 (-41%) | 645 (-40%) | 653 (-39%) | 1,090 | 723 (-34%) | 725 (-34%) |
+| year | 1,076 | 636 (-41%) | 645 (-40%) | 653 (-39%) | 1,090 | 723 (-34%) | 725 (-33%) |
 | May | 268 | 106 (-60%) | 115 (-57%) | 96 (-64%) | 249 | 137 (-45%) | 144 (-42%) |
 | June | 270 | 206 (-24%) | 207 (-23%) | 197 (-27%) | 308 | 158 (-49%) | 157 (-49%) |
-| July | 147 | 110 (-25%) | 110 (-25%) | 131 (-10%) | 169 | 72 (-57%) | 68 (-60%) |
-| the highest 1% of the days, mm in all | 1,586 | 1,136 (-28%) | 1,134 (-28%) | 1,034 (-35%) | 433 | 247 (-43%) | 254 (-41%) |
+| July | 147 | 110 (-25%) | 110 (-25%) | 131 (-10%) | 169 | 72 (-57%) | 68 (-59%) |
+| the highest 1% of the days, mm in all | 1,586 | 1,136 (-28%) | 1,134 (-29%) | 1,033 (-35%) | 433 | 247 (-43%) | 254 (-41%) |
 | evaporates |  | 683 | 673 | 665 |  | 546 | 543 |
 | snow at the end of May, mm |  | 331 | 327 | 378 |  | 172 | 163 |
 | NSE of the days |  | 0.51 | 0.53 | 0.47 |  | 0.48 | 0.49 |
@@ -461,7 +462,7 @@ PNNL's example in one place each (`single_values.csv`).
 | the least resistance of PNNL's trees, 666 s/m | 219 | 34 | 185 | 14 | 69 | 519 |
 | the share of the ground under PNNL's trees, 15% | 104 | 215 | 62 | 14 | 16 | 412 |
 | PNNL's vegetation | 14 | 293 | 67 | 0 | 7 | 381 |
-| all of PNNL's values (run D) | 13 | 243 | 64 | 0 | 6 | 326 |
+| all of PNNL's values (run D) | 12 | 243 | 64 | 0 | 6 | 326 |
 
 It is the trees: how much of the ground they cover, and how far they open
 their leaves. The soil matters less. The default least resistance of evergreen
@@ -479,17 +480,20 @@ says little.
   the upper Yakima, further south on the same slope of the Cascades
   (SIR 2007-5007, table 2, *reported*);
 - 580 mm in a model of the Entiat Experimental Forest, a forest of pine and
-  Douglas fir in the next valley to the east, before it burned in 1970. That
-  model was tested by the flow only (Bowles et al. 1975, p. 33, *reported*).
-  What was measured there says the same: 710 mm of precipitation, in the mean
-  of the area, less the 108 to 181 mm that ran off from its three basins
-  (pp. 4 and 5) are 529 to 602 mm (by hand). Seibert et al. (2010, p. 380)
-  give 580 mm of precipitation. That is one gauge at 920 m, low in basins that
-  go up to 2,164 m, and no mean of them.
+  Douglas fir in the next valley to the east, before it burned in 1970 (Bowles
+  et al. 1975, p. 33, *reported*). That is rather an upper limit. In this model
+  as much evaporates in every month as two evaporation pans elsewhere and the
+  temperature would allow (pp. 10 and 33), and its authors expect less than
+  that in late summer. The model was fitted to the flow of the three basins of
+  the forest, and nothing else tested it. So what was measured there is no
+  second witness: 710 mm of precipitation, in the mean of the area, less the
+  108 to 181 mm that ran off (pp. 4 and 5) are 529 to 602 mm (by hand). Seibert
+  et al. (2010, p. 380) give 580 mm of precipitation. That is one gauge at
+  920 m, low in basins that go up to 2,164 m, and no mean of them.
 
-So A, with 559 mm, is above the two basins of the USGS and where the Entiat
-forest is. C, with 683 mm, is above all of them. PNNL's values, with 219 to
-256 mm, are far below.
+So A, with 559 mm, is above the two basins of the USGS and close to what is
+rather the upper limit of the Entiat forest. C, with 683 mm, is above all of
+them. PNNL's values, with 219 to 256 mm, are far below.
 
 **What else could the gap come from?** From nothing that is large enough:
 
@@ -549,7 +553,7 @@ too, and the rest (by hand).
   brought to the level of that grid. The grid is scaled to PRISM's mean of 1981
   to 2010, and the same mean brings it to the finer cells of AORC (Fall et al.
   2023, sections 2.2, 2.4.1 and 2.4.2, *reported*). PNNL's 13 tables run from
-  1950 to 2013, as the grid does, and have 1,319 mm in 1981 to 2010 (by hand,
+  1950 to 2013, as the grid does, and have 1,313 mm in 1981 to 2010 (by hand,
   each cell with the table nearest to it). So the two weathers of this test are
   not two witnesses.
 - *The one station in the basin speaks for the highest map.* Trinity began in
@@ -629,7 +633,7 @@ The table for Pope Ridge lies 11.6 km away, those of the other two 2.2 and
 | **2012**, measured | 1,110 | April 9 | May 30 |
 | A | 300 (-73%) | April 1 | April 28 |
 | C | 648 (-42%) | March 27 | May 13 |
-| D | 1,083 (-2%) | March 28 | May 17 |
+| D | 1,082 (-2%) | March 28 | May 17 |
 | **2013**, measured | 742 | March 22 | May 12 |
 | A | 184 (-75%) | January 29 | April 3 |
 | C | 287 (-61%) | February 28 | April 11 |
@@ -658,14 +662,15 @@ truth, and that is not known (by hand, from the numbers above):
 | 485 | the USGS has it for the upper Yakima | 273 | 74 |
 | 526 | PRISM's mean of 1971 to 2000 less the gauge | 314 | 33 |
 | 580 | a model of the Entiat forest has it | 368 | -21 |
-| 529 to 602 | the precipitation of the Entiat forest less its runoff | 317 to 390 | 30 to -43 |
+| 529 to 602 | the precipitation of the Entiat forest less its runoff, to which that model was fitted | 317 to 390 | 30 to -43 |
 
 By each line but the first the larger part of the gap is precipitation that is
 missing: three fifths to three quarters of it if the basins of the USGS are the
 guide, and nine tenths to all of it if the Entiat forest is. Then the trees of
-A use no more than such a forest does, or hardly more. What is missing would
-mostly run off. In the 22 years of A a year with 100 mm more precipitation has
-8 mm more that evaporates, and in C 15 mm (by hand, a straight line through the
+A use no more than such a forest does, or hardly more. The two lines of that
+forest are one piece of evidence, not two (above). What is missing would mostly
+run off. In the 22 years of A a year with 100 mm more precipitation has 8 mm
+more that evaporates, and in C 15 mm (by hand, a straight line through the
 years of `water.csv`).
 
 **The open questions of PLAN.md that named this task.**

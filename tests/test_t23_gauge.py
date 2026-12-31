@@ -610,6 +610,15 @@ def test_the_maps_of_the_shading_are_made_by_mended_programs(runs, pnnl):
         for month in range(1, 13)]
 
 
+def test_two_scripts_mend_the_same_words(runs):
+    """Nothing here runs the programs, so a place that is mended otherwise in
+    one of the two scripts has to be seen in their words."""
+    other = script("terrain_shading")
+    assert runs.MENDED == {
+        "make_shade_maps_bin": other.CHANGES["mended_all"],
+        "average_shadow_bin": other.CHANGES_IN_THE_MEAN["mended_all"]}
+
+
 def test_a_program_that_is_not_the_one_of_the_example_is_told(
         runs, pnnl, tmp_path):
     path = tmp_path / "input" / "shadow" / "Shadow.05.bin"

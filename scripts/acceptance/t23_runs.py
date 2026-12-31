@@ -40,7 +40,9 @@ whole loses a tenth of its sunlight. `E_mended_no_shading` is `E_mended`
 without terrain shading. The last three have terrain shading with the default
 values: `C_right_maps` is C with the maps made anew, `C_pnnl_maps` C with those
 of the example, and `A_right_maps` is A with the maps made anew, in the six
-years of B and F. The maps need gcc.
+years of B and F. The maps need gcc, and PNNL's two programs for them. They are
+in ../src/DHSVM/program beside the folder of CB_DHSVM, so that has to be a
+DHSVM that wader's build_dhsvm.sh built.
 
 - `fetch` gets the days of the gauge and of three snow stations, and reads
   AORC again with GDAL alone: the mean over the basin and the cells of the
