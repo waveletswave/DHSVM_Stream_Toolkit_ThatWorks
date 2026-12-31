@@ -3,9 +3,9 @@
 DHSVM-PNNL `e6f333d`, PNNL's Chiwawa case, water year 1971. Script:
 `scripts/acceptance/terrain_shading.py`, about 45 minutes; tables in
 `terrain_shading_2026_12_30/`. Small streams, the map of the sky and Camp
-Branch were added on 2026-12-31, after a review of #88. Camp Branch has a
-script of its own, `scripts/acceptance/terrain_shading_camp_branch.py`, 5
-minutes.
+Branch were added on 2026-12-31, after a review of #88, and the light of land
+that leans to another side after one of #91. Camp Branch has a script of its
+own, `scripts/acceptance/terrain_shading_camp_branch.py`, 8 minutes.
 
 This package writes `Shading = FALSE`. Without terrain shading the year on
 Chiwawa was said to have 7% more flow where both runs begin with PNNL's first
@@ -29,7 +29,8 @@ with the review and show one thing more:
   the shading, with maps that keep the light. Their year changes by 4% at
   most.
 - On Camp Branch, 3.4 km2 that face southeast and have little snow, the year
-  has 2% more flow without the shading.
+  has 2% more flow without the shading. With the light of the same land turned
+  to the north it has 3% less.
 
 ## What the switch turns off
 
@@ -175,7 +176,7 @@ outlet, second year (`flow_change.csv`, `flow_change_monthly.csv`,
   May.
 - *April is the month that is least sure.* It has 3 to 4% of the year's flow,
   and the melt begins in it. Without the maps the outlet has 8.2% more then,
-  and the reaches of 259 and 113 km2 have 29.6 and 23.5% more. With `own` it is
+  and the reaches of 259 and 113 km2 have 29.6 and 23.4% more. With `own` it is
   2.5% less, 9.3% more and 2.8% more.
 - *Maps that owe nothing to PNNL's programs say the same* (`own`). The script
   makes them from the DEM (`own_maps`): the direct light on a square metre of
@@ -286,14 +287,21 @@ above.
 ## Camp Branch: 3.4 km2 and little snow
 
 Everything above is Chiwawa, where snow makes the flow. Camp Branch in North
-Carolina is a small, steep basin that faces southeast; as a whole it falls by
-16 degrees that way (by hand). Its case is the example of `casewright init`
-with the boundary, the DEM and the clock of the basin, and all of it is public:
-the weather of AORC, the soil of SOLUS100, the land cover of Annual NLCD for
-2016, and the package's own values. DHSVM ran the water years 2017 to 2019
-twice in a row, without maps and with maps for each hour that are made as `own`
-is. The second time, without its first five days, at the outlet, the run
-without the maps against the one with them (`camp_branch.csv`):
+Carolina is a small, steep basin that faces southeast. As a whole it falls by
+15.6 degrees, to 134 degrees from north: that is the mean of the slopes of its
+cells, each with its direction, and the script prints it. The case is the
+example of `casewright init` with the boundary, the DEM and the clock of the
+basin, and all of it is public: the weather of AORC, the soil of SOLUS100, the
+land cover of Annual NLCD for 2016, and the package's own values. What has no
+default is as in the example, the soil depth of 2 to 6 m too. Two settings are
+other ones, those of the other scripts for Camp Branch: a channel starts where
+47,571.5 m2 drain, not 50,000, and the width and the bank height of the
+channels follow the Appalachian Highlands, not the whole country.
+
+DHSVM ran the water years 2017 to 2019 twice in a row, without maps and with
+maps for each hour that are made as `own` is. The second time, without its
+first five days, at the outlet, the run without the maps against the one with
+them (`camp_branch.csv`, rows `own`):
 
 | water year | year | November to March | day of low flow | highest 1% of the hours | daily NSE | sunlight without and with, W/m2 | evapotranspiration without and with, mm |
 |---|---|---|---|---|---|---|---|
@@ -306,10 +314,13 @@ without the maps against the one with them (`camp_branch.csv`):
   8% more sunlight than flat ground would, for it leans towards the sun.
   Without them that is missing. In the three years 51 mm less evaporate, and
   51 mm more come to the channels.
-- *It comes from the low sun of autumn and winter.* Over a day the maps
-  multiply the direct light by 1.36 in January, 1.00 in June and 1.40 in
-  December (`camp_branch_months.csv`). October has 5% more flow without them,
-  November 7%, and March to August about 1%.
+- *Most of the difference comes from August to October*, 9 of the 17 mm in a
+  year (`camp_branch_months.csv`). The sun is lower by then, and the trees
+  still have their leaves. In winter the maps add more to the direct light,
+  1.36 times that of flat ground in January and 1.40 times in December against
+  1.00 in June, but then little evaporates. The flow shows it later. At the end
+  of September the soil holds 3.5 to 8.0 mm more without the maps (by hand).
+  October then has 5% more flow, November 7%, and March to August about 1%.
 - *Snow has little part in it.* At its most it holds 25 mm of water.
 - *Inside the basin* the year has more flow at 37 of the 39 reaches, by up to
   6.3%, and less at two, by up to 2.2%. The daily NSE is 0.98 or more
@@ -319,6 +330,39 @@ without the maps against the one with them (`camp_branch.csv`):
   tile, the light of each month is the same within 0.002 in the mean of the
   basin, and the changes of the flow in the table differ by less than 0.02
   percentage points (by hand).
+
+### The same land with its light turned
+
+The basin leans towards the sun, and that makes the sign. For one that leans
+away from it, the light was made once more for the same land after a turn, so
+that as a whole it falls to the south, the northeast and the north. Only the
+light is another one. The DEM of DHSVM, the channels, the soil, the land cover
+and the weather stay as they are, and so does the run without maps. All three
+years, the second time, at the outlet, that run against the ones with maps:
+
+| the basin falls to | direct light in January and December, 1 on flat ground | year, all three | each year | November to March | day of low flow | highest 1% of the hours | daily NSE | sunlight without and with, W/m2 | evapotranspiration without and with, mm |
+|---|---|---|---|---|---|---|---|---|---|
+| southeast, as it does | 1.36, 1.40 | +2.0% | +2.0 to +2.1% | +2.7% | +6.9% | +1.4% | 0.998 | 191, 207 | 1,941, 1,992 |
+| south | 1.53, 1.58 | +2.7% | +2.5 to +3.2% | +3.9% | +9.4% | +2.2% | 0.997 | 191, 212 | 1,941, 2,009 |
+| northeast | 0.66, 0.63 | -2.2% | -3.5 to -1.7% | -2.7% | -8.0% | -1.3% | 0.998 | 191, 176 | 1,941, 1,883 |
+| north | 0.47, 0.42 | -3.3% | -4.9 to -2.8% | -4.1% | -12.5% | -2.1% | 0.995 | 191, 168 | 1,941, 1,852 |
+
+- *Away from the sun it is less flow, not more.* On land that falls to the
+  north the maps take 12% from the sunlight of flat ground. Without them the
+  basin has it, 89 mm more evaporate in the three years, and 87 mm less come to
+  the channels.
+- *The size stays the same*, 2 to 3% in the three years together. The most in
+  one year is 4.9%, to the north in 2017, the driest of the three. The daily
+  NSE is 0.987 or more in every year.
+- *Inside the basin* the year has less flow at 35 of the 39 reaches where it
+  falls to the north, by up to 6.4%, and more at four, by up to 2.6%.
+- *Ridges far away change little here, too.* With the DEM that reaches 5 km
+  farther the light of a month is less by up to 0.005 to the north and by up to
+  0.011 to the northeast and to the south, in the mean of the basin. The
+  changes of the flow in the table then differ by at most 0.06 percentage
+  points, those of the day of low flow by up to 0.3 (by hand).
+- *The turn is right.* After 90, 180 and 270 degrees the maps are those of a
+  DEM that was itself turned, cell for cell (by hand).
 
 ## What maps of this package would need
 
@@ -343,10 +387,10 @@ Version 0.1 has none. If a later one makes them, for `Shading = TRUE`:
   of PNNL's soil and vegetation. #87 has runs with the default values, too.
   Without the shading the year there has 1.4% less flow with PNNL's weather
   (1992 to 2013) and 0.3% less with AORC (1998 to 2003), and May 7.1 and 4.5%
-  less.
+  less, beside PNNL's maps put right.
 - Small streams in other years. Their numbers are those of 1971.
-- A small basin that faces north, away from the sun. Camp Branch leans towards
-  it.
+- A real basin that faces north. For Camp Branch only the light was turned.
+  Its trees, its soil and its snow stay those of a slope to the southeast.
 - The maps are those of the 15th of each month. The sun of DHSVM is up to 33
   minutes off (`input_set_2026_12_27.md`), and that of the program is off in
   the same way. That of `own` is on time.
