@@ -534,7 +534,10 @@ def test_input_for_another_time_than_that_of_the_configuration(
         rf"(?m)^({key} = )\S+", rf"\g<1>{value}", text))
     flows = {"outlet_1": WAVE[:18] if said.startswith("18") else WAVE}
     run_dhsvm(case / "out" / "dhsvm", flows)
-    assert found(case)[ENDS] == (FAILED, said)
+    checked = found(case)
+    assert checked[ENDS] == (FAILED, said)
+    # its balance is there, so what came in is told beside what the case has
+    assert checked[GOT] == (PASSED, "4.50 mm, and the case has 4.51 mm")
 
 
 def test_input_with_another_step(case):
@@ -697,6 +700,11 @@ def test_a_lapse_rate_that_ends_the_precipitation(case):
 
 
 # An even storm over 781,043 cells: the sum of DHSVM can be off by 2.3% of it
+OFF_AS_WELL = "; with the rounding {:.3f} mm. DHSVM's sum of the " \
+    "precipitation can be off by up to {} mm as well, and nobody can say by " \
+    "how much, because the case has another one"
+
+
 @pytest.mark.parametrize("rain, error, asked, unknown, mass, got", [
     # the sum of the storm is off, and with it the balance
     (98.932, -9.708, 100.005, "", (PASSED, "0.0010%, 0.001 mm of 99 mm; "
@@ -706,22 +714,36 @@ def test_a_lapse_rate_that_ends_the_precipitation(case):
       "adds up with what the case has")),
     # something else came in, for the balance adds up with that; or as much is
     # lost as the sum of the storm lacks, but for what was left before
-    (98.932, -10.700, 100.005, "", (PASSED, "0.0809%, 0.080 mm of 99 mm; "
-                                    "with the rounding 10.700 mm"),
+    (98.932, -10.700, 100.005, "", (OPEN, "0.0809%, 0.080 mm of 99 mm"
+                                    + OFF_AS_WELL.format(10.7, "2.30")),
      (FAILED, "98.93 mm, and the case has 100.00 mm. For its rounding the sum "
       "of DHSVM can be off by 2.33 mm, but then 0.993 mm of water are lost")),
-    (101.0, -10.780, 100.005, "", (PASSED, "0.0000%, 0.000 mm of 101 mm; "
-                                   "with the rounding 10.780 mm"),
+    (101.0, -10.780, 100.005, "", (OPEN, "0.0000%, 0.000 mm of 101 mm"
+                                   + OFF_AS_WELL.format(10.78, 2.35)),
      (FAILED, "101.00 mm, and the case has 100.00 mm. For its rounding the "
       "sum of DHSVM can be off by 2.33 mm, but then 0.995 mm of water are "
       "made")),
-    # it adds up with both, within what may be: then the case is right
+    # it adds up with both, as far as the mass error goes, and with neither as
+    # far as the precipitation may be off: 0.4 mm are more than 0.1%
     (99.200, -10.380, 100.0, "", (PASSED, "0.4032%, 0.400 mm of 99 mm; above "
                                   "0.1%, and passed only because it is not "
                                   "above 0.5 mm; with the rounding 10.380 mm"),
-     (PASSED, "99.20 mm, and the case has 100.00 mm; passed only because the "
+     (OPEN, "99.20 mm, and the case has 100.00 mm. For its rounding the sum "
+      "of DHSVM can be off by 2.33 mm, and its balance does not tell what "
+      "came in")),
+    # what came in by the balance is held against the limit that is told
+    (98.932, -9.607, 100.005, "", (PASSED, "0.1011%, 0.100 mm of 99 mm; above "
+                                   "0.1%, and passed only because it is not "
+                                   "above 0.5 mm; with the rounding 9.607 mm"),
+     (PASSED, "98.93 mm, and the case has 100.00 mm; passed only because the "
       "sum of DHSVM can be off by 2.33 mm for its rounding, and its balance "
       "adds up with what the case has")),
+    (98.932, -9.606, 100.005, "", (PASSED, "0.1021%, 0.101 mm of 99 mm; above "
+                                   "0.1%, and passed only because it is not "
+                                   "above 0.5 mm; with the rounding 9.606 mm"),
+     (OPEN, "98.93 mm, and the case has 100.00 mm. For its rounding the sum "
+      "of DHSVM can be off by 2.33 mm, and its balance does not tell what "
+      "came in")),
     # it adds up with neither: 2 mm are lost
     (98.932, -11.708, 100.005, "", (FAILED, "2.0226%, 2.001 mm of 99 mm; "
                                     "with the rounding 11.708 mm"),
@@ -735,10 +757,33 @@ def test_a_lapse_rate_that_ends_the_precipitation(case):
      (OPEN, "98.93 mm, and the case has 100.00 mm. For its rounding the sum "
       "of DHSVM can be off by 2.33 mm, and its balance does not tell what "
       "came in")),
-    # more than any rounding makes
-    (97.000, -9.708, 100.005, "", (FAILED, "1.1052%, 1.072 mm of 97 mm; with "
-                                   "the rounding 9.708 mm"),
+    # more than any rounding makes. So another storm came in, and nobody knows
+    # how far the sum of that is off: it can be what is left, and it can hide
+    # as much that is lost. Of 94.102 mm it is 2.19 at most
+    (94.102, -9.898, 100.005, "", (OPEN, "0.9373%, 0.882 mm of 94 mm"
+                                   + OFF_AS_WELL.format(9.898, 2.19)),
+     (FAILED, "94.10 mm, and the case has 100.00 mm")),
+    (94.102, -10.778, 100.005, "", (OPEN, "0.0021%, 0.002 mm of 94 mm"
+                                    + OFF_AS_WELL.format(10.778, 2.19)),
+     (FAILED, "94.10 mm, and the case has 100.00 mm")),
+    (200.0, -10.780, 100.005, "", (OPEN, "0.0000%, 0.000 mm of 200 mm"
+                                   + OFF_AS_WELL.format(10.78, 4.66)),
+     (FAILED, "200.00 mm, and the case has 100.00 mm")),
+    # but not more than that: 0.5 and 2.2584 mm of 97 mm
+    (97.000, -13.538, 100.005, "", (OPEN, "2.8433%, 2.758 mm of 97 mm"
+                                    + OFF_AS_WELL.format(13.538, 2.26)),
      (FAILED, "97.00 mm, and the case has 100.00 mm")),
+    (97.000, -13.539, 100.005, "", (FAILED, "2.8443%, 2.759 mm of 97 mm; with "
+                                    "the rounding 13.539 mm"),
+     (FAILED, "97.00 mm, and the case has 100.00 mm")),
+    # and next to nothing where next to nothing came in, or nothing at all
+    (10.0, -11.516, 100.005, "", (FAILED, "7.3600%, 0.736 mm of 10 mm; with "
+                                  "the rounding 11.516 mm"),
+     (FAILED, "10.00 mm, and the case has 100.00 mm")),
+    (0.0, -11.2, 100.005, "", (PASSED, "0.420 mm, without any precipitation; "
+                               "passed only because it is not above 0.5 mm; "
+                               "with the rounding 11.200 mm"),
+     (FAILED, "0.00 mm, and the case has 100.00 mm")),
     # what passes as the precipitation of the case is what came in: 0.53 mm
     # are lost then, and not 0.45
     (99.92, -11.23, 100.0, "", (FAILED, "0.5304%, 0.530 mm of 100 mm; with "
@@ -768,6 +813,36 @@ def test_how_far_the_sum_of_the_precipitation_can_be_off(looked):
     assert replace(run, steps=24).rain_off is None      # at most 0.128 mm
     run = replace(run, rounding=None)
     assert run.rain_off is None and run.left is None
+
+
+@pytest.mark.parametrize("cells, rain, error, asked, most, word, more", [
+    # on a small grid another storm does not matter
+    (4276, 95.0, 0.4, 100.0, None, PASSED, "; above 0.1%, and passed only "
+     "because it is not above 0.5 mm; with the rounding 0.400 mm"),
+    (4276, 95.0, -0.05, 100.0, None, PASSED, "; with the rounding 0.050 mm"),
+    # 0.09 mm, and 0.013 that nobody knows: more than 0.1% together
+    (4276, 95.0, 0.09, 100.0, None, PASSED, "; passed only because it is not "
+     "above 0.5 mm; with the rounding 0.090 mm"),
+    # nobody can say what came in, for the lapse rate takes more away than
+    # there is. Then no two cells get the same, and no side comes before
+    (781043, 95.0, 0.4, None, None, PASSED, "; above 0.1%, and passed only "
+     "because it is not above 0.5 mm; with the rounding 0.400 mm"),
+    # the sums of the water can be off, and that of the storm: 2.0 + 2.21 mm
+    (781043, 95.0, 4.7, 100.005, 2.0, OPEN, None),
+    (781043, 95.0, 4.72, 100.005, 2.0, FAILED, None),
+    (781043, 100.0, 2.6, 100.005, 2.0, FAILED, None),     # and here is not
+    # a balance that is none
+    (781043, 95.0, np.nan, 100.005, 2.0, FAILED, None),
+    (781043, 95.0, np.nan, 100.005, None, FAILED, None)])
+def test_another_precipitation_than_that_of_the_case(
+        looked, cells, rain, error, asked, most, word, more):
+    off = {"unknown": "no state"} if most else {"start": 0.0, "end": 0.0}
+    said, text = of_the_mass(looked, rain, error, asked, cells=cells,
+                             most=most, **off)
+    assert said == word
+    if more:
+        assert text == f"{100 * abs(error) / rain:.4f}%, {abs(error):.3f} " \
+            f"mm of 95 mm{more}"
 
 
 # -------------------------------- wader --------------------------------

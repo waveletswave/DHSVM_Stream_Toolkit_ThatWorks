@@ -38,6 +38,7 @@ from decimal import Decimal
 from html.parser import HTMLParser
 from importlib.metadata import version
 from pathlib import Path
+from types import SimpleNamespace
 
 import netCDF4
 import numpy as np
@@ -1192,8 +1193,9 @@ class Case:
     def held(self, when):
         """The water in the basin at the "Start" or the "End" of the run by
         its states, mm: as DHSVM adds it up, one cell after the other in four
-        numbers of 4 bytes; the same in numbers of 8 bytes; and what of it the
-        channels take away. None if there is no such state."""
+        numbers of 4 bytes; the same with 8 bytes for the soil, and for all;
+        and what of it the channels take away. None if there is no such
+        state."""
         if when in self.water:
             return self.water[when]
         folder = self.out / "dhsvm" / {"Start": "state", "End": "output"}[when]
@@ -1210,7 +1212,7 @@ class Case:
             -1, *self.inside.shape) for path in paths)
         four, half = np.float32, len(plants) // 2
         leaves, pack, ground, ponds = [four(0)] * 4
-        exact = taken = 0.0
+        exact = earth = taken = 0.0
         for row, col, kinds, layers in self.cells():
             for i in range(kinds):
                 wet = max(plants[i, row, col], four(0)) \
@@ -1225,24 +1227,31 @@ class Case:
                     begins_with(moist, layers) if when == "Start" else moist,
                     layers):
                 ground += four(wet) * four(thick) * four(rest)
-                exact += float(wet) * thick * rest
+                earth += float(wet) * thick * rest
                 taken += float(wet) * thick * (1 - rest)
         on_its_way = 0
         if when == "End":       # to the next cell, which is in no state
             head, *_, last = (folder / "Mass.Balance").read_text().splitlines()
             on_its_way = float(last.split()[head.split().index("SatFlow")])
         mean = 1000 / len(self.cells())
-        self.water[when] = (
-            mean * sum(map(float, (leaves, pack, ground, ponds)))
-            + 1000 * on_its_way, mean * exact + 1000 * on_its_way,
-            mean * taken)
+        above = sum(map(float, (leaves, pack, ponds)))
+        self.water[when] = *(mean * total + 1000 * on_its_way for total in (
+            above + float(ground), above + earth, exact + earth)), mean * taken
         return self.water[when]
+
+    def summed(self, when):
+        """Which of the first three of held() DHSVM printed, 0, 1 or 2; None
+        if it is none of them."""
+        name = {"Start": "Initial Storage", "End": "Final Storage"}[when]
+        fits = [i for i, total in enumerate(self.held(when)[:3])
+                if abs(total - self.of_balance()[name]) <= APART]
+        return fits[0] if fits else None
 
     def off(self, when):
         """How far DHSVM's sum of the water at the "Start" or the "End" of the
         run is off, mm; None if nobody can say."""
         found = self.held(when)
-        return found and found[0] - found[1]
+        return found and found[self.summed(when) or 0] - found[2]
 
     def at_most(self):
         """How far its two sums can be off together, mm: each layer of each
@@ -2227,56 +2236,71 @@ class Case:
 
     def of_its_rain(self):
         """What DHSVM's sum of the precipitation has more than the case, mm,
-        and how much of that its rounding can make: the sum goes through all
-        cells and then through all steps, and half of the step from one number
-        of 4 bytes to the next is 2^-24 of it at most. If all numbers are the
-        same, the sum is half of what it is at the end when they come, in the
-        mean of them all."""
+        and how much of that its rounding can make."""
         if self.rain is None:
-            asked, times = self.for_dhsvm(), len(self.cells()) + self.run(
-                "dhsvm")["asked"]
+            asked = self.for_dhsvm()
             self.rain = self.of_balance()["Precip/Inflow"] - asked, \
-                asked / 2 * times / 2 ** 24 + 0.0005
+                self.rounds(asked)
         return self.rain
 
+    def rounds(self, rain):
+        """How far DHSVM can be off for its rounding if it adds up so much
+        precipitation, mm: the sum goes through all cells and then through all
+        steps, and half of the step from one number of 4 bytes to the next is
+        2^-24 of it at most. If all numbers are the same, the sum is half of
+        what it is at the end when they come, in the mean of them all. And the
+        balance has three digits."""
+        times = len(self.cells()) + self.run("dhsvm")["asked"]
+        return rain / 2 * times / 2 ** 24 + 0.0005
+
     def what_is_left(self):
-        """What does not add up in DHSVM's balance, mm, without the rounding
-        of its sums, or None if nobody can say; whether that, in the three
-        digits that DHSVM writes, is as it has to be, or None if nobody can
-        say that either; and how far the sum of the precipitation is off. That
-        is None if its rounding does not make so much, and if it is more than
-        the check of it lets pass and the balance adds up as long as nothing is
-        said of it."""
+        """What does not add up in DHSVM's balance without the rounding of its
+        sums: `left`, mm, None if nobody can say; `good`, whether that is as
+        it has to be, in the three digits that DHSVM writes, None if nobody
+        can say that either; `rain`, how far the sum of the precipitation is
+        off, None if its rounding does not make so much, and if it is `other`,
+        more than the check of it lets pass, and the balance adds up as long
+        as nothing is said of it; and `unsure`, by how much that sum can be
+        off then."""
         found, off = self.of_balance(), [self.off("Start"), self.off("End")]
         error, rain = found["Mass Error (mm)"], found["Precip/Inflow"]
-        limit = max(LEAST, MOST * rain)
-        if None not in off:
-            more, can_be = self.of_its_rain()
-            left = [error - off[1] + off[0] + part for part in (more, 0)]
-            much = abs(more) > max(ROUNDED, MOST * (rain - more))
-            if abs(more) > can_be or (
-                    much and abs(left[0]) > limit >= abs(left[1])):
-                more, left = None, left[1:]
-            return left[0], abs(round(left[0], 3)) <= limit, more
-        most = self.at_most()
-        return None, True if abs(error) + most <= limit else False \
-            if abs(error) - most > limit else None, None
+        limit, (more, can_be) = max(LEAST, MOST * rain), self.of_its_rain()
+        other = abs(more) > max(ROUNDED, MOST * (rain - more))
+        made = SimpleNamespace(left=None, rain=None, other=other, unsure=0.0)
+        size, spread = abs(error), 0.0
+        if None in off:
+            spread = self.at_most()
+        else:
+            made.left = error - (off[1] - off[0])
+            alone, both = (abs(made.left + part) for part in (0, more))
+            if abs(more) <= can_be and not (
+                    other and alone <= limit and both > limit):
+                made.rain = more
+                made.left += more
+            size = round(abs(made.left), 3)
+        if other and made.rain is None:
+            made.unsure = self.rounds(rain)
+        spread += made.unsure
+        made.good = None if size - spread <= limit < size + spread \
+            else size <= limit
+        return made
 
     def of_what_came_in(self):
         """What the check of the precipitation says, and its word."""
-        found, (more, can_be) = self.of_balance(), self.of_its_rain()
-        rain, (left, good, off) = found["Precip/Inflow"], self.what_is_left()
+        (more, can_be), made = self.of_its_rain(), self.what_is_left()
+        rain, left = self.of_balance()["Precip/Inflow"], made.left
         text, numbers = "{} mm, and the case has {} mm", [rain, rain - more]
-        if abs(more) <= max(ROUNDED, MOST * numbers[1]):
+        if not made.other:
             return (text, *numbers), GOOD
         if abs(more) > can_be:
             return (text, *numbers), BAD
         off_by = "the sum of DHSVM can be off by {} mm"
-        if left is not None and off is None:
+        if left is not None and made.rain is None:
             return (f"{text}. For its rounding {off_by}, but then {{}} mm of "
                     f"water are {'lost' if left + more < 0 else 'made'}",
                     *numbers, can_be, in_three_digits(left + more)), BAD
-        if left is not None and good:
+        if left is not None and abs(round(left, 3)) <= max(
+                ROUNDED, MOST * numbers[1]):
             return (f"{text}; passed only because {off_by} for its rounding, "
                     "and its balance adds up with what the case has", *numbers,
                     can_be), GOOD
@@ -2286,8 +2310,9 @@ class Case:
     def of_what_is_left(self, whole):
         """What the check of it says, and its word, for a balance whose lines
         add up if it is ``whole``."""
-        found, (left, good, _) = self.of_balance(), self.what_is_left()
+        found, made = self.of_balance(), self.what_is_left()
         error, rain = abs(found["Mass Error (mm)"]), found["Precip/Inflow"]
+        left, good = made.left, made.good
         size = error if left is None else round(abs(left), 3)
         text, numbers = "{} mm, without any precipitation", [
             error if left is None else in_three_digits(left)]
@@ -2295,7 +2320,7 @@ class Case:
             text = "{}%, {} mm of {} mm"
             numbers = [of_the_rain(numbers[0], rain), *numbers, rain]
         most = 0 if left is not None else self.at_most()
-        if good and size + most > MOST * rain:
+        if good and size + most + made.unsure > MOST * rain:
             text += "; " + "above 0.1%, and " * (size > MOST * rain > 0) \
                 + "passed only because it is not above 0.5 mm"
         if left is None:
@@ -2306,6 +2331,11 @@ class Case:
         else:
             text += "; with the rounding {} mm"
             numbers.append(error)
+            if good is None:
+                text += (". DHSVM's sum of the precipitation can be off by up "
+                         "to {} mm as well, and nobody can say by how much, "
+                         "because the case has another one")
+                numbers.append(made.unsure)
         return (text, *numbers) if whole else None, OPEN \
             if whole and good is None else word(good and whole)
 
@@ -2564,21 +2594,31 @@ class Case:
     def of_the_rounding(self):
         """What does not add up in DHSVM's balance, and what is left of that
         without the rounding of its sums."""
-        found, (left, good, more) = self.of_balance(), self.what_is_left()
+        found, made = self.of_balance(), self.what_is_left()
         error, rain = found["Mass Error (mm)"], found["Precip/Inflow"]
+        left, good, more = made.left, made.good, made.rain
 
         def of(size):
             """The numbers for so many mm."""
             return [size, *([of_the_rain(size, rain)] if rain else [])]
         part = ", {}% of the precipitation" * bool(rain)
+        longer = any(self.held(when) and self.summed(when)
+                     for when in ("Start", "End"))
         text = (f"What does not add up is {{}} mm by DHSVM's own balance{part}"
-                ". That number includes a rounding: in each step DHSVM adds "
-                "up the water in all {} cells, one after the other, in a "
-                "number of seven digits. ")
+                f". {'I' if longer else 'That number includes a rounding: i'}n"
+                " each step DHSVM adds up the water in all {} cells, one after"
+                " the other, " + (
+                    "and this one has more digits for that than the seven of "
+                    "the published DHSVM. " if longer else
+                    "in a number of seven digits. "))
         numbers = [*of(abs(error)), len(self.cells())]
         much = "more than 0.1% of the precipitation and more than 0.5 mm"
-        ends = "this run loses water." if (
-            error if left is None else left) < 0 else "this run makes water."
+        less = (error if left is None else left) < 0
+        ends = f"this run {'loses' if less else 'makes'} water"
+        if made.other and more is not None:
+            ends += f", or {'less' if less else 'more'} came in than the " \
+                "case has"
+        ends += "."
         if left is None:
             yield "runs", text + (
                 "This sum can be off at the start and at the end, by up to "
@@ -2590,7 +2630,7 @@ class Case:
             return
         for when, name in ("Start", "Initial Storage"), (
                 "End", "Final Storage"):
-            if abs(self.held(when)[0] - found[name]) > APART:
+            if self.summed(when) is None:
                 yield "runs", (f"{name} is not the {self.held(when)[0]} mm "
                                "that are in the states")
         yield "runs", text + (
@@ -2598,12 +2638,16 @@ class Case:
             "and the balance takes the one from the other. "
             + "The precipitation is added up in the same way, and that sum is "
             "off by {} mm in the whole run. " * (more is not None and rain > 0)
-            + f"Added up with more digits, {{}} mm are left{part}." + (
-                "" if good else f" That is {much}. {NO_ROUNDING}: {ends}")), \
+            + f"Added up with more digits, {{}} mm are left{part}." + {
+                True: "", False: f" That is {much}. {NO_ROUNDING}: {ends}",
+                None: " The precipitation is added up in the same way, and "
+                "that sum can be off by up to {} mm. Nobody can say by how "
+                "much, because the case has another one. So water can be lost "
+                "here, or none."}[good]), \
             *numbers, *((off - TWO_WAYS, off + TWO_WAYS) for off in (
                 self.off("Start"), self.off("End"),
                 *([more] if more is not None and rain > 0 else []))), \
-            *of(in_three_digits(left))
+            *of(in_three_digits(left)), *[made.unsure] * (good is None)
 
     def of_the_water(self):
         """Two numbers of DHSVM's balance that look like two others, and

@@ -109,6 +109,9 @@ def test_a_hollow_below_the_outlet(found, lower, said):
     found.manifest["checks"]["basin.outlets"]["found"][
         "above_the_lowest_place"] = 1.5
     assert "lower than the outlet" not in read(land.basin(found))[0]
+    # and older cases do not say whether it is the lowest place
+    del found.manifest["checks"]["basin.outlets"]
+    assert "lower than the outlet" not in read(land.basin(found))[0]
 
 
 def test_a_basin_at_the_edge_of_the_map(found):
@@ -648,7 +651,7 @@ def test_what_is_left_of_the_mass_error(found, rain, error, start, end, part,
                                         said, left, more):
     run = found.runs["dhsvm"]
     run.balance = [("Precip/Inflow", rain), ("Mass Error (mm)", error)]
-    run.rounding = Rounding(12345, start, end)
+    run.rounding, run.asked = Rounding(12345, start, end), rain
     text, tables = read(outcome.runs(found))
     assert tables["balance"][-1][-1] == part
     assert f"What does not add up is {said}. That number" in text
@@ -672,11 +675,52 @@ def test_the_sum_of_the_precipitation_is_off_too(found):
         "The precipitation is added up in the same way, and that sum is off "
         "by -1.073 mm in the whole run. ", "0.001 mm are left, 0.0010%", ""
         ) in read(outcome.runs(found))[0]
-    # its rounding does not make 10 mm: another storm came in
-    run.asked = 109.0
+    # its rounding does not make 9 mm: another storm came in, and nobody
+    # knows how far the sum of that one is off
+    run.asked = 90.0
     assert said.format(
-        "", "1.072 mm are left, 1.0836%", f" That is {MORE}. Rounding does "
-        f"not explain it: {MAKES}") in read(outcome.runs(found))[0]
+        "", "1.072 mm are left, 1.0836%", " The precipitation is added up in "
+        "the same way, and that sum can be off by up to 2.30 mm. Nobody can "
+        "say by how much, because the case has another one. So water can be "
+        "lost here, or none.") in read(outcome.runs(found))[0]
+    # more than that
+    run.balance = [("Precip/Inflow", 98.932), ("Mass Error (mm)", -13.9)]
+    assert said.format(
+        "", "3.120 mm are left, 3.1537%", f" That is {MORE}. Rounding does "
+        f"not explain it: {LOSES}") in read(outcome.runs(found))[0]
+
+
+@pytest.mark.parametrize("rain, error, left, more", [
+    # 2 mm are lost, or another storm came in: the balance tells neither
+    (98.932, -11.708, "2.001 mm are left, 2.0226%", "this run loses water, or "
+     "less came in than the case has."),
+    (101.0, -9.0, "2.775 mm are left, 2.7475%", "this run makes water, or "
+     "more came in than the case has."),
+    # what came in is what the case has, as far as anybody can see
+    (99.95, -12.0, "1.275 mm are left, 1.2756%", LOSES)])
+def test_water_that_did_not_come_in(found, rain, error, left, more):
+    run = found.runs["dhsvm"]
+    run.balance = [("Precip/Inflow", rain), ("Mass Error (mm)", error)]
+    run.rounding, run.asked = Rounding(781043, 18.748, 7.968), 100.005
+    assert f"Added up with more digits, {left} of the precipitation. That " \
+        f"is {MORE}. Rounding does not explain it: {more} The water of EF5" \
+        in read(outcome.runs(found))[0]
+
+
+def test_a_dhsvm_that_adds_up_with_more_digits(found):
+    run = found.runs["dhsvm"]
+    run.balance = [("Precip/Inflow", 113.0), ("Mass Error (mm)", 0.002)]
+    run.rounding, run.asked = Rounding(12345, 0.0, 0.0, mended=True), 113.0
+    text = read(outcome.runs(found))[0]
+    assert "What does not add up is 0.002 mm by DHSVM's own balance, " \
+        "0.0018% of the precipitation. In each step DHSVM adds up the water " \
+        "in all 12,345 cells, one after the other, and this one has more " \
+        "digits for that than the seven of the published DHSVM. This sum is " \
+        "off by 0.000 mm at the start and by 0.000 mm at the end, and the " \
+        "balance takes the one from the other. The precipitation is added " \
+        "up in the same way, and that sum is off by 0.000 mm in the whole " \
+        "run. Added up with more digits, 0.002 mm are left" in text
+    assert "includes a rounding" not in text
 
 
 @pytest.mark.parametrize("error, off, said", [

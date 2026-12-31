@@ -155,6 +155,45 @@ def test_all_that_is_in_the_sum(tmp_path):
     assert abs(found.end - found.start) > 0.02
 
 
+@pytest.mark.parametrize("longer, mended", [
+    ("", False), ("soil", True), ("soil snow", True),
+    # one that nobody made. Its sum is none of the three
+    ("snow", None)])
+def test_a_dhsvm_with_more_digits(tmp_path, longer, mended):
+    """One in which somebody made the sum of the soil or all sums 8 bytes
+    long. What it says is off by less then, or by nothing."""
+    shape = 100, 120
+    folder = basin(tmp_path, np.ones(shape), 1, 2.0)
+    moist, snow = np.full((4, *shape), F(0.3)), np.full(shape, F(1.6))
+    state(folder, "state", moist)
+    state(folder, "output", moist, snow=snow)
+    short, long = added_up(ground(folder), moist)
+    pack = F(0)
+    for value in snow.ravel():
+        pack += value
+    of_soil = float(long if "soil" in longer else short) / 12
+    of_snow = 1000 * float(snow[0, 0]) if "snow" in longer else \
+        float(pack) / 12
+    found = seen(folder, of_soil, of_soil + of_snow)
+    if mended is None:
+        assert found.unknown == (
+            "by the states of the end the basin holds "
+            f"{float(short + pack) / 12:,.3f} mm, and by the balance "
+            f"{of_soil + of_snow:,.3f} mm")
+        return
+    assert not found.unknown and found.mended is mended
+    assert found.start == pytest.approx(of_soil - float(long) / 12, abs=1e-3)
+    assert found.end - found.start == pytest.approx(
+        of_snow - 1000 * float(snow[0, 0]), abs=1e-3)
+    # and the published one is off by much more than what is printed
+    assert abs(short - long) / 12 > 0.1
+    assert abs(float(pack) / 12 - 1000 * float(snow[0, 0])) > 0.1
+    # a sum that is the same either way does not say it. The other one does
+    state(folder, "output", 0 * moist)
+    found = seen(folder, of_soil, 0)
+    assert found.end == 0 and found.mended is mended
+
+
 def water(folder, end=None):
     """What there is at the start in the cells of a basin, mm, as the module
     finds it: it does not agree with 0 mm, and says with what."""
@@ -178,6 +217,8 @@ def water(folder, end=None):
      (0.1 * 8 / 9, 0.3 * 8 / 9, 0.6 - 0.3 / 9, 1.0)),
     # one that is cut below the soil ends at 95% of it
     ("0 0 1 30 2.4 3 90", (0.09, 0.27, 0.54, 1 - 0.09)),
+    # and one that is cut deeper than that and not below it where it is cut
+    ("0 0 1 30 1.98 3 90", (0.09, 0.27, 0.54, 1 - 0.098)),
     # and that comes before the mean of the cuts: 1.9 and 0.1 m are 1.0 m
     ("0 0 1 30 9.9 1.5 90 SINK\n0 0 2 30 0.1 1.5 45",
      (0.09, 0.27, 0.54, 1.0))])
@@ -272,6 +313,34 @@ def test_states_that_are_not_those_of_the_balance(run, first, last, why):
     assert found.unknown == why
     assert (found.start is None, found.end is None) == (
         "start" in why, "end" in why)
+    # how far both can be off is no number then, and is not told
+    assert (found.most is None) == (first != first)
+
+
+def test_a_state_without_a_number(run):
+    """DHSVM goes on with it, and with a sum that is none."""
+    state(run, "output", [0.3, np.nan, 0.3, 0.3])
+    assert seen(run, 600, 600.5, 0.5).unknown == (
+        "by the states of the end the basin holds nan mm, and by the balance "
+        "600.500 mm")
+
+
+def test_a_channel_outside_the_grid(run):
+    path = run / "input" / "stream.map.dat"
+    path.write_text(path.read_text() + "0 1 2 30 0.5 3 90\n")
+    found = seen(run, 600, 600.5, 0.5)
+    assert found == Rounding(unknown="the maps and tables of its input do not "
+                             "go together")
+
+
+def test_a_last_step_that_is_cut(run):
+    """As in a file that somebody copied while DHSVM wrote it."""
+    path = run / "output" / "Mass.Balance"
+    path.write_text(path.read_text() + "10/08/2019-06:00:00 0 0 0 0 0")
+    sums = {FIRST: 600.0, LAST: 600.5}
+    found = rounding(run, read_input(run / "INPUT"), sums, BEGIN, END)
+    assert found.unknown == "Mass.Balance does not have SatFlow of the last " \
+        "step"
 
 
 @pytest.mark.parametrize("place, name, why", [

@@ -1127,7 +1127,7 @@ the input, and has no rule of its own for a value there. What it asks itself:
   within 0.1% or 0.05 mm, whichever is more (0.0012% at most in the runs of T19
   of a year or more). With hundreds of thousands of cells that get the same,
   the sum of DHSVM can be further off for its rounding, and then its balance
-  tells what came in;
+  tells what came in, within the same limit;
 - whether what runs into the channels of DHSVM leaves them at the outlets, but
   for the flow of the first step and for what they hold more at the end
   (section 4): within 0.01% or 0.005 mm, whichever is more. In 35 runs of 1 day
@@ -1170,10 +1170,12 @@ and in double precision, and it knows from the case what fell
 Cane Creek was not passed for its rounding, and a DHSVM that loses 1 mm in it
 was passed. If the state at the end is not there, nobody can say how much is
 rounding, and the check is not done, unless even the most that it can be
-changes nothing. The 0.5 mm are not in issue #76. They came when a run of ten
-days showed that a share alone does not hold for a short or a dry run. At first
-it was 1 mm, and the review of the pull request found that too much. Where a
-run passes only by the 0.5 mm, the page says so.
+changes nothing. It is the same if other precipitation came in than the case
+has, because somebody changed its file after the build. The 0.5 mm are not in
+issue #76. They came when a run of ten days showed that a share alone does not
+hold for a short or a dry run. At first it was 1 mm, and the review of the pull
+request found that too much. Where a run passes only by the 0.5 mm, the page
+says so.
 
 **The area at which channels begin** (issue #94). Part 3 has the constant drop
 test for the channels of the case and for other areas, 1, 1.5, 2, 3, 5 and 7
@@ -1560,7 +1562,7 @@ change before the merge, and these points for later:
 
 | point | needed for |
 |---|---|
-| The report takes the rounding out of two of DHSVM's sums, that of the water in the basin and that of the precipitation. The sums of what evaporates and of what runs into the channels are made in the same way, and no file has them for each cell, so nobody can say how far they are off. With all of them in double precision the mass error of DHSVM was within 0.002 mm of what the report leaves, in the six cases that were tried, and in a year with 781,043 cells the report leaves 0.012 mm in all (`docs/audit/mass_error_2026_12_31.md`). And water that is lost is seen above the limit only, 0.1% of the precipitation or 0.5 mm | a basin of millions of cells; a DHSVM that was changed |
+| The report takes the rounding out of two of DHSVM's sums, that of the water in the basin and that of the precipitation. The sums of what evaporates and of what runs into the channels are made in the same way, and no file has them for each cell, so nobody can say how far they are off. With all of them in double precision the mass error of DHSVM was within 0.002 mm of what the report leaves, in the six cases that were tried, in a year with 781,043 cells the report leaves 0.012 mm in all, and with 2,169,146 cells the two sums were off by 0.009 mm at most (`docs/audit/mass_error_2026_12_31.md`). And water that is lost is seen above the limit only, 0.1% of the precipitation or 0.5 mm | a basin of many millions of cells; a DHSVM that adds up in another order |
 | The build does not see that a DEM is in feet, because it stops only at values below -500 and above 9,000 (`terrain.py`). With the DEM of Cane Creek in feet the terrain goes through without a word, and every slope of a channel is 3.28 times too steep (run). A key such as `dem.unit` could ask for the unit. The quick start says that it has to be metres | a DEM from a state or a county |
 | A channel cannot end in a hollow of the land. The network comes from the filled DEM, so it crosses a sinkhole, a quarry or a lake without an outlet and goes on behind it, and DHSVM lets the water that comes to it there leave the basin. `lower_dem.py --leave` keeps the DEM of such a place, but not all of its water: in 24 basins of karst, dunes, lakes, potholes and quarries, 145 of 184 hollows deeper than 5 m have a channel, and the water of 48% of the cells that drain to them stays (run). A key could name the places where channels end. The quick start says that there is no way yet. It names the file with the channels, because the map in the report has no coordinates and does not mark the places where water stays | a basin with closed hollows |
 | What the size of a cell does to the flow. With the same weather and the same values 392 mm went into the channels of Cane Creek with cells of 10 m and 310 mm with cells of 30 m, in the water year 2020 and from a cold start each. As much evaporated, and the soil kept less of the water (run). The finer DEM is steeper, 0.072 in the mean for 0.061, which lets water run faster through the soil. Whether that is the whole reason, and how much of it is left in later years, is open. The quick start names the two numbers | a choice of the grid for a study, and a calibration that is taken from one grid to another |
