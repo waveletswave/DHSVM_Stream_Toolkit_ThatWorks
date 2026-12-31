@@ -392,8 +392,8 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
 - Four cases with both routing engines: Camp Branch with AORC, for DHSVM and
   EF5; Chiwawa; Camp Branch and Arrowwood with the files of their stations.
   A second program computes every number of the reports again, and their
-  differences of flow are those of T18. Of 32 mistakes that are made on purpose
-  the first page tells 31 by the word of a check. The last one, a flow that is
+  differences of flow are those of T18. Of 35 mistakes that are made on purpose
+  the first page tells 34 by the word of a check. The last one, a flow that is
   moved by 30 days, stays passed, because the limit holds for volumes, and the
   daily NSE beside it tells it. (Issue #76 names ten mistakes. The first form
   of the pull request had 14, and its three reviews tried others that the first
@@ -402,10 +402,13 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   its first state, `no_old_snow` in `t18_end_to_end.py`. That old snow alone is
   worth up to 4.4% of the flow of a winter (T18).
 - **The mass error of DHSVM** may be 0.1% of the precipitation or 0.5 mm,
-  whichever is more. It is mostly rounding, in every step anew (T18), so the
-  0.2 mm of T18 do not fit a run of another length. The 0.5 mm are not in issue
-  #76: in ten days without rain the error is up to 0.26 mm, and a share of the
-  rain is nothing. They were 1 mm before the review.
+  whichever is more, without the rounding of DHSVM's own sums (decided by the
+  maintainer on 2026-12-31). The 0.2 mm of T18 do not fit a run of another
+  length. The 0.5 mm are not in issue #76: in ten days without rain the error
+  is up to 0.26 mm, and a share of the rain is nothing. They were 1 mm before
+  the review. The rounding came later: it grows with the number of cells, so a
+  month of Cane Creek was not passed for 1 mm of it, and a DHSVM that loses 1
+  mm there was passed (`docs/audit/mass_error_2026_12_31.md`).
 - **A fourth word**, "does not apply", stands beside the three of issue #76:
   for a model that the case is not made for.
 - **What the parts are of**: issue #76 wants the files that the models read.

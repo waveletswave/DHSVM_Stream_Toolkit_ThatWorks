@@ -362,8 +362,13 @@ the exact sum has to be within the limit of the report. It is small, but it
 does grow with the time, because DHSVM has other numbers in single precision:
 in the run with cells of 10 m it comes above 0.1 mm in the fifteenth month
 (review), and in three years of Arrowwood to 0.25 mm
-(`end_to_end_2026_12_28.md`). What the report says of the mass error is a
-matter of T19 (PLAN.md, section 7).
+(`end_to_end_2026_12_28.md`).
+
+Later on the same day the report learned to take this rounding out itself
+before it judges, and that of the precipitation too
+(`mass_error_2026_12_31.md`). So it passes the month above, and of the year on
+cells of 10 m the 0.08 mm of the table are left. The page says that now, and
+names the script no longer.
 
 What is left can be water that was lost as well, as long as it is less than the
 report allows. The script said all the same that no water is lost (found by the
