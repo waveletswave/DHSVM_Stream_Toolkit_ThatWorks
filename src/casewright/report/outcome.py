@@ -31,8 +31,9 @@ TOGETHER = 0.01                 # of the highest day: one curve hides the other
 MOSTLY = 0.95                   # of the days, that a reader looks for it
 # What runs into the channels of DHSVM and what leaves them: how far the two
 # may be apart by its rounding, %, or mm if that is more. In 35 runs of 1 day
-# to 3 years it was 0.0004% or 0.0005 mm at most.
-LOST, ROUNDED = 0.01, 0.05
+# to 3 years it was 0.0004% or 0.0005 mm at most. The second is for a run of a
+# few days, whose whole flow can be less than 0.05 mm.
+LOST, ROUNDED = 0.01, 0.005
 # What DHSVM means by the lines of its balance (source: FinalMassBalance.c).
 TERMS = {
     "Total Inflow": "what comes in",
@@ -78,7 +79,8 @@ def wader(found):
     saw = "; ".join(f"{key}: {value}" for key, value
                     in answer.context.items())
     yield para(
-        f"wader {answer.version} looked at {count(len(answer.rules), 'rule')}"
+        f"wader {found.clean(answer.version)} looked at "
+        f"{count(len(answer.rules), 'rule')}"
         + (f" ({found.clean(saw)})" if saw else "") + ".")
     if lost:
         yield para(
@@ -95,7 +97,7 @@ def wader(found):
         yield table(
             "unexpected", ["Rule", "What it looks at", "Beyond the expected",
                            "What it says"],
-            [[_id(rule.id), rule.title, _severities(errors, warnings),
+            [[*_named(found, rule), _severities(errors, warnings),
               join(found.clean(rule.summary), _messages(found, rule))]
              for rule, errors, warnings in judged.unknown])
     else:
@@ -114,15 +116,14 @@ def wader(found):
         yield table(
             "expected", ["Rule", "What it looks at", "What it found",
                          "Why that is so"],
-            [[_id(rule.id), rule.title, _severities(
+            [[*_named(found, rule), _severities(
                 rule.count(rules.ERROR), rule.count(rules.WARNING)) + ": "
               + found.clean(rule.summary), found.clean(item.reason)]
              for rule, item in judged.known])
     yield tag("h3", "Every rule")
     yield table(
         "rules", ["Rule", "What it looks at", "Outcome", "What it saw"],
-        [[_id(rule.id), rule.title, tag("span", _outcome(rule),
-                                        class_="fix"),
+        [[*_named(found, rule), tag("span", _outcome(rule), class_="fix"),
           found.clean(rule.summary)] for rule in answer.rules],
         widths={1: 34})
 
@@ -132,6 +133,11 @@ def _now(found, rule):
     if rule is None:
         return "the answer does not have this rule"
     return f"{_outcome(rule)}: {found.clean(rule.summary)}"
+
+
+def _named(found, rule):
+    """How wader calls a rule, and what it says that it looks at."""
+    return [_id(found.clean(rule.id)), found.clean(rule.title)]
 
 
 def _id(rule):

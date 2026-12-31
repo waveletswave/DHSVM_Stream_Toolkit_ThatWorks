@@ -27,7 +27,11 @@ The reports were made by
     python scripts/acceptance/t19_report.py EF5 WORK --browser CHROMIUM \
         --reports docs/reports
 
-and the same script checks them: `docs/audit/check_report_2026_12_29.md`.
+and the same script checks them: `docs/audit/check_report_2026_12_29.md`. Part
+10 of each report has the lines that make that case alone, from a clone of this
+repository on. They need no file that is not public. Whoever renews the reports
+has to push the commit first: a page says of one that git did not get from here
+that it is not known to be here.
 
 **Data.** The maps and tables of `chiwawa.html` are made from PNNL's Chiwawa
 example, `TestCase/Chiwawa` of DHSVM-PNNL at `e6f333d`, Copyright Battelle

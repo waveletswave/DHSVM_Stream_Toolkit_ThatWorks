@@ -11,9 +11,10 @@ with html.parser, the standard case with netCDF4 and, because a GeoPackage is
 a database, with sqlite3, and what the models read and wrote with re, csv and
 numpy. From these files it computes what stands in each cell of each table,
 the numbers of the sentences on the first page and in the parts, and whether
-the configuration is printed as it was read. It writes down the commands that
-make the case by itself, and it changes the printed configuration as the page
-says to see whether that gives the one of the run that comes first.
+the configuration is printed as it was read, and the words of the user on how
+its files were made as they are there. It writes down the commands that make
+the case by itself, and it changes the printed configuration as the page says
+to see whether that gives the one of the run that comes first.
 
 A number is right if it is the one that is computed here, rounded to the
 digits that are printed. A cell with a digit in it of which this program says
@@ -27,6 +28,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import sqlite3
 import subprocess
 import sys
@@ -125,21 +127,23 @@ ROUNDED = 0.05              # mm, by which DHSVM may get more or less of that
 ENDS_AT = 0.01              # mm, by which the lines of the balance may be off
 APART = 0.01                # mm, that nothing explains between two numbers
 #                             for the water at the start
-STAYED = 0.0001, 0.05       # of what runs into the channels, and mm, that
+STAYED = 0.0001, 0.005      # of what runs into the channels, and mm, that
 #                             may seem to be lost in them
 TOGETHER = "lie on each other"          # what the page says of two curves
 
 
 # ------------------------------- the page ------------------------------
 class Page(HTMLParser):
-    """The tables of a page, {id: rows of texts}, the text of each part, and
-    what is printed as it is in a file. A cell that goes over several rows
-    stands in each of them."""
+    """The tables of a page, {id: rows of texts}, the text of each part, what
+    is printed as it is in a file, and what is quoted: each paragraph and
+    each piece to be copied. A cell that goes over several rows stands in
+    each of them."""
 
     def __init__(self, text):
         super().__init__(convert_charrefs=True)
         self.tables, self.parts, self.titles = {}, {"": ""}, []
         self.files, self.in_file = [], False
+        self.quoted, self.in_quote = [], False
         self.rows = self.over = None
         self.part, self.quiet = "", None
         self.feed(text)
@@ -165,6 +169,10 @@ class Page(HTMLParser):
                 self.over[len(self.rows[-1]) - 1] = int(said["rowspan"])
         elif tag in ("br", "li") and self.rows and self.rows[-1][-1]:
             self.rows[-1][-1] += "\n"
+        elif tag == "blockquote":
+            self.in_quote = True
+        elif self.in_quote:
+            self.quoted.append([tag, ""])
         elif tag == "pre":
             self.files.append("")
             self.in_file = True
@@ -172,6 +180,8 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag == self.quiet:
             self.quiet = None
+        elif tag == "blockquote":
+            self.in_quote = False
         elif tag in ("td", "th"):
             self._carry()
         elif tag == "table":
@@ -188,6 +198,8 @@ class Page(HTMLParser):
             return
         if self.in_file:
             self.files[-1] += data
+        if self.in_quote:
+            self.quoted[-1][1] += data
         if self.rows:
             self.rows[-1][-1] += data
         elif self.rows is None:
@@ -365,7 +377,7 @@ class Case:
             ("flows", self.given_flows), ("settings", self.settings),
             ("constants", self.constants), ("fixed", self.fixed),
             ("options", self.options), ("ef5", self.ef5),
-            ("software", self.software))}
+            ("software", self.software), ("results", self.results))}
         made |= self.flows() | self.soils() | self.plants()
         return {name: rows for name, rows in made.items() if rows}
 
@@ -692,8 +704,12 @@ class Case:
             or OUTCOMES.get(result["outcome"], "not evaluated")
 
     def inner(self, text):
-        """A message without the folder of the case."""
-        return text.replace(f"{self.out.resolve()}/", "./")
+        """A message without the folders above that of the configuration. Of
+        an output that does not lie in there the page has the end."""
+        here, out = self.path.parent.resolve(), self.out.resolve()
+        if here not in out.parents:
+            text = text.replace(f"{out.parent}/", "\N{HORIZONTAL ELLIPSIS}/")
+        return text.replace(f"{here}/", "./")
 
     def beside_the_known(self):
         """{rule: (errors and warnings that the configuration does not list,
@@ -1367,13 +1383,13 @@ class Case:
             pin = re.search(r"(?m)^WADER_COMMIT=(\w{7})", PINS.read_text())[1]
             yield ["wader, whose answer is in part 5",
                    f"{PROGRAMS['wader']}, {self.wader['wader_version']}. The "
-                   f"answer does not name the commit; its {len(rules)} rules "
-                   f"are those of commit {pin}"]
+                   "answer does not name the commit; its rules have the "
+                   f"numbers of the {len(rules)} at commit {pin}"]
 
     def casewright(self):
         """The code that made the case: its version, by the first line of the
         input, and its commit, by the manifest. That has to be one of this
-        repository."""
+        repository, and one that was pushed if the manifest says so."""
         number = re.search(r"written by casewright (\S+?)\.?\n",
                            self.first_line())[1]
         known = self.manifest["software"].get("casewright_commit")
@@ -1381,12 +1397,18 @@ class Case:
             return (f"{PROGRAMS['casewright']}, {number}. manifest.json does "
                     "not name the commit")
         there = subprocess.run(
-            ["git", "-C", HERE, "cat-file", "-e", f"{known['id']}^{{commit}}"],
-            capture_output=True)
-        return "a commit that is not here" if there.returncode else (
-            f"{PROGRAMS['casewright']} at {known['id'][:7]}" + (
-                " and changes that are in no commit" if known["changed"]
-                else "") + f", {number}")
+            ["git", "-C", HERE, "branch", "--remotes", "--contains",
+             known["id"]], capture_output=True)
+        if there.returncode:
+            return "a commit that is not here"
+        code = known["id"][:7] + " and changes that are in no commit" * bool(
+            known["changed"])
+        if not known.get("public", True):       # older ones do not say it
+            return (f"commit {code}, {number}. It is not known to be in "
+                    f"{PROGRAMS['casewright']}: it can be one of a fork, or "
+                    "somebody's own")
+        return f"{PROGRAMS['casewright']} at {code}, {number}" \
+            if there.stdout else "a commit that nobody has pushed"
 
     def first_line(self):
         folder = self.out / self.models[0]
@@ -1411,45 +1433,171 @@ class Case:
         return found
 
     def commands(self):
-        """What has to be typed, one text for each run before this one and one
-        for this one, which is asked about and gets a report."""
-        def typed(config, folder, models, answer=None):
-            lines = [f"casewright build {config}"]
+        """What has to be typed, one list of lines for each run before this
+        one and one for this one, which is asked about and gets a report.
+        Each line is a list of words, as a shell has them."""
+        def typed(config, folder, models, answer=None, name=None):
+            yield ["casewright", "build", config]
             for model in models:
-                lines += [f"cd {folder}/{model}", *{
-                    "dhsvm": [f"wader check dhsvm INPUT --json > {answer}"]
-                    * bool(answer) + ["DHSVM INPUT"],
-                    "ef5": ["ef5 control.txt > ef5.log"]}[model], "cd -"]
-            return "\n".join(lines + [f"casewright report {config}"]
-                             * bool(answer))
-        return [*(typed(f"before_{self.path.name}", yaml.safe_load(
-            (case / "build.yaml").read_text())["case"]["output_dir"],
-            [model for model, _ in states])
-            for case, states in self.before().items()),
-            typed(self.path.name, self.given("case.output_dir"), self.models,
-                  os.path.relpath(self.path.parent / self.report["wader"],
-                                  self.out / "dhsvm"))]
+                yield ["cd", f"{folder}/{model}"]
+                if answer and model == "dhsvm":
+                    yield ["wader", "check", "dhsvm", "INPUT", "--json", ">",
+                           answer]
+                yield {"dhsvm": ["DHSVM", "INPUT"], "ef5": [
+                    "ef5", "control.txt", ">", "ef5.log"]}[model]
+                yield ["cd", "-"]
+            if name:
+                yield ["mv", folder, name]
+            if answer:
+                yield ["casewright", "report", config]
+        answer = os.path.relpath(self.path.parent / self.report["wader"],
+                                 self.out / "dhsvm")
+        if self.path.parent.name in answer.split("/"):
+            # up and down again, into a folder that has another name elsewhere
+            answer = f"$OLDPWD/{self.report['wader']}"
+        return [*([*typed(f"before_{self.path.name}", own, [
+            model for model, _ in states], name=name)]
+            for (case, states), (own, _, name)
+            in zip(self.before().items(), self.where_they_were())),
+            [*typed(self.path.name, self.given("case.output_dir"),
+                    self.models, answer)]]
+
+    def where_they_were(self):
+        """For each run before this one the folder that its configuration
+        gives to its output; where that configuration has to lie, seen from
+        that of this case, so that its output is where this one looks for it,
+        or None where a page cannot tell; and the name that the output needs
+        for that, or None."""
+        for case, states in self.before().items():
+            own = os.path.normpath(yaml.safe_load(
+                (case / "build.yaml").read_text())["case"]["output_dir"])
+            if os.path.isabs(own) or any(
+                    Path(name).is_absolute() for _, name in states):
+                yield own, None, None
+                continue
+            seen = os.path.relpath(case, self.path.parent)
+            above, name = os.path.split(seen)
+            if f"/{seen}".endswith(f"/{own}"):
+                above = os.path.normpath(f"/{seen}"[1:-len(own)] or ".")
+                yield own, above, None
+                continue
+            up = os.path.dirname(own)
+            if up and f"/{above}".endswith(f"/{up}"):
+                above, name = f"/{above}"[1:-len(up)], f"{up}/{name}"
+            yield own, os.path.normpath(above or "."), name
+
+    def results(self):
+        """The files that come out again, of a case that has run."""
+        for name in ("build.sha256", "dhsvm/output/Streamflow.Only",
+                     "dhsvm/output/Mass.Final.Balance",
+                     "ef5/output/discharge.csv"):
+            if name.split("/")[0] in ("build.sha256", *self.models):
+                yield [f"{self.given('case.output_dir')}/{name}",
+                       digest(self.out / name)]
+
+    def of_what_is_there_first(self):
+        """How many files the configuration names, and in which folder they
+        lie; and how many the models read. This program knows no case with
+        its files in more than one folder."""
+        names = files_in(self.read) + files_in(self.report)
+        (folder,), number = {name.split("/")[0] for name in names}, len(names)
+        yield "again", (
+            "The configuration at the end of this part names {} files, which "
+            "this report does not have. How they were made") + (
+            ", in the words of the user (report.preparation):"
+            if self.report.get("preparation") else
+            " the configuration does not say (report.preparation)."), number
+        yield "again", (
+            "For the commands below, save that configuration as "
+            f"{self.path.name}, with all of these files in the folder "
+            f"{folder} beside it.")
+        cache = self.given("case.cache_dir")
+        if cache:
+            yield "again", (f"What it downloads it keeps in {cache} "
+                            "(case.cache_dir), and any other folder does as "
+                            "well.")
+        yield "again", (
+            "the report says the same but for the times of the build"
+            + ", of the downloads" * any(
+                "retrieved" in item and item["retrieved"] != ""
+                for item in self.manifest["sources"].values())
+            + " and of the runs. "
+            "The first file is the list of the checksums of all {} files that "
+            "the models read" + ", the states at the start among them"
+            * bool(self.before()) + ". The others are the output that parts "
+            "6 and 7 are about."), len(
+            (self.out / "build.sha256").read_text().splitlines())
 
     def of_the_runs_before(self):
-        """That they come first, and where the configuration of each lies:
-        above the folder of the case that it names."""
-        for case, states in self.before().items():
+        """That they come first, and where the configuration of each has to
+        lie. What is one value there and a section here is named as well, and
+        what it needs beside it, and what the page does not tell."""
+        this, other = self.path.name, f"before_{self.path.name}"
+
+        def shown(names):
+            """Folders in a sentence: of an absolute one the page has the
+            last."""
+            return " and ".join(
+                f"\N{HORIZONTAL ELLIPSIS}/{Path(name).name}"
+                if Path(name).is_absolute() else name for name in names)
+        for (case, states), (folder, there, name) in zip(
+                self.before().items(), self.where_they_were()):
+            one = len(states) == 1
+            names = [name for _, name in states]
             yield "again", (
                 " and ".join(model.upper() for model, _ in states)
-                + (" starts from the state" if len(states) == 1
-                   else " start from the states")
-                + " that another run left at its end, in " + " and ".join(
-                    f"\N{HORIZONTAL ELLIPSIS}/{Path(folder).name}"
-                    if Path(folder).is_absolute() else folder
-                    for _, folder in states) + ". That run comes first.")
+                + (" starts from the state" if one else
+                   " start from the states")
+                + f" that another run left at its end, in {shown(names)}. "
+                "That run comes first.")
             own = yaml.safe_load((case / "build.yaml").read_text())
-            there = Path(*case.parts[:-len(Path(
-                own["case"]["output_dir"]).parts)])
-            if not Path(states[0][1]).is_absolute():
+            short = [f"models.{key}.start" for key, part
+                     in own["models"].items() if key in dict(states)
+                     and isinstance(part["start"], str)]
+            if short:
+                begin = self.given(short[0])
+                yield "again", " and ".join(short) + (
+                    " is one line there" if len(short) == 1
+                    else " are one line each there") + (
+                    f", in the place of {' and '.join(begin)}, which "
+                    f"{this} has below ") + (
+                    "it." if len(short) == 1 else "them.")
+            (given,) = {name.split("/")[0] for name in files_in(own)}
+            yield "again", f"Save {other} " + (
+                f"beside {this}. " if there == "." else (
+                    "in a folder of its own" if there is None else
+                    f"in {there}, seen from the folder of {this}")
+                + f". It looks for its files from there, so {given} has to "
+                "be there too, as a copy or a link. ")
+            first = [part["start"]["folder"] for part in own["models"].values()
+                     if isinstance(part["start"], dict)]
+            if first:
                 yield "again", (
-                    f"It lies in {os.path.relpath(there, self.path.parent)}, "
-                    f"seen from the folder of {self.path.name}, and the files "
-                    "that it names are looked for from there.")
+                    f"That run starts from a state too, the one in {first[0]},"
+                    f" seen from the folder of {other}. This page does not "
+                    "tell how to make that one.")
+            if there is None:
+                left = {"dhsvm": "dhsvm/output", "ef5": "ef5/states"}
+                yield "again", (
+                    f"The commands leave the state{'s' * (not one)} in "
+                    + " and ".join(f"{shown([folder])}/{left[model]}"
+                                   for model, _ in states)
+                    + f", seen from that folder. {this} looks for "
+                    f"{'it' if one else 'them'} in {shown(names)}, so write "
+                    f"the {'place where it is' if one else 'places where '}"
+                    f"{'' if one else 'they are'} now into {this}, as "
+                    + " and ".join(f"models.{model}.start.folder"
+                                   for model, _ in states) + ".")
+            if name:
+                yield "again", (
+                    f"If there is a folder {name} already, from an earlier "
+                    "time, move it away as well: mv would put the new output "
+                    f"into it, and {this} would start from the old state"
+                    f"{'s' * (not one)}.")
+            yield "again", (
+                f"The commands, in the folder of {other} and in this order"
+                + ". The last one gives the output the name under which "
+                f"{this} looks for it" * bool(name) + ":")
 
     # ------------------------- the first page --------------------------
     def polygon(self):
@@ -1671,8 +1819,8 @@ class Case:
                word(abs(rain - asked) <= max(ROUNDED, MOST * asked)), "6"]
         into, out, first, more, whole = self.through_the_channels()
         yield ["What runs into the channels of DHSVM leaves them at the "
-               "outlet", "within 0.01% or 0.05 mm, whichever is more, but for "
-               "the first step and what the channels hold more at the end",
+               "outlet", "within 0.01% or 0.005 mm, whichever is more, but "
+               "for the first step and what the channels hold more at the end",
                ("{} mm leave them, and by the balance it is {} mm", out,
                 into - first - more), word(whole), "6"]
 
@@ -1792,6 +1940,7 @@ class Case:
             yield "runs", ("The flow at the outlet is {} mm over the basin "
                            "in the whole run."), flow[-1]
         yield from self.of_the_numbers()
+        yield from self.of_what_is_there_first()
         yield from self.of_the_runs_before()
         yield from self.of_low_and_high()
         for one, other, apart in self.together():
@@ -2082,6 +2231,27 @@ def differing(old, new):
                   if key not in a or key not in b or a[key] != b[key])
 
 
+def files_in(data):
+    """The files that a configuration names, by the lines of its text."""
+    return re.findall(r"(?m)^[ -]*(?:path|polygon): (.+)$", yaml.safe_dump(
+        data, default_flow_style=False, width=float("inf")))
+
+
+def pieces(text):
+    """The paragraphs of a text of the user, each as one line, and the lines
+    that are to be copied, four spaces farther in, as they are."""
+    made = [["p", ""]]
+    for line in text.splitlines():
+        kind = "pre" if line.startswith("    ") else "p"
+        if not line.strip():
+            made.append(["p", ""])
+        elif made[-1] == ["p", ""]:
+            made[-1] = [kind, line[4:] if kind == "pre" else line]
+        else:
+            made[-1][1] += f"\n{line[4:]}" if kind == "pre" else f" {line}"
+    return [piece for piece in made if piece[1]]
+
+
 def shared(times, new, others, old):
     """The times that both flows have, with a number in each."""
     _, i, j = np.intersect1d(times, others, return_indices=True)
@@ -2107,14 +2277,18 @@ def as_read(printed, own, where=""):
 
 
 def of_the_runs_before(page):
-    """What a reader has of each run that comes first: the folder of its
-    configuration, seen from that of the case, or None; and the configuration
-    itself, which is the printed one with the changes that the page names."""
+    """What a reader has of each run that comes first: the configuration,
+    which is the printed one with the changes that the page names; its
+    folder, seen from that of the case, or None for one of its own; what has
+    to be there too; and the folder of the state that it starts from, which
+    the page does not tell how to make."""
     found = []
-    for changes, folder in re.findall(
+    for said in page.parts["again"].split("That run comes first.")[1:]:
+        said = said.partition("The commands, in the folder of")[0]
+        changes = re.search(
             r"is the one at the end of this part(?: with th(?:is change|ese "
-            r"changes): (.*?))?\.(?: It lies in (\S+), seen from .*?\.)? The "
-            r"commands, in the folder of", page.parts["again"]):
+            r"changes): (.*?))?\.(?= \S+(?: and \S+)* (?:is|are) one line "
+            r"| Save before_)", said)[1]
         data = yaml.safe_load(page.files[-1])
         for change in changes.split("; ") if changes else ():
             gone, key, value = re.fullmatch(
@@ -2127,7 +2301,19 @@ def of_the_runs_before(page):
                 del place[last]
             else:
                 place[last] = yaml.safe_load(value)
-        found.append((folder or None, data))
+
+        def part(pattern):
+            """What stands there in the text, or None."""
+            there = re.search(pattern, said)
+            return there and there[1]
+        found.append({
+            "data": data, "place": "." if " beside " in said else part(
+                r"Save before_.*? in (.+?), seen from the folder of"),
+            "needs": part("It looks for its files from there, so (.+?) has "
+                          "to be there too"),
+            "lacks": part("That run starts from a state too, the one in "
+                          r"(.+?), seen from the folder of .*?\. This page "
+                          "does not tell how to make that one")})
     return found
 
 
@@ -2165,6 +2351,7 @@ def compared(page, case):
         made.append({"table": name, "rows": len(rows), "cells": cells,
                      "numbers": digits, "wrong": wrong})
     *typed, last = page.files
+    typed = [[*map(shlex.split, text.splitlines())] for text in typed]
     own = case.commands()
     made.append({"table": "commands", "rows": len(typed), "cells": len(own),
                  "numbers": 0, "wrong": [] if typed == own else [
@@ -2180,12 +2367,17 @@ def compared(page, case):
                  "numbers": 0, "wrong": differs(printed, case.read) + [
                      "has another section report"]
                  * bool(as_read(printed["report"], case.report))})
+    own = pieces(case.report.get("preparation", ""))
+    made.append({"table": "preparation", "rows": len(page.quoted),
+                 "cells": len(own), "numbers": 0,
+                 "wrong": [] if page.quoted == own else [
+                     f"{page.quoted} are {own}"]})
     there, before = of_the_runs_before(page), case.before()
     made.append({"table": "the runs before", "rows": len(there),
                  "cells": 0, "numbers": 0, "wrong": [
                      f"are {len(before)}"] * (len(there) != len(before)) + [
-                     text for (_, data), folder in zip(there, before)
-                     for text in differs(data, yaml.safe_load(
+                     text for run, folder in zip(there, before)
+                     for text in differs(run["data"], yaml.safe_load(
                          (folder / "build.yaml").read_text()))]})
     wrong, digits, count, sentences = [], 0, 0, list(case.sentences())
     if page.parts["flow"].count(TOGETHER) != sum(

@@ -178,7 +178,11 @@ def test_the_example_shows_the_section(tmp_path):
                                            in block)), tmp_path).report
     assert found.wader == tmp_path / "wader.json"
     assert found.leave_out == ReportOptions().leave_out
-    assert found.preparation.startswith("gdalwarp cut dem.tif out of ")
+    first, command = found.preparation.split("\n\n")
+    assert first.startswith("basin.gpkg was drawn by hand. This cut ")
+    assert command.startswith("    gdalwarp -t_srs EPSG:32617 -tr 28 28 ")
+    assert command.endswith(" \\\n      -te 266000 3892000 270200 3896200 "
+                            "USGS_1_n36w084.tif dem.tif\n")
     assert found.expected == (Expected(
         "DHSVM-NET-014", 0, 8, "flats of the DEM, which is not changed",
         "the water of 234 of 55056 basin cells (0.43%) reaches no channel; it "
