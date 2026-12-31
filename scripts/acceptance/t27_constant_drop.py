@@ -11,9 +11,10 @@ This script takes these cases:
 - `camp_branch`, of tests/fixtures, with the cells and the area of the present
   case, with both routing engines, so it needs GRASS;
 - 62 basins of 25 to 60 km2, with cells of 30 m and with pyflwdir: the largest
-  ones, four at most, in each of the 16 squares of t24_landscapes.py and in one
-  around Camp Branch. The edge of the square cuts none of them. The DEMs come
-  from 3DEP, 5 MB for each square, and stay in WORK;
+  ones, four at most, in each of 17 squares of 0.3 degrees, around the 16
+  places of t24_landscapes.py and around Camp Branch. The edge of the square
+  cuts none of them. The DEMs come from 3DEP, 5 MB for each square, and stay in
+  WORK;
 - each CONFIG, a configuration file of casewright. For the record these are
   the one of Cane Creek, which section 4 of docs/quick_start.md writes, and
   the two of Chiwawa, which t19_report.py leaves in its folder.
@@ -60,6 +61,7 @@ and 2 more with --cells.
 import argparse
 import csv
 import importlib.util
+import json
 import math
 import os
 import subprocess
@@ -75,14 +77,19 @@ import pandas as pd
 import pyflwdir
 import rasterio
 import yaml
+from rasterio.crs import CRS
+from rasterio.features import shapes
+from rasterio.merge import merge
+from scipy.ndimage import binary_dilation
 from scipy.stats import ttest_ind
 from shapely.geometry import Point
 
 from casewright import constant_drop
 from casewright.config import load_config, template_text
 from casewright.constant_drop import LIMIT, Drops, divide, drop_test, of_areas
+from casewright.routing import flow_graph, route
 from casewright.standard_case import ESRI_STEPS
-from casewright.terrain import terrain_case
+from casewright.terrain import read_dem, terrain_case
 
 sys.path.insert(0, str(Path(__file__).parent))
 import t24_landscapes as t24  # noqa: E402
@@ -93,6 +100,10 @@ TABLE = REPO / "tests" / "fixtures" / "taudem" / "camp_branch.txt"
 OLD = REPO / "standalone_CA"
 HOME = "camp_branch_nc"             # the square around Camp Branch
 t24.OTHERS[HOME] = -83.55, 35.18
+TILES = ("https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/{1}/TIFF/"
+         "current/{0}/USGS_{1}_{0}.tif")
+PRODUCT = {30: "1", 10: "13"}       # of 3DEP, for the size of a cell in m
+HALF = 0.15                         # degrees, half the side of a square
 KM2 = 1e6
 DEFAULT = 0.05                      # km2, that of routing.channel_area_m2
 AREAS = DEFAULT, 0.1, 0.2, 0.3      # km2
@@ -113,7 +124,7 @@ def camp_branch(work):
     data = yaml.safe_load(template_text())
     data["case"]["name"] = "camp_branch"
     data["basin"]["polygon"] = str(CAMP / "basin.geojson")
-    data["dem"]["path"] = str(CAMP / "dem.tif")
+    data["dem"] = {"path": str(CAMP / "dem.tif")}
     data["grid"].update(crs="EPSG:32617", resolution=28.158)
     for engine in ("pyflwdir", "grass"):
         data["routing"].update(engine=engine, channel_area_m2=47571.5)
@@ -122,10 +133,78 @@ def camp_branch(work):
         yield path
 
 
+def fetch(work, region, cell):
+    """The DEM of a square, from the tiles that hold its corners."""
+    path = work / region / f"dem_{cell}m.tif"
+    if path.exists():
+        return path
+    lon, lat = {**t24.HILLS, **t24.OTHERS}[region]
+    box = lon - HALF, lat - HALF, lon + HALF, lat + HALF
+    tiles = {f"n{math.ceil(y):02d}w{math.ceil(-x):03d}"
+             for x in box[::2] for y in box[1::2]}
+    files = [rasterio.open(TILES.format(tile, PRODUCT[cell]))
+             for tile in sorted(tiles)]
+    values, transform = merge(files, bounds=box)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(path, "w", driver="GTiff", dtype="float32", count=1,
+                       height=values.shape[1], width=values.shape[2],
+                       crs=files[0].crs, transform=transform,
+                       nodata=files[0].nodata) as out:
+        out.write(values)
+    return path
+
+
+def draw_basins(dem, crs):
+    """The boundaries of the largest basins that the edge of the DEM does not
+    cut. A cell at the edge drains out of the DEM, so a basin that is cut ends
+    one cell before the edge."""
+    height, grid, _ = read_dem(dem, crs, 30.0)
+    flow = route(height, grid, t24.CHANNEL, "pyflwdir")
+    graph = flow_graph(flow.direction)
+    area = np.nan_to_num(flow.drainage_area)
+    there = np.isfinite(height)
+    taken = binary_dilation(np.pad(there[1:-1, 1:-1], 1) == 0,
+                            np.ones((3, 3), dtype=bool))
+    area[graph.accuflux(np.where(there, taken, 0.0)) > 0] = 0
+    found = []
+    for outlet in np.argsort(-np.where(area < t24.LARGE, area, 0), axis=None):
+        if len(found) == t24.BASINS or area.flat[outlet] < t24.SMALL:
+            break
+        if taken.flat[outlet]:
+            continue
+        basin = graph.basins(idxs=np.array([outlet]),
+                             ids=np.array([1], dtype="uint32")) == 1
+        if not (basin & taken).any():
+            found.append([
+                part for part, value in shapes(basin.astype("uint8"), basin,
+                                               transform=grid.transform)])
+        taken |= basin
+    return found
+
+
 def landscape(work, region):
-    """Those of the largest basins that the edge of a square does not cut."""
-    return list(t24.configurations(work, region, "t27", "pyflwdir", 30,
-                                   round(DEFAULT * KM2), whole=True))
+    """The configurations of the largest basins that lie whole in a square."""
+    lon, _ = {**t24.HILLS, **t24.OTHERS}[region]
+    crs = CRS.from_epsg(32600 + math.ceil((lon + 180) / 6))
+    dem, paths = fetch(work, region, 30), []
+    for number, basin in enumerate(draw_basins(dem, crs), 1):
+        path = work / region / f"{number}_t27.yaml"
+        outline = path.with_suffix(".geojson")
+        outline.write_text(json.dumps({
+            "type": "FeatureCollection", "crs": {"type": "name", "properties":
+                                                 {"name": crs.to_string()}},
+            "features": [{"type": "Feature", "properties": {},
+                          "geometry": part} for part in basin]}))
+        data = yaml.safe_load(template_text())
+        data["case"]["name"] = f"{region}_{number}"
+        data["basin"]["polygon"] = outline.name
+        data["dem"] = {"path": dem.name}
+        data["grid"].update(crs=crs.to_string(), resolution=30)
+        data["routing"].update(channel_area_m2=round(DEFAULT * KM2),
+                               engine="pyflwdir")
+        path.write_text(yaml.safe_dump(data, sort_keys=False))
+        paths.append(path)
+    return paths
 
 
 def grids(case):
@@ -323,12 +402,6 @@ def look(work, programs, path):
     return tables
 
 
-def finer(work, region):
-    """The DEM of a square for cells of 10 m."""
-    return t24.fetch(work / region,
-                     *{**t24.HILLS, **t24.OTHERS}[region], CELLS[0])
-
-
 def with_cells(work, size, path):
     """What the test suggests for a basin with cells of another size."""
     data = yaml.safe_load(path.read_text())
@@ -336,7 +409,7 @@ def with_cells(work, size, path):
     # on other cells the river leaves the polygon at another place
     data["routing"]["on_outlet_problem"] = "report"
     if size == CELLS[0]:
-        data["dem"]["path"] = finer(work, path.parent.name).name
+        data["dem"]["path"] = fetch(work, path.parent.name, size).name
     other = path.with_name(f"{path.stem}_{size}m.yaml")
     other.write_text(yaml.safe_dump(data, sort_keys=False))
     case, _ = terrain_case(load_config(other))
@@ -492,7 +565,7 @@ def main():
             *ours, *(path.resolve() for path in args.configs), *paths]))
         some = [path for path in paths if path.parent.name in IN]
         if args.cells:
-            list(pool.map(partial(finer, work), IN))
+            list(pool.map(partial(fetch, work, cell=CELLS[0]), IN))
             cells = pd.DataFrame(pool.map(
                 partial(with_cells, work), CELLS * len(some),
                 [path for path in some for _ in CELLS]))

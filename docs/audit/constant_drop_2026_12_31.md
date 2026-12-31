@@ -132,12 +132,12 @@ The first trials used TauDEM's whole chain too, from the DEM of Camp Branch on
 
 ## In 62 basins
 
-The largest basins of at most 60 km2, four at most, in each of the 16 squares of
-`t24_landscapes.py` and in one around Camp Branch, with cells of 30 m and
-pyflwdir (`basins.csv`, `areas.csv`). They have 25 to 60 km2. The edge of the
-square cuts none of them. The first run of this study took the 64 basins of the
-quick start and four around Camp Branch, and in 42 of these 68 the edge had cut
-off a part; the numbers here are of the second run.
+The largest basins of at most 60 km2, four at most, in each of 17 squares of 0.3
+degrees, around the 16 places of `t24_landscapes.py` and around Camp Branch,
+with cells of 30 m and pyflwdir (`basins.csv`, `areas.csv`). They have 25 to 60
+km2. The edge of the square cuts none of them. The first run of this study took
+the 64 basins of the quick start and four around Camp Branch, and in 42 of these
+68 the edge had cut off a part; the numbers here are of the second run.
 
 | channels begin at, km2 | passes in, of 58 | of the 4 around Camp Branch |
 |---|---|---|

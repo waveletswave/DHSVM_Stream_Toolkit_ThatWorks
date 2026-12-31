@@ -8,10 +8,8 @@ The program changes the user's own data, so it has to do no more than it says
 in any land, not only in the two basins of the quick start. The 16 squares of
 0.3 degrees are those that the review of pull request #85 chose for this. In
 each the script takes the DEM of 1 arc-second of 3DEP, for cells of 30 m, and
-the four largest basins of at most 60 km2 that it finds in it and that do not
-hold each other. The edge of the square cuts off a part of most of them, which
-makes no difference to these questions; `draw_basins` can leave them out. With
---cell 10 it takes that of 1/3 arc-second for cells of 10 m.
+the four largest basins of at most 60 km2 that lie whole in it and do not hold
+each other. With --cell 10 it takes that of 1/3 arc-second for cells of 10 m.
 On flat land the two engines draw other basins. A channel begins where 0.1 km2
 drain to it, as in the quick start, or --channel, in m2; the basins stay the
 same. It needs the network, 5 MB for a region and 45 MB with --cell 10, and
@@ -50,7 +48,6 @@ import yaml
 from rasterio.crs import CRS
 from rasterio.features import shapes
 from rasterio.merge import merge
-from scipy.ndimage import binary_dilation
 
 from casewright.config import load_config, template_text
 from casewright.dhsvm.directions import (StrandedWaterError,
@@ -101,18 +98,13 @@ def fetch(folder, lon, lat, cell):
     return path
 
 
-def draw_basins(dem, crs, engine, cell, whole=False):
-    """The boundaries of the largest basins in the DEM; with ``whole`` only of
-    those that its edge does not cut. A cell at the edge drains out of the
-    DEM, so a basin that is cut ends one cell before the edge."""
+def draw_basins(dem, crs, engine, cell):
+    """The boundaries of the largest basins that are whole in the DEM."""
     height, grid, _ = read_dem(dem, crs, float(cell))
     flow = route(height, grid, CHANNEL, engine)
     graph = flow_graph(flow.direction)
     area = np.nan_to_num(flow.drainage_area)
     taken = np.pad(np.isfinite(height[1:-1, 1:-1]), 1) == 0     # the edge
-    if whole:
-        taken = binary_dilation(taken, np.ones((3, 3), dtype=bool))
-        area[graph.accuflux(np.where(np.isfinite(height), taken, 0.0)) > 0] = 0
     found = []
     for outlet in np.argsort(-np.where(area < LARGE, area, 0), axis=None):
         if len(found) == BASINS or area.flat[outlet] < SMALL:
@@ -129,13 +121,12 @@ def draw_basins(dem, crs, engine, cell, whole=False):
     return found
 
 
-def configurations(work, region, name, engine, cell, channel, whole=False):
+def configurations(work, region, name, engine, cell, channel):
     lon, lat = {**HILLS, **OTHERS}[region]
     folder = work / region
     dem = fetch(folder, lon, lat, cell)
     crs = CRS.from_epsg(32600 + math.ceil((lon + 180) / 6))
-    for number, basin in enumerate(
-            draw_basins(dem, crs, engine, cell, whole), 1):
+    for number, basin in enumerate(draw_basins(dem, crs, engine, cell), 1):
         path = folder / f"{number}_{name}.yaml"
         outline = path.with_suffix(".geojson")
         outline.write_text(json.dumps({
