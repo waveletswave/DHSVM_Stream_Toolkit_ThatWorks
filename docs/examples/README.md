@@ -13,8 +13,9 @@
   first channel, as few and as little as will do, and names every place with
   its deepest cut. `--leave X Y` keeps a place as it is, such as a sinkhole.
   It writes a new DEM, and beside it a raster of how far each cell was
-  lowered, and overwrites no file. It is not a part of the package, which
-  changes no DEM.
+  lowered, and overwrites no file. At its end it prints the section `dem` for
+  the new DEM, with the tiles and days of the map that it was made of. It is
+  not a part of the package, which changes no DEM.
 - `monthly_runoff.py` prints the runoff of runs of DHSVM in mm for each month.
 
 `tests/test_docs.py` runs both programs.

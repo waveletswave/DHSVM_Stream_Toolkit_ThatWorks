@@ -541,11 +541,11 @@ models:
 #   # wants to make the case again. An empty line ends a paragraph, and lines
 #   # that begin with a space are shown as they are, to be copied
 #   preparation: |
-#     basin.gpkg was drawn by hand. This cut dem.tif out of a tile of USGS
-#     3DEP, 1 arc-second:
+#     basin.gpkg was drawn by hand. This made dem_lowered.tif out of the map
+#     of 3DEP, with map: 3dep and as_of: 2024-06-11 under dem:
 #
-#         gdalwarp -t_srs EPSG:32617 -tr 28 28 -r bilinear \
-#           -te 266000 3892000 270200 3896200 USGS_1_n36w084.tif dem.tif
+#         python docs/examples/lower_dem.py my_basin.yaml \
+#           data/dem_lowered.tif
 #   # What wader says of the input of DHSVM. It is a program of its own that
 #   # looks for mistakes, github.com/waveletswave/wader. Ask it after the
 #   # build and before DHSVM runs, in the folder output/dhsvm:

@@ -30,9 +30,10 @@ from scipy.ndimage import binary_erosion
 from test_dhsvm_input import camp_branch
 from test_routing import CAMP_BRANCH
 
+from casewright import threedep
 from casewright.basin import BasinError
 from casewright.cli import main
-from casewright.config import load_config, template_text
+from casewright.config import load_config, parse_config, template_text
 from casewright.dhsvm.directions import (StrandedWaterError,
                                          check_stranded_water)
 from casewright.grid import RegularGrid
@@ -316,12 +317,42 @@ def test_a_dam_is_lowered_and_the_case_can_be_built(tmp_path, capsys):
     assert f"by {fall.max():.3f} m at most" in said
     by = raster(tmp_path / "lowered_by.tif")[0]
     assert (np.nan_to_num(by) == fall).all() and np.isnan(by[fall == 0]).all()
-    data["dem"]["path"] = "lowered.tif"
+    # what it prints for the configuration
+    data["dem"] = yaml.safe_load(said.partition("has under dem:\n")[2])
+    assert data["dem"] == {
+        "map": "file", "path": "lowered.tif", "source":
+        f"3DEP, in cells of 28.1577 m, {count} of them lowered by up to "
+        f"{fall.max():.3f} m with docs/examples/lower_dem.py of casewright",
+        "version": "2022-07-25", "licence": "public domain"}
     path.write_text(yaml.safe_dump(data))
     assert main(["build", str(path)]) == 0
     # now there is nothing to do, and no file is written
     said = example("lower_dem.py", path.name, "again.tif", folder=tmp_path)
     assert "nothing is lowered" in said and not list(tmp_path.glob("again*"))
+
+
+def test_the_new_dem_says_what_map_it_was_made_of(script, lower_dem,
+                                                  monkeypatch, tmp_path):
+    """Once it was changed the map of 3DEP is a file of the user, and the case
+    knows its tiles and their days from the configuration alone. The lines of
+    the page are those that the program prints there."""
+    change, = (body for kind, _, body in script.boxes(PAGES[QUICK.name])
+               if kind == "diff" and "+  map: file" in body)
+    config = parse_config({**yaml.safe_load(template_text()),
+                           "dem": {"map": "3dep"}}, tmp_path)
+    days = {"n37w080": "2021-03-05", "n36w080": "2024-06-11"}
+    monkeypatch.setattr(lower_dem, "elevations", lambda _: SimpleNamespace(
+        map=SimpleNamespace(days=days), source=SimpleNamespace(
+            title=threedep.TITLE, licence=threedep.LICENCE)))
+    path = lower_dem.named(tmp_path / "data" / "dem_lowered.tif", tmp_path)
+    assert lower_dem.section(config, path, 15, 0.4211).splitlines() == [
+        line[1:] for line in change if line.startswith("+")]
+    # a file elsewhere can be named by its whole path
+    monkeypatch.chdir(tmp_path)
+    for dem, folder, name in (("own/new.tif", "own", "new.tif"),
+                              ("new.tif", ".", "new.tif"),
+                              ("new.tif", "own", tmp_path / "new.tif")):
+        assert lower_dem.named(Path(dem), Path(folder)) == Path(name)
 
 
 def flat(dem, case):

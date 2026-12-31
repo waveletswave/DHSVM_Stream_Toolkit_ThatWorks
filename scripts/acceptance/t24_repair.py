@@ -44,7 +44,7 @@ START, END = "2019-10-01T05:00", "2020-10-01T05:00"
 PARTS = 6           # of the side of a cell, where the finer DEM is read
 # The DEM of each, None for that of the page at its end, and the share that
 # may stay on the ground. The day is that of the page
-CASES = {"as_it_is": ({"map": "3dep", "as_of": "2026-12-18"}, 0.03),
+CASES = {"as_it_is": ({"map": "3dep", "as_of": "2024-06-11"}, 0.03),
          "lowered": (None, 0)}
 
 

@@ -12,7 +12,8 @@ passes a dam at the height of the pond. No other cell changes.
 
 The DEM of the configuration stays as it is. The new one is on the grid of the
 case, and a second file beside it, here data/dem_lowered_by.tif, has how far
-each cell was lowered, in metres. No file is ever overwritten.
+each cell was lowered, in metres. No file is ever overwritten. At its end the
+program prints the section `dem` for the new DEM, with what it was made of.
 
 --leave is for a place where the water stays in the field too, a sinkhole or a
 lake without an outlet. X and Y are those that the build and this program
@@ -23,18 +24,20 @@ have to pass it. The option can be given more than once.
 import argparse
 import sys
 import tempfile
+import textwrap
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import rasterio
+import yaml
 
 from casewright.basin import BasinError, OutletError
 from casewright.config import load_config
 from casewright.dhsvm.directions import (dhsvm_targets, enough, numbers,
                                          stranded)
 from casewright.routing import flow_graph
-from casewright.terrain import terrain_case
+from casewright.terrain import elevations, terrain_case
 
 STEP = np.float32(0.001)    # m, how far a cell lies below the one before it
 ROUNDS = 20                 # at most
@@ -172,6 +175,33 @@ def cell_at(grid, x, y):
     return row * grid.cols + col
 
 
+def named(path, folder):
+    """``path`` as a configuration in ``folder`` can have it."""
+    path, folder = path.absolute(), folder.absolute()
+    return path.relative_to(folder) if path.is_relative_to(folder) else path
+
+
+def section(config, path, count, deepest):
+    """The section dem for the new DEM at ``path``, in which ``count`` cells
+    are lower, by ``deepest`` m at most. For the package it is a file of the
+    user, so a case can know only from here what it was made of."""
+    old = elevations(config)
+    _, version, licence = config.dem_source
+    if old.map is not None:
+        licence = old.source.licence
+        version = ", ".join(f"{tile} of {day}"
+                            for tile, day in old.map.days.items())
+    said = {"map": "file", "path": str(path),
+            "source": f"{old.source.title}, in cells of "
+                      f"{config.resolution:g} m, {count} of them lowered by "
+                      f"up to {deepest:.3f} m with docs/examples/lower_dem.py "
+                      "of casewright",
+            "version": version, "licence": licence}
+    return textwrap.indent(yaml.safe_dump(
+        {key: value for key, value in said.items() if value},
+        sort_keys=False, allow_unicode=True, width=1000), "  ")
+
+
 def write(path, grid, values):
     with rasterio.open(path, "w", driver="GTiff", dtype="float32", count=1,
                        height=grid.rows, width=grid.cols, crs=grid.crs,
@@ -234,6 +264,10 @@ def main():
     if lower:
         print(f"wrote {args.dem} and {by}, which has how far each cell was "
               "lowered")
+        print("write this in the configuration, in place of all that it has "
+              "under dem:")
+        print(section(config, named(args.dem, args.configuration.parent),
+                      lower, fall.max()), end="")
 
 
 if __name__ == "__main__":
