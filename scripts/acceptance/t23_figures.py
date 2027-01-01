@@ -39,7 +39,7 @@ from t23_gauge import (ALL, MONTHS, Days, parts_of,  # noqa: E402
 
 INK, SOFT, GRID, RAIN = "#1F2328", "#6B6B6B", "#E8E8EA", "#8FB3DC"
 DASH = (0, (3.2, 1.2))
-# run: words in the key, colour, colour of its numbers, width, dash, marker
+# run: words in the key, color, color of its numbers, width, dash, marker
 LINES = {
     "A": ("A: AORC, defaults", "#5B3FC8", "#5B3FC8", 1.3, "-", "o"),
     "C": ("C: PNNL's weather, defaults", "#E5533D", "#C43D28", 0.9, "-",
@@ -89,8 +89,8 @@ def key(fig, x, *rows, marker=False):
             if entry == "Gauge":
                 entry = Line2D([], [], color=INK, lw=1.4), entry
             elif isinstance(entry, str):
-                words, colour, _, width, dash, sign = LINES[entry[0]]
-                entry = Line2D([], [], color=colour, lw=width + 0.4, ls=dash,
+                words, color, _, width, dash, sign = LINES[entry[0]]
+                entry = Line2D([], [], color=color, lw=width + 0.4, ls=dash,
                                marker=sign if marker else "",
                                ms=3.5), words + entry[1:]
             signs.append(entry)
@@ -151,8 +151,8 @@ def daily_flow(data, runs=DAILY, below=tuple(LINES)):
         for side in ("top", "bottom"):
             above.spines[side].set_visible(False)
         for run in runs:
-            _, colour, _, width, dash, _ = LINES[run]
-            flow.plot(days + DAY / 2, flows[run][days], color=colour,
+            _, color, _, width, dash, _ = LINES[run]
+            flow.plot(days + DAY / 2, flows[run][days], color=color,
                       lw=width, ls=dash, zorder=3)
         flow.plot(days + DAY / 2, gauge[days], color=INK, lw=0.9, zorder=4)
         log_flow(flow, low, high)
@@ -166,9 +166,9 @@ def daily_flow(data, runs=DAILY, below=tuple(LINES)):
     ax = fig.add_subplot(rows[10])
     ax.plot(gauge.index[[0, -1]], [0, 0], color=INK, lw=0.9)
     ends = {}
-    for run, (_, colour, dark, width, dash, _) in LINES.items():
+    for run, (_, color, dark, width, dash, _) in LINES.items():
         summed = (flows[run] - gauge).cumsum() / 1000
-        ax.plot(summed.index + DAY, summed, color=colour, lw=width, ls=dash,
+        ax.plot(summed.index + DAY, summed, color=color, lw=width, ls=dash,
                 visible=run in below)
         ends[run] = summed.iloc[-1], dark, percent(flows[run].sum(),
                                                    gauge.sum())
@@ -208,8 +208,8 @@ def flow_shares(data):
     series = {"gauge": (gauge, INK, 1.2, "-"), **{
         run: (data.flows[run], line[1], line[3], line[4])
         for run, line in LINES.items()}}
-    for name, (flow, colour, width, dash) in series.items():
-        curve.plot(place, np.sort(flow)[::-1], color=colour, lw=width,
+    for name, (flow, color, width, dash) in series.items():
+        curve.plot(place, np.sort(flow)[::-1], color=color, lw=width,
                    ls=dash, zorder=4 if name == "gauge" else 3)
     every = pd.concat([flow for flow, *_ in series.values()])
     log_flow(curve, 0.8 * every.min(), 1.25 * every.max())
@@ -224,10 +224,10 @@ def flow_shares(data):
     old = np.array([parts_of(gauge, ALL)[name] for name in MONTHS])
     mean.plot(months, old, color=INK, lw=1.2, zorder=4)
     less.axhline(0, color=INK, lw=1.2, zorder=2)
-    for run, (_, colour, _, width, dash, marker) in LINES.items():
+    for run, (_, color, _, width, dash, marker) in LINES.items():
         new = np.array([parts_of(data.flows[run], ALL)[name]
                         for name in MONTHS])
-        look = dict(color=colour, lw=width, ls=dash, marker=marker, ms=3.5,
+        look = dict(color=color, lw=width, ls=dash, marker=marker, ms=3.5,
                     zorder=3)
         mean.plot(months, new, **look)
         less.plot(months, new - old, **look)
@@ -261,7 +261,7 @@ def precipitation_map(folder):
     of_newest = 100 * cells["aorc_mm"] / cells["prism_1991_2020_mm"]
     fig, axes = plt.subplots(1, 4, figsize=(7.2, 3.6), layout="constrained")
     fig.get_layout_engine().set(w_pad=0.02, wspace=0.02)
-    for ax, values, (low, high), colours, title in zip(
+    for ax, values, (low, high), colors, title in zip(
             axes, [*(cells[name] for name in amounts), of_newest],
             [limits] * 3 + [(40, 160)], [WET] * 3 + [LESS],
             (f"a   PRISM, 1971 to 2000\n     {mean[amounts[0]]:,.0f} mm",
@@ -271,7 +271,7 @@ def precipitation_map(folder):
              f"     {mean['aorc_of_1991_2020_pct']:.0f}% in the mean")):
         table = np.full((len(edges[1]) - 1, len(edges[0]) - 1), np.nan)
         table[row - row.min(), col - col.min()] = values
-        drawn = ax.pcolormesh(*edges, table, cmap=colours, vmin=low,
+        drawn = ax.pcolormesh(*edges, table, cmap=colors, vmin=low,
                               vmax=high)
         for name, (lat, lon, side, away) in STATIONS.items():
             ax.plot(lon, lat, "^", ms=4.5, mfc="white", mec=INK, mew=0.9)

@@ -1,4 +1,4 @@
-basin,days_of,cells_that_the_dem_covers,height_off_the_dem_sd_m,largest_m,metres_for_each_metre_of_the_dem,temperature_r2_with_the_dem,temperature_r2_with_the_height,height_since_2015_sd_m,degc_for_100_m_of_it,r2_of_that
+basin,days_of,cells_that_the_dem_covers,height_off_the_dem_sd_m,largest_m,meters_for_each_meter_of_the_dem,temperature_r2_with_the_dem,temperature_r2_with_the_height,height_since_2015_sd_m,degc_for_100_m_of_it,r2_of_that
 chiwawa,1979,857,33,130,1.04,0.82,0.84,1,nan,nan
 chiwawa,1995,857,34,133,1.04,0.8,0.82,2,nan,nan
 chiwawa,2010,857,34,132,1.04,0.82,0.84,1,nan,nan

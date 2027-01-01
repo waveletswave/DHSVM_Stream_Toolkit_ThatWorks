@@ -14,7 +14,7 @@ from rasterio.transform import from_origin
 from shapely.geometry import box
 
 from forktail.cli import main
-from forktail.dhsvm.directions import (LISTED, NEIGHBOURS,
+from forktail.dhsvm.directions import (LISTED, NEIGHBORS,
                                        StrandedWaterError,
                                        check_stranded_water, describe,
                                        dhsvm_targets, enough, numbers,
@@ -25,7 +25,7 @@ from forktail.standard_case import (Field, Network, StandardCase,
 
 UTM = CRS.from_epsg(32617)
 CELL = 10.0
-# DHSVM's eight neighbours as steps in x and in y; y counts the rows
+# DHSVM's eight neighbors as steps in x and in y; y counts the rows
 # (globals.c:16-17 and SlopeAspect.c:49-55 at e6f333d)
 X_STEPS = (-1, 0, 1, 1, 1, 0, -1, -1)
 Y_STEPS = (1, 1, 1, 0, -1, -1, -1, 0)
@@ -60,7 +60,7 @@ def as_in_the_source(dem, mask, cell):
                     drop = np.float32(0)
                 if drop >= 0 and drop > maxdrop:
                     steepest, maxdrop = n, drop
-            if steepest < 0:            # a sink: its lowest neighbour
+            if steepest < 0:            # a sink: its lowest neighbor
                 lowest = np.inf
                 for n, yn, xn in near:
                     if dem[yn, xn] < lowest:
@@ -120,11 +120,11 @@ def bench():
 
 
 # ------------------------- one cell's water ------------------------------
-def test_the_neighbours_are_in_the_order_of_the_source():
-    assert NEIGHBOURS == tuple(zip(Y_STEPS, X_STEPS))
+def test_the_neighbors_are_in_the_order_of_the_source():
+    assert NEIGHBORS == tuple(zip(Y_STEPS, X_STEPS))
 
 
-def test_water_goes_to_the_steepest_neighbour_per_distance():
+def test_water_goes_to_the_steepest_neighbor_per_distance():
     dem = np.full((3, 3), 50.0)
     dem[1, 1] = 40
     dem[1, 2], dem[2, 2] = 39.0, 38.8     # 0.1 to the east, 0.085 diagonal
@@ -133,7 +133,7 @@ def test_water_goes_to_the_steepest_neighbour_per_distance():
     assert tuple(target_of(dem)[1, 1]) == (2, 2)
 
 
-def test_the_first_of_equal_neighbours_wins():
+def test_the_first_of_equal_neighbors_wins():
     dem = np.full((3, 3), 50.0)
     dem[1, 1] = 40
     dem[1, 2] = dem[2, 1] = dem[0, 1] = dem[1, 0] = 39    # the four sides
@@ -142,7 +142,7 @@ def test_the_first_of_equal_neighbours_wins():
     assert tuple(target_of(dem)[1, 1]) == (2, 0)           # south-west
 
 
-def test_a_level_neighbour_counts_as_downhill():
+def test_a_level_neighbor_counts_as_downhill():
     dem = np.full((3, 3), 50.0)
     dem[1, 1] = dem[1, 2] = 40
     assert tuple(target_of(dem)[1, 1]) == (1, 2)
@@ -153,22 +153,22 @@ def test_a_rise_below_one_in_a_thousand_counts_as_level():
     dem = np.full((3, 3), 50.0)
     dem[1, 1] = 40
     dem[1, 2] = 40.009          # a rise of 0.0009: level, and so taken
-    dem[0, 1] = 40.02           # 0.002: a rise, but the lowest neighbour
+    dem[0, 1] = 40.02           # 0.002: a rise, but the lowest neighbor
     assert tuple(target_of(dem)[1, 1]) == (1, 2)
     dem[1, 2] = 40.011          # 0.0011: a rise as well, so the cell is a
-    assert tuple(target_of(dem)[1, 1]) == (1, 2)    # pit: lowest neighbour
+    assert tuple(target_of(dem)[1, 1]) == (1, 2)    # pit: lowest neighbor
     dem[0, 1] = 40.005          # 0.0005: level again, and before the pit rule
     assert tuple(target_of(dem)[1, 1]) == (0, 1)
 
 
-def test_a_pit_gives_to_its_lowest_neighbour():
+def test_a_pit_gives_to_its_lowest_neighbor():
     dem = np.full((3, 3), 50.0)
     dem[1, 1] = 40
     dem[0, 2] = 45
     assert tuple(target_of(dem)[1, 1]) == (0, 2)
 
 
-def test_neighbours_outside_the_mask_do_not_count():
+def test_neighbors_outside_the_mask_do_not_count():
     dem = np.full((3, 3), 50.0)
     dem[1, 1] = 40
     dem[1, 2], dem[1, 0] = 30, 39
@@ -180,8 +180,8 @@ def test_neighbours_outside_the_mask_do_not_count():
     assert tuple(found[1, 2]) == (1, 2)     # a cell outside keeps its place
 
 
-def test_a_neighbour_at_zero_metres_is_passed_over():
-    """DHSVM marks a neighbour outside the basin by giving it the elevation
+def test_a_neighbor_at_zero_meters_is_passed_over():
+    """DHSVM marks a neighbor outside the basin by giving it the elevation
     0, so it passes over one inside at exactly 0 m too. Only the rule for a
     pit looks at the mask instead."""
     dem = np.full((3, 3), 2.0)
@@ -194,7 +194,7 @@ def test_a_neighbour_at_zero_metres_is_passed_over():
     assert tuple(target_of(dem)[1, 1]) == (1, 2)
 
 
-def test_water_goes_round_beside_a_cell_at_zero_metres():
+def test_water_goes_round_beside_a_cell_at_zero_meters():
     """Two level cells pass their water to each other, although both have a
     channel at 0 m beside them."""
     dem = np.array([[0.0, 0.0], [0.5, 0.5]])
@@ -307,7 +307,7 @@ def test_the_message_names_the_places_with_the_most_cells():
     assert lines[0].endswith("in 12 places, of which the 10 with the most "
                              "cells follow")
     assert len(lines) == 1 + LISTED
-    # one cell of the place, by its centre; rows count from the north
+    # one cell of the place, by its center; rows count from the north
     assert lines[1] == ("x 500025.0 y 3999995.0: 4 cells; the water goes "
                         "round in 2 of them")
     assert all(": 4 cells; " in line for line in lines[1:])
@@ -402,7 +402,7 @@ def assert_as_in_the_source(case):
     for place in found["places"]:
         row = round((case.grid.north - place["y"]) / CELL - 0.5)
         col = round((place["x"] - case.grid.west) / CELL - 0.5)
-        x, y = case.grid.centres(row, col)
+        x, y = case.grid.centers(row, col)
         assert (place["x"], place["y"]) == pytest.approx((x, y), abs=0.051)
         loop, = [cells for cells in left if row * mask.shape[1] + col
                  in cells]
@@ -424,7 +424,7 @@ def test_build_stops_where_dhsvm_would_leave_water_on_the_ground(tmp_path,
     assert 0 < lost < 100
     assert (f"from {lost} of the 300 basin cells ({lost / 300:.2%}) DHSVM's "
             "own flow directions") in err
-    # the place: a cell of the bench, by its centre on the map
+    # the place: a cell of the bench, by its center on the map
     x, y = map(float, re.search(r"\n  - x (\S+) y (\S+): ", err).groups())
     col, row = (x - 268000) / CELL - 0.5, (3894000 - y) / CELL - 0.5
     assert 8 <= row <= 11 and 10 <= col <= 12

@@ -6,7 +6,7 @@ Forktail, what the package makes for EF5 and what EF5 makes of it at ac5b513:
 - precipitation and evapotranspiration of every cell of the basin in every
   step, from the nearest place of the forcing or from all, by their distance;
 - the temperature of every cell, at its own height;
-- wm, b and fc from the soil, and rasters at the centres of the cells;
+- wm, b and fc from the soil, and rasters at the centers of the cells;
 - the snow of Snow-17 with its faults, and without them (Snow17Model.cpp:
   132-336): in 8-byte numbers, and in 4-byte numbers that are rounded where
   EF5 rounds them;
@@ -152,7 +152,7 @@ class Case:
 
     def raster(self, path, factor):
         """The numbers of a raster in the coordinate system of the case, at
-        the centres of the cells."""
+        the centers of the cells."""
         with rasterio.open(path) as src:
             values, place = src.read(1), src.transform
         return factor * values[
@@ -216,7 +216,7 @@ class Case:
         return found
 
     def slope_of_ef5(self):
-        """The slope to the next cell that EF5 takes: from whole metres of
+        """The slope to the next cell that EF5 takes: from whole meters of
         elevations with three decimals, and with a drop of 1 m at least."""
         after, _ = self.next_cells()
         z = np.trunc(self.maps["elevation"].astype(float).round(3))
@@ -439,14 +439,14 @@ class Snow:
         pours, = np.nonzero((wet > 0.25 * hours) & (self.ice > 0))
         if len(pours):
             t, wet = t[pours], wet[pours]
-            vapour = f(2.7489 * 1e8 * wide(self.exp(f(
+            vapor = f(2.7489 * 1e8 * wide(self.exp(f(
                 -4278.63 / (wide(t) + 242.792)))))
             glows = f(6.12e-10) * hours * (
                 self.power(f(wide(t) + 273), f(4))
                 - self.power(f(273), f(4)))
             melt[pours] = glows + f(0.0125 * wide(wet) * wide(t)) + np.maximum(
                 f(8.5 * wide(self.wind[pours]) * self.part * (
-                    0.9 * wide(vapour) - 6.11
+                    0.9 * wide(vapor) - 6.11
                     + 0.00057 * wide(self.pressure[pours]) * wide(t))), f(0))
         return melt
 

@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from forktail.report.flow import (FlowError, Series, by_month, by_year,
-                                  marks, measures, millimetres, pair,
+                                  marks, measures, millimeters, pair,
                                   percent, years)
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
@@ -215,4 +215,4 @@ def test_a_year_is_compared_by_itself():
 
 
 def test_a_depth_is_the_volume_over_the_area():
-    assert millimetres(3390.0, 3.39e6) == 1
+    assert millimeters(3390.0, 3.39e6) == 1

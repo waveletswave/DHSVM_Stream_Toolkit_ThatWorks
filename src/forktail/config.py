@@ -2,7 +2,7 @@
 
 The file is checked as a whole: every problem is collected and reported with
 the key it belongs to, so one run is enough to fix a file. Unknown keys are
-errors, because a misspelt key would otherwise leave a default in force
+errors, because a misspelled key would otherwise leave a default in force
 without a word. A request the package understands but cannot serve yet is an
 error that says so.
 
@@ -61,7 +61,7 @@ LEAVE_OUT = 5               # days of a run that a comparison leaves out
 FLOW_KINDS = ("model", "gauge")
 FLOW_FORMS = ("dhsvm", "table")
 
-_SOURCE = ("source", "version", "licence")
+_SOURCE = ("source", "version", "license")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 _RULE = re.compile(r"[A-Z0-9]+(-[A-Z0-9]+)+")       # of wader: DHSVM-NET-014
 
@@ -126,7 +126,7 @@ class SoilDepthOptions:
     formula: Formula | None = None      # for "formula"
     depth: float | None = None          # for "uniform": m, in every cell
     path: Path | None = None    # for "file": the raster of depths in m,
-    described: tuple = ("", "", "")     # its title, version and licence
+    described: tuple = ("", "", "")     # its title, version and license
     missing_in_basin: str = "stop"      # or "nearest"
 
 
@@ -142,7 +142,7 @@ class SoilOptions:
     classes: tuple
     own: tuple = ()             # those with values under soil.classes
     path: Path | None = None    # for "file": the raster of class numbers,
-    described: tuple = ("", "", "")     # its title, version and licence,
+    described: tuple = ("", "", "")     # its title, version and license,
     numbers: dict | None = None         # {its number: number of the class}
     missing_in_basin: str = "stop"      # or "nearest"
     depth: SoilDepthOptions | None = None   # None: the case gets no depth
@@ -154,7 +154,7 @@ class BurnOptions:
     vegetation.py."""
 
     path: Path                  # the raster of a burn severity index,
-    described: tuple            # its title, version and licence
+    described: tuple            # its title, version and license
     classes: tuple              # vegetation.BurnClass; least severe first
 
 
@@ -171,7 +171,7 @@ class VegetationOptions:
     own: tuple = ()             # those with values under vegetation.classes
     year: int | None = None     # for "nlcd": the year of the map
     path: Path | None = None    # for "file": the raster of class numbers,
-    described: tuple = ("", "", "")     # its title, version and licence,
+    described: tuple = ("", "", "")     # its title, version and license,
     numbers: dict | None = None         # {its number: number of the class}
     missing_in_basin: str = "stop"      # or "nearest"
     burn: BurnOptions | None = None     # None: no burn is laid on the map
@@ -186,7 +186,7 @@ class Station:
     y: float
     elevation: float            # m, as the user gives it
     path: Path
-    described: tuple = ("", "", "")     # title, version and licence
+    described: tuple = ("", "", "")     # title, version and license
 
 
 @dataclass(frozen=True)
@@ -205,7 +205,7 @@ class ForcingOptions:
     columns: tuple = ()         # and (what, how), as forcing.read_table
     header_lines: int = 0       # takes them
     path: Path | None = None    # for "grid": the NetCDF file,
-    described: tuple = ("", "", "")     # its title, version and licence,
+    described: tuple = ("", "", "")     # its title, version and license,
     crs: CRS | None = None      # None: the file names it,
     variables: dict | None = None   # {name: (name in the file, unit or None
     #                                 for the one in the file)}
@@ -263,7 +263,7 @@ class Raster:
 
     path: Path
     factor: float = 1.0         # that EF5 multiplies its numbers with
-    described: tuple = ("", "", "")     # its title, version and licence
+    described: tuple = ("", "", "")     # its title, version and license
 
 
 @dataclass(frozen=True)
@@ -322,7 +322,7 @@ class OtherFlow:
     points: tuple               # Point
     stamp: str = STAMPS[0]      # what a time stands for, the start of its
     #                             step or the end
-    described: tuple = ("", "", "")     # its title, version and licence
+    described: tuple = ("", "", "")     # its title, version and license
 
 
 @dataclass(frozen=True)
@@ -344,7 +344,7 @@ class Config:
     output_dir: Path
     cache_dir: Path             # what is fetched is kept here
     basin_polygon: Path
-    basin_source: tuple         # title, version, licence; "" if not given
+    basin_source: tuple         # title, version, license; "" if not given
     crs: CRS
     resolution: float
     dem_path: Path | None       # None: the map of 3DEP; see threedep.py
@@ -1257,7 +1257,7 @@ class _Checker:
         return value
 
     def source(self, section, name):
-        """Title, version and licence of an input; "" where not given."""
+        """Title, version and license of an input; "" where not given."""
         return tuple(
             (self._text(section, f"{name}.{key}") or "") if key in section
             else "" for key in _SOURCE)

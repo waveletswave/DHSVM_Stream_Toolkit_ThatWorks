@@ -59,7 +59,7 @@ def test_terrain_files(case, tmp_path):
     cells, _ = read_ascii(tmp_path / "ef5" / "fam.asc")
     for values in (dem, codes, cells):
         assert ((values != -9999) == mask).all()
-    # the original elevation, to the millimetre
+    # the original elevation, to the millimeter
     assert np.abs(dem - case.fields["elevation"].values)[mask].max() < 6e-4
     assert float(header["cellsize"]) == pytest.approx(case.grid.dx, abs=1e-9)
     assert float(header["yllcorner"]) == pytest.approx(

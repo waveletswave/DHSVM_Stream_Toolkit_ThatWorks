@@ -132,7 +132,7 @@ def camp_branch_files():
         "basin": {"polygon": str(CAMP_BRANCH / "basin.geojson")},
         "grid": {"crs": "EPSG:32617", "resolution": 28.15774009521518},
         "dem": {"path": str(CAMP_BRANCH / "dem.tif"), "source": "3DEP",
-                "version": "2022-07-25", "licence": "public domain"},
+                "version": "2022-07-25", "license": "public domain"},
         "routing": {"channel_area_m2": 47571.5},
         "channels": {"hydraulic_geometry": "appalachian_highlands"}}
 
@@ -183,7 +183,7 @@ def in_the_case(folder):
     where = {}
     for loop, count in behind.items():
         for row, col in zip(*np.unravel_index(sorted(loop), mask.shape)):
-            x, y = case.grid.centres(row, col)
+            x, y = case.grid.centers(row, col)
             where[f"{x:.1f} {y:.1f}"] = loop, count
     places = []
     for number, place in enumerate(found["places"], start=1):

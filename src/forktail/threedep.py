@@ -20,8 +20,8 @@ What was found in the tiles (docs/audit/dem_2026_12_31.md):
   in its name: n36w084/USGS_13_n36w084_20220725.tif. The folder ``current``
   has one file for each tile, which changes under the same name. So this reads
   those of ``historical``.
-- A tile has 6 cells more than its degree on every side. Most neighbours
-  agree there to the mm. Some are metres apart, nearly all of them of
+- A tile has 6 cells more than its degree on every side. Most neighbors
+  agree there to the mm. Some are meters apart, nearly all of them of
   different days, and that leaves a step in the terrain. How far two tiles
   are apart is kept with the map.
 - The map with cells of 1 arc-second, about 30 m, is no mean of this one: in
@@ -49,7 +49,7 @@ from forktail.standard_case import Source
 ADDRESS = "https://prd-tnm.s3.amazonaws.com/"
 FOLDER = "StagedProducts/Elevation/13/TIFF/historical/"
 TITLE = "3DEP of USGS, 1/3 arc-second: elevation"
-LICENCE = ("public domain; USGS asks to be named as the source of what is "
+LICENSE = ("public domain; USGS asks to be named as the source of what is "
            "made from it")
 
 # How the map is laid out: rows from 90 N to the equator, columns from 180 W
@@ -126,7 +126,7 @@ def elevation(bounds, crs, cache, as_of=None, say=None):
         found.folder / KEPT,
         Source(TITLE, " to ".join(sorted({min(days.values()),
                                           max(days.values())})),
-               LICENCE, ADDRESS + FOLDER, found.day,
+               LICENSE, ADDRESS + FOLDER, found.day,
                found.record["files"][KEPT],
                {name: f"etag:{said['etag']}" for name, said
                 in files.items()}),

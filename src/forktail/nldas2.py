@@ -49,7 +49,7 @@ longwave from the terrain of NARR to that of NLDAS-2, by 6.5 degC for each km
 and with the relative humidity as it was, and it gives the map of that
 terrain: the mean height of each cell. The case keeps the numbers as they are
 and these heights with them, not the mean of the user's DEM as with AORC. A
-basin is often hundreds of metres off the mean of its cell, and a model that
+basin is often hundreds of meters off the mean of its cell, and a model that
 is told the height of the numbers brings the temperature from there to each of
 its own cells by its lapse rate. With another height for the cell, the whole
 basin would be warmer or colder by 0.65 degC for each 100 m.
@@ -88,10 +88,10 @@ TITLE = "NLDAS-2"
 GROUND = f"{TITLE} (NASA): the mean height of the cells"    # of a source
 VERSION = "2.0"
 PRODUCT = f"NLDAS_FORA0125_H.{VERSION}"
-LICENCE = ("open to the public for any use; NASA asks to be named, with "
+LICENSE = ("open to the public for any use; NASA asks to be named, with "
            "doi:10.5067/THUF4J1RLSYG")
 FIRST = np.datetime64("1979-01-01T13", "h")     # its first record
-SOUTH, WEST, PER_DEGREE = 25.0625, -124.9375, 8     # centre of the first cell
+SOUTH, WEST, PER_DEGREE = 25.0625, -124.9375, 8     # center of the first cell
 SHAPE = (224, 464)
 NO_VALUE = -9999
 WIND_HEIGHT = 10.0              # m
@@ -496,11 +496,11 @@ class Weather(aorc.Weather):
             sums = "".join(f"{item.record['files'][KEPT]}\n"
                            for item in found)
             sources[f"nldas2_{year}"] = Source(
-                f"{TITLE} (NASA): the weather of {year}", VERSION, LICENCE,
+                f"{TITLE} (NASA): the weather of {year}", VERSION, LICENSE,
                 ADDRESS, max(item.day for item in found),
                 hashlib.sha256(sums.encode()).hexdigest())
         sources["nldas2_heights"] = Source(
-            GROUND, "", LICENCE, HEIGHTS, self.map.day,
+            GROUND, "", LICENSE, HEIGHTS, self.map.day,
             self.map.record["files"]["heights.nc4"])
         return sources
 

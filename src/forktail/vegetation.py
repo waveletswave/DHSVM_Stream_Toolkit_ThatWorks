@@ -6,9 +6,9 @@ configuration:
 
     uniform   one class for the whole grid
     file      a raster of class numbers on any grid; a cell takes the class
-              at its centre
+              at its center
     nlcd      Annual NLCD of the U.S. Geological Survey for a year, which is
-              fetched (nlcd.py); a cell takes the class at its centre
+              fetched (nlcd.py); a cell takes the class at its center
 
 A class has an overstory, an understory, both or neither; ``canopy`` in its
 entry under ``vegetation.classes`` says which. A layer it has needs the
@@ -83,13 +83,13 @@ EVERY_CLASS = {
         "snow_interception_efficiency": 0.6,
         "maximum_resistance": 5000.0,
         "moisture_threshold": 0.3,
-        "vapour_pressure_deficit": 4000.0,
+        "vapor_pressure_deficit": 4000.0,
         "rpc": 10.0,
     },
     "understory": {
         "maximum_resistance": 3000.0,
         "moisture_threshold": 0.1,
-        "vapour_pressure_deficit": 4000.0,
+        "vapor_pressure_deficit": 4000.0,
         "rpc": 10.0,
     },
 }
@@ -543,7 +543,7 @@ def add_vegetation(case, options, period=None, cache=None):
             one_band="A map of vegetation classes has one band")
         if options.map == "nlcd":
             classes, options = _those_that_occur(classes, options)
-        method = ("the class at the centre of each cell; cells without one "
+        method = ("the class at the center of each cell; cells without one "
                   "take that of the nearest cell that has one")
         notes = [f"vegetation: {count_of(options.classes)} from {described}; "
                  + basin_shares(classes, mask, options.classes)]

@@ -246,7 +246,7 @@ def _options(case, options):
 def _area(case, options):
     grid = case.grid
     rows, cols = np.nonzero(case.fields["basin_mask"].values == 1)
-    x, y = (float(v.mean()) for v in grid.centres(rows, cols))
+    x, y = (float(v.mean()) for v in grid.centers(rows, cols))
     (longitude,), (latitude,) = transform(grid.crs, "EPSG:4326", [x], [y])
     zone = pyproj.CRS.from_wkt(grid.crs.to_wkt()).utm_zone
     return (
@@ -291,10 +291,10 @@ def _output(case, options, period, clock):
         ("Initial State Directory", f"{STATE}/", ""),
         ("Number of Output Pixels", str(len(options.pixels)), "")]
     for i, pixel in enumerate(options.pixels, start=1):
-        x, y = _pixel_centre(case, pixel)
+        x, y = _pixel_center(case, pixel)
         entries += [(f"Name {i}", pixel.name, f"{OUTPUT}/Pixel.{pixel.name}"),
                     (f"North Coordinate {i}", *numbers(y),
-                     "m, the centre of its cell"),
+                     "m, the center of its cell"),
                     (f"East Coordinate {i}", *numbers(x), "")]
     entries.append(("Number of Model States",
                     str(int(options.state_at_end)), ""))
@@ -324,8 +324,8 @@ def _output(case, options, period, clock):
             ("Number of Graphics", "0", "")]
 
 
-def _pixel_centre(case, pixel):
-    """x and y of the centre of the cell that holds a pixel, which has to be
+def _pixel_center(case, pixel):
+    """x and y of the center of the cell that holds a pixel, which has to be
     one of the basin."""
     grid = case.grid
     row = int(np.floor((grid.north - pixel.y) / grid.dy))
@@ -336,7 +336,7 @@ def _pixel_centre(case, pixel):
             f"pixel {pixel.name}, x {pixel.x:.1f} y {pixel.y:.1f}, lies "
             "outside the basin, and DHSVM would pass over it "
             "(InitDump.c:560-563)")
-    x, y = grid.centres(row, col)
+    x, y = grid.centers(row, col)
     return float(x), float(y)
 
 

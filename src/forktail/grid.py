@@ -4,7 +4,7 @@ Everything that knows how cells are laid out is here. Other code asks the
 grid for shapes, areas and coordinates and does not work them out itself, so
 that another kind of discretization can be added next to this one.
 
-v0.1 has one kind: a regular grid, north up, in projected metres, with the
+v0.1 has one kind: a regular grid, north up, in projected meters, with the
 same cells for the land surface and for routing. The kinds that the format
 leaves room for are named here and refused.
 """
@@ -58,7 +58,7 @@ def crs_problem(crs):
                 "supported yet")
     unit, factor = crs.linear_units_factor
     if factor != 1.0:
-        return f"is in {unit}; only metres are supported yet"
+        return f"is in {unit}; only meters are supported yet"
     return None
 
 
@@ -67,7 +67,7 @@ class RegularGrid:
     """Rows from north to south, columns from west to east.
 
     ``west`` and ``north`` are the outer edges of the first cell; ``dx`` and
-    ``dy`` are positive, in metres.
+    ``dy`` are positive, in meters.
     """
 
     crs: CRS
@@ -113,15 +113,15 @@ class RegularGrid:
         """Area of every cell in m2, as an array of the grid's shape."""
         return np.full(self.shape, self.dx * self.dy)
 
-    def centres(self, rows, cols):
-        """x and y of cell centres."""
+    def centers(self, rows, cols):
+        """x and y of cell centers."""
         return (self.west + (np.asarray(cols) + 0.5) * self.dx,
                 self.north - (np.asarray(rows) + 0.5) * self.dy)
 
     def middle(self, inside, crs):
         """x and y of the middle of the cells that are True in ``inside``, in
         another coordinate system."""
-        x, y = self.centres(*np.nonzero(inside))
+        x, y = self.centers(*np.nonzero(inside))
         (x,), (y,) = transform(self.crs, crs, [float(x.mean())],
                                [float(y.mean())])
         return x, y

@@ -34,7 +34,7 @@ DEPTH = {"map": "formula", "least_m": 2.0, "greatest_m": 6.0}
 
 
 def by_hand(z, dx, dy):
-    """Horn's slope in degrees, cell by cell; a neighbour without elevation
+    """Horn's slope in degrees, cell by cell; a neighbor without elevation
     counts as high as the cell itself."""
     out = np.full(z.shape, np.nan)
     rows, cols = z.shape
@@ -128,11 +128,11 @@ def test_slope_of_a_plane():
     assert slope.dtype == "float64" and not np.isnan(slope).any()
 
 
-def test_a_neighbour_without_elevation_counts_as_high_as_the_cell():
+def test_a_neighbor_without_elevation_counts_as_high_as_the_cell():
     """So the slope of a plane comes out too gentle at its edge: across the
     edge only half of the rise is seen, along it three quarters. At a corner
     three eighths are seen eastward, and one eighth southward, where only
-    the neighbour to the south-east is higher than the cell."""
+    the neighbor to the south-east is higher than the cell."""
     slope, _ = horn_slope(plane(east=6.0), 30.0, 30.0)
 
     def degrees(gradient):
@@ -177,7 +177,7 @@ def test_slope_needs_a_cell_size(dx, dy):
 @needs_grass
 def test_slope_is_that_of_grass_where_grass_has_one(tmp_path):
     """r.slope.aspect uses Horn's formula and gives no slope to a cell that
-    lacks a neighbour (its manual)."""
+    lacks a neighbor (its manual)."""
     with rasterio.open(CAMP_BRANCH / "dem.tif") as src:
         dem, cell = src.read(1), src.res[0]
     script = tmp_path / "slope.sh"
@@ -305,7 +305,7 @@ def test_depth_of_a_case_from_the_formula(tmp_path):
         "elevation": {"weight": 0.3, "max_m": 1500.0, "power": 0.75}}
     assert described.basin == {
         "share_at_the_maximum": {"slope": steep, "elevation": high},
-        "cells_with_a_neighbour_without_elevation": 0,
+        "cells_with_a_neighbor_without_elevation": 0,
         "cells_below_sea_level": 0}
     assert described.filled == (0, 0)
     assert notes[0] == (
@@ -344,11 +344,11 @@ def test_the_formula_says_what_it_could_not_see(tmp_path):
     assert values[5, 6] == values[4, 6]     # from the nearest, the north
     assert made.soil.depth.filled == (1, 0)
     assert made.soil.depth.basin[
-        "cells_with_a_neighbour_without_elevation"] == 4 + 7 + 4 - 2
+        "cells_with_a_neighbor_without_elevation"] == 4 + 7 + 4 - 2
     assert made.soil.depth.basin["cells_below_sea_level"] == 2 * 4
     assert (
-        "note: 13 cells of the basin (46.4%) have a neighbour without "
-        "elevation. Their slope is computed as if that neighbour were as "
+        "note: 13 cells of the basin (46.4%) have a neighbor without "
+        "elevation. Their slope is computed as if that neighbor were as "
         "high as the cell, which is too gentle where the terrain goes on. "
         "A DEM that reaches beyond the basin on every side has none") in notes
     assert ("note: 8 cells of the basin lie below sea level; their "
@@ -368,10 +368,10 @@ def test_a_few_cells_of_a_large_basin_are_not_none_of_it(tmp_path):
     made = terrain(z, mask)
     notes = add_soil_depth(made, options(tmp_path))
     assert made.soil.depth.basin[
-        "cells_with_a_neighbour_without_elevation"] == 2
-    (note,) = [note for note in notes if "neighbour" in note]
+        "cells_with_a_neighbor_without_elevation"] == 2
+    (note,) = [note for note in notes if "neighbor" in note]
     assert note.startswith("note: 2 cells of the basin (less than 0.1%) "
-                           "have a neighbour without elevation.")
+                           "have a neighbor without elevation.")
 
 
 def test_soil_no_deeper_than_its_layers_stops(tmp_path):
@@ -390,7 +390,7 @@ def test_soil_no_deeper_than_its_layers_stops(tmp_path):
         "shallowest has 1 m. A model has no room there for the soil below "
         "the layers, and DHSVM stops. Give deeper soil or thinner layers")
     assert "soil_depth" not in made.fields and made.soil.depth is None
-    # one more centimetre is enough
+    # one more centimeter is enough
     add_soil_depth(made, options(tmp_path, least_m=1.01, greatest_m=3.0))
     assert made.problems() == []
     # cells outside the basin may be as shallow as they like
@@ -421,13 +421,13 @@ def test_the_formula_needs_what_it_reads(tmp_path):
     assert made.fields["soil_depth"].sources == ("dem",)
     assert made.soil.depth.basin["share_at_the_maximum"][
         "drainage_area"] == pytest.approx(1 / 42)
-    # elevations that cannot be metres, in the basin or beside it
+    # elevations that cannot be meters, in the basin or beside it
     z = plane()
     z[0, 0] = -9999.0
     mask = np.ones(z.shape)
     mask[0] = 0
     with pytest.raises(SoilDepthError, match="1 cells have elevations from "
-                       "-9999 to -9999, which cannot be metres"):
+                       "-9999 to -9999, which cannot be meters"):
         add_soil_depth(terrain(z, mask), options(tmp_path))
     made = terrain(plane())
     made.soil = None
@@ -459,9 +459,9 @@ def test_depth_from_a_raster_on_another_grid(tmp_path):
     made = terrain(plane(6, 6), mask)
     notes = add_soil_depth(made, options(
         tmp_path, map="file", path="depth.tif", least_m=None,
-        greatest_m=None, source="a survey", licence="CC0"))
+        greatest_m=None, source="a survey", license="CC0"))
     found = made.fields["soil_depth"]
-    # the value at the centre of each cell; the last column from the nearest
+    # the value at the center of each cell; the last column from the nearest
     assert found.values == pytest.approx(np.array([
         [2.6, 2.7, 2.7, 2.8, 2.8, 2.8],
         [3.6, 3.7, 3.7, 3.8, 3.8, 3.8],
@@ -471,7 +471,7 @@ def test_depth_from_a_raster_on_another_grid(tmp_path):
         [5.6, 5.7, 5.7, 5.8, 5.8, 5.8]]), abs=1e-6)
     assert found.sources == ("soil_depth",)
     assert made.sources["soil_depth"].title == "a survey"
-    assert made.sources["soil_depth"].licence == "CC0"
+    assert made.sources["soil_depth"].license == "CC0"
     assert len(made.sources["soil_depth"].sha256) == 64
     assert made.soil.depth == SoilDepth("file", {}, {}, (6, 0))
     assert notes == [
@@ -520,7 +520,7 @@ def test_depth_rasters_that_are_refused(tmp_path):
                         (-9999, "depths from -9999 to -9999 m. A depth is "
                          "above 0 and at most 100 m. Is the value for "
                          "missing data declared in the file, and is its "
-                         "unit the metre?"),
+                         "unit the meter?"),
                         (250, "depths from 250 to 250 m")):
         values = [row[:] for row in good]
         values[3][0] = value                # outside the basin
@@ -798,7 +798,7 @@ def test_build_with_soil_depth_and_cut_depths(tmp_path, capsys):
     assert (f"soil depth: of the basin cells {steep:.1%} are at or above 30 "
             f"degrees and {high:.1%} at or above 1500 m, where the terms of "
             "the formula end") in out
-    assert "have a neighbour without elevation" not in out
+    assert "have a neighbor without elevation" not in out
     cells = built.network.channel_cells
     assert cells.cut_depth.to_numpy() == pytest.approx(
         0.95 * depth[cells.row, cells.col].astype("float64"), abs=1e-12)
@@ -810,7 +810,7 @@ def test_build_with_soil_depth_and_cut_depths(tmp_path, capsys):
     counted = manifest["soil"]["depth"]["in_the_basin"]
     assert counted["share_at_the_maximum"] == {
         "slope": pytest.approx(steep), "elevation": pytest.approx(high)}
-    assert counted["cells_with_a_neighbour_without_elevation"] == 0
+    assert counted["cells_with_a_neighbor_without_elevation"] == 0
     assert manifest["soil"]["depth"]["settings"]["least_m"] == 2.0
     assert manifest["parameters"]["channels.cut_depth"]["value"] == \
         "soil_depth"
@@ -908,7 +908,7 @@ UNIFORM = {"map": "uniform", "depth_m": 2.0, "least_m": None,
     ({"greatest_m": 2.0}, "soil.depth.greatest_m: must be above least_m, "
                           "2 m; for one depth everywhere use map: uniform"),
     ({"greatest_m": 600}, "soil.depth.greatest_m: 600 m is deeper than 100 "
-                          "m; is it in metres?"),
+                          "m; is it in meters?"),
     ({"slope": 0.7}, "soil.depth.slope: must be a mapping with any of "
                      "weight, max_degrees, power"),
     ({"slope": {"wt": 0.7}}, "soil.depth.slope.wt: unknown key; expected "
@@ -942,8 +942,8 @@ UNIFORM = {"map": "uniform", "depth_m": 2.0, "least_m": None,
     ({**UNIFORM, "depth_m": 1.0}, "soil.depth.depth_m: 1 m is not deeper "
      "than the soil layers, which add up to 1 m"),
     ({**UNIFORM, "depth_m": 150}, "soil.depth.depth_m: 150 m is deeper "
-                                  "than 100 m; is it in metres?"),
-    ({**UNIFORM, "licence": "CC0"}, "soil.depth.licence: is not used with "
+                                  "than 100 m; is it in meters?"),
+    ({**UNIFORM, "license": "CC0"}, "soil.depth.license: is not used with "
                                     "map: uniform"),
 ])
 def test_one_mistake_in_the_soil_depth_section(change, said, tmp_path):

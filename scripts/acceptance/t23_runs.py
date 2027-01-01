@@ -220,7 +220,7 @@ RUNS |= {
 # wrong in them. A slope that faces west gets another aspect: 57.3, the
 # degrees of a radian, stands where 2 pi belongs. A ridge is looked for only
 # as far as its height times the tangent of the sun's altitude, and the shadow
-# is as long as the height divided by it. The light is that on a square metre
+# is as long as the height divided by it. The light is that on a square meter
 # of the slope, and DHSVM counts light, snow and water by the map. And both
 # programs cut off the decimals
 PROGRAMS = DHSVM.parents[1] / "src" / "DHSVM" / "program"

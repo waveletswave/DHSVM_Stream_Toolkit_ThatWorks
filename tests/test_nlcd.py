@@ -410,14 +410,14 @@ class MapServer(Server):
 
 
 def place_of(grid):
-    """Row and column of the map, with fractions, of each cell centre."""
+    """Row and column of the map, with fractions, of each cell center."""
     x, y = Transformer.from_crs(grid.crs, 5070, always_xy=True).transform(
-        *grid.centres(*np.indices(grid.shape)))
+        *grid.centers(*np.indices(grid.shape)))
     return (NORTH - y) / CELL, (x - WEST) / CELL
 
 
 def patches(rows, cols):
-    """A map on which every cell differs from its neighbours."""
+    """A map on which every cell differs from its neighbors."""
     return np.array([41, 43, 52, 71, 90])[(rows + 2 * cols) % 5]
 
 
@@ -486,7 +486,7 @@ def test_the_source_of_the_map(server, tmp_path):
     # which version of the collection it is the server does not say
     assert source.version == \
         "Collection 1; the server does not name its version"
-    assert source.licence.startswith("CC0 1.0")
+    assert source.license.startswith("CC0 1.0")
     assert source.retrieved == record["fetched"][:10]
     assert source.sha256 == record["files"]["land_cover.tif"]
     # the whole request, so that it can be asked again
@@ -671,7 +671,7 @@ def test_one_mistake_in_the_section_for_nlcd(change, said, tmp_path):
 
 
 # ------------------------------ the case -------------------------------
-def test_a_cell_takes_the_class_at_its_centre(server, tmp_path):
+def test_a_cell_takes_the_class_at_its_center(server, tmp_path):
     case = soiled()
     given = parse_config(configured(), tmp_path).vegetation
     said = add_vegetation(case, given, cache=tmp_path / "cache")

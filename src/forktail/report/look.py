@@ -90,7 +90,7 @@ class Compared:
     model: str                  # of the case
     name: str                   # of the other flow, without folders
     kind: str
-    described: tuple = ("", "", "")     # its title, version and licence
+    described: tuple = ("", "", "")     # its title, version and license
     clock: timedelta = timedelta(0)     # on which the two are compared
     places: tuple = ()          # Place
     problem: str | None = None  # why there is nothing to compare

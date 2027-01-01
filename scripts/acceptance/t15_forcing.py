@@ -133,7 +133,7 @@ HELD = {"relative_humidity": (0, 100), "shortwave": (0, 1380),
         "precipitation": (0, np.inf)}
 INTERPOLATION = {"inverse_distance": "INVDIST", "nearest": "NEAREST"}
 LAPSE_RATES = ("Temperature Lapse Rate", "Precipitation Lapse Rate")
-# Grids in degrees: latitude and longitude of the centre of a cell, and the
+# Grids in degrees: latitude and longitude of the center of a cell, and the
 # step; that of AORC as in its files, version 1.1.
 LIVNEH, AORC = (1 / 32, 1 / 32, 1 / 16), (20.0, -130.0, 0.008333)
 # Runs that are compared file by file: with which run, and whether DHSVM must
@@ -291,12 +291,12 @@ def around(basin, product):
     grid = basin.grid
     x = grid.west + np.array([0, 1, 0, 1]) * grid.cols * grid.dx
     y = grid.north - np.array([0, 0, 1, 1]) * grid.rows * grid.dy
-    *centre, step = product
+    *center, step = product
     lons, lats = (
         first + step * np.arange(np.floor((min(values) - first) / step),
                                  np.ceil((max(values) - first) / step) + 1)
         for values, first in zip(transform(grid.crs, "EPSG:4326", x, y),
-                                 reversed(centre)))
+                                 reversed(center)))
     return lats[::-1], lons
 
 

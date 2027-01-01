@@ -1,6 +1,6 @@
 # How to cite Forktail. GitHub makes a reference of this file ("Cite this
 # repository"), and Zenodo takes the title, the authors, the abstract, the
-# keywords and the licence of each release from it. Without it Zenodo would
+# keywords and the license of each release from it. Without it Zenodo would
 # name as authors whom GitHub lists under "Contributors".
 # tests/test_release.py holds it beside pyproject.toml and CHANGELOG.md.
 cff-version: 1.2.0
@@ -24,7 +24,7 @@ abstract: >-
   Forktail prepares the input of distributed hydrological models. From the
   boundary of a basin and one configuration file it builds a model-neutral
   case: terrain, channel network, soil, vegetation and weather, each with its
-  units, its source and its licence. From this case it writes the whole input
+  units, its source and its license. From this case it writes the whole input
   of DHSVM and of EF5/CREST. In the conterminous United States it downloads the
   elevations (USGS 3DEP), the soil (SOLUS100), the land cover (Annual NLCD) and
   the hourly weather (AORC); files of your own will do as well. A report on
@@ -40,7 +40,7 @@ keywords:
   - CREST
   - watershed
   - stream network
-# One licence and not a list, because Zenodo takes no list. Some parts are
+# One license and not a list, because Zenodo takes no list. Some parts are
 # under BSD 2-clause; PROVENANCE.md names them.
 license: MIT
 repository-code: https://github.com/waveletswave/forktail

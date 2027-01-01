@@ -3,7 +3,7 @@
 Adapted from CreateStreamNetwork_PythonV/channelclass.py of
 https://github.com/pnnl/DHSVM-PNNL: the slope and area classes and the table
 of widths and depths. Copyright Battelle Memorial Institute 2020, BSD
-2-clause licence; the text is in LICENSES/DHSVM-PNNL.txt.
+2-clause license; the text is in LICENSES/DHSVM-PNNL.txt.
 
 Moved from standalone_CA/pipeline/channelclass_standalone.py (T07). The
 function is unchanged; the module reads no paths when it is imported.

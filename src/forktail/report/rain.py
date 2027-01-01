@@ -67,7 +67,7 @@ def for_dhsvm(case, rate):
     total = forcing.values["precipitation"].sum(axis=0, dtype="float64")
     if forcing.needed is not None:
         total = total[forcing.needed]
-    x, y = grid.centres(0, 0)
+    x, y = grid.centers(0, 0)
     places = np.stack([_rounded((np.asarray(points.x) - x) / grid.dx),
                        _rounded((y - np.asarray(points.y)) / grid.dy)],
                       axis=1)

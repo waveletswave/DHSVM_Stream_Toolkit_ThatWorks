@@ -67,12 +67,12 @@ The package has no comparison with a reference slope, unlike `slope.py`.
 The unclipped Camp Branch DEM was rebuilt from 3DEP
 (`tests/fixtures/camp_branch/`).
 - Accepted when, **with both engines**: Chiwawa has one outlet, at (418, 262);
-  Camp Branch has one, at its lowest place, in the cell with its centre at
+  Camp Branch has one, at its lowest place, in the cell with its center at
   x 268520.3, y 3894493.6 (EPSG:32617), which is (68, 68) on the clipped
   grid. On a DEM with other cells, one cell away is right too.
 - Test: the Chiwawa mask moved one cell north still gives one outlet at
   (418, 262).
-- Test: a polygon that touches a larger river, or a neighbouring river with a
+- Test: a polygon that touches a larger river, or a neighboring river with a
   basin of the same size, still gives the right basin; a polygon that is no
   basin stops. The overlap limit is explained in
   `docs/audit/routing_2026_12_26.md`.
@@ -182,7 +182,7 @@ table. Burn severity classes follow the existing RdNBR scripts in `qgis_CA/`.
 - Accepted when, in runs of one day, the package refuses what stops DHSVM and
   writes what does not.
 - Accepted when, with Annual NLCD: every cell of both grids has the class that
-  the map has at the centre of the cell; the shares of 2025 are those measured
+  the map has at the center of the cell; the shares of 2025 are those measured
   on 2026-12-26; in the table for its classes no overstory is without leaf
   area, no leaf area index is above 8, and every value has its source; wader's
   `DHSVM-MAP-001` and `DHSVM-MAP-002` pass; a second build without a network
@@ -214,7 +214,7 @@ files, then AORC, fetched for the basin and cached.
   DHSVM writes the same output files on Chiwawa and Camp Branch.
 - Accepted for both forms: a uniform field given as a grid and the same series
   given as one station give the same DHSVM output when lapse rates are 0.
-- A grid coarser than the basin works: a basin with no cell centre inside it
+- A grid coarser than the basin works: a basin with no cell center inside it
   still gets the cells around it. Only the cells the basin needs are written,
   and they are counted first: above 1,000 the build stops.
 - Accepted when precipitation totals agree with the source to 0.1%, for every
@@ -255,7 +255,7 @@ files, then AORC, fetched for the basin and cached.
   the days after the fifth (`docs/audit/soil_depth_2026_12_27.md`).
 - The input file sets `Routing Neighbors = 8` and `Outside Basin Value = 0`,
   and the DEM and the mask are those of the standard case: `forktail build`
-  checks with them, for eight neighbours, that DHSVM's own flow directions
+  checks with them, for eight neighbors, that DHSVM's own flow directions
   lead every cell to a channel (PLAN.md 2.3, issue #58).
 - The input file sets `Canopy radiation attenuation mode = FIXED`, for which
   the vegetation entries are made, and no line of it has more than 253
@@ -661,9 +661,9 @@ tools of CSDMS. How a release runs is in [AGENTS.md](../../AGENTS.md).
   `casewright`, a working name.
 - `CITATION.cff`, `CHANGELOG.md`, what PyPI shows and the workflow that uploads
   there are written. Open are the authors and the day.
-- Accepted when: authorship and acknowledgements are confirmed, and the
+- Accepted when: authorship and acknowledgments are confirmed, and the
   maintainer says yes; `tests/test_release.py` finds nothing open; the record
-  at Zenodo has the title, the authors and the licence of `CITATION.cff`; and
+  at Zenodo has the title, the authors and the license of `CITATION.cff`; and
   `pip install forktail` gives the command of this version in a new
   environment.
 
@@ -672,13 +672,13 @@ tools of CSDMS. How a release runs is in [AGENTS.md](../../AGENTS.md).
 **T28 Channel heads and drainage density beside the National Hydrography
 Dataset.** Issue #96. The drop test knows heights alone. Where streams are
 mapped, the channels of a case can be held against them: how far the heads lie
-apart, and how many kilometres of channel there are for each km2. The maintainer
+apart, and how many kilometers of channel there are for each km2. The maintainer
 asked for it on 2026-12-31.
 - NHD is no truth either. Its small streams were drawn by many hands and rules,
   so its density changes at the edges of maps, and it says where a stream was
   drawn and not where a channel begins. The task says first what the comparison
   can show and what not.
-- The kilometres for each km2 are in the record of T27 already, for 65 basins.
+- The kilometers for each km2 are in the record of T27 already, for 65 basins.
   Open are the heads, surveys in the field, and whether the report should hold a
   case in the United States against the map by itself.
 - The issue was written before the work. It says what a map can show and what

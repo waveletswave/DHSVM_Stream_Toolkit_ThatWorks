@@ -12,7 +12,7 @@ files   For each map the tiles in a box around the conterminous United States:
         how many have files with a day in the name, how many of these are of
         2026, and whether the file in the folder `current`, today, is the
         newest of them.
-seams   Two neighbouring tiles, each in its newest file: how far they are
+seams   Two neighboring tiles, each in its newest file: how far they are
         apart in the cells that both have.
 mean    Whether a tile of 1 arc-second is the mean of 3 by 3 cells of the tile
         of 1/3 arc-second of the same day. If it is not, the shift of those

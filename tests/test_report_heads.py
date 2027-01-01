@@ -459,7 +459,7 @@ def test_how_often_it_asks_for_too_much_is_that_of_the_record(camp_branch):
     assert (
         f"The test was tried in {len(rows)} basins of 25 to 60 {SQUARE} in "
         f"the United States. In {len(fewer)} of them the area that this "
-        "report suggests gives fewer kilometres of channel than the USGS has "
+        "report suggests gives fewer kilometers of channel than the USGS has "
         f"mapped as streams, and in {len(theirs)} of these the smallest area "
         "that passes does so too. And the test has nothing against channels "
         "in dunes and on karst, where hardly any streams are mapped.") in text
@@ -567,7 +567,7 @@ def test_the_axes(camp_branch):
     assert (x[1] - x[0], x[2] - x[0]) == pytest.approx(
         (each * math.log(1.5), each * math.log(2)), abs=0.2)
     assert (y[0] - y[1]) / 6 == pytest.approx((y[1] - y[2]) / 4, abs=0.1)
-    # the two on the limit lie on the edges of the grey band
+    # the two on the limit lie on the edges of the gray band
     band, = drawn(svg)["rect"]
     assert (y[2], y[1]) == pytest.approx((
         float(band.get("y")), float(band.get("y"))

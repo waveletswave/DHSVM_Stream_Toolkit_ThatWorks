@@ -76,7 +76,7 @@ def _line_coords(geom):
     """
     Extract a list of (x, y) coordinates from a (Multi)LineString.
     For MultiLineString, returns the longest part (matches QGIS version's
-    `max(parts, key=lambda L: len(L))` behaviour).
+    `max(parts, key=lambda L: len(L))` behavior).
     """
     if geom is None or geom.is_empty:
         return []

@@ -74,9 +74,9 @@ Part 3, 24 days of each of some years, six in every season. No limit applies.
 - What the humidity in frost is worth in DHSVM. Below 0 degC it takes the
   relative humidity as one over ice, and the case has it over liquid water, as
   WMO defines it: each run again, with the humidity below 0 degC with which
-  DHSVM has the vapour of AORC.
+  DHSVM has the vapor of AORC.
 - The hours of 2016 to 2025 in which AORC holds the values of a much coarser
-  grid, so that neighbours have the same pressure.
+  grid, so that neighbors have the same pressure.
 
 Seven runs of DHSVM; about 11 GB are read, in about 12 minutes, and in
 about 36 with --months 12.
@@ -150,7 +150,7 @@ YEARS = {"1979": SEASONS, "1995": SEASONS, "2010": SEASONS, "2015": SEASONS,
          "2020": SEASONS, "2025": SEASONS}
 BEFORE = "2015"         # the last year fitted to the land at 800 m
 COARSE = range(2016, 2026)
-SAME = 0.85             # of the neighbours in a row, in a coarse hour
+SAME = 0.85             # of the neighbors in a row, in a coarse hour
 
 
 # ----------------------------- the two cases ---------------------------
@@ -305,7 +305,7 @@ def by_hand(moments, found, lats, lons, sky):
         return (values[1:] + values[:-1]) / 2
     warmth = found["TMP_2maboveground"]
     moist, pressure = found["SPFH_2maboveground"], found["PRES_surface"]
-    vapour = moist * pressure / (0.622 + 0.378 * moist)
+    vapor = moist * pressure / (0.622 + 0.378 * moist)
     # over water, also below its freezing point: Murphy and Koop (2005),
     # Q. J. R. Meteorol. Soc. 131, 1539-1565, (10)
     log = np.log(warmth)
@@ -319,7 +319,7 @@ def by_hand(moments, found, lats, lons, sky):
         "air_temperature": between(warmth - 273.15),
         "wind_speed": between(np.hypot(found["UGRD_10maboveground"],
                                        found["VGRD_10maboveground"])),
-        "relative_humidity": between(np.minimum(100 * vapour / most, 100)),
+        "relative_humidity": between(np.minimum(100 * vapor / most, 100)),
         "shortwave": light * sky / np.where(ends > 0, ends, np.inf),
         "longwave": between(found["DLWRF_surface"]),
         "precipitation": found["APCP_surface"][1:]}
@@ -744,7 +744,7 @@ def terrain_rows(basin, case, reader, stamps):
             "cells_that_the_dem_covers": int(whole.sum()),
             "height_off_the_dem_sd_m": round(float(away.std())),
             "largest_m": round(float(np.abs(away).max())),
-            "metres_for_each_metre_of_the_dem": round(line(
+            "meters_for_each_meter_of_the_dem": round(line(
                 ground, by_pressure[mine])[0], 2),
             "temperature_r2_with_the_dem": round(on_ground[1], 2),
             "temperature_r2_with_the_height": round(on_own[1], 2),
@@ -765,7 +765,7 @@ def again(folder, name, *parts):
 
 
 def on_its_own_terrain(folder, moved):
-    """The input of a run again, with each station moved by so many metres."""
+    """The input of a run again, with each station moved by so many meters."""
     made = again(folder, "own_terrain", "forcing", "input", "state")
     by = iter(moved)
     text, count = re.subn(
@@ -781,7 +781,7 @@ def on_its_own_terrain(folder, moved):
 
 def over_ice(folder):
     """The input of a run again, with the humidity below 0 degC that gives
-    DHSVM the vapour of the case. It multiplies the relative humidity by a
+    DHSVM the vapor of the case. It multiplies the relative humidity by a
     pressure of saturation that is one over ice there (MakeLocalMetData.c:315,
     322; SatVaporPressure.c:70-76)."""
     made = again(folder, "over_ice", "INPUT", "input", "state")
@@ -820,7 +820,7 @@ def worth(basin, case, other):
 
 
 def coarse_rows(basin, case, reader):
-    """The hours in which neighbours along a row have the same pressure, as
+    """The hours in which neighbors along a row have the same pressure, as
     in a grid of 12 km laid over that of AORC. 96 cells of the row through
     the middle of the basin are looked at."""
     _, lats, lons = cells_of(case)
@@ -841,7 +841,7 @@ def coarse_rows(basin, case, reader):
         out.append({
             "basin": basin.name, "year": year, "hours": len(moments),
             "hours_without_a_value": int((~has).sum()),
-            "neighbours_the_same_pct": round(100 * float(np.median(
+            "neighbors_the_same_pct": round(100 * float(np.median(
                 same[has]))),
             "coarse_hours": int(coarse.sum()),
             "from": "; ".join(f"{moments[a]} {b - a} h" for a, b in zip(

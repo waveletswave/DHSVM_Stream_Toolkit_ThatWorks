@@ -97,7 +97,7 @@ R12, both SAVE outlets against the routed total: |outlet_1 + outlet_2 - total_ou
 | June, post-Tier-A+B (old) | 0.682523 | 0.841351 | 2.30662 | +0.374 |
 | June, Tier E (new) | 0.682915 | 0.841716 | 2.30520 | +0.373 |
 
-At the manuscript's precision: 0.681 / 0.841 / 2.310 / -0.3 becomes 0.682 / 0.841 / 2.309 / -0.3 with the network alone, and 0.683 / 0.842 / 2.305 / +0.4 with the June inputs and the network. The per-year optimum cannot move: the candidate neighbours sit at PBIAS -9.1 (LAI30) and +9.2 (LAI10) in 2017 and -4.3 (LAI80) and +4.2 (LAI60) in 2018, against a network effect of 0.001 and a soil-depth effect of 0.7.
+At the manuscript's precision: 0.681 / 0.841 / 2.310 / -0.3 becomes 0.682 / 0.841 / 2.309 / -0.3 with the network alone, and 0.683 / 0.842 / 2.305 / +0.4 with the June inputs and the network. The per-year optimum cannot move: the candidate neighbors sit at PBIAS -9.1 (LAI30) and +9.2 (LAI10) in 2017 and -4.3 (LAI80) and +4.2 (LAI60) in 2018, against a network effect of 0.001 and a soil-depth effect of 0.7.
 
 **A DHSVM limit found on the way.** This DHSVM3.2 build crashes (SIGTRAP from the fortified `sprintf`) when the Output Directory value exceeds 78 characters: `InitDump.c` writes it into `char sumoutfile[100]` with `failure_summary.txt` appended, and `RouteSubSurface.c` into `char satoutfile[100]` with `saturation_extent.txt` (21 characters) appended. The rerun script enforces the limit.
 

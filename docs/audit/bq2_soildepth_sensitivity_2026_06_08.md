@@ -30,7 +30,7 @@ Correction to an earlier framing. The clip at MAX_SLOPE=30 does not pin steep ce
 
 ## Finding 3 — lever behavior (faithful sweep, WT_SOURCE=0)
 
-Depth in metres. gentle = bottom slope quartile, steep = top slope quartile, contrast = gentle − steep.
+Depth in meters. gentle = bottom slope quartile, steep = top slope quartile, contrast = gentle − steep.
 
 | config | mean | gentle | steep | contrast |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Re-running with the gap-fill fix (the 318 cells given no slope bonus) changes th
 
 The real, de-artifacted field at the current parameters is shallow and nearly flat: median 2.32 m, gentle 2.55 m, steep 2.15 m, contrast 0.40 m. Both the Coweeta depth band and a meaningful ridge-to-valley gradient are absent.
 
-De-artifacted slope-only sweep (WT_SOURCE=0), depth in metres:
+De-artifacted slope-only sweep (WT_SOURCE=0), depth in meters:
 
 | config | mean | gentle | steep | contrast | p50 |
 |---|---|---|---|---|---|

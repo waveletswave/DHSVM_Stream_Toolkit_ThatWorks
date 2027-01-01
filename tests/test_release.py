@@ -101,7 +101,7 @@ def test_an_orcid_with_a_wrong_figure():
 
 def test_zenodo_can_read_the_citation(files):
     """A release whose CITATION.cff Zenodo cannot read gets no DOI. It takes
-    one licence and not a list, though the format allows one
+    one license and not a list, though the format allows one
     (github.com/zenodo/zenodo-rdm/issues/1509)."""
     citation = read(files)[2]
     assert citation["cff-version"] == "1.2.0"

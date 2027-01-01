@@ -50,7 +50,7 @@ package stays as it is.
 ## 2. Before you write code
 
 1. **Fix the version.** Name the repository and the commit that you write for,
-   as `MADE_FOR` in `ef5/__init__.py` does, and look at its licence. The table
+   as `MADE_FOR` in `ef5/__init__.py` does, and look at its license. The table
    in AGENTS.md says from which programs code may be taken. From one under the
    GPL it may not; such a model can still be run.
 2. **Make the smallest case by hand and let the model run.** A slope of a few
@@ -74,7 +74,7 @@ package stays as it is.
 
 | in the case | what it is |
 |---|---|
-| `case.grid` | rows from north to south, columns from west to east; `west` and `north` are the outer edges of the first cell, `dx` and `dy` its size in m; `centres(row, col)` gives x and y |
+| `case.grid` | rows from north to south, columns from west to east; `west` and `north` are the outer edges of the first cell, `dx` and `dy` its size in m; `centers(row, col)` gives x and y |
 | `case.fields[name].values` | a raster on this grid |
 | `basin_mask` | 1 in the basin, 0 outside |
 | `elevation` | m, the DEM of the user or of 3DEP as it is, nothing filled; NaN where it has no data |
@@ -490,7 +490,7 @@ EF5, ESRI and PCRaster. wflow takes those of PCRaster.
 
 Before you ask for a review:
 
-- [ ] The repository, the commit and the licence of the model are named.
+- [ ] The repository, the commit and the license of the model are named.
 - [ ] Every statement about the model has a file and a line, or a run.
 - [ ] What the model needs and the case lacks stops the build with the name of
       the setting.

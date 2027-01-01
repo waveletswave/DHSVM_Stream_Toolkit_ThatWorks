@@ -110,7 +110,7 @@ Reading:
 
 ## What this settles
 
-- The Toolkit's Tier E network is not an artefact of the GRASS route: an independent engine draws the same trunk from the same DEM, and the two agree wherever the accumulation exceeds a few hundred cells. The headwater disagreement is the MFD versus D8 difference in where a given support area is reached, which is a modelling choice, not an error in either engine.
+- The Toolkit's Tier E network is not an artifact of the GRASS route: an independent engine draws the same trunk from the same DEM, and the two agree wherever the accumulation exceeds a few hundred cells. The headwater disagreement is the MFD versus D8 difference in where a given support area is reached, which is a modeling choice, not an error in either engine.
 - For the manuscript, the network question is closed in both forms: neither the Tier E correction nor a change of engine reaches the reported numbers beyond the third decimal. The open input-set decision (`tier_e_network_orientation_2026_09_22.md`, Consequences) is unchanged by this record.
 - For the joint tool: the WW-DHSVM fork branch carries the drop analysis, the outlet invariants (`checkOutlets`, merged into `checkTopology`) and `demFromRaster`, with tests that pin the Camp Branch network (266 cells, 30 segments, outlet (68, 68)) and the corrected drop objective (120 cells). This is the material for the pull request to UConn-EFC/WW-DHSVM. (Found on 2026-12-31: this drop analysis is wrong, and so are the 120 cells that its test pins; see the point on the drop analysis above and `constant_drop_2026_12_31.md`. The branch has to be corrected before anybody offers it; `docs/plan/TASKS.md` has that.)
 

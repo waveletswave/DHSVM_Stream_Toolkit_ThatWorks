@@ -2,7 +2,7 @@
 
 This repository is MIT licensed ([LICENSE](LICENSE)). Some files adapt scripts
 from [pnnl/DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), which is under a
-BSD 2-clause licence, copyright Battelle Memorial Institute 2020. That licence
+BSD 2-clause license, copyright Battelle Memorial Institute 2020. That license
 was added upstream on 2026-12-19 (`d9a7d10`); its full text, with the notice
 and the disclaimer it asks to keep, is in
 [LICENSES/DHSVM-PNNL.txt](LICENSES/DHSVM-PNNL.txt) and covers the adapted parts
@@ -21,7 +21,7 @@ Upstream paths are under `CreateStreamNetwork_PythonV/` unless given in full.
 | `scripts/diagnostics/soildepth_sensitivity.py`, `standalone_CA/diagnostics/iso_check2_soildepth.py` | `soildepthscript.py`, through the files above | repeat or vary the same formula |
 | `standalone_CA/pipeline/channelclass_standalone.py`, `qgis_CA/channelclass.py`, `scripts/legacy/*/channelclass.py` | `channelclass.py` | slope and area classes, and the table of widths and depths |
 | `src/forktail/dhsvm/channel_classes.py` | `channelclass.py`, through `standalone_CA/pipeline/channelclass_standalone.py` | the same |
-| `src/forktail/dhsvm/directions.py`, `tests/test_dhsvm_directions.py` | `DHSVM/sourcecode/SlopeAspect.c` | the rule by which a cell's water goes to one of its eight neighbours; rewritten with numpy to follow the directions without running the model, and in the tests once more cell by cell, to compare the two |
+| `src/forktail/dhsvm/directions.py`, `tests/test_dhsvm_directions.py` | `DHSVM/sourcecode/SlopeAspect.c` | the rule by which a cell's water goes to one of its eight neighbors; rewritten with numpy to follow the directions without running the model, and in the tests once more cell by cell, to compare the two |
 | `scripts/acceptance/terrain_shading.py` | `DHSVM/program/make_shade_maps_bin.c`, `DHSVM/program/average_shadow_bin.c`, `DHSVM/sourcecode/InitMetMaps.c` at `e6f333d` | nine places of a few words each, and what is put there instead (`CHANGES`, `CHANGES_IN_THE_MEAN`, `KEPT`), to make maps of the terrain shading with a part of it left out or put right, and a DHSVM that uses the map of the sky. The script compiles PNNL's programs from PNNL's own repository; they are not here. The maps of `own_maps` are made without them |
 | `qgis_CA/_archive/rowcolmap.py`, `scripts/legacy/qgis/rowcolmap_legacy_bottom_left.py`, `scripts/legacy/standalone/rowcolmap.py` | `rowcolmap.py` | cell numbering of the stream lines |
 | `qgis_CA/_archive/roadaspect.py`, `scripts/legacy/qgis/rowcolmap_robust.py` | `roadaspect.py`, `rowcolmap.py` | the same, with aspect and length |
@@ -58,7 +58,7 @@ that its notice stays with full or partial copies; it is in
 | `src/forktail/nlcd.py` | Kelliher et al. (1995), Agricultural and Forest Meteorology 73, 1-16, doi:10.1016/0168-1923(94)02178-M, Table 1 and page 8 | the mean of the largest conductance of a leaf in temperate grassland and in crops, 8 and 12 mm/s, for the least resistance of grassland, pasture, herbaceous wetland and crops (`LEAF`) |
 | `src/forktail/nlcd.py` | Brown et al. (2025), Remote Sensing of Environment 326, 114797, doi:10.1016/j.rse.2025.114797, and its data: Brown, L.A. (2025), The GROUNDED EO database, Zenodo, doi:10.5281/zenodo.14293472, CC BY 4.0 | the season of the leaves in deciduous forest, computed here from the plant area and the wood area that they give for plots of the National Ecological Observatory Network at 14 sites (`SEASON`) |
 | `src/forktail/sun.py` | U.S. Naval Observatory, Computing Approximate Solar Coordinates, https://aa.usno.navy.mil/faq/sun_approx | the formulas for the place of the sun |
-| `src/forktail/aorc.py` | WMO-No. 8 (2018), Guide to Instruments and Methods of Observation, annex 4.B | the formula for the pressure of water vapour at saturation, over liquid water, and that for its pressure from specific humidity |
+| `src/forktail/aorc.py` | WMO-No. 8 (2018), Guide to Instruments and Methods of Observation, annex 4.B | the formula for the pressure of water vapor at saturation, over liquid water, and that for its pressure from specific humidity |
 | `src/forktail/evapotranspiration.py` | ASCE-EWRI (2005), The ASCE Standardized Reference Evapotranspiration Equation, ISBN 0-7844-0805-X, Eqs. 1, 34 to 37, 65 and 67, and Table 1 | the equation for a short crop and hours, with its constants |
 | `tests/test_evapotranspiration.py` | the same, appendix C, as the documentation of shyft gives it, https://shyft.readthedocs.io/en/latest/content/hydrology/tutorials/penman-monteith-verification-single-method/penman-monteith-verification-single-method.html | the weather and the evapotranspiration of 29 hours at Greeley, Colorado (`GREELEY`) |
 | `src/forktail/template.yaml`, `scripts/acceptance/t20_ef5.py` | Flamig, Vergara and Gourley (2020), Geoscientific Model Development 13, doi:10.5194/gmd-13-4943-2020, Table 5 | Manning's n of the ground in a forest and in grassland, 0.1 and 0.17 |

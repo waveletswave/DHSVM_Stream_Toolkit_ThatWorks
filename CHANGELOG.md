@@ -11,7 +11,7 @@ The first release.
   builds the terrain, the channel network with its cut depths, the classes and
   the depth of the soil, the classes of the vegetation, and the weather. The
   case belongs to no model. Every variable has its units, its source and its
-  licence with it, and `manifest.json` has the versions, the checksums and the
+  license with it, and `manifest.json` has the versions, the checksums and the
   reason for each value.
 - **The whole input of DHSVM**, with the state at the start, for
   [pnnl/DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL) at `e6f333d`.

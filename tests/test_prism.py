@@ -32,7 +32,7 @@ NOON = datetime(2016, 5, 31, 12, tzinfo=UTC)    # where PRISM's June begins
 JUNE = Period(datetime(2016, 6, 1, tzinfo=UTC),
               datetime(2016, 7, 1, tzinfo=UTC), HOUR)
 TWO_MONTHS = 61 * 24            # from May 31 to July 31, each at 12 UTC
-# The cells of PRISM around the small case: its centres are whole multiples
+# The cells of PRISM around the small case: its centers are whole multiples
 # of 30 arc seconds, counted here from the equator and from Greenwich
 TOP, LEFT = 4240, -10050
 SHAPE = (40, 50)
@@ -275,7 +275,7 @@ def test_the_basin_has_the_sum_of_prism(server, tmp_path):
         west=middle - 5000, dx=10000, north=Y, dy=10000))
     points = case.forcing.points(grid.crs)
     assert len(points.names) == 2
-    x, y = grid.centres(*np.nonzero(case.fields["basin_mask"].values == 1))
+    x, y = grid.centers(*np.nonzero(case.fields["basin_mask"].values == 1))
     wanted = np.array([values[around(*place)] for place in zip(x, y)])
     record = case.forcing.record["monthly_precipitation"]["months"]["2016-06"]
     assert record["prism_mm"] == pytest.approx(wanted.mean(), rel=1e-6)
@@ -464,7 +464,7 @@ def test_where_the_precipitation_came_from(server, tmp_path):
     assert "forcing" in case.sources
     assert case.forcing.sources == ("forcing", "prism_2016")
     assert source.version == "an81/r1503 M3"
-    assert "Oregon State University" in source.licence
+    assert "Oregon State University" in source.license
     assert len(source.sha256) == 64 and source.retrieved[:2] == "20"
     write_case(case, tmp_path / "case")
     again = read_case(tmp_path / "case")
@@ -585,7 +585,7 @@ def test_many_cells_of_the_basin_in_one_of_prism(server, tmp_path):
     values = 60 + 7 * np.arange(SHAPE[1]) + 3 * np.arange(SHAPE[0])[:, None]
     write_map(server.folder, "201606", values)
     forced(tmp_path, case=case)
-    x, y = grid.centres(*np.nonzero(case.fields["basin_mask"].values == 1))
+    x, y = grid.centers(*np.nonzero(case.fields["basin_mask"].values == 1))
     wanted = [values[around(*place)] for place in zip(x, y)]
     assert len(set(wanted)) < len(wanted)
     assert np.mean(wanted) != pytest.approx(np.mean(list(set(wanted))))

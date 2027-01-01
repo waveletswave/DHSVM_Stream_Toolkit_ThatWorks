@@ -68,7 +68,7 @@ def test_camp_branch_has_one_outlet_at_its_mouth(engine):
     flow = route(dem, grid, 47571.5, engine)
     basin = derive_basin(flow, polygon_cells(polygon, grid), grid)
     assert basin.outlet == (88, 88)
-    x, y = grid.centres(*basin.outlet)
+    x, y = grid.centers(*basin.outlet)
     assert (x, y) == pytest.approx((268520.3, 3894493.6), abs=0.1)
     assert basin.overlap > 0.97
     assert dem[88, 88] == dem[basin.mask].min()
@@ -95,7 +95,7 @@ def test_area_is_conserved(engine):
     assert np.nanmax(flow.drainage_area) <= (~np.isnan(dem)).sum() * 100
 
 
-def test_flow_takes_the_steepest_way_and_not_the_lowest_neighbour():
+def test_flow_takes_the_steepest_way_and_not_the_lowest_neighbor():
     dem = np.array([[9, 9, 9, 9], [9, 5, 9, 9], [9, 4, 3.8, 9],
                     [9, 3, 9, 9]], dtype="float32")
     flow = route(dem, make_grid(dem.shape), 100.0)
@@ -185,7 +185,7 @@ def test_a_polygon_that_touches_the_larger_river(valleys):
     assert (basin.mask & mask).sum() / (basin.mask | mask).sum() > 0.9
 
 
-def test_a_neighbouring_river_of_the_same_size(valleys):
+def test_a_neighboring_river_of_the_same_size(valleys):
     """Equal areas do not make it the right one: a polygon over valley A
     that includes a cell of B's river with A's area."""
     dem, grid, flow, mask = valleys
@@ -298,7 +298,7 @@ def test_dem_in_another_projection_is_resampled(tmp_path):
     assert (new.dx, new.dy) == (20.0, 20.0)
     assert new.west % 20 == 0 and new.north % 20 == 0
     r, c = 15, 15
-    x, y = new.centres(r, c)
+    x, y = new.centers(r, c)
     expected = 500 + ((grid.north - y) / 10 - 0.5) * 2 + (x - 5e5) / 10 - 0.5
     assert values[r, c] == pytest.approx(expected, abs=0.01)
 
@@ -318,7 +318,7 @@ def test_a_resampled_dem_has_the_height_of_the_place(tmp_path):
                                20.0)
     there = np.nonzero(np.isfinite(values))
     x, y = Transformer.from_crs(32610, 5070, always_xy=True).transform(
-        *grid.centres(*there))
+        *grid.centers(*there))
     row, col = (north - y) / cell - 0.5, (x - west) / cell - 0.5
     inside = (row > 0) & (row < 399) & (col > 0) & (col < 1399)
     assert inside.sum() > 1_000_000
@@ -359,7 +359,7 @@ def test_a_clipped_dem_does_not_move_the_outlet(engine, tmp_path):
     dem[~mask] = -9999
     grid = make_grid(dem.shape)
     write_dem(tmp_path / "dem.tif", dem, grid.transform, nodata=-9999)
-    x, y = grid.centres(np.array([1, 40, 58]), np.array([2, 20, 23]))
+    x, y = grid.centers(np.array([1, 40, 58]), np.array([2, 20, 23]))
     x, y = x - 5, y + 5
     right = x[0] + 370
     gpd.GeoSeries([box(x[0], y[1], right, y[0]).union(
@@ -381,11 +381,11 @@ def test_a_clipped_dem_does_not_move_the_outlet(engine, tmp_path):
     assert any("allowed: the outlet" in note for note in notes)
 
 
-@pytest.mark.parametrize("change", ["undeclared nodata", "centimetres"])
-def test_elevations_that_cannot_be_metres(change, tmp_path):
+@pytest.mark.parametrize("change", ["undeclared nodata", "centimeters"])
+def test_elevations_that_cannot_be_meters(change, tmp_path):
     with rasterio.open(CAMP_BRANCH / "dem.tif") as src:
         dem, transform = src.read(1), src.transform
-    if change == "centimetres":
+    if change == "centimeters":
         dem = dem * 100
     else:
         dem[60, 60] = -9999
@@ -394,7 +394,7 @@ def test_elevations_that_cannot_be_metres(change, tmp_path):
     data = yaml.safe_load(path.read_text())
     data["dem"]["path"] = str(tmp_path / "dem.tif")
     path.write_text(yaml.safe_dump(data))
-    with pytest.raises(InputError, match="cannot be metres"):
+    with pytest.raises(InputError, match="cannot be meters"):
         terrain_case(load_config(path))
 
 
@@ -425,7 +425,7 @@ def configuration(tmp_path, **routing):
         "basin": {"polygon": str(CAMP_BRANCH / "basin.geojson")},
         "grid": {"crs": "EPSG:32617", "resolution": 28.15774009521518},
         "dem": {"path": str(CAMP_BRANCH / "dem.tif"), "source": "3DEP",
-                "version": "2022-07-25", "licence": "public domain"},
+                "version": "2022-07-25", "license": "public domain"},
         "routing": {"channel_area_m2": 47571.5, **routing},
         "period": {"start": "2015-10-01", "end": "2015-10-02",
                    "timestep_minutes": 60},
@@ -448,12 +448,12 @@ def test_build_writes_a_case_cut_to_the_basin(engine, tmp_path, capsys):
     assert mask[1].any() and mask[:, 1].any()
     assert not np.isnan(case.fields["elevation"].values).any()
     outlet = case.network.outlets.iloc[0]
-    x, y = case.grid.centres(outlet.row, outlet.col)
+    x, y = case.grid.centers(outlet.row, outlet.col)
     assert (x, y) == pytest.approx((268520.3, 3894493.6), abs=0.1)
     cells = case.network.channel_cells
     assert mask[cells.row, cells.col].all()
-    assert case.sources["dem"].licence == "public domain"
-    assert case.sources["basin"].licence == "not stated"
+    assert case.sources["dem"].license == "public domain"
+    assert case.sources["basin"].license == "not stated"
     # a second run does not touch it
     assert main(["build", str(path)]) == 1
     assert "never overwritten" in capsys.readouterr().err

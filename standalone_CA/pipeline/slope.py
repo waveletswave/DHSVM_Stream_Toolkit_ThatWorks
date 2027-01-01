@@ -35,7 +35,7 @@ def main():
     # 2. Condition: fill r.slope.aspect's boundary/void NoData ring using the
     #    clipped DEM as the valid-extent reference. Writes SLOPE_FILLED (does
     #    not overwrite the raw output, so we can inspect both).
-    print("[slope] conditioning with slope_fill (fill NoData by neighbour mean)")
+    print("[slope] conditioning with slope_fill (fill NoData by neighbor mean)")
     stats = fill_slope_nodata(str(SLOPE_RAW), str(ELEV_CLIPPED),
                               out_path=str(SLOPE_FILLED), verbose=True)
     print(f"  fill stats: {stats}")

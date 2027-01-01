@@ -101,7 +101,7 @@ def test_a_rule_that_is_missing_or_was_not_evaluated_is_one():
         f"{MAPS} was not evaluated: no map"]
 
 
-def test_a_part_of_the_judgement():
+def test_a_part_of_the_judgment():
     """For inputs that have files of PNNL: some rules alone."""
     results = said(DHSVM_MAP_001=(0, 2), DHSVM_STA_003=(0, 1))
     found, = problems("camp_branch", "grass", results, only=(MAPS,))

@@ -12,14 +12,14 @@ The CA `soildepth.tif` carried a ring of spuriously deep cells. 318 cells (7.34%
 
 `stream_slope.tif` is produced by GRASS `r.slope.aspect`. Two things leave it NoData on cells that are valid in the DEM:
 
-1. The outermost ring of the clipped watershed has no full 3x3 neighbourhood, so `r.slope.aspect` returns NoData there (291 cells).
+1. The outermost ring of the clipped watershed has no full 3x3 neighborhood, so `r.slope.aspect` returns NoData there (291 cells).
 2. A few small interior DEM voids existed when slope was computed; `r.slope.aspect` returned NoData on the cells ringing them, and the voids were later filled in the DEM, so those NoData cells now appear interior rather than on a boundary (27 cells, in 4 small patches).
 
 `soildepthscript.py` then filled the missing slope with 0: `slope_clean = np.where(valid & slope_valid & slope>=0, slope, 0.0)`. In the PNNL depth formula `term_slope = WT_SLOPE * (1 - (slope/MAX_SLOPE)**POW_SLOPE)`, a slope of 0 yields the maximum slope bonus (WT_SLOPE = 0.7), i.e. the deepest soil. The gap-fill conflated "slope unknown" with "slope zero", so edge cells received the maximum depth instead of a value consistent with their surroundings.
 
 ## Fix
 
-`slope_fill.py` conditions the slope raster by neighbour interpolation: each missing-slope cell (DEM-valid, slope-NoData) is filled with the mean of its valid 8-neighbours, iterated inward for the few multi-cell patches. This recovers a physically reasonable slope (the boundary cells are real terrain whose slope simply was not computable at the edge) and leaves the depth formula and its parameters untouched. It is pure NumPy + GDAL with no QGIS dependency, so the same module serves the QGIS pipeline and the planned standalone/cluster pipeline.
+`slope_fill.py` conditions the slope raster by neighbor interpolation: each missing-slope cell (DEM-valid, slope-NoData) is filled with the mean of its valid 8-neighbors, iterated inward for the few multi-cell patches. This recovers a physically reasonable slope (the boundary cells are real terrain whose slope simply was not computable at the edge) and leaves the depth formula and its parameters untouched. It is pure NumPy + GDAL with no QGIS dependency, so the same module serves the QGIS pipeline and the planned standalone/cluster pipeline.
 
 It is folded into `prep_dhsvm_inputs.py` as a conditioning step immediately after the `r.slope.aspect` block and before any consumer reads the slope, so `stream_slope.tif` is complete on disk for every downstream step (channel slope sampling, stream network write, soil depth). The step reports the number of cells filled.
 

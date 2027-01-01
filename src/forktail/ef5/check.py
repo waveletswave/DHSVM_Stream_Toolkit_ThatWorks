@@ -220,10 +220,10 @@ def _check_states(task, folder, cells):
     return [f"{path}: {fault}" for path, fault in faults.items() if fault]
 
 
-def _fault(path, cells, lost, nought=None, geotiff=True, span=NOT_NEGATIVE):
+def _fault(path, cells, lost, naught=None, geotiff=True, span=NOT_NEGATIVE):
     """What is wrong with the file of a grid, or None."""
     try:
-        basin_values(path, cells, lost, nought, geotiff, span)
+        basin_values(path, cells, lost, naught, geotiff, span)
     except Fault as fault:
         return fault
     return None

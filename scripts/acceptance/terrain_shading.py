@@ -46,8 +46,8 @@ row with each:
   make_shade_maps_bin.c). And it looks for a ridge only as far as the height
   times the tangent of the sun's altitude, where the shadow is as long as the
   height divided by it (line 641);
-- `mended_area`: `mended`, and the light is that on a square metre of the map.
-  The program gives the light on a square metre of the slope. A slope has more
+- `mended_area`: `mended`, and the light is that on a square meter of the map.
+  The program gives the light on a square meter of the slope. A slope has more
   of them than the map, and DHSVM counts light, snow and water by the map. So
   with the program's numbers the basin as a whole loses light;
 - `mended_all`: `mended_area`, and the maps hold the nearest whole number. Both
@@ -59,7 +59,7 @@ row with each:
 One set more owes nothing to PNNL's programs, to see whether `mended_all` is
 right:
 
-- `own`: the direct light on a square metre of the map over that on flat
+- `own`: the direct light on a square meter of the map over that on flat
   ground, both summed over the three hours of a step (own_maps below).
 
 What the map of the sky would do is seen with a build of DHSVM in which one
@@ -68,9 +68,9 @@ it has read it. It runs with three of the sets:
 
 - `flat_sky`, one year: with `flat`, whose map of the sky is 1 everywhere;
 - `mended_all_sky`: with `mended_all` and the example's map of the sky, which
-  is for a square metre of the slope, as its other maps are;
+  is for a square meter of the slope, as its other maps are;
 - `own_sky`: with `own` and a map made in the same way: the light of a sky
-  that is equally bright everywhere on a square metre of the map, over that on
+  that is equally bright everywhere on a square meter of the map, over that on
   flat, open ground.
 
 The run without the maps is compared with each run that has some and is like
@@ -356,14 +356,14 @@ def own_maps(folder, dem, cell, where, steps, part=...):
     """The maps without PNNL's programs, for the 15th of each month and so
     many steps of a day, and one of the sky, on this part of the DEM. The sun
     is that of forktail/sun.py in the middle of every ten minutes, the slope
-    that between the neighbours on either side, and a ridge is looked for in
+    that between the neighbors on either side, and a ridge is looked for in
     steps of a cell up to the edge of the DEM."""
     south, east = np.gradient(dem, cell)
     here = np.indices(dem.shape) + 0.5
     size = np.reshape(dem.shape, (2, 1, 1))
 
     def light(up, to_south, to_east):
-        """What comes from there to a square metre of the map: none where a
+        """What comes from there to a square meter of the map: none where a
         ridge is in the way."""
         across, free = np.hypot(to_south, to_east), np.ones(dem.shape, bool)
         towards = np.reshape((to_south, to_east), (2, 1, 1)) / across

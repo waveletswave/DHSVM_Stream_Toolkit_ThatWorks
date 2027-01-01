@@ -16,9 +16,9 @@ What is taken from the case, and how:
 
 - The net radiation is 77% of the shortwave, and the longwave of the case less
   what a black surface sends out at the temperature of the air. The report
-  estimates the longwave from the temperature, the vapour and the sun, for the
+  estimates the longwave from the temperature, the vapor and the sun, for the
   many stations that do not measure it. The forcing of a case always has it.
-- The vapour pressure is the relative humidity times the saturation over water.
+- The vapor pressure is the relative humidity times the saturation over water.
 - The air pressure is that of the standard atmosphere at the elevation of the
   station or cell (Eq. 34).
 - The wind is brought to 2 m above grass (Eq. 67) from the height in

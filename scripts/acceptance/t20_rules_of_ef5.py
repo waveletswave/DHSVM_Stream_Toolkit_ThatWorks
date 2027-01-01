@@ -249,17 +249,17 @@ def grids(work):
         return Run(work / "grids", rain, **{**soil, **more})
     plain = run()
     assert run(wm=1, grids={"wm": 100}).same(plain)
-    nought, low = run(im=1, grids={"im": 0}), run(im=1)
-    assert nought.same(low) and not nought.same(plain)
+    naught, low = run(im=1, grids={"im": 0}), run(im=1)
+    assert naught.same(low) and not naught.same(plain)
     # im is % as a number, and a share as a grid
     assert run(im=1, grids={"im": 0.05}).same(run(im=5))
     half = np.full((ROWS, COLS), 100.0)
     half[:6] = -9999
     lost = run(wm=1, grids={"wm": half})
     assert not lost.same(plain)
-    metres = run(change=[(r"(?m)^UNIT=mm/h\b(?=[^\[]*precip/?\b)", "UNIT=m/h")
+    meters = run(change=[(r"(?m)^UNIT=mm/h\b(?=[^\[]*precip/?\b)", "UNIT=m/h")
                          ])
-    assert metres.same(plain)
+    assert meters.same(plain)
     return [
         ("a parameter is its number times its grid",
          "CRESTModel.cpp:313-327, KinematicRoute.cpp:449-465",

@@ -254,14 +254,14 @@ processing.run("grass7:r.slope.aspect",{
 # ----------------------------- #
 #  Condition slope: fill NoData  #
 #  (boundary ring + interior     #
-#  void relics) by neighbour     #
+#  void relics) by neighbor      #
 #  interpolation, so the raster  #
 #  is complete before any        #
 #  consumer reads it. Removes the #
 #  slope=0 -> max-depth ring      #
 #  artifact in soildepth.        #
 # ----------------------------- #
-print("[step] Conditioning slope raster (fill edge NoData by neighbour interpolation)…")
+print("[step] Conditioning slope raster (fill edge NoData by neighbor interpolation)…")
 try:
     spec_sf = importlib.util.spec_from_file_location("slope_fill", str(SCRIPT_DIR/"slope_fill.py"))
     mod_sf  = importlib.util.module_from_spec(spec_sf); spec_sf.loader.exec_module(mod_sf)

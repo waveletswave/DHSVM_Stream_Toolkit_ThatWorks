@@ -186,8 +186,8 @@ record. No run was made for it. %:
 
 DHSVM reads no flow directions. It takes them from the DEM, for the water on
 the ground and, with `Gradient = TOPOGRAPHY` as here, for the water in the
-soil (source: `RouteSubSurface.c:176-181`). With eight routing neighbours a
-cell gives all its surface water, in one time step, to the neighbour with the
+soil (source: `RouteSubSurface.c:176-181`). With eight routing neighbors a
+cell gives all its surface water, in one time step, to the neighbor with the
 largest drop, and a rise of less than 0.001 counts as a drop of zero (source:
 `SlopeAspect.c:178-227`, `RouteSurface.c:61-114`). Only a cell with a channel
 hands the water on to the channel (source: `DHSVMChannel.c:240-251`). A path

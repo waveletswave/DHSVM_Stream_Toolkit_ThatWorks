@@ -27,19 +27,19 @@ below).
 
 ## The formula against the earlier pipeline's map: accepted
 
-A cell counts as inside the basin when its eight neighbours are basin cells.
+A cell counts as inside the basin when its eight neighbors are basin cells.
 Depth of this package minus that of the earlier pipeline, m
 (`map_agreement.csv`):
 
 | map of this package | cells | count | mean | from | to | more than 0.01 m apart |
 |---|---|---|---|---|---|---|
 | Chiwawa, on PNNL's DEM | inside the basin | 53,331 | 0.0000 | | | none; the largest difference is 4.8e-07 m |
-| | at the edge, every neighbour has an elevation | 1,703 | +0.1536 | -0.4962 | +1.6147 | 1,332 |
-| | at the edge, a neighbour has no elevation | 12 | +0.4336 | +0.1151 | +0.9274 | 12 |
+| | at the edge, every neighbor has an elevation | 1,703 | +0.1536 | -0.4962 | +1.6147 | 1,332 |
+| | at the edge, a neighbor has no elevation | 12 | +0.4336 | +0.1151 | +0.9274 | 12 |
 | Camp Branch, on the DEM of the earlier pipeline | inside the basin | 4,016 | 0.0000 | | | none; the largest is 2.4e-07 m |
-| | at the edge, a neighbour has no elevation | 318 | +0.3302 | -0.1012 | +1.0992 | 308 |
+| | at the edge, a neighbor has no elevation | 318 | +0.3302 | -0.1012 | +1.0992 | 308 |
 | Camp Branch, as `casewright build` writes it from the DEM of `tests/fixtures/camp_branch` | inside the basin | 4,016 | -0.0003 | -0.0274 | +0.0168 | 72, none above 0.1 m |
-| | at the edge, every neighbour has an elevation | 318 | +0.2340 | -0.1565 | +1.1348 | 296 |
+| | at the edge, every neighbor has an elevation | 318 | +0.2340 | -0.1565 | +1.1348 | 296 |
 
 The build was made with each engine. The two basins differ by a few cells
 (4,276 cells with pyflwdir, 4,297 with GRASS), and the two soil depth maps
@@ -50,9 +50,9 @@ Where the maps differ, and why:
 
 - **At the edge of the basin** the earlier pipeline had no slope. GRASS gives
   none to a cell next to a cell without elevation (reported: manual of
-  `r.slope.aspect`), and `slope_fill.py` put the mean slope of the neighbours
+  `r.slope.aspect`), and `slope_fill.py` put the mean slope of the neighbors
   there. This package takes the slope from the terrain, which goes on beyond
-  the basin on PNNL's DEM and on the fixture DEM. The mean of the neighbours
+  the basin on PNNL's DEM and on the fixture DEM. The mean of the neighbors
   is too steep for these cells, by 5.6 degrees on Chiwawa and 6.9 on Camp
   Branch (next section), so the soil of this package is deeper there, by 0.15
   and 0.23 m on average.
@@ -61,24 +61,24 @@ Where the maps differ, and why:
   of the earlier pipeline: the two differ in 4,333 of the 4,334 basin cells,
   by 0.165 m on average and 0.803 m at most (`elevation.csv`).
 
-## The slope where a neighbour has no elevation
+## The slope where a neighbor has no elevation
 
-A basin cell lacks a neighbour only where the DEM ends at the basin or has a
+A basin cell lacks a neighbor only where the DEM ends at the basin or has a
 hole: the standard case keeps the terrain around the basin, and `casewright
 build` had no such cell on Camp Branch. On PNNL's Chiwawa DEM 12 basin cells
 lie at its edge, and the DEM of the earlier pipeline ends at the basin, so
-318 cells of Camp Branch lack a neighbour there.
+318 cells of Camp Branch lack a neighbor there.
 
 Four rules were tried (`edge_rule.csv`). The terrain outside each basin was
 hidden, the slope of the cells at the edge estimated by each rule, and the
 estimate compared with the slope from the whole DEM. The error in depth is
 that of the formula with 2 and 6 m.
 
-| rule for a missing neighbour | Chiwawa, 1,703 cells: slope error, mean / RMS, degrees | depth error, mean / RMS / largest, m | Camp Branch, 318 cells: slope error | depth error |
+| rule for a missing neighbor | Chiwawa, 1,703 cells: slope error, mean / RMS, degrees | depth error, mean / RMS / largest, m | Camp Branch, 318 cells: slope error | depth error |
 |---|---|---|---|---|
 | as high as the cell (this package) | -2.02 / 5.79 | +0.042 / 0.198 / 1.367 | -2.81 / 4.40 | +0.094 / 0.166 / 0.632 |
-| the mean slope of the neighbours (the earlier pipeline) | +5.62 / 10.18 | -0.154 / 0.293 / 1.615 | +6.91 / 9.48 | -0.235 / 0.343 / 1.135 |
-| on the line from the opposite neighbour through the cell | +6.24 / 10.41 | -0.139 / 0.262 / 1.767 | +3.60 / 4.92 | -0.135 / 0.205 / 0.794 |
+| the mean slope of the neighbors (the earlier pipeline) | +5.62 / 10.18 | -0.154 / 0.293 / 1.615 | +6.91 / 9.48 | -0.235 / 0.343 / 1.135 |
+| on the line from the opposite neighbor through the cell | +6.24 / 10.41 | -0.139 / 0.262 / 1.767 | +3.60 / 4.92 | -0.135 / 0.205 / 0.794 |
 | the plane that fits the cells that are there | +6.20 / 10.14 | -0.142 / 0.261 / 1.753 | +3.18 / 4.54 | -0.124 / 0.198 / 0.776 |
 
 The mean slope of these cells from the whole DEM is 20.2 degrees on Chiwawa
@@ -295,7 +295,7 @@ All 25 runs of this record ended with status 0. The largest mass error is
 ## Beside the soil survey
 
 A comparison only: no map is made from it. For every basin cell the script
-takes the SSURGO map unit at the centre of the cell and, of that map unit,
+takes the SSURGO map unit at the center of the cell and, of that map unit,
 the component with the largest share. On average that component covers 62%
 of its map unit on Chiwawa and 52% on Camp Branch. Of the component it reads
 the depth to bedrock, the depth to the first restrictive layer of any kind,

@@ -19,7 +19,7 @@
 # which is acceptable for routing.
 #
 # Masking to the watershed is required: the hydrology stage routes the whole
-# raster, so an unmasked rectangle would pull in neighbouring drainage and give
+# raster, so an unmasked rectangle would pull in neighboring drainage and give
 # the wrong contributing area.
 #
 # Download the source tile first (this script does not fetch it; no network):
@@ -51,7 +51,7 @@ import geopandas as gpd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 from paths import WATERSHED, EPSG, ELEV_CLIPPED
 
-DEFAULT_RES = 10.0    # target cell size in metres; override with --res or DHSVM_DEM_RES
+DEFAULT_RES = 10.0    # target cell size in meters; override with --res or DHSVM_DEM_RES
 PAD_CELLS = 0         # cells of margin around the basin bbox; 0 = tight, like CA
 NODATA = -9999.0
 
@@ -59,7 +59,7 @@ NODATA = -9999.0
 def target_grid(watershed_utm, res, pad_cells=PAD_CELLS):
     """Target-CRS grid over the watershed bounds plus a small pad, snapped so
     cell edges fall on multiples of res. pad_cells is a margin in whole cells,
-    so the same margin holds across resolutions (a fixed metre pad would be a
+    so the same margin holds across resolutions (a fixed meter pad would be a
     different number of cells at 10 m vs 30 m)."""
     pad_m = pad_cells * res
     minx, miny, maxx, maxy = watershed_utm.total_bounds
@@ -74,7 +74,7 @@ def target_grid(watershed_utm, res, pad_cells=PAD_CELLS):
 
 
 def prep_dem(src_path, out_path, watershed_path, res, epsg, pad_cells=PAD_CELLS):
-    """Reproject src_path to EPSG:epsg on a clean res-metre grid and mask it to
+    """Reproject src_path to EPSG:epsg on a clean res-meter grid and mask it to
     the watershed polygon. Write out_path. Return (valid_cells, total_cells)."""
     dst_crs = "EPSG:%d" % epsg
     wsf = gpd.read_file(watershed_path).to_crs(dst_crs)
@@ -131,7 +131,7 @@ def main():
                     help="output clipped DEM (default paths.ELEV_CLIPPED)")
     ap.add_argument("--res", type=float,
                     default=float(os.environ.get("DHSVM_DEM_RES", DEFAULT_RES)),
-                    help="target cell size in metres (default %.1f, env DHSVM_DEM_RES)"
+                    help="target cell size in meters (default %.1f, env DHSVM_DEM_RES)"
                          % DEFAULT_RES)
     ap.add_argument("--watershed", default=str(WATERSHED),
                     help="watershed polygon (default paths.WATERSHED, env DHSVM_WATERSHED)")

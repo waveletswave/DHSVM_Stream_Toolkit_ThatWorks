@@ -64,7 +64,7 @@ def upstream_km(reaches):
                 ready.append(down)
     if done != len(reaches):
         raise SystemExit("the network has a cycle")
-    return {reach: metres / 1000 for reach, metres in total.items()}
+    return {reach: meters / 1000 for reach, meters in total.items()}
 
 
 def coverage(folder):

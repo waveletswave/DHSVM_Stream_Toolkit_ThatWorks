@@ -341,7 +341,7 @@ def test_a_dam_is_lowered_and_the_case_can_be_built(tmp_path, capsys):
         "map": "file", "path": "lowered.tif", "source":
         f"3DEP, in cells of 28.1577 m, {count} of them lowered by up to "
         f"{fall.max():.3f} m with docs/examples/lower_dem.py of Forktail",
-        "version": "2022-07-25", "licence": "public domain"}
+        "version": "2022-07-25", "license": "public domain"}
     path.write_text(yaml.safe_dump(data))
     assert main(["build", str(path)]) == 0
     # now there is nothing to do, and no file is written
@@ -361,7 +361,7 @@ def test_the_new_dem_says_what_map_it_was_made_of(script, lower_dem,
     days = {"n37w080": "2021-03-05", "n36w080": "2024-06-11"}
     monkeypatch.setattr(lower_dem, "elevations", lambda _: SimpleNamespace(
         map=SimpleNamespace(days=days), source=SimpleNamespace(
-            title=threedep.TITLE, licence=threedep.LICENCE)))
+            title=threedep.TITLE, license=threedep.LICENSE)))
     path = lower_dem.named(tmp_path / "data" / "dem_lowered.tif", tmp_path)
     assert lower_dem.section(config, path, 15, 0.4211).splitlines() == [
         line[1:] for line in change if line.startswith("+")]
@@ -438,7 +438,7 @@ def test_a_point_is_in_its_cell(lower_dem):
     """Anywhere in the cell, for a user can take the point from a map."""
     grid = RegularGrid(CRS.from_epsg(32617), 5e5, 4e6, 30, 10, 3, 4)
     for cell in range(12):
-        x, y = grid.centres(*np.unravel_index(cell, grid.shape))
+        x, y = grid.centers(*np.unravel_index(cell, grid.shape))
         for east, north in (0, 0), (14.9, 4.9), (-14.9, -4.9):
             assert lower_dem.cell_at(grid, x + east, y + north) == cell
     for x, y in ((499999, 3999999), (500121, 3999999), (500001, 4000001),
@@ -494,7 +494,7 @@ def test_a_place_can_be_left_as_it_is(tmp_path, capsys):
 
     path, data, dem = camp_branch_with(tmp_path, dig)
     grid = terrain_case(load_config(path), crop=False)[0].grid
-    x, y = grid.centres(*holes[0])
+    x, y = grid.centers(*holes[0])
     said = example("lower_dem.py", path.name, "new.tif", "--leave", str(x),
                    str(y), folder=tmp_path)
     places = [place[:2] for place in PLACE.findall(said)]
@@ -502,7 +502,7 @@ def test_a_place_can_be_left_as_it_is(tmp_path, capsys):
     left = re.findall(r"x (\S+) y (\S+): .*; left as it is(.*)", said)
     assert sorted(left) == sorted([
         (f"{x:.1f}", f"{y:.1f}", ""),
-        (*map("{:.1f}".format, grid.centres(*holes[1])),
+        (*map("{:.1f}".format, grid.centers(*holes[1])),
          ", because its water would pass a place that is left")])
     assert said.index("lower on the way") < said.index("left as it is")
     fall = np.nan_to_num(dem - raster(tmp_path / "new.tif")[0])

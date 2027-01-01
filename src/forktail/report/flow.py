@@ -156,6 +156,6 @@ def by_month(found):
             for month in dict.fromkeys(months)}
 
 
-def millimetres(volume, area):
+def millimeters(volume, area):
     """m3 as mm over ``area``, m2."""
     return float(np.asarray(volume, float) / area * 1000)

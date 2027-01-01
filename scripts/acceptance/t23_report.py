@@ -106,7 +106,7 @@ def section(folder):
             "time, and here it is taken as one of standard time",
             "version": "as it was sent on 2026-12-30, every day approved; the "
             f"USGS estimated {guessed} of these {len(days)} days",
-            "licence": "public domain",
+            "license": "public domain",
             "points": [{"reach": "outlet", "column": "flow",
                         "drainage_area_km2": round(gauge.GAUGE_KM2, 1)}]}]}
 

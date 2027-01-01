@@ -74,7 +74,7 @@ r.out.gdal input=flow_acc    output="$OUTDIR/flow_acc.tif"      format=GTiff --o
 r.out.gdal input=flow_dir    output="$OUTDIR/flow_dir.tif"      format=GTiff --overwrite --quiet
 r.out.gdal input=stream_rast output="$OUTDIR/stream_raster.tif" format=GTiff --overwrite --quiet
 # Tier E: the D8 direction the extracted streams follow. For stream cells
-# r.stream.extract continues to the lower neighbour with the largest |acc|,
+# r.stream.extract continues to the lower neighbor with the largest |acc|,
 # which can differ from the r.watershed drainage; this raster is the one the
 # raster-native network stage (segments_from_raster.py) walks.
 r.out.gdal input=stream_dir  output="$OUTDIR/stream_dir.tif"     format=GTiff --overwrite --quiet

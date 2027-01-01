@@ -49,7 +49,7 @@ def main():
     cond  = valid & (~np.isfinite(sl) | ((sl == s_nd) if s_nd is not None else False))
     strm  = np.isfinite(st) & ((st != t_nd) if t_nd is not None else True) & (st != 0)
 
-    # dilate streams by 1 cell (along-line sampling can land on a neighbour)
+    # dilate streams by 1 cell (along-line sampling can land on a neighbor)
     dil = np.zeros_like(strm)
     for dy in (-1, 0, 1):
         for dx in (-1, 0, 1):
@@ -71,7 +71,7 @@ def main():
     print()
     if ov_dil == 0:
         print("-> stream.class.dat, stream.network.dat, and Channel.State are "
-              "UNCHANGED by the conditioning (no stream cell, or its neighbour, "
+              "UNCHANGED by the conditioning (no stream cell, or its neighbor, "
               "was touched). No need to compare them.")
     else:
         print(f"-> up to {ov_dil} stream-adjacent cell(s) were conditioned; the "

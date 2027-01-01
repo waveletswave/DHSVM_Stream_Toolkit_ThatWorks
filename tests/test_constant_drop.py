@@ -147,10 +147,10 @@ def test_the_drop_of_a_stream_is_that_to_the_cell_of_the_other_one():
                     "...v<.",
                     "...v..")
     height = np.zeros(30)
-    for (row, col), metres in {(0, 0): 50, (0, 2): 44, (0, 1): 40,
+    for (row, col), meters in {(0, 0): 50, (0, 2): 44, (0, 1): 40,
                                (1, 4): 39, (2, 3): 30, (3, 4): 35,
                                (3, 3): 27, (4, 3): 1}.items():
-        height[6 * row + col] = metres
+        height[6 * row + col] = meters
     test = constant_drop.drop_test(*network[:2], height, network[2], 1.0)
     # the two of order 1 at the top, then the one from the right, and the
     # last one, which joins the stream of order 2

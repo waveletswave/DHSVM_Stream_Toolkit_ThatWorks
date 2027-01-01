@@ -113,7 +113,7 @@ def configuration(work, folder, case, start=START, end=END, minutes=60):
     data["basin"] = {"polygon": str(FIXTURES / "basin.geojson")}
     data["grid"] = {"crs": "EPSG:32617", "resolution": 28.15774009521518}
     data["dem"] = {"path": str(FIXTURES / "dem.tif"), "source": "3DEP",
-                   "version": "2022-07-25", "licence": "public domain"}
+                   "version": "2022-07-25", "license": "public domain"}
     data["routing"] = {"channel_area_m2": 47571.5,
                        "engine": "grass" if case == "grass" else "pyflwdir"}
     data["channels"] = {"hydraulic_geometry": "appalachian_highlands"}

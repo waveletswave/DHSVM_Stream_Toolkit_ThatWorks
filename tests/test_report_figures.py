@@ -90,7 +90,7 @@ def test_the_map_of_the_basin(case):
     colors, = pictures(svg)
     inside = case.fields["basin_mask"].values == 1
     assert colors.shape[:2] == inside.shape
-    # grey, and darker in the basin
+    # gray, and darker in the basin
     assert (colors[..., 0] == colors[..., 1]).all()
     assert colors[inside][:, 0].mean() < colors[~inside][:, 0].mean() - 30
     # the mark of the outlet lies on its cell

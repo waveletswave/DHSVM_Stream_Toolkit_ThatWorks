@@ -148,7 +148,7 @@ def test_the_part_of_the_map_around_a_box(server, tmp_path):
 
 
 def test_each_cell_is_of_the_tile_of_its_degree(server, tmp_path):
-    """The tiles hold 6 cells of their neighbours, and the neighbours have
+    """The tiles hold 6 cells of their neighbors, and the neighbors have
     them as they are now."""
     def height(tile, day, rows, cols):
         return hills(rows, cols) + 1000 * ["n36w081", "n36w082", "n37w081",
@@ -308,7 +308,7 @@ def test_the_source_of_the_values(server, tmp_path):
     source = found.source
     assert "3DEP" in source.title and "1/3 arc-second" in source.title
     assert source.version == "2021-03-05 to 2024-06-11"
-    assert source.licence.startswith("public domain")
+    assert source.license.startswith("public domain")
     assert source.url == server.address + FOLDER
     names = {f"USGS_13_{tile}_{day}.tif": tile for tile, day in (
         ("n36w081", "20210305"), ("n36w082", "20240611"),

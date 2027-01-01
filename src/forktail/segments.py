@@ -221,18 +221,18 @@ def read_raster(path):
 
 
 def polyline(seg, transform, px, py):
-    """Cell-centre polyline, upstream to downstream. A non-outlet
-    segment ends at the successor cell centre (the junction); a
+    """Cell-center polyline, upstream to downstream. A non-outlet
+    segment ends at the successor cell center (the junction); a
     one-cell outlet segment is extended half a cell along its D8 step
     so the line has two distinct vertices."""
     from shapely.geometry import LineString
 
-    def centre(r, c):
+    def center(r, c):
         x, y = transform * (c + 0.5, r + 0.5)
         return (float(x), float(y))
-    pts = [centre(*rc) for rc in seg["cells"]]
+    pts = [center(*rc) for rc in seg["cells"]]
     if seg["succ"] is not None:
-        pts.append(centre(*seg["succ"]))
+        pts.append(center(*seg["succ"]))
     if len(pts) < 2:
         k = seg["tail_code"]
         dr, dc = D8.get(k, (1, 0))

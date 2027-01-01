@@ -35,7 +35,7 @@ right. Simulation skill is not something v0.1 promises.
 data sources     DEM, soil, land cover, forcing (downloaded or local files)
     |
 standard case    one model-neutral data set; every variable has units,
-    |            coordinate system, source and licence
+    |            coordinate system, source and license
 adapters         dhsvm, ef5, later wflow_sbm and others
     |
 checks           own tests for the generation steps; wader for the finished
@@ -55,7 +55,7 @@ and outlets; a soil class for every cell, the table of the classes with the
 source of each value, and soil depth; a vegetation class for every cell with
 the day from which the map holds, and the table of the classes with the
 source of each value; forcing; PET and how it was computed; and a
-manifest with data versions, download dates, checksums, licences, software
+manifest with data versions, download dates, checksums, licenses, software
 versions, the commit of this package, parameter values and the reason for each.
 Rasters and forcing are NetCDF; the network is a vector file with tables.
 
@@ -106,7 +106,7 @@ leaves the region.
    allows it. The 1% is a choice, not a measurement.
 4. **Engine.** pyflwdir is the default: it installs with pip, so CI can test
    the whole chain. It fills the depressions; the directions are the steepest
-   descent on the filled surface, because pyflwdir's own favour diagonals. GRASS is optional for users and is the tested reference:
+   descent on the filled surface, because pyflwdir's own favor diagonals. GRASS is optional for users and is the tested reference:
    outlet acceptance (T08) and both flow benchmarks (T11, T18) run with both
    engines, and outlet position, reach count and flow difference are reported
    side by side.
@@ -120,7 +120,7 @@ leaves the region.
 8. **A case for DHSVM is checked against DHSVM's own flow directions.** DHSVM
    reads none: it takes them from the DEM, whatever directions the network
    was made from (section 4). `forktail build` follows them on the DEM of
-   the case, for eight routing neighbours, and stops where they lead from a
+   the case, for eight routing neighbors, and stops where they lead from a
    cell of the basin to no channel cell, because the water of that cell would
    stay on the ground without a message. It names the number of cells, their
    share of the basin and the places with their coordinates.
@@ -242,7 +242,7 @@ rate in a year. Outside of wide limits, which are a choice (`LIKELY` in
 kept in the manifest.
 
 **The cells of a grid.** The case takes those that are the nearest one to at
-least one cell of the basin. So a basin that no cell centre lies in gets the
+least one cell of the basin. So a basin that no cell center lies in gets the
 cells around it. A cell of the basin where the grid has no data stops the
 build, unless `missing_in_basin` is `nearest`.
 
@@ -285,10 +285,10 @@ bucket on.
   2017. There the temperature is too low in valleys and too high on ridges. The
   numbers are not changed for it; section 7 says what it is worth in DHSVM.
   A cell reaches up to 1 km beyond the basin, so the DEM is checked there too:
-  numbers that cannot be metres stop the build, and places at exactly 0 m in a
+  numbers that cannot be meters stop the build, and places at exactly 0 m in a
   cell that otherwise lies above 100 m do not count and are told. Both are
   values for missing data that a file does not declare, and they moved a cell
-  by hundreds of metres.
+  by hundreds of meters.
 - *The wind* of AORC is that at 10 m above the ground. DHSVM takes the wind of
   a station as that at `Reference Height` (section 4), 36 m in the example. The
   build tells of it where the two differ, and converts nothing; section 7 says
@@ -403,7 +403,7 @@ in `docs/audit/nldas2_2027_01_01.md`.
   numbers as they are and has the heights of this map, and not the mean of the
   DEM as with AORC. DHSVM and the adapter of EF5 bring the temperature from there
   to each cell of the basin by their `temperature_lapse_rate`. A basin can lie
-  hundreds of metres off the mean of 12 km, and with another height for the cell
+  hundreds of meters off the mean of 12 km, and with another height for the cell
   it would be too warm or too cold by 0.65 K for each 100 m. The build says how
   far the two are apart where that is more than 100 m. Beside 54 public stations
   around the three basins, water years 2011 to 2015, it helps to go from the cell
@@ -457,13 +457,13 @@ with `Outside = TRUE`. In that mode the elevation is the one in the input
 file (`InitMetSources.c:185`). DHSVM has a mode of its own for gridded
 forcing (`Gridded Met data = TRUE`), which is not used:
 
-- It takes only cells whose centre lies inside the basin mask and stops when
+- It takes only cells whose center lies inside the basin mask and stops when
   there is none, which a small basin with a coarse product would meet
   (`InitMetSources.c:338-348`, `381-382`).
 - Its `Outside` option, meant to include the cells around the basin, asks for
   `lon >= LonWest && lon <= LonWest`, and opens a file name that was never set
   (`InitMetSources.c:361-362`).
-- It gives each cell the DEM elevation at its centre instead of the elevation
+- It gives each cell the DEM elevation at its center instead of the elevation
   the product was made for, so temperature is lapsed from the wrong height
   (`InitInterpolationWeights.c:36-38`).
 - It takes the files in the order in which the folder lists them
@@ -528,7 +528,7 @@ confirmed the design with issue #52. Records:
 | `map` | the class comes from |
 |---|---|
 | `uniform` | one class for the whole grid |
-| `file` | a local raster of class numbers on any grid, with a list that says which number is which class; a cell takes the class at its centre |
+| `file` | a local raster of class numbers on any grid, with a list that says which number is which class; a cell takes the class at its center |
 | `solus100` | sand, silt and clay of SOLUS100, as the mean from 0 to 100 cm and over the area of the cell, through the USDA texture classes; downloaded for the grid (2.10) |
 
 A cell has one class for all of its layers, as DHSVM reads one class map
@@ -620,7 +620,7 @@ Issue #53. Record: `docs/audit/soil_depth_2026_12_27.md`.
 | `map` | the depth comes from |
 |---|---|
 | `formula` | the slope, the drainage area and the elevation of the cell, by the formula of PNNL's `soildepthscript.py` |
-| `file` | a local raster of depths in m on any grid; a cell takes the value at its centre |
+| `file` | a local raster of depths in m on any grid; a cell takes the value at its center |
 | `uniform` | one depth for the whole grid |
 
 The formula:
@@ -647,7 +647,7 @@ What differs from PNNL's script:
 - **Slope** is Horn's (1981, doi:10.1109/PROC.1981.11918) on the DEM of the
   case, which reaches at least one cell beyond the basin on every side
   (section 2.3). The script calls the Slope tool of ArcGIS, whose help gives
-  the same differences (reported). A neighbour without elevation, which a
+  the same differences (reported). A neighbor without elevation, which a
   basin cell has only where the DEM itself ends or has a hole, counts as
   high as the cell, as that help says the tool does; the cells it was used
   for are counted and named in the output.
@@ -676,14 +676,14 @@ and 6 m of the earlier pipeline:
 
 - In every cell inside the basin the map is that of the earlier pipeline,
   within 5e-07 m on its own DEM. At the edge of the basin that pipeline had
-  no slope and took the mean slope of the neighbours, which is 6 to 7
+  no slope and took the mean slope of the neighbors, which is 6 to 7
   degrees too steep there; with the terrain beyond the basin the soil at the
   edge is 0.15 to 0.23 m deeper on average. On Chiwawa that moves no flow
   number by more than 0.3%. On Camp Branch, where the DEM is also another
   cut, flow volumes move by 0.1% and the low flow by 0.5%.
-- Where a neighbour has no elevation, counting it as high as the cell had
+- Where a neighbor has no elevation, counting it as high as the cell had
   the smallest error of four rules: 0.20 and 0.17 m (RMS) in depth on the
-  two basins, against 0.29 and 0.34 m for the mean slope of the neighbours.
+  two basins, against 0.29 and 0.34 m for the mean slope of the neighbors.
 - The range decides the flow between storms. On Chiwawa 2 to 6 m, in place
   of PNNL's map of 0.97 to 1.52 m, lower the volume of the year at the
   outlet by 0.9%, double its flow from November to March and take 23% from
@@ -714,8 +714,8 @@ changed after that and has the flows with the table as it is now.
 | `map` | the class comes from |
 |---|---|
 | `uniform` | one class for the whole grid |
-| `file` | a local raster of class numbers on any grid, with a list that says which number is which class; a cell takes the class at its centre |
-| `nlcd` | Annual NLCD of the `year` that the configuration names, fetched for the grid (2.10); a cell takes the class at its centre |
+| `file` | a local raster of class numbers on any grid, with a list that says which number is which class; a cell takes the class at its center |
+| `nlcd` | Annual NLCD of the `year` that the configuration names, fetched for the grid (2.10); a cell takes the class at its center |
 
 Every cell of the grid gets a class, filled and counted as for the soil. The
 map holds from `vegetation.date` on, the day the period starts unless
@@ -830,7 +830,7 @@ input:
   Chiwawa and the year within 1%; on Camp Branch the volume is 6% higher and
   the low flow 86%. Each run started from its own state.
 - With Annual NLCD every cell of both grids has the class that the map has at
-  its centre, in two years on Chiwawa and three on Camp Branch. A second
+  its center, in two years on Chiwawa and three on Camp Branch. A second
   build that finds no network writes the same case. DHSVM runs to the end
   with all sixteen classes, and with the land cover of two years on each
   basin.
@@ -877,7 +877,7 @@ Branch, where PNNL's has 75 m. They are not calibrated for another basin. The
 build says so and names those that are PNNL's.
 
 **The options that are the same for every case** are those for which the
-other files are made: eight neighbours and 0 outside the basin (2.3),
+other files are made: eight neighbors and 0 outside the basin (2.3),
 stations only, also outside the grid (2.5), and a fixed attenuation of the
 light (2.8). The rest is what v0.1 leaves out: shading, roads, stream
 temperature, gaps in the canopy, sliding snow, and heat stored in the soil.
@@ -1046,7 +1046,7 @@ What is particular to the elevations (`forktail.threedep`,
   compares them in the basin and tells how far they are apart if that is more
   than 0.1 m, because there can be a step in the terrain. Where it finds no
   river for the polygon it compares them in the polygon. It mends nothing. Of
-  150 pairs of neighbours 6 are more than 1 mm apart, 24.7 m at most.
+  150 pairs of neighbors 6 are more than 1 mm apart, 24.7 m at most.
 - **No elevation, no case.** A polygon that lies partly in another country or
   in the sea stops the build.
 - **At most 400 million cells of the map** are read, a box of about 180 by 180
@@ -1514,7 +1514,7 @@ geometry, capped at 0.95 x soil depth.
 | last commit | 2019-08-29 (`d71621b`) | 2026-10-18 (`ac5b513`) |
 | GCC 13 | builds only without `-Werror` | builds |
 | mass-balance test, outlet / rain, four cases | 0.04 to 1.22 | 0.9997 to 1.0000 |
-| licence | public domain | public domain |
+| license | public domain | public domain |
 
 The plan uses `chrimerss/EF5@ac5b513` only.
 
@@ -1590,7 +1590,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | `Aggregated.Values` and the file of a pixel hold the last step twice, the second time under the date at which the period ends. A sum over all lines counts it twice. `Mass.Balance`, `Streamflow.Only` and `Stream.Flow` have each step once | source: `MainDHSVM.c:395-405`; run: `docs/audit/input_set_2026_12_27.md` |
 | The flow of the reaches in the first step of a run is in no file. The loop that writes their names into the first line of `Streamflow.Only` uses the list of them up, so the line of the first step has its date and no number, and `Stream.Flow` has only the totals of that step | source: `channel.c:613-624`, `633`; run: `docs/audit/m2_report_2026_12_28.md` |
 | In `Aggregated.Values`, the means of the basin, two names of the first line have no number, `NetShort.Story3` and `LongIn.Story3`: the loops go one layer beyond the two that these have, and with the compiler used here (gcc 13.3) nothing is written there. So the numbers after `NetShort.Story2` stand one or two places before their names; from the end of a line the names fit back to `PixelNetShort`. The same step too far divides `LongIn.Story1` and `PixelNetShort` by the number of basin cells twice, there and in `Mass.Balance`: 0.008 W/m2 at a noon with 201 W/m2 of sunlight. DHSVM only writes these means and does not use them | source: `ExecDump.c:1224-1227`, `1295-1301`, `Aggregate.c:214-224`, `data.h:281-286`; run: 62 names over 60 numbers, `docs/audit/aorc_2026_12_27.md` |
-| A small `Mass Error` at the end of a run of years can be DHSVM's own rounding. DHSVM keeps its numbers in single precision, and turns the moisture of each soil layer into a depth of water and back in every step. In three hourly years that made 0.25 mm of water on Arrowwood and 0.04 mm on Camp Branch; with these lines in double precision it is 0.03 mm or less, and the flow changes by 0.01%. So a few tenths of a millimetre in a run of years say nothing about the input | source: `EvapoTranspiration.c:162-171`, `MassBalance.c:81-87`; run: `docs/audit/end_to_end_2026_12_28.md` |
+| A small `Mass Error` at the end of a run of years can be DHSVM's own rounding. DHSVM keeps its numbers in single precision, and turns the moisture of each soil layer into a depth of water and back in every step. In three hourly years that made 0.25 mm of water on Arrowwood and 0.04 mm on Camp Branch; with these lines in double precision it is 0.03 mm or less, and the flow changes by 0.01%. So a few tenths of a millimeter in a run of years say nothing about the input | source: `EvapoTranspiration.c:162-171`, `MassBalance.c:81-87`; run: `docs/audit/end_to_end_2026_12_28.md` |
 | The `Mass Error` of a larger basin can be the rounding of two sums. In every step DHSVM adds up the soil water of all cells, one after the other, in a number of single precision, and the balance takes the difference of two such sums. On Cane Creek, 21,675 cells with 1.4 m of water in the soil, the sum is near 30,000 m, where such a number has steps of 2 mm. The error is 1.1 mm after the first day and between 0.2 and 1.5 mm in every step after it. It does not grow with the time, and no water is lost: with this sum in double precision it is 0.001 mm after a month and 0.017 mm after a year, and the flow and the state at the end are the same byte for byte. It grows with the number of cells and with the water in their soil. On cells of 10 m, 195,232 of them, the same year ends with -4.53 mm, 0.31% of the precipitation, and has -7.66 to 4.85 mm on the way; with the sum in double precision -0.079 mm, and again the same flow. The precipitation of all cells is added up in the same way. Where it is the same in each of them it is rounded to the same side each time: a storm of 100.00 mm over 781,043 cells of 5 m is 98.93 mm in the sum of DHSVM, and as much is missing in its balance. The report takes both out before it judges the mass error (2.12) | source: `Aggregate.c:83`, `148`, `153`, `279`, `data.h:629`; run: `docs/audit/quick_start_2026_12_30.md`, `docs/audit/mass_error_2026_12_31.md` |
 | Two things are not in the state files. The flow of water in the soil between cells starts at 0, so in the first step nothing runs downhill. The canopy has 0 degC in the first step for the longwave radiation under it, so under a warmer one less snow melts and more of the water on it evaporates. A run is parted in a dry time | source: `InitModelState.c:407`, `InitTerrainMaps.c:583`, `591`, `RadiationBalance.c:56`, `217-241`; run: `docs/audit/input_set_2026_12_27.md` |
 | A state file has -9999 outside the basin, and in it for a canopy layer that the class of the cell does not have. DHSVM finds a map by its place in the file: with the state of a case with more layers it reads the wrong maps, without a message | source: `StoreModelState.c:189-196`, `211-218`, `InitModelState.c:97-99`, `FileIOBin.c:90-94`; run: PNNL's `Interception.State` for Chiwawa has -9999 in 12,207 of the 55,046 cells of the basin |
@@ -1631,7 +1631,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | A forcing record carries the time at which its step starts. DHSVM takes the record with the date of the step, passes over earlier ones, and stops when that date is missing. It pairs the record with the sun of the interval that starts there | source: `ReadMetRecord.c:60-82`, `InitNewMonth.c:270-277`, `CalcSolar.c:136-190`; run: an hour of rain, and a missing record, which ends the run with status 23, `docs/audit/forcing_2026_12_27.md` |
 | A forcing record has six numbers after its date: air temperature in degC, wind in m/s, relative humidity in %, shortwave and longwave radiation in W/m2, precipitation in m. That holds with `Precipitation Source = STATION`, `Wind Source = STATION`, `Sensible Heat Flux = FALSE`, `Precipitation Separation = FALSE` and neither lapse rate `VARIABLE`; with others DHSVM takes more or fewer | source: `ReadMetRecord.c:84-151` |
 | No number of a forcing record stands for a missing value. DHSVM cuts relative humidity to 0 to 100, shortwave to 0 to 1380 and negative precipitation to 0, with a warning in its log. A longwave outside 0 to 1800 gets the warning alone, and temperature and wind are not looked at. Of a -999 in one record only that in the temperature stops it | source: `ReadMetRecord.c:87-118`; run: `docs/audit/forcing_2026_12_27.md` |
-| Below 0 degC DHSVM takes the relative humidity as one over ice. The pressure of saturation that it multiplies it by has a factor there, 0.95 at -5 degC, 0.91 at -10 and 0.82 at -20. Relative humidity over liquid water, as WMO defines it (WMO-No. 8, annex 4.A) and as stations report it, so gives the air about that much less vapour. It is written to DHSVM as the case has it | source: `SatVaporPressure.c:66-76`, `MakeLocalMetData.c:315`, `322`; run: what it is worth, `docs/audit/aorc_2026_12_27.md` |
+| Below 0 degC DHSVM takes the relative humidity as one over ice. The pressure of saturation that it multiplies it by has a factor there, 0.95 at -5 degC, 0.91 at -10 and 0.82 at -20. Relative humidity over liquid water, as WMO defines it (WMO-No. 8, annex 4.A) and as stations report it, so gives the air about that much less vapor. It is written to DHSVM as the case has it | source: `SatVaporPressure.c:66-76`, `MakeLocalMetData.c:315`, `322`; run: what it is worth, `docs/audit/aorc_2026_12_27.md` |
 | In a step in which DHSVM's own sun does not rise the shortwave of every station is set to 0. So a forcing read with the wrong clock also loses radiation: with one of PNNL's Chiwawa tables, whose stamps mark the end of an interval, 5% of the shortwave | source: `GetMetData.c:46-58`; run: `docs/audit/forcing_2026_12_27.md` |
 | DHSVM keeps the file of every station open, so at most 1,000 stations are written | source: `InitMetSources.c:192`; run: with 1,024 open files allowed 1,000 stations run and 1,100 stop with status 3, `docs/audit/forcing_2026_12_27.md` |
 | `Outside = TRUE`: with `FALSE` a station outside the grid of the DEM is left out without a message | source: `InitMetSources.c:194-202` |
@@ -1644,7 +1644,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | The albedo of snow falls with its age, which DHSVM counts in steps and stops at 365 of them: with hourly steps after 15 days | source: `MakeLocalMetData.c:333-336`, `CalcSnowAlbedo.c:43-61` |
 | The path of the initial state folder, with its closing `/`, has at most 85 characters | source: `InitModelState.c:77-80`, `settings.h:94` |
 | No road files in v0.1: a misplaced parenthesis keeps this version from reading road classes | source: `DHSVMChannel.c:107-108`; reported |
-| Every cell of the mask needs a way to a channel cell along DHSVM's own flow directions. DHSVM reads none: it takes them from the DEM by steepest descent, counts a level neighbour as downhill, and lets a pit give to its lowest neighbour. Where cells pass the water round on a flat or in a pit, it stays on the ground unless one of them has a channel. DHSVM gives no message and ends with status 0. PNNL's Chiwawa case has 147 such cells, 0.27% of the basin. `forktail build` checks this and stops (section 2.3); the check holds for `Routing Neighbors = 8`, which the input file has to set. An elevation of exactly 0 m inside the basin is taken for a cell outside, so its neighbours pass over it, except a pit; the check follows that too | source: `SlopeAspect.c:178-227`, `264`, `282-308`, `RouteSurface.c:61-114`, `DHSVMChannel.c:240-251`; run, without the case of 0 m: `docs/audit/chiwawa_flows_2026_12_26.md`, `docs/audit/stranded_water_2026_12_27.md` |
+| Every cell of the mask needs a way to a channel cell along DHSVM's own flow directions. DHSVM reads none: it takes them from the DEM by steepest descent, counts a level neighbor as downhill, and lets a pit give to its lowest neighbor. Where cells pass the water round on a flat or in a pit, it stays on the ground unless one of them has a channel. DHSVM gives no message and ends with status 0. PNNL's Chiwawa case has 147 such cells, 0.27% of the basin. `forktail build` checks this and stops (section 2.3); the check holds for `Routing Neighbors = 8`, which the input file has to set. An elevation of exactly 0 m inside the basin is taken for a cell outside, so its neighbors pass over it, except a pit; the check follows that too | source: `SlopeAspect.c:178-227`, `264`, `282-308`, `RouteSurface.c:61-114`, `DHSVMChannel.c:240-251`; run, without the case of 0 m: `docs/audit/chiwawa_flows_2026_12_26.md`, `docs/audit/stranded_water_2026_12_27.md` |
 
 DHSVM has no dynamic vegetation in this version. Land-use change over time
 means consecutive runs linked by state files; that is left for v0.2.
@@ -1685,13 +1685,13 @@ public descriptions, not on a systematic review.
 | EF5's interflow stays on the hillsides too long, because its store has no upper limit. With the derived `fc`, `under` and `leaki` it holds back about half of Chiwawa's runoff of a first year, and the flow of the melt comes months late. The snow melts later than DHSVM's too, even with the published season (`docs/audit/ef5_snow_2026_12_29.md`). Both have to be mended, the melt first: with a late melt a faster interflow looks better, and one error makes up for the other. An `fc` that is no more than what the slope below can carry with a full soil keeps every cell within its soil and helps on Chiwawa, but on Camp Branch a storm then runs off at once | any use of EF5's flow where it rains or thaws for long; EF5 beside the gauge of Chiwawa, which T23 did not try; a calibration of the melt factors, and then of `fc`, `under` and `leaki` |
 | The slope in EF5's `under`, `leaki` and `alpha0` jumps between a level cell and one that falls by a few mm: the first has the slope of the way down, the second its own small one, and its water hardly moves. On Chiwawa that is 19 cells with pyflwdir and 76 with GRASS, and the 19 are worth 0.07% of the flow (`docs/audit/ef5_snow_2026_12_29.md`). Not tried on a flat basin | EF5 on gentle land |
 | The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.5% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two (`docs/audit/aorc_2026_12_27.md`, and with the leaves of the forests as they are now `docs/audit/leaf_area_2026_12_29.md`) | a comparison of years before and after 2016; any snow basin after 2015 |
-| Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
+| Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapor of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
 | The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.2% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`, and `docs/audit/leaf_area_2026_12_29.md` for the numbers). The gauge of Chiwawa cannot make it: 2.5% is little beside what the precipitation of AORC is short of there (`docs/audit/chiwawa_gauge_2026_12_30.md`) | use of AORC with DHSVM |
 | The precipitation of AORC is too low on Chiwawa, by 8% against PRISM's newest mean and by 20% against its oldest (section 2.5), and the build says nothing of it. On request it is brought to the months of PRISM (T30). There these fit the measured flow since 2010 alone: in the water years 1992 to 2010 they leave 213 mm a year to evaporate, as AORC does with 216, and in 2012 to 2024 504 mm, where AORC leaves 269. The build could set the mean of the case beside PRISM's newest mean and tell; that of 1981 to 2010 is no test, because until 2015 AORC is made with it. Not tried | the user guide, T24; any use of AORC behind the crest of a mountain range |
 | The months of PRISM step where a gauge begins or ends, and one gauge can make a month of a small basin. On Chiwawa the map has 0.57 to 0.61 times as much at Trinity as at the next gauge until 2009, before Trinity is in it, and about 0.8 times since 2011. On Camp Branch a gauge on a summit 2 km away is in 65 of 171 months, and in January 2017 PRISM has more than twice what AORC has. The file of each month lists the gauges, so the build could tell when those near the basin change. Not done | any comparison of years with the months of PRISM |
-| DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
+| DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbors (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
 | Terrain shading (slope, aspect and shadows). DHSVM reads maps of it for each month and each step of the day. v0.1 leaves it out, so every cell gets the sunlight of flat, open ground. For the flow of all of Chiwawa that is worth little once the maps keep the light (section 2.9). In small streams inside it the season moves: 28% of the reaches that drain 1 to 10 km2 have over 20% more or less flow in May of the water year 1971. A small basin can face one way as a whole: Camp Branch, 3.4 km2 that face southeast, has 2% more flow in a year without it, and with the light turned as if it faced north 3 to 5% less. PNNL's repository has two programs that make such maps (`DHSVM/program/make_shade_maps_bin.c`, `average_shadow_bin.c`), but not as they are: their maps lose a tenth of the sunlight, and with them the default values fit the gauge worse than with none, with a daily NSE of 0.47 in place of 0.51. The places that have to be mended are in `scripts/acceptance/t23_runs.py` (`MENDED`); `make_shade_maps_netcdf.c`, which does what the first program does for another format, has the same four mistakes, in lines 291, 647, 674 to 676 and 695. What maps of this package would need is in `docs/audit/terrain_shading_2026_12_30.md`, with a function that makes them (`own_maps` in `scripts/acceptance/terrain_shading.py`) | terrain shading, after v0.1 |
-| Authorship and acknowledgements | T25 |
+| Authorship and acknowledgments | T25 |
 
 **From the review of M2, for later.** The review of the pull requests 57 to
 67, on 2026-12-27, found what had to change before they are merged, which is
@@ -1701,7 +1701,7 @@ measured in it and not repeated here.
 | point | needed for |
 |---|---|
 | Water that has no way out can get one without a change of the DEM: one more record in `stream.map` for a cell of each loop, to the nearest reach. With 6, 8 and 12 of them, for the three networks of Chiwawa, no cell is left without a way. In a year with GRASS's network the water on the ground at the end falls from 48.21 to 0.15 mm, the flow at the outlet rises by 3.8%, and the mass error is -0.028 mm. The water enters a reach 90 to 382 m away, and once 726 m (review). The package only checks (section 2.3). The quick start repairs the DEM and does not offer this: it changes a file that the build wrote, and it helps DHSVM alone | a basin whose DEM has to stay as it is |
-| The first state of PNNL's Chiwawa example has 57.9 mm of water on the ground, 25.8 million m3, of which 99.9% is in 34 cells, up to 433 m deep. They are the cells that have no way out with four neighbours, so the state was probably made with four; the example runs with eight, and 53 mm leave in the first five days, most of the flow of the first month (review). In 3,130 of the 55,046 cells of the basin the same state has less than no water in the layer under the root zones, down to -548 m3 for each m3 of soil. DHSVM takes that for 0 without a word. In these and in 8,980 more the layer has to fill up to field capacity before the cell gives water to the next one. Were it full from the start, the outlet would have 1.6% more in the year and 6.0% more from November to March; after the year it is full in all but 5 cells (`docs/audit/soil_state_2026_12_28.md`). So T18 compares runs from their own states after a full year | T18 |
+| The first state of PNNL's Chiwawa example has 57.9 mm of water on the ground, 25.8 million m3, of which 99.9% is in 34 cells, up to 433 m deep. They are the cells that have no way out with four neighbors, so the state was probably made with four; the example runs with eight, and 53 mm leave in the first five days, most of the flow of the first month (review). In 3,130 of the 55,046 cells of the basin the same state has less than no water in the layer under the root zones, down to -548 m3 for each m3 of soil. DHSVM takes that for 0 without a word. In these and in 8,980 more the layer has to fill up to field capacity before the cell gives water to the next one. Were it full from the start, the outlet would have 1.6% more in the year and 6.0% more from November to March; after the year it is full in all but 5 cells (`docs/audit/soil_state_2026_12_28.md`). So T18 compares runs from their own states after a full year | T18 |
 | A reminder where the moisture threshold of a canopy layer is above the field capacity of a soil that it has roots in. The default of an overstory is 0.3, and sandy loam holds 0.222 at field capacity: there the stomata are open to 61% (`CanopyResistance.c:68-69`). The build tells only of a threshold that is not above the wilting point. The quick start says it, section 9; the build does not yet | any use of the default values |
 | A gap in the rain is filled by a straight line, as one in the temperature is, and that adds rain. After an hour of 5 mm and before a dry one, a gap of 25 hours gets 62.5 mm. The build says how many hours it filled, and should say how many mm | the first use of `fill_gaps_up_to` with rain |
 | A gap that begins and ends at midnight UTC has the afternoon on both sides in the west of the United States, and the straight line between them gives the nights the longwave radiation of the afternoon. In three gaps of AORC on Chiwawa that is 18 to 62 W/m2 more than in the four days before and after (`docs/audit/chiwawa_gauge_2026_12_30.md`). A line through the same hour of the days on both sides would keep the course of the day | a period with a long gap in the melt |
@@ -1737,7 +1737,7 @@ change before the merge, and these points for later:
 | The report takes the rounding out of two of DHSVM's sums, that of the water in the basin and that of the precipitation. The sums of what evaporates and of what runs into the channels are made in the same way, and no file has them for each cell, so nobody can say how far they are off. With all of them in double precision the mass error of DHSVM was within 0.002 mm of what the report leaves, in the six cases that were tried, in a year with 781,043 cells the report leaves 0.012 mm in all, and with 2,169,146 cells the two sums were off by 0.009 mm at most (`docs/audit/mass_error_2026_12_31.md`). And water that is lost is seen above the limit only, 0.1% of the precipitation or 0.5 mm | a basin of many millions of cells; a DHSVM that adds up in another order |
 | How far DHSVM's sum of the precipitation can be off for its rounding. The report takes n x 2^-25 of it for the most, and that is so for rain that is the same in all cells. DHSVM adds up from the north to the south. Where much more falls in the north, the sum is large early and can be off by up to twice as much. In one hour with 55.9 mm on the northern 38% of the 781,043 cells of Cane Creek and 2.9 mm on the others DHSVM has 22.45 mm for 23.10 mm, 0.65 mm off where the report takes 0.54 mm for the most. So the check of the precipitation is not passed and that of the mass error is not done, though nothing is wrong. Lost water is not hidden by it: where the sum is off by more than the 0.1% that are allowed, the precipitation is not passed in any case. Of 6,000 such hours made at random 32 were beyond that number, and none of 5,394 other storms, 600 of them of two to six hours that differ (review of #102); of 3,000 more 20 were, by half as much again at most (by hand). The amounts of all cells, which `rain.py` has, would give a limit that always holds: 2^-24 of the sum after each cell, all of these added up and divided by the number of cells. It is 0.83 mm in that hour (by hand) | a storm of an hour, or of hours that are alike, on hundreds of thousands of cells |
 | Other precipitation that differs from that of the case by less than its rounding can make passes for a rounding. In the even storm of 100.005 mm on 781,043 cells that is 2.33 mm. With 0.6 mm more in the file of the weather the mass error was not passed: this run makes water, "or more came in than the case has". With 0.6 mm more and as much lost both checks were passed (review of #102, and run again). In both the first page says in another line that a file of the input was changed, and does not pass that. The report could ask the checksums of the build before it takes a difference for a rounding. But they do not tell other rain from another temperature, which stands in the same file | runs with other weather than that of the build |
-| The build does not see that a DEM is in feet, because it stops only at values below -500 and above 9,000 (`terrain.py`). With the DEM of Cane Creek in feet the terrain goes through without a word, and every slope of a channel is 3.28 times too steep (run). A key such as `dem.unit` could ask for the unit. The quick start says that it has to be metres | a DEM from a state or a county |
+| The build does not see that a DEM is in feet, because it stops only at values below -500 and above 9,000 (`terrain.py`). With the DEM of Cane Creek in feet the terrain goes through without a word, and every slope of a channel is 3.28 times too steep (run). A key such as `dem.unit` could ask for the unit. The quick start says that it has to be meters | a DEM from a state or a county |
 | A channel cannot end in a hollow of the land. The network comes from the filled DEM, so it crosses a sinkhole, a quarry or a lake without an outlet and goes on behind it, and DHSVM lets the water that comes to it there leave the basin. `lower_dem.py --leave` keeps the DEM of such a place, but not all of its water: in 24 basins of karst, dunes, lakes, potholes and quarries, 145 of 184 hollows deeper than 5 m have a channel, and the water of 48% of the cells that drain to them stays (run). A key could name the places where channels end. The quick start says that there is no way yet. It names the file with the channels, because the map in the report has no coordinates and does not mark the places where water stays | a basin with closed hollows |
 | What the size of a cell does to the flow. With the same weather and the same values 392 mm went into the channels of Cane Creek with cells of 10 m and 310 mm with cells of 30 m, in the water year 2020 and from a cold start each. As much evaporated, and the soil kept less of the water (run). The finer DEM is steeper, 0.072 in the mean for 0.061, which lets water run faster through the soil. Whether that is the whole reason, and how much of it is left in later years, is open. The quick start names the two numbers | a choice of the grid for a study, and a calibration that is taken from one grid to another |
 | The same with one map for both sizes. Since T26 the DEMs of 10 m and of 30 m come from the map of 1/3 arc-second, and 392 and 311 mm went into the channels, the numbers that the quick start has now. So the map is not the reason (`docs/audit/dem_2026_12_31.md`) | as above |
@@ -1759,7 +1759,7 @@ change before the merge, and these points for later:
 
 | point | needed for |
 |---|---|
-| `temperature_lapse_rate` is 6.5 K/km in the example, and not that of the place. Around the three basins the stations show 3.6 to 5.9 K/km, and around the Chiwawa 2.8 K/km at the most on the wet days of winter. It matters most with NLDAS-2, where a basin can lie hundreds of metres off the height of its numbers: for 500 m and 2 K/km that is 1 K. The build says how far off the basin is. It could fetch the public stations around it, and say what they show | a snow basin with NLDAS-2 |
+| `temperature_lapse_rate` is 6.5 K/km in the example, and not that of the place. Around the three basins the stations show 3.6 to 5.9 K/km, and around the Chiwawa 2.8 K/km at the most on the wet days of winter. It matters most with NLDAS-2, where a basin can lie hundreds of meters off the height of its numbers: for 500 m and 2 K/km that is 1 K. The build says how far off the basin is. It could fetch the public stations around it, and say what they show | a snow basin with NLDAS-2 |
 | The longwave stays as it is at the height of the cell, in every form of `forcing`. In NLDAS-2 100 m are worth about 4 W/m2. The reference evapotranspiration of EF5 is made for that height too | a basin far off the height of its weather |
 | The longwave of AORC is that of NLDAS-2 and stands still for three hours too, but an hour of the case has the mean of its two ends. So every third hour has a part of the next three: 7 to 11 W/m2 off in the mean at four places in summer, and nothing in the mean of all hours. To take the start, as with NLDAS-2, changes every case with AORC | the next change of the files of AORC cases |
 | The rain of NLDAS-2 on the Chiwawa is less than the river carries away, and the build says nothing of it, as with AORC | every mountain basin without a gauge |

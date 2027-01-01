@@ -158,7 +158,7 @@ NOTE = "a comment for nobody else, somebody@example.org"
 PAPER = {"A4": (180, 267), "Letter": (185.9, 249.4)}    # mm, inside 15 mm
 MOST = 2e6                                              # bytes
 PNNL = {"version": "commit e6f333d of https://github.com/pnnl/DHSVM-PNNL",
-        "licence": "BSD 2-clause, Copyright Battelle Memorial Institute 2020, "
+        "license": "BSD 2-clause, Copyright Battelle Memorial Institute 2020, "
         "that of the whole repository: the file may be used and passed on, "
         "changed or not, if this notice, the conditions and the disclaimer "
         "stay with it. They stand in LICENSE.txt, which was added to the "

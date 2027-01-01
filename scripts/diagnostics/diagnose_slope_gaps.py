@@ -90,7 +90,7 @@ def main():
     comps.sort(reverse=True)
     print(f"interior cells form {len(comps)} connected patch(es); sizes: {comps}")
 
-    # do interior cells ring an elev-void? count NoData-elev neighbours
+    # do interior cells ring an elev-void? count NoData-elev neighbors
     nodata_elev = ~valid_dem
     ring_void = 0
     for (y,x) in ij:

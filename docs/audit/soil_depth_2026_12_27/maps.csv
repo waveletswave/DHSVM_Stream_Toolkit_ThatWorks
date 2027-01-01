@@ -1,4 +1,4 @@
-basin,map,basin_cells,depth_min_m,depth_median_m,depth_max_m,depths,at_or_above_30_degrees_pct,at_or_above_1500_m_pct,a_neighbour_without_elevation,cells_without_elevation
+basin,map,basin_cells,depth_min_m,depth_median_m,depth_max_m,depths,at_or_above_30_degrees_pct,at_or_above_1500_m_pct,a_neighbor_without_elevation,cells_without_elevation
 chiwawa,PNNL's,55046,0.9700,1.3700,1.5200,4,,,,
 chiwawa,the earlier pipeline's,55046,2.0000,2.2975,5.3000,45547,,,,
 chiwawa,formula,55046,2.0000,2.3042,5.3000,46076,24.94,40.56,12,0

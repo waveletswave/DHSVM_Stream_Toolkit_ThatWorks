@@ -286,7 +286,7 @@ def maps(work):
 
 
 def cells_of(case):
-    return case.grid.centres(*np.nonzero(
+    return case.grid.centers(*np.nonzero(
         case.fields["basin_mask"].values == 1))
 
 

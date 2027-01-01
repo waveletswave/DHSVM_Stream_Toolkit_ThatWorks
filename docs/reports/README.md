@@ -52,7 +52,7 @@ that it is not known to be here.
 **Data.** The maps and tables of `chiwawa.html` are made from PNNL's Chiwawa
 example, `TestCase/Chiwawa` of DHSVM-PNNL at `e6f333d`, Copyright Battelle
 Memorial Institute 2020, BSD 2-clause (`LICENSES/DHSVM-PNNL.txt`), and so are
-the basin and the elevation of `chiwawa_gauge.html`. PNNL added that licence to
+the basin and the elevation of `chiwawa_gauge.html`. PNNL added that license to
 its repository on 2026-12-19, at `d9a7d10`, so `e6f333d` itself has no file with
 it. The rest of `chiwawa_gauge.html` comes from SOLUS100, Annual NLCD, AORC and
 the USGS, and `camp_branch_aorc.html` from the elevation of USGS 3DEP,

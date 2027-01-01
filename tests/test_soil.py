@@ -471,11 +471,11 @@ def country_raster(path, grid, dtype="uint8"):
     """A raster of the size of a national map: 105,000 by 160,000 cells of
     30 m in Albers' projection. It holds numbers from 1 to 5 around ``grid``
     and nothing elsewhere, so the file is small; as a whole it does not fit
-    in memory. Returns the number at the centre of each cell of the grid, and
-    where that centre is well inside a cell of the raster."""
+    in memory. Returns the number at the center of each cell of the grid, and
+    where that center is well inside a cell of the raster."""
     west, north, cell = -2493045.0, 3310005.0, 30.0
     x, y = Transformer.from_crs(grid.crs, 5070, always_xy=True).transform(
-        *grid.centres(*np.indices(grid.shape)))
+        *grid.centers(*np.indices(grid.shape)))
     col, row = (x - west) / cell, (north - y) / cell
     inside = (abs(col % 1 - 0.5) < 0.3) & (abs(row % 1 - 0.5) < 0.3)
     row, col = row.astype(int), col.astype(int)
@@ -515,14 +515,14 @@ def test_classes_from_a_raster_on_another_grid(tmp_path, capsys):
     # 100 m cells that start beside the grid: number 7 west of the middle,
     # 3 east of it, and none at all in the east of the grid
     west = grid.west - 250
-    centres = west + (np.arange(60) + 0.5) * 100
-    row = np.where(centres < middle, 7, 3)
-    row[centres > limit] = -1
+    centers = west + (np.arange(60) + 0.5) * 100
+    row = np.where(centers < middle, 7, 3)
+    row[centers > limit] = -1
     class_raster(tmp_path / "soil.tif", np.tile(row, (50, 1)), west,
                  grid.north + 700, 100, nodata=-1)
     path = with_soil(tmp_path, map="file", path=str(tmp_path / "soil.tif"),
                      numbers={3: "loam", 7: "sand", 9: "clay"},
-                     licence="CC0", missing_in_basin="nearest")
+                     license="CC0", missing_in_basin="nearest")
     data = yaml.safe_load(path.read_text())
     del data["soil"]["class"]
     path.write_text(yaml.safe_dump(data))
@@ -531,20 +531,20 @@ def test_classes_from_a_raster_on_another_grid(tmp_path, capsys):
     built = read_case(tmp_path / "out" / "standard_case")
     assert built.grid == grid
     found = built.fields["soil_class"].values
-    x, _ = grid.centres(0, np.arange(grid.cols))
+    x, _ = grid.centers(0, np.arange(grid.cols))
     # classes are numbered in the order of the numbers of the raster
     assert [c.name for c in built.soil.classes] == ["loam", "sand", "clay"]
-    # a cell has the class of the raster cell that holds its centre
-    centre = west + (np.floor((x - west) / 100) + 0.5) * 100
-    assert (found[:, centre < middle] == 2).all()
-    assert (found[:, centre > middle] == 1).all()
-    assert (centre < middle).any() and (centre > middle).any()
-    assert built.sources["soil"].licence == "CC0"
+    # a cell has the class of the raster cell that holds its center
+    center = west + (np.floor((x - west) / 100) + 0.5) * 100
+    assert (found[:, center < middle] == 2).all()
+    assert (found[:, center > middle] == 1).all()
+    assert (center < middle).any() and (center > middle).any()
+    assert built.sources["soil"].license == "CC0"
     assert built.sources["soil"].title == "soil.tif"
     assert len(built.sources["soil"].sha256) == 64
     # the cells whose raster cell has no number are counted
     mask = built.fields["basin_mask"].values == 1
-    empty = centre > limit
+    empty = center > limit
     assert built.soil.filled == (int((~mask[:, empty]).sum()),
                                  int(mask[:, empty].sum()))
     assert min(built.soil.filled) > 0
@@ -554,8 +554,8 @@ def test_classes_from_a_raster_on_another_grid(tmp_path, capsys):
         in out
 
 
-def test_a_cell_takes_the_number_that_holds_its_centre(tmp_path):
-    """Also where the centre is close to the border of a raster cell. GDAL's
+def test_a_cell_takes_the_number_that_holds_its_center(tmp_path):
+    """Also where the center is close to the border of a raster cell. GDAL's
     own transformation may be an eighth of a cell of the raster off: 0.7% of
     the cells of such a grid took the number of the next one."""
     # the place of PNNL's Chiwawa example, and a raster that is turned by 17
@@ -563,7 +563,7 @@ def test_a_cell_takes_the_number_that_holds_its_centre(tmp_path):
     grid = RegularGrid(CRS.from_epsg(32610), 651368.6, 5338622.1, 90.0, 90.0,
                        425, 300)
     x, y = Transformer.from_crs(grid.crs, 5070, always_xy=True).transform(
-        *grid.centres(*np.indices(grid.shape)))
+        *grid.centers(*np.indices(grid.shape)))
     west, north, cell = -2415585.0, 3314805.0, 30.0
     row, col = (np.floor(v).astype(int) for v in ((north - y) / cell,
                                                   (x - west) / cell))
@@ -731,7 +731,7 @@ def test_build_from_solus100(server, tmp_path, capsys):  # noqa: F811
                        ) / 100
     assert parts[0][mask].max() == pytest.approx(west, abs=1e-5)
     assert parts[0][mask].min() == pytest.approx(east, abs=1e-5)
-    # the empty cells took the values of a neighbour, and are counted
+    # the empty cells took the values of a neighbor, and are counted
     assert min(built.soil.filled) > 0
     assert built.fields["sand"].sources == ("soil",)
     assert (f"note: {built.soil.filled[0]} cells outside the basin and "
@@ -1089,7 +1089,7 @@ def test_the_soil_section():
     ({"class_per_layer": True},
      "soil.class_per_layer: a soil class for each layer is not supported"),
     ({"path": "soil.tif"}, "soil.path: is not used with map: uniform"),
-    ({"licence": "CC0"}, "soil.licence: is not used with map: uniform"),
+    ({"license": "CC0"}, "soil.license: is not used with map: uniform"),
     ({"classes": {"loam": {"porosity": 0.5}}},
      "soil.classes.loam: is not a class of this case, which has sandy_loam"),
     ({"classes": {"sandy_loam": {"porosity": 4.3}}},

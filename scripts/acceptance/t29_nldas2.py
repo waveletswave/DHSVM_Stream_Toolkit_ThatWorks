@@ -248,7 +248,7 @@ def of_the_files(work, name, moments, case):
     """What NASA's files have at some moments in the cells that serve the
     basin: {name in AORC: numbers as (moment, cell)}."""
     (rows, cols), lats, lons = t15.cells_of(case)
-    # the centres are 1/8 degree apart, and the first is at 25.0625, -124.9375
+    # the centers are 1/8 degree apart, and the first is at 25.0625, -124.9375
     down = np.rint((case.forcing.y - 25.0625) * 8).astype(int)
     right = np.rint((case.forcing.x + 124.9375) * 8).astype(int)
     found = files_of(work / "hourly" / name, moments, down, right, case)
@@ -373,7 +373,7 @@ def shares(case):
     """The share of the basin that each of these cells serves, and the mean
     height of that part."""
     inside = np.nonzero(case.fields["basin_mask"].values == 1)
-    x, y = case.grid.centres(*inside)
+    x, y = case.grid.centers(*inside)
     _, lats, lons = t15.cells_of(case)
     east, north = Transformer.from_crs(
         case.forcing.crs, case.grid.crs, always_xy=True).transform(lons, lats)

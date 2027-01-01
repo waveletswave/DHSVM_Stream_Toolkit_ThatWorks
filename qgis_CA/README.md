@@ -35,7 +35,7 @@ Inputs are discovered relative to the parent directory of the scripts folder.
 3. GRASS `r.stream.extract` for the stream raster, at a support threshold of `MIN_SRC_CELLS` cells (default 60).
 4. GRASS `r.to.vect` to vectorize the streams.
 5. GRASS `r.slope.aspect` for slope, in degrees.
-6. Condition the slope raster (`slope_fill.py`): fill the NoData ring `r.slope.aspect` leaves on the DEM edge and around former interior voids, by the mean of valid neighbours, before any consumer reads it.
+6. Condition the slope raster (`slope_fill.py`): fill the NoData ring `r.slope.aspect` leaves on the DEM edge and around former interior voids, by the mean of valid neighbors, before any consumer reads it.
 7. Build the directed network and assign Row/Col, inline in the master script (`_ensure_fields_rowcol_len`, `_write_stream_map`); write `stream.network.dat` and `stream.map.dat`.
 8. Classify channels (`channelclass.py`); write `stream.class.dat`.
 9. Compute the topographic soil depth (`soildepthscript.py`); write `soildepth.bin` and `soildepth.tif`.
@@ -50,7 +50,7 @@ A few stage parameters are set at the top of the master script: `MIN_SRC_CELLS` 
 
 | Sub-module | Purpose | Output |
 |---|---|---|
-| `slope_fill.py` | fill missing-slope cells by neighbour mean (slope conditioning) | conditioned `stream_slope.tif` |
+| `slope_fill.py` | fill missing-slope cells by neighbor mean (slope conditioning) | conditioned `stream_slope.tif` |
 | `channelclass.py` | slope and area channel classification | `stream.class.dat` |
 | `soildepthscript.py` | weighted slope, area, and elevation soil depth | `soildepth.bin` |
 | `dem_to_dhsvm_bins.py` | DEM, mask, soil, veg base maps and uniform depths | `*.bin` |
@@ -70,7 +70,7 @@ The pipeline has been through several correctness audits, recorded in [`../docs/
 
 - **Tier A** (stream topology): `r.stream.extract` outlet sentinel and stream-order semantics in `stream.network.dat`. `NIN_MODE` is `propagated` so the stream order is dense; DHSVM's `channel_route_network` breaks its outer loop on the first empty order, which left the outlet unrouted (basin outflow stuck at zero) under indegree or Shreve ordering.
 - **Tier B** (slope units): `r.slope.aspect` output switched from percent (`format=1`) to degrees (`format=0`), with the consumer's raster `sample()` unpacking fixed to match. See `tier_b_unit_fix_2026_05_12.md`.
-- **Slope conditioning** (2026-06-08): the slope-completeness fix in step 6 above. `soildepthscript` previously filled the missing-slope ring with slope 0, which receives the maximum slope bonus in the depth formula and produced a spurious deep ring at the basin edge. `slope_fill.py` fills those cells with the neighbour mean instead. See `slope_conditioning_2026_06_08.md`.
+- **Slope conditioning** (2026-06-08): the slope-completeness fix in step 6 above. `soildepthscript` previously filled the missing-slope ring with slope 0, which receives the maximum slope bonus in the depth formula and produced a spurious deep ring at the basin edge. `slope_fill.py` fills those cells with the neighbor mean instead. See `slope_conditioning_2026_06_08.md`.
 - **Tier D** (Row/Col origin): Row/Col uses a top-left origin throughout, and the unused `rowcolmap.py` and `roadaspect.py` were archived (see `_archive/` below).
 - **Tier E** (stream network orientation, 2026-09-22, not fixed here): step 7 takes the endpoint with the larger raw `r.watershed` accumulation as downstream, but on a basin-clipped DEM that accumulation is negative on every cell, so every segment is written upstream and the sink merge makes a headwater the outlet. The standalone pipeline now builds the network from the stream raster and the `r.stream.extract` direction raster instead; this implementation keeps the defect and stays as the reference of record. See `docs/audit/tier_e_network_orientation_2026_09_22.md`.
 

@@ -7,7 +7,7 @@ the file and line under `DHSVM/sourcecode/` where the key stands. `%d` stands
 for a number, such as that of a class.
 
 `scripts/acceptance/t16_input_set.py` makes the list from the source
-(`dhsvm_keys`) and stops when the two differ. The licence of DHSVM-PNNL is in
+(`dhsvm_keys`) and stops when the two differ. The license of DHSVM-PNNL is in
 [LICENSES/DHSVM-PNNL.txt](../../../LICENSES/DHSVM-PNNL.txt).
 
 `tests/test_dhsvm_input.py` compares the keys that Forktail writes with it.

@@ -8,7 +8,7 @@ station file       text, a record for each time step of the model: the start
 Stations and the cells of a grid are both written as stations. DHSVM has a
 mode of its own for gridded forcing (`Gridded Met data = TRUE`); it takes the
 files in the order in which the folder lists them, takes only cells whose
-centre lies in the basin, and gives each the elevation of the DEM
+center lies in the basin, and gives each the elevation of the DEM
 (InitMetSources.c:312-367), so it is not used.
 
 What DHSVM does with them (source, at e6f333d):
@@ -36,7 +36,7 @@ What DHSVM does with them (source, at e6f333d):
   stations, because the test there is off by one (InitInterpolationWeights.c:
   70-79). It then reads its maps past their end; for the row that ends the
   run with a segmentation fault (docs/audit/forcing_2026_12_27.md). Such a
-  station is written one cell further out, at the centre of that cell, and
+  station is written one cell further out, at the center of that cell, and
   notes() says so. The distances from which DHSVM makes its weights are
   whole cells already.
 - `Interpolation = INVDIST` weighs each station with the inverse square of
@@ -194,7 +194,7 @@ def _cells(grid, points):
 def _positions(grid, points):
     """x and y of the stations as they are written."""
     rows, cols, moved = _cells(grid, points)
-    x, y = grid.centres(rows, cols)
+    x, y = grid.centers(rows, cols)
     return np.where(moved, x, points.x), np.where(moved, y, points.y)
 
 

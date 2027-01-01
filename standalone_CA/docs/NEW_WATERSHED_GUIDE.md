@@ -7,7 +7,7 @@ The pipeline is driven entirely by environment variables read in `standalone_CA/
 ## What you provide
 
 - A watershed boundary polygon as a shapefile, in a projected CRS (a UTM zone). The polygon defines the basin; the DEM is fetched and masked to it.
-- A target grid resolution in metres. 3DEP serves staged data at 10, 30, and 60 m; pick one of these per run.
+- A target grid resolution in meters. 3DEP serves staged data at 10, 30, and 60 m; pick one of these per run.
 - A target EPSG (the projected UTM zone of your basin).
 
 ## What you get

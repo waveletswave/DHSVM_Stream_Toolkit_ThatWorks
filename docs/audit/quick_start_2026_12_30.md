@@ -38,7 +38,7 @@ came out beside what the page shows, character by character but for `...`.
 | 7. a basin of one's own | 36 | 34 |
 | all | 376 | 336 |
 
-4 cores, 15 GB of memory, in a data centre, so the downloads are fast. Python
+4 cores, 15 GB of memory, in a data center, so the downloads are fast. Python
 3.12.3, CMake 3.28.3 and GCC 13.3.0 in the first system, Python 3.14.4, CMake
 4.2.3 and GCC 15.2.0 in the second.
 

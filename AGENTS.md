@@ -127,7 +127,7 @@ lost 85 to 99.7% of their water. So:
 
 ## Sources
 
-| source | licence | what is allowed |
+| source | license | what is allowed |
 |---|---|---|
 | WW-DHSVM | MIT, parts BSD | Nothing is taken from it: do not clone or open it for work on this package, and do not use its code, parameter tables, land-cover tables, tests or comments. This is an independent implementation. |
 | DHSVM-PNNL | BSD 2-clause | Read, cite, adapt. Adapted code keeps the notice in `LICENSES/DHSVM-PNNL.txt` and a line in PROVENANCE.md |

@@ -16,7 +16,7 @@ None of all is calibrated, and a published set does not fit without a look:
   of a wet soil goes to the interflow; what is more stays on the ground
   (CRESTModel.cpp:218-232).
 - Interflow moves ``leaki`` x ``under`` x the root of the slope, in m/s, where
-  EF5 takes the slope from elevations in whole metres and at least 1 m for a
+  EF5 takes the slope from elevations in whole meters and at least 1 m for a
   cell (KinematicRoute.cpp:518-592, BasicGrids.cpp:940-1076). But a cell that
   drains into a channel gives it the share ``leaki`` in every step, however
   small ``under`` is (lines 541-592). On Camp Branch 8 to 15% of the cells do.

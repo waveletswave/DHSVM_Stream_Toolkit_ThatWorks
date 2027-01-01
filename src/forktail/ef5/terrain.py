@@ -6,7 +6,7 @@ fam.asc  drainage area in cells
 
 All three are ArcInfo ASCII grids with no data outside the basin. The control
 file must say PROJ=LAEA: EF5 then takes lengths and areas from the cell size
-alone, which suits any projection in metres, and the outlet is given by
+alone, which suits any projection in meters, and the outlet is given by
 column and row (CELLX, CELLY) because EF5 cannot place a longitude and
 latitude on such a grid.
 """

@@ -55,7 +55,7 @@ same, byte for byte. What it would do if DHSVM used it is below.
 
 PNNL's repository has the programs that make the maps
 (`DHSVM/program/make_shade_maps_bin.c`, `average_shadow_bin.c`,
-`skyviewBin.c`). Run on the DEM of the example, for its centre, the meridian
+`skyviewBin.c`). Run on the DEM of the example, for its center, the meridian
 of its clock and the 15th of each month, they give its 12 maps and that of the
 sky again, byte for byte. So it is known what is in these maps, and that they
 belong to the hours of the model's clock.
@@ -132,22 +132,22 @@ summer grows from year to year: 76.6 mm in PNNL's first state, then 138.0,
 
 ## Most of it is lost light
 
-PNNL's maps give the light on a square metre of the slope. The program that
+PNNL's maps give the light on a square meter of the slope. The program that
 makes them takes the cosine of the angle between the sun and the slope and
 does not divide it by the cosine of the slope (source:
 `make_shade_maps_bin.c:613`). DHSVM multiplies the light on flat ground by it
 (`MakeLocalMetData.c:208`), and the comment above that line has the same
 formula. But the rest of DHSVM counts by the area of the cell on the map. The
-light on a square metre becomes a depth of melt (`SnowMelt.c:186`), and that is
+light on a square meter becomes a depth of melt (`SnowMelt.c:186`), and that is
 added to the rain of the cell as it is (`MassEnergyBalance.c:467-488`); the
-slope of a cell enters the flow of water only. A slope has more square metres
+slope of a cell enters the flow of water only. A slope has more square meters
 than the map, 11% more in the mean of this basin. So each cell gets too
 little, by the cosine of its slope, 0.91 in the mean.
 
 What misses one slope falls on another, so the basin as a whole should get
 about what falls on flat ground. Computed by hand for every hour of May 15 and
 weighted by the height of the sun, 0.91 of the direct light is left when it is
-taken for a square metre of the slope, and 1.00 when it is taken for one of
+taken for a square meter of the slope, and 1.00 when it is taken for one of
 the map. On January 15 it is 0.98 and 1.09, because the basin as a whole is
 tilted to the south, by 2 degrees.
 
@@ -161,7 +161,7 @@ outlet, second year (`flow_change.csv`, `flow_change_monthly.csv`,
 |---|---|---|---|---|---|---|---|---|
 | `pnnl` | slope, aspect and shadows, as in the example | 190.8 | -1.0% | -3.2% | +22.7% | +38.5% | 0.900 | 452 |
 | `mended` | the same, two faults put right (next section) | 192.0 | -1.3% | -5.3% | +20.6% | +36.7% | 0.912 | 443 |
-| `mended_area` | and for a square metre of the map | 207.5 | -0.9% | -3.3% | +4.1% | +10.0% | 0.993 | 335 |
+| `mended_area` | and for a square meter of the map | 207.5 | -0.9% | -3.3% | +4.1% | +10.0% | 0.993 | 335 |
 | **`mended_all`** | **and to the nearest whole number** | **212.9** | **-0.6%** | **-2.4%** | **+0.7%** | **+3.9%** | **0.998** | **306** |
 | `own` | slope, aspect and shadows, made without PNNL's programs | 215.8 | -0.3% | -1.9% | +0.2% | +2.6% | 0.997 | 297 |
 | `dim` | flat ground, no ridge, 9% less direct light everywhere | 194.0 | -1.2% | -1.5% | +13.8% | +26.3% | 0.940 | 400 |
@@ -181,7 +181,7 @@ outlet, second year (`flow_change.csv`, `flow_change_monthly.csv`,
   and the reaches of 259 and 113 km2 have 29.6 and 23.4% more. With `own` it is
   2.5% less, 9.3% more and 2.8% more.
 - *Maps that owe nothing to PNNL's programs say the same* (`own`). The script
-  makes them from the DEM (`own_maps`): the direct light on a square metre of
+  makes them from the DEM (`own_maps`): the direct light on a square meter of
   the map, summed over the three hours of a step, divided by the same sum for
   flat ground. In the 37 steps of 96 in which the sun is up all the time the
   mean of the basin is within 0.02 of that of `mended_all` (by hand). At
@@ -253,10 +253,10 @@ run without maps against the one with them, at the outlet:
 | `own_sky` | made without PNNL's programs | 215.4 | -0.4% | -1.5% | +0.3% | +2.8% | 0.998 | 299 |
 
 - *The example's map loses light, too*, and for the same reason: it is for a
-  square metre of the slope. In the mean of the basin it is 0.90
+  square meter of the slope. In the mean of the basin it is 0.90
   (`light.csv`), and 1.00 when each cell is divided by the cosine of its slope
   (by hand).
-- *One for a square metre of the map changes next to nothing.* It is the light
+- *One for a square meter of the map changes next to nothing.* It is the light
   of a sky that is equally bright everywhere (`own_maps`), 0.99 in the mean of
   the basin.
 
@@ -276,7 +276,7 @@ In `make_shade_maps_bin.c` (source, run):
 The light on every cell was computed once more for this record, from vectors
 and with a walk to the edge of the grid (by hand, for each hour of January 15
 and May 15). Within one of the 255 steps of the map this agrees with the
-mended programs, for a square metre of the slope and for one of the map, in all
+mended programs, for a square meter of the slope and for one of the map, in all
 but 11 of 55,034 cells at every hour, and with the program as it is in 50 to
 82% of them. In January PNNL's maps give the basin 1.47 and 1.93 times the
 direct light of flat ground from 06 to 09 h and from 15 to 18 h, and those of
@@ -370,12 +370,12 @@ years, the second time, at the outlet, that run against the ones with maps:
 
 Version 0.1 has none. If a later one makes them, for `Shading = TRUE`:
 
-- the light for a square metre of the map, the light of three hours on the
+- the light for a square meter of the map, the light of three hours on the
   slope divided by that on flat ground, and the nearest whole number;
 - the aspect from 0 to 2 pi and the whole length of a shadow;
 - the hours of the clock with which DHSVM reads the weather;
 - no map of the sky, as long as DHSVM puts 1 in it. A map for a DHSVM that
-  uses it has to be for a square metre of the map as well.
+  uses it has to be for a square meter of the map as well.
 
 `own_maps` in the script does all of this.
 

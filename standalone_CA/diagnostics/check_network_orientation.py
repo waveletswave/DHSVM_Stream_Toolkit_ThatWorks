@@ -82,7 +82,7 @@ def valid_mask(arr, nodata):
 
 
 def boundary_mask(valid):
-    """Valid cells with an invalid or off-grid 8-neighbour."""
+    """Valid cells with an invalid or off-grid 8-neighbor."""
     padded = np.pad(valid, 1, constant_values=False)
     nb_ok = np.ones_like(valid, dtype=bool)
     nr, nc = valid.shape
@@ -628,7 +628,7 @@ def part_c(inp, st, rows, ends):
     print(f"    segments oriented by the walk: {n_det}, ambiguous {n_amb}")
     print(f"    direction agrees with |acc| on {n_da}, with elevation on "
           f"{n_dz}, with the written orientation on {n_dc} "
-          "(the written one is the digitised direction when Part B "
+          "(the written one is the digitized direction when Part B "
           "was skipped)")
     st["results"]["I8 every segment oriented by the D8 walk"] = (
         n_amb == 0 and n_det == len(rows))
