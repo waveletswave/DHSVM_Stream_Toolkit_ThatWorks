@@ -59,6 +59,7 @@ DEFAULTS = {        # of the configuration, as its commented example has them
     "routing.max_stranded_share": 0, "channels.manning_n": 0.045,
     "channels.min_slope": 0.0001, "channels.shortest_reach_m": 0,
     "channels.cut_depth": "soil_depth", "channels.cut_depth_fraction": 0.95,
+    "channels.hydraulic_geometry": "conterminous_us",
     "dem.as_of": "newest", "dem.margin_m": 2000}
 SETTING_UNITS = {
     "routing.channel_area_m2": "m2", "routing.max_outlet_distance": "cells",
@@ -66,11 +67,19 @@ SETTING_UNITS = {
     "channels.manning_n": "s m-1/3", "channels.min_slope": "m m-1",
     "channels.shortest_reach_m": "m", "dem.margin_m": "m"}
 CURVES = {          # width and depth, Bieger et al. (2015), Table 3
+    "atlantic_plain": (2.22, 0.363, 0.24, 0.323),
     "appalachian_highlands": (3.12, 0.415, 0.26, 0.287),
-    "pacific_mountain_system": (2.76, 0.399, 0.23, 0.294)}
+    "interior_plains": (2.56, 0.351, 0.38, 0.191),
+    "rocky_mountain_system": (1.24, 0.435, 0.23, 0.225),
+    "intermontane_plateau": (1.11, 0.415, 0.07, 0.329),
+    "pacific_mountain_system": (2.76, 0.399, 0.23, 0.294),
+    "conterminous_us": (2.70, 0.352, 0.30, 0.213)}
 DRAINED = {         # by the streams behind them, km2, Table 2 there
-    "appalachian_highlands": (0.2, 2435),
-    "pacific_mountain_system": (16, 20927)}
+    "atlantic_plain": (0.8, 2815), "appalachian_highlands": (0.2, 2435),
+    "interior_plains": (0.5, 155213), "rocky_mountain_system": (0.4, 25201),
+    "intermontane_plateau": (9.4, 19632),
+    "pacific_mountain_system": (16, 20927),
+    "conterminous_us": (0.2, 155213)}
 MEANS = {           # that are likely on land, docs/plan/PLAN.md 2.5
     "air_temperature": (-40, 40), "wind_speed": (0.1, 20),
     "relative_humidity": (5, 100),
@@ -109,6 +118,8 @@ DHSVMS_OWN = {      # if its input has none, InitConstants.c:127 and 600
 HERE = Path(__file__).resolve().parent
 PROGRAMS = {        # scripts/diagnostics/chiwawa_ef5/setup.sh fetches them
     "forktail": "https://github.com/waveletswave/forktail",
+    "casewright": "https://github.com/waveletswave/"
+                  "DHSVM_Stream_Toolkit_ThatWorks",     # its name before
     "dhsvm": "https://github.com/pnnl/DHSVM-PNNL at e6f333d",
     "ef5": "https://github.com/chrimerss/EF5 at ac5b513",
     "wader": "https://github.com/waveletswave/wader"}
@@ -1603,11 +1614,16 @@ class Case:
             if name == "dem.as_of" and value:       # YAML makes a date of it
                 value = str(value)
             if name == "channels.hydraulic_geometry":
-                a, b, c, d = CURVES[value]
-                yield [name, (f"{value}: width = {{}} A^{{}}; bank height = "
-                              "{} A^{}", a, b, c, d), SETTING_UNITS[name],
-                       "Bieger et al. (2015), doi:10.1111/jawr.12282, "
-                       "Table 3"]
+                value = value or DEFAULTS[name]
+                if isinstance(value, dict):     # curves of the user
+                    of, curves = "configuration", (*value["width"],
+                                                   *value["depth"])
+                else:
+                    of, curves = value, CURVES[value]
+                    origin = ("Bieger et al. (2015), doi:10.1111/jawr.12282, "
+                              "Table 3")
+                yield [name, (f"{of}: width = {{}} A^{{}}; bank height = {{}} "
+                              "A^{}", *curves), SETTING_UNITS[name], origin]
                 continue
             if value is None:
                 value, origin = DEFAULTS[name], "a default of Forktail"
@@ -1810,20 +1826,21 @@ class Case:
                            self.first_line())[1]
         known = self.manifest["software"].get(f"{own}_commit")
         if not known:
-            return (f"{PROGRAMS['forktail']}, {number}. manifest.json does "
-                    "not name the commit")
+            return (f"{PROGRAMS[own]}, {number}. manifest.json does not name "
+                    "the commit")
         there = subprocess.run(
             ["git", "-C", HERE, "branch", "--remotes", "--contains",
              known["id"]], capture_output=True)
         if there.returncode:
             return "a commit that is not here"
-        code = known["id"][:7] + " and changes that are in no commit" * bool(
-            known["changed"])
+        name = known["id"]                      # or the tag of a release
+        code = (name if name[0] == "v" else name[:7]) + (
+            " and changes that are in no commit" * bool(known["changed"]))
         if not known.get("public", True):       # older ones do not say it
             return (f"commit {code}, {number}. It is not known to be in "
-                    f"{PROGRAMS['forktail']}: it can be one of a fork, or "
+                    f"{PROGRAMS[own]}: it can be one of a fork, or "
                     "somebody's own")
-        return f"{PROGRAMS['forktail']} at {code}, {number}" \
+        return f"{PROGRAMS[own]} at {code}, {number}" \
             if there.stdout else "a commit that nobody has pushed"
 
     def first_line(self):
@@ -2563,8 +2580,9 @@ class Case:
 
     def of_the_curves(self):
         """Whether the curves of a region are drawn for reaches as these."""
-        region = self.given("channels.hydraulic_geometry")
-        if region not in DRAINED:
+        key = "channels.hydraulic_geometry"
+        region = self.given(key) or DEFAULTS[key]
+        if isinstance(region, dict):
             return
         low, high = DRAINED[region]
         areas = np.array([row[0] for row in self.rows(

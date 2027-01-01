@@ -17,7 +17,7 @@ task without a status is open.
 | 12/29-31 | M2 soil, vegetation, forcing, state, configuration | T12-T16 | if forcing fails the conservation test, v0.1 supports local files only, stations and grids |
 | 1/1-2 | M3 DHSVM end to end | T17-T19 | if it does not run, M4 keeps only the uniform-rain test |
 | 1/3-4 | M4 EF5/CREST | T20-T22 | |
-| 1/5 | M5 gauge comparison, documentation, the DEM from 3DEP, release | T23-T26 | |
+| 1/5-7 | M5 gauge comparison, documentation, the DEM from 3DEP, release | T23-T26 | |
 
 Each milestone ends with a check report that someone outside the work can
 read.
@@ -580,6 +580,9 @@ and only an environment variable holds it. The maintainer asked for it on
 - What sections 5, 8 and 9 of the quick start say of the precipitation of AORC
   and its gaps, of the warm-up and of the sunlight on slopes has the numbers of
   T23.
+- Five figures show how it works, all of them in the README and four in the
+  quick start. `scripts/figures/draw.py` draws them from two cases that it
+  builds from public data, and reads what they say of a basin from its case.
 - Status: `docs/audit/quick_start_2026_12_30.md`.
 
 **T26 The DEM from USGS 3DEP.** In the conterminous United States the boundary
@@ -601,6 +604,33 @@ has the choices and the criteria.
 - Status: `docs/audit/dem_2026_12_31.md`. Its first table says what is met, met
   in part (Cane Creek needs the repair of the quick start; 62 of the 64 basins)
   and missed (the overlap of the Chiwawa, by 0.05 points).
+
+**T30 The precipitation by the monthly totals of PRISM.** On request
+(`forcing.monthly_precipitation: prism`, off by default) the hours of a month in
+a cell of AORC or of a grid are multiplied by one factor, so that they add up to
+the month of PRISM (`src/forktail/prism.py`). The maintainer asked for it on
+2027-01-01, with a figure that shows four hourly precipitations: AORC, NLDAS-2,
+and both scaled to PRISM.
+- Accepted when: without it every file is the same byte for byte; with it
+  nothing but the precipitation changes, by one factor for a cell and a month,
+  and the basin has the total of PRISM in a whole month, read another way; wader
+  finds the same as before, and DHSVM runs with the precipitation of the case;
+  14 years of Chiwawa and Camp Branch lie beside rain gauges and, on Chiwawa,
+  beside the measured flow; rain gauges that PRISM does not use say whether the
+  scaled months are nearer, and what becomes of the steps of AORC in 2016 and
+  about 2020.
+- `scripts/acceptance/t30_prism.py` does all of it, and
+  `scripts/figures/precipitation.py` draws the figure of `docs/precipitation.md`
+  and `README.md`.
+- Result: all criteria are met. On Chiwawa the total of PRISM goes with the
+  measured flow since 2010, and those of AORC and NLDAS-2 are 15% and 29%
+  lower. Beside 79 gauges the scaled months of AORC are nearer at most of them
+  until 2015, in the West since 2016 and in the North since 2020, and not around
+  Atlanta since 2016. The step of AORC in 2016 is half as large. PRISM has steps
+  of its own. So it stays off, and the page for users asks for a gauge first.
+- Not done: the figure for a basin of the user; a word of the build where the
+  gauges of PRISM near the basin change (PLAN.md, section 7).
+- Status: `docs/audit/prism_2027_01_01.md`.
 
 **T27 Does the area at which channels begin fit the terrain?** Issue #94. The
 check report says whether `routing.channel_area_m2` passes the constant drop
@@ -625,11 +655,17 @@ The maintainer asked for it on 2026-12-31.
   passed", as issue #94 had it at first: somebody has to look at a map.
 - Status: `docs/audit/constant_drop_2026_12_31.md`.
 
-**T25 Release v0.1.0.**
+**T25 Release v0.1.0.** In this order: GitHub, Zenodo, PyPI, and the list of
+tools of CSDMS. How a release runs is in [AGENTS.md](../../AGENTS.md).
 - The package has had its name, Forktail, since 2027-01-01. Before that it was
   `casewright`, a working name.
+- `CITATION.cff`, `CHANGELOG.md`, what PyPI shows and the workflow that uploads
+  there are written. Open are the authors and the day.
 - Accepted when: authorship and acknowledgements are confirmed, and the
-  maintainer says yes.
+  maintainer says yes; `tests/test_release.py` finds nothing open; the record
+  at Zenodo has the title, the authors and the licence of `CITATION.cff`; and
+  `pip install forktail` gives the command of this version in a new
+  environment.
 
 ## After v0.1
 

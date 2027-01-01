@@ -1,0 +1,16 @@
+basin,source,month_begins,spread
+chiwawa,aorc,"12 UTC, two days before",0.4605
+chiwawa,aorc,12 UTC on the day before,0.4360
+chiwawa,aorc,0 UTC,0.4377
+chiwawa,aorc,local midnight,0.4424
+chiwawa,aorc,12 UTC,0.4448
+chiwawa,nldas2,"12 UTC, two days before",0.3685
+chiwawa,nldas2,12 UTC on the day before,0.3482
+chiwawa,nldas2,0 UTC,0.3495
+chiwawa,nldas2,local midnight,0.3595
+chiwawa,nldas2,12 UTC,0.3632
+camp_branch,aorc,"12 UTC, two days before",0.3466
+camp_branch,aorc,12 UTC on the day before,0.3237
+camp_branch,aorc,0 UTC,0.3344
+camp_branch,aorc,local midnight,0.3446
+camp_branch,aorc,12 UTC,0.3514

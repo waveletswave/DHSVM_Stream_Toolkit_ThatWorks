@@ -97,6 +97,12 @@ is not distributed here; scripts fetch it from upstream. Two reports,
 tables that were made from it. Those of `docs/reports/camp_branch_aorc.html`
 were made from USGS 3DEP, SOLUS100, Annual NLCD and AORC; each report names its
 data with their terms.
+`docs/figures/`: pictures of two cases that `scripts/figures/draw.py` made from
+the same four sources. The boundary of the Chiwawa in them is the outline of the
+basin mask of PNNL's example, which is under BSD 2-clause
+(`LICENSES/DHSVM-PNNL.txt`), and that of Cane Creek is
+`docs/examples/cane_creek.geojson`. The bird in them, `black_bird.svg`, is a
+little forktail, drawn by hand for Forktail.
 `tests/fixtures/taudem/camp_branch.txt`: a table that TauDEM 5.3.8 wrote for
 Camp Branch, from the directions and the elevation of this package.
 `docs/audit/chiwawa_gauge_2026_12_30/`: small tables and three figures. The
@@ -119,6 +125,22 @@ They were made from the elevation maps of USGS 3DEP, which are in the public
 domain, with the weather of AORC, SOLUS100 and Annual NLCD, and for the Chiwawa
 from PNNL's example, which is under BSD 2-clause (`LICENSES/DHSVM-PNNL.txt`).
 
+`docs/audit/prism_2027_01_01/`: tables of sums, factors and differences, and
+`docs/figures/precipitation.png`, which `scripts/figures/precipitation.py` draws
+from them. Fetched on 2027-01-01. The basin of the Chiwawa is that of PNNL's
+example (BSD 2-clause, `LICENSES/DHSVM-PNNL.txt`), and that of Camp Branch is
+`tests/fixtures/camp_branch/`.
+- Monthly precipitation: PRISM Group, Oregon State University,
+  https://prism.oregonstate.edu, accessed 2027-01-01. PRISM allows to reproduce
+  and to distribute its data with this note.
+- Sums of the hours of AORC: NOAA, free for any use. Those of NLDAS-2: NASA,
+  doi:10.5067/THUF4J1RLSYG, free for any use.
+- The precipitation of 79 gauges and the flow at the gauge 12456500: USGS,
+  public domain.
+- The precipitation of eight more stations: USDA NRCS and the observers of NOAA,
+  taken from NOAA's GHCN-Daily; public domain.
+- The bird in the figure is `docs/figures/black_bird.svg`, drawn by hand for
+  Forktail.
 `docs/audit/nldas2_2027_01_01/`: small tables of differences, means, sums and
 flows.
 - From NLDAS-2, NASA/GSFC/HSL (2021), NLDAS Primary Forcing Data L4 Hourly 0.125 x

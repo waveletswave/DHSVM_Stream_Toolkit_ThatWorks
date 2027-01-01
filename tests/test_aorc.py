@@ -20,9 +20,10 @@ from test_forcing import average, same_forcing, sun
 from test_routing import configuration
 from test_standard_case import case as small_case
 from test_standard_case import same
+from test_prism import write_map
 from test_threedep import camp_branch_tile
 
-from forktail import aorc, downloads, threedep
+from forktail import aorc, downloads, prism, threedep
 from forktail.cli import main
 from forktail.config import Period, parse_config
 from forktail.downloads import DownloadError
@@ -712,6 +713,142 @@ def test_too_many_cells_stop_before_anything_is_fetched(server, tmp_path):
     assert server.asked == []
 
 
+# ------------------------- the months of PRISM -------------------------
+@pytest.fixture
+def months(own, tmp_path, monkeypatch):
+    """Lets AORC have the rain of these pieces of a year, and PRISM the sum of
+    its months, in mm: months({2016: [1, 2]}, {"201601": 50})."""
+    folder = tmp_path / "prism"
+    with Server(folder) as running:
+        monkeypatch.setattr(prism, "ADDRESS", running.address.rstrip("/"))
+
+        def have(pieces, sums):
+            for year, numbers in pieces.items():
+                for number in numbers:
+                    write_piece(own, year, "APCP_surface", number)
+            for month, value in sums.items():
+                write_map(folder, month, value)
+            return running
+        yield have
+
+
+def rain_between(first, last, row, col):
+    """What the made-up store has in the hours that end at ``first`` and
+    ``last`` and between them, in mm."""
+    hours = np.arange(since_1970(first), since_1970(last) + 1)
+    return counts("APCP_surface", hours, row, col) * 0.1
+
+
+def rows_and_cols(forcing):
+    """The cells that serve the basin, as AORC counts them."""
+    i, j = np.nonzero(forcing.needed)
+    return (np.round((forcing.y[i] - 20) * 120).astype(int),
+            np.round((forcing.x[j] + 130) * 120).astype(int))
+
+
+def test_the_rain_of_aorc_is_brought_to_the_whole_month(server, months,
+                                                        tmp_path):
+    """A case of one day needs the rain of the month around it, also that of
+    the last day of the year before, and nothing else of these days."""
+    months({2016: range(1, 6)}, {"201601": 50})
+    case, said = weathered(tmp_path, monthly_precipitation="prism")
+    assert asked(server) == sorted(
+        [f"/2016.zarr/{name}/0.14.21" for name in SCALE]
+        + [f"/2016.zarr/APCP_surface/{number}.14.21"
+           for number in range(1, 6)]
+        + ["/2015.zarr/APCP_surface/60.14.21"])
+    found = case.forcing.points(case.grid.crs).values["precipitation"]
+    month = [datetime(2015, 12, 31, 13, tzinfo=UTC),
+             datetime(2016, 1, 31, 12, tzinfo=UTC)]
+    for number, (row, col) in enumerate(zip(*rows_and_cols(case.forcing))):
+        day = rain_between(DAY.start + HOUR, DAY.end, row, col)
+        assert found[:, number] == pytest.approx(
+            day * 50 / rain_between(*month, row, col).sum(), rel=1e-6)
+    assert found.sum() > 1
+    record = case.forcing.record["monthly_precipitation"]
+    assert list(record["months"]) == ["2016-01"]
+    assert record["months"]["2016-01"]["case_mm"] == pytest.approx(50)
+    assert "brought to the monthly sums of PRISM" in said
+    assert case.forcing.sources == ("aorc_2015", "aorc_2016", "prism_2016")
+    write_case(case, tmp_path / "written")
+    same_forcing(case.forcing, read_case(tmp_path / "written").forcing)
+    # once all of that is there, no server is needed
+    server.asked, server.busy = [], 10**6
+    again, _ = weathered(tmp_path, monthly_precipitation="prism")
+    assert server.asked == [] and again.sources == case.sources
+    same_forcing(case.forcing, again.forcing)
+
+
+def test_the_other_variables_of_aorc_stay_as_they_are(months, tmp_path):
+    months({2016: range(1, 6)}, {"201601": 50})
+    with_, _ = weathered(tmp_path, monthly_precipitation="prism")
+    without, _ = weathered(tmp_path)
+    for name in FORCING_VALUES:
+        assert (with_.forcing.values[name].tobytes()
+                == without.forcing.values[name].tobytes()) == (
+                    name != "precipitation")
+
+
+def test_a_case_over_two_years_takes_the_months_of_both(server, months,
+                                                        tmp_path):
+    """December ends at 12 UTC on its last day, in the middle of this case."""
+    months({2015: range(55, 60), 2016: range(1, 6)},
+           {"201512": 200, "201601": 50})
+    case, _ = weathered(tmp_path, OVER_NEW_YEAR, monthly_precipitation="prism")
+    found = case.forcing.points(case.grid.crs).values["precipitation"]
+    row, col = (v[0] for v in rows_and_cols(case.forcing))
+    # the case begins where PRISM's January does
+    january = rain_between(OVER_NEW_YEAR.start + HOUR,
+                           datetime(2016, 1, 31, 12, tzinfo=UTC), row, col)
+    assert found[:, 0] == pytest.approx(january[:24] * 50 / january.sum(),
+                                        rel=1e-6)
+    early = Period(OVER_NEW_YEAR.start - 6 * HOUR, OVER_NEW_YEAR.end, HOUR)
+    case, _ = weathered(tmp_path, early, monthly_precipitation="prism")
+    longer = case.forcing.points(case.grid.crs).values["precipitation"]
+    assert longer[6:].tobytes() == found.tobytes()
+    december = rain_between(datetime(2015, 11, 30, 13, tzinfo=UTC),
+                            OVER_NEW_YEAR.start, row, col)
+    assert longer[:6, 0] == pytest.approx(
+        december[-6:] * 200 / december.sum(), rel=1e-6)
+
+
+def test_the_first_month_of_aorc_lacks_eleven_hours(own, months, tmp_path):
+    """PRISM's February 1979 begins at 12 UTC on January 31, and the first
+    hour of AORC is the one that ends at midnight."""
+    write_store(own, 1979, [0], old=True)
+    months({1979: range(1, 5)}, {"197902": 100})
+    start = datetime(1979, 2, 2, tzinfo=UTC)
+    case, said = weathered(tmp_path, Period(start, start + 24 * HOUR, HOUR),
+                           monthly_precipitation="prism")
+    assert "AORC v1.1 lacks up to 11 hours of 1979-02" in said
+    row, col = (v[0] for v in rows_and_cols(case.forcing))
+    month = rain_between(datetime(1979, 2, 1, tzinfo=UTC),
+                         datetime(1979, 2, 28, 12, tzinfo=UTC), row, col)
+    found = case.forcing.points(case.grid.crs).values["precipitation"][:, 0]
+    assert found == pytest.approx(month[25:49] * 100 / month.sum(), rel=1e-6)
+
+
+def test_the_last_hours_of_the_last_year_of_aorc(own, months, tmp_path):
+    """PRISM's January 2017 begins on December 31, and there is no 2017."""
+    for name in SCALE:
+        write_piece(own, 2016, name, 60)
+    months({2016: range(55, 61)}, {"201612": 90, "201701": 70})
+    end = datetime(2016, 12, 31, 23, tzinfo=UTC)
+    case, said = weathered(tmp_path, Period(end - 24 * HOUR, end, HOUR),
+                           monthly_precipitation="prism")
+    assert "11 hours of the period lie in 2017-01" in said
+    assert "AORC v1.1 does not have all of that month" in said
+    record = case.forcing.record["monthly_precipitation"]
+    assert record["left_as_they_are"] == {"2017-01": 11}
+    row, col = (v[0] for v in rows_and_cols(case.forcing))
+    day = rain_between(end - 23 * HOUR, end, row, col)
+    month = rain_between(datetime(2016, 11, 30, 13, tzinfo=UTC),
+                         datetime(2016, 12, 31, 12, tzinfo=UTC), row, col)
+    found = case.forcing.points(case.grid.crs).values["precipitation"][:, 0]
+    assert found[:13] == pytest.approx(day[:13] * 90 / month.sum(), rel=1e-6)
+    assert found[13:] == pytest.approx(day[13:], rel=1e-6)
+
+
 # ----------------------------- what is refused -------------------------
 @pytest.mark.parametrize("start, end, said", [
     ("1979-01-31", "1979-02-02", "begins at 1979-02-01 00:00 UTC"),
@@ -917,6 +1054,35 @@ def test_build_from_aorc(server, tmp_path, capsys):
     for name in ("terrain.nc", "forcing.nc"):
         assert (folder / name).read_bytes() == (again / name).read_bytes()
     same_forcing(built.forcing, read_case(again).forcing)
+
+
+def test_build_with_the_months_of_prism(server, months, tmp_path, capsys):
+    """Only the precipitation of the case is another, and the command says
+    beforehand that it will be."""
+    asked_of = months({2016: range(1, 6)}, {"201601": 50})
+    path = with_aorc(tmp_path)
+    data = yaml.safe_load(path.read_text())
+    assert main(["build", str(path)]) == 0
+    data["forcing"]["monthly_precipitation"] = "prism"
+    data["case"]["output_dir"] = str(tmp_path / "by_prism")
+    path.write_text(yaml.safe_dump(data))
+    capsys.readouterr()
+    assert main(["validate", str(path)]) == 0
+    cache = tmp_path / "cache"
+    assert (f"forcing    aorc, kept in {cache}; the precipitation is brought "
+            f"to the months of PRISM, kept in {cache}\n"
+            ) in capsys.readouterr().out
+    assert asked_of.asked == []
+    assert main(["build", str(path)]) == 0
+    assert "brought to the monthly sums of PRISM" in capsys.readouterr().out
+    assert len(asked_of.asked) == 1
+    before, after = (tmp_path / name / "standard_case"
+                     for name in ("out", "by_prism"))
+    assert (before / "terrain.nc").read_bytes() == (
+        after / "terrain.nc").read_bytes()
+    before, after = (read_case(folder).forcing for folder in (before, after))
+    assert [name for name in FORCING_VALUES if before.values[name].tobytes()
+            != after.values[name].tobytes()] == ["precipitation"]
 
 
 def test_build_from_aorc_and_the_map_of_3dep(server, tmp_path, monkeypatch):

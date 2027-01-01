@@ -9,7 +9,8 @@ the design and the measurements behind it are in
 
 - `src/forktail/` and `tests/`: Forktail, the new preprocessor. New work goes
   here. `scripts/acceptance/` holds checks that need data or programs that are
-  not in the repository. Until January 1, 2027 the package was called
+  not in the repository, and `scripts/figures/` draws the figures of the
+  pages for users. Until January 1, 2027 the package was called
   `casewright`, and the records in `docs/audit/` from before keep that name.
 - `standalone_CA/`, `qgis_CA/`, `scripts/`: the earlier pipeline. It stays in
   place until the release and is not edited, except to fix a record. The tag
@@ -38,6 +39,23 @@ the design and the measurements behind it are in
 
 Pushing a tag and publishing a release need the maintainer's explicit yes.
 
+## A release
+
+What a user notices gets a line in the first section of `CHANGELOG.md`, in the
+pull request that brings it. The version ends in `.dev0` between releases.
+
+1. One pull request sets the version in `pyproject.toml`, `CITATION.cff` and
+   the quick start, and the day in `CITATION.cff` and `CHANGELOG.md`.
+   `tests/test_release.py` names what is missing, also every place marked
+   `TO FILL IN`.
+2. The maintainer merges it and publishes the release on GitHub, with `v` and
+   the version as the tag, such as `v0.1.0`. Zenodo makes its copy from that,
+   with what `CITATION.cff` says, and `.github/workflows/publish.yml` builds
+   the files for PyPI and waits.
+3. The maintainer looks at both and approves the upload to PyPI.
+4. The next pull request sets the next version, with `.dev0`, in the same
+   three files and opens its section in `CHANGELOG.md`.
+
 ## Commands
 
 ```bash
@@ -47,6 +65,19 @@ python -m pycodestyle src tests       # style of the new package
 ```
 
 Python 3.11 is the lowest supported version.
+
+An environment from before January 1, 2027 has the package under its earlier
+name, and `git pull` leaves a part of that in the clone. These lines set both
+right:
+
+```bash
+python -m pip uninstall casewright
+rm -r src/casewright*
+python -m pip install -e ".[dev]"
+```
+
+What `t11_chiwawa_flows.py` and `t15_aorc.py` have left in the folder
+`casewright` of `~/chiwawa_ef5` they look for in its folder `forktail` now.
 
 ## Rules for code
 

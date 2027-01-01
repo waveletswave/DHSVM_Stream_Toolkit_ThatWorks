@@ -5,7 +5,8 @@ somebody wants to make again needs the commit as well. The code knows it in
 two places: in a clone, where git can say it, and where pip took the package
 from a repository and wrote the commit down (PEP 610). Both know as well
 whether the code was changed since, and whether the repository at ADDRESS has
-the commit: one of somebody's own, or of a fork, is not there.
+the commit: one of somebody's own, or of a fork, is not there. A package from
+PyPI is that of a release, and the tag of the release names the commit.
 """
 
 import base64
@@ -33,9 +34,9 @@ PUBLIC = re.compile(r"(?i)(\w+://)?([^/@]*@)?(" + "|".join(
 
 def of_the_code(package=HERE):
     """The commit of the code in the folder ``package``, as {"id": its 40
-    letters, "changed": whether a file of the package is another one than
-    there, "public": whether the repository at ADDRESS is known to have it}.
-    None where nobody can say it."""
+    letters or its tag, "changed": whether a file of the package is another
+    one than there, "public": whether the repository at ADDRESS is known to
+    have it}. None where nobody can say it."""
     return _of_the_clone(package) or _of_pip(package)
 
 
@@ -85,13 +86,19 @@ def _was_fetched(git, name):
 def _of_pip(package):
     """What pip wrote down, if it is the package in this folder that it
     installed. Without its list of the files nobody can say whether they are
-    still the ones that it took."""
+    still the ones that it took. Of a package from PyPI it writes no origin.
+    Its version is that of a tag then: the workflow that uploads it sees to
+    that."""
     first = Path(package.name, "__init__.py")
     try:
         found = distribution("forktail")
-        said = json.loads(found.read_text("direct_url.json"))
+        origin = found.read_text("direct_url.json")
         there = Path(found.locate_file(first)).resolve()
-        name, address = said["vcs_info"]["commit_id"], said["url"]
+        if origin is None and ".dev" not in found.version:
+            name, address = f"v{found.version}", ADDRESS
+        else:
+            said = json.loads(origin)
+            name, address = said["vcs_info"]["commit_id"], said["url"]
         files = [(file, checksum) for file, checksum, _ in csv.reader(
             found.read_text("RECORD").splitlines())]
     except (PackageNotFoundError, AttributeError, KeyError, TypeError,

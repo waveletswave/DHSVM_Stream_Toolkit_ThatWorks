@@ -21,7 +21,7 @@ import yaml
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
-from forktail import aorc, nlcd, nldas2, threedep
+from forktail import aorc, nlcd, nldas2, prism, threedep
 from forktail.basin import (MAX_OUTLET_DISTANCE, MIN_OVERLAP,
                             OTHER_OUTLETS_LIMIT)
 from forktail.channels import CUT_FRACTION, REGIONS, HydraulicGeometry
@@ -210,6 +210,7 @@ class ForcingOptions:
     variables: dict | None = None   # {name: (name in the file, unit or None
     #                                 for the one in the file)}
     missing_in_basin: str = "stop"  # or "nearest"; not for "stations"
+    monthly_precipitation: str = prism.AS_IS    # one of prism.CHOICES
 
 
 @dataclass(frozen=True)
@@ -939,8 +940,10 @@ class _Checker:
         of_files = ("utc_offset_hours", "stamp", "wind_height_m", *_SOURCE)
         keys = {stations: ("stations", "columns", "header_lines", *of_files),
                 grid: ("path", "crs", "variables", "elevation",
-                       "missing_in_basin", *of_files),
-                **dict.fromkeys(FETCHED, ("missing_in_basin",))}
+                       "missing_in_basin", "monthly_precipitation",
+                       *of_files),
+                **dict.fromkeys(FETCHED, ("missing_in_basin",
+                                          "monthly_precipitation"))}
         every = dict.fromkeys(key for names in keys.values() for key in names)
         section = self.section(data, "forcing", (
             "form", *every, "fill_gaps_up_to", "interpolation",
@@ -990,6 +993,8 @@ class _Checker:
         if form != stations:
             options["missing_in_basin"] = self.choice(
                 section, "forcing.missing_in_basin", ("stop", "nearest"))
+            options["monthly_precipitation"] = self.choice(
+                section, "forcing.monthly_precipitation", prism.CHOICES)
         if len(self.problems) > before:
             return None
         return ForcingOptions(**options)

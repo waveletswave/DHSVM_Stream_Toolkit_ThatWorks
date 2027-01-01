@@ -13,7 +13,7 @@ from pathlib import Path
 from pyogrio.errors import DataSourceError
 from rasterio.errors import RasterioIOError
 
-from forktail import __version__
+from forktail import __version__, prism
 from forktail.basin import BasinError, OutletError
 from forktail.checksums import lines_of
 from forktail.config import ConfigError, load_config, template_text
@@ -233,6 +233,9 @@ def _validate(args):
             f"kept in {config.cache_dir}" if config.forcing.form in FETCHED
             else str(config.forcing.path) if config.forcing.path
             else ", ".join(s.name for s in config.forcing.stations))
+        if config.forcing.monthly_precipitation != prism.AS_IS:
+            weather += (f"; the precipitation is brought to the months of "
+                        f"{prism.TITLE}, kept in {config.cache_dir}")
     if vegetation is not None:
         plants = f"{vegetation.map}, " + (
             f"the land cover of {vegetation.year}, kept in "

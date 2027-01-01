@@ -202,7 +202,7 @@ def test_the_control_file(built):
     assert keys.index("routing") < keys.index("routing_param_set")
     assert section(path, "execute") == {"task": [names["task"]]}
     head = path.read_text().splitlines()[0]
-    assert "camp_branch" in head and __version__ in head
+    assert "camp_branch" in head and f"Forktail {__version__}" in head
 
 
 def test_the_parameters_in_the_control_file(built):

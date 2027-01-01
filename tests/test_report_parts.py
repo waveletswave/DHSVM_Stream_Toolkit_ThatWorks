@@ -409,6 +409,43 @@ def test_the_weather_of_a_grid(found):
             "a record for every hour") in text
 
 
+def test_the_months_of_prism(found):
+    """The reader sees both sums of every month, and what the one number was;
+    PRISM is not named as the source of the hours."""
+    case, forcing = found.case, found.case.forcing
+    points = forcing.points(case.grid.crs)
+    case.forcing = replace(
+        forcing, form="grid", crs=case.grid.crs, names=(),
+        sources=(*forcing.sources, "prism_2016"), values={
+            name: item[:, :, None] for name, item in forcing.values.items()},
+        x=points.x[:1], y=points.y[:1], elevation=np.array([[700.0]]),
+        needed=np.array([[True]]))
+    found.manifest["sources"]["prism_2016"] = {
+        "title": "PRISM: the precipitation of the months of 2016"}
+    plain_, tables = read(land.ground(found))
+    assert "PRISM" not in plain_ and "prism" not in tables
+    case.forcing.record["monthly_precipitation"] = {
+        "months": {
+            "2016-05": {"source_mm": 80.04, "prism_mm": 120.0,
+                        "case_mm": 119.5, "times": [1.2, 10.0]},
+            "2016-06": {"source_mm": 0.0, "prism_mm": 3.0, "case_mm": 0.0,
+                        "times": None}},
+        "left_as_they_are": {}, "hours_that_the_source_lacks": {}}
+    text, tables = read(land.ground(found))
+    title, = {found.manifest["sources"][name]["title"]
+              for name in forcing.sources}
+    assert f"1 cell of the grid of {title}, with a record" in text
+    assert tables["prism"] == [
+        ["Month", "Source, mm", "PRISM, mm", "This case, mm",
+         "Smallest factor", "Largest factor"],
+        ["2016-05", "80.0", "120.0", "119.5", "1.20", "10.00"],
+        ["2016-06", "0.0", "3.0", "0.0", "", ""],
+        ["All", "80.0", "123.0", "119.5", "", ""]]
+    assert "brought to the monthly sums of PRISM " \
+        "(forcing.monthly_precipitation)" in text
+    assert "cannot say which of the two amounts is closer to the truth" in text
+
+
 def test_the_places_of_the_weather_and_the_wind(found):
     """A file does not say whether a station stood there, and DHSVM takes
     the wind for that of another height."""
@@ -2151,6 +2188,9 @@ report:
      "{} at 0123456 and changes that are in no commit, 0.1"),
     # a case from before the manifest had the last one
     ({"changed": False}, "{} at 0123456, 0.1"),
+    # the package is that of PyPI
+    ({"id": "v0.10.12", "changed": False, "public": True},
+     "{} at v0.10.12, 0.1"),
     ({"changed": False, "public": False},
      "commit 0123456, 0.1. It is not known to be in {}: it can be one of a "
      "fork, or somebody's own"),
@@ -2177,33 +2217,39 @@ def test_from_which_commit_the_case_is(found, known, said):
 def test_a_case_from_before_the_package_was_called_forktail(found, tmp_path):
     """It was casewright until January 1, 2027. Who makes such a case again
     takes the package at the commit of the case, where the command has the
-    old name."""
+    old name. The code there knows its repository by the old address alone,
+    and would say of a clone from the new one that its commit is not known to
+    be public (review of #103)."""
     states = tmp_path / "first" / "out" / "dhsvm" / "output"
     states.mkdir(parents=True)
     (states.parents[1] / "build.yaml").write_text(found.read)
     found.config = replace(found.config, dhsvm=replace(
         found.config.dhsvm, start=GivenStates(states, None)))
     now = read(origin.again(found))[1]["software"]
+    there = "https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks"
+    made_by = {"id": "0123456789" * 4, "changed": False, "public": True}
     found.manifest["software"] = {
-        "casewright": "0.1", "casewright_commit": {
-            "id": "0123456789" * 4, "changed": False, "public": True},
+        "casewright": "0.1", "casewright_commit": made_by,
         **{name: number for name, number
            in found.manifest["software"].items()
            if not name.startswith("forktail")}}
     then = read(origin.again(found))[1]["software"]
     assert then[1] == ["casewright, as Forktail was called then",
-                       "https://github.com/waveletswave/forktail at 0123456, "
-                       "0.1"]
+                       f"{there} at 0123456, 0.1"]
     assert then[2:] == now[2:]
     first, second, _ = pasted(origin.again(found))
     assert first.startswith("casewright build before_case.yaml\n")
     assert second.startswith("casewright build case.yaml\n")
     assert second.endswith("\ncasewright report case.yaml")
     assert "forktail" not in first + second
+    made_by["public"] = False
+    assert read(origin.again(found))[1]["software"][1:] == [
+        [then[1][0], "commit 0123456, 0.1. It is not known to be in "
+         f"{there}: it can be one of a fork, or somebody's own"], *now[2:]]
     del found.manifest["software"]["casewright_commit"]
     assert read(origin.again(found))[1]["software"][1:] == [
-        [then[1][0], "https://github.com/waveletswave/forktail, 0.1. "
-         "manifest.json does not name the commit"], *now[2:]]
+        [then[1][0], f"{there}, 0.1. manifest.json does not name the commit"],
+        *now[2:]]
 
 
 def test_a_program_that_is_no_package_is_named_too(found):

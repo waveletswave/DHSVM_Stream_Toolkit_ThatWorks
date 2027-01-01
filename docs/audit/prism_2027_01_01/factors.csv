@@ -1,0 +1,4 @@
+basin,source,factor_0.01,factor_0.1,factor_0.5,factor_0.9,factor_0.99,dry_months_percent,dry_costs_percent,limit_2_costs_percent,limit_3_costs_percent,limit_5_costs_percent,limit_10_costs_percent,limit_20_costs_percent
+chiwawa,aorc,0.2004,0.7007,1.1928,2.0732,6.7286,2.5331,0.0313,1.0989,0.2958,0.0662,0.0124,0.0040
+chiwawa,nldas2,0.4129,0.9191,1.4426,2.3420,6.5278,1.1761,0.0243,1.4751,0.2098,0.0480,0.0065,0.0035
+camp_branch,aorc,0.6361,0.7726,1.0483,1.6314,3.0664,0.0000,0.0000,0.5097,0.0406,0.0087,0.0000,0.0000

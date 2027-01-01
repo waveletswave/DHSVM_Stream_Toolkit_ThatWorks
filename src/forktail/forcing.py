@@ -12,6 +12,9 @@ Where it comes from, ``forcing.form`` in the configuration:
     nldas2     NLDAS-2, hourly on a grid of 1/8 degree, in the same way
                (nldas2.py)
 
+On request the precipitation of a grid is brought to the monthly sums of PRISM
+(prism.py, ``forcing.monthly_precipitation``).
+
 All give the six variables of standard_case.FORCING_VALUES for intervals of
 equal length. The case keeps the time step of the source; an adapter makes
 the means and sums that its model needs. A value that a file of the user
@@ -55,7 +58,7 @@ from pyproj.exceptions import CRSError as ProjError
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
-from forktail import aorc, nldas2
+from forktail import aorc, nldas2, prism
 from forktail.standard_case import (FORCING_FORMS, FORCING_VALUES, GROUND,
                                     Forcing, file_source, forcing_limits)
 from forktail.sun import sky_radiation
@@ -412,6 +415,7 @@ class _File:
 
     def __init__(self, nc, options):
         self.path, self.described = options.path, options.described
+        self.options = options
         self.title = f"the grid in {options.path.name}"
         self.variables, self.units = {}, {}
         for name, (own, unit) in options.variables.items():
@@ -443,6 +447,22 @@ class _File:
     def series(self, name, records, rows, cols):
         """A slice of the records in some cells, as (record, cell)."""
         return series_of(self.variables[name], records, rows, cols)
+
+    def rain(self, first, last, rows, cols):
+        """The precipitation of the intervals that end at ``first`` and at
+        ``last``, in UTC, and of those between them, as (interval, cell); NaN
+        where the file has none."""
+        step = np.timedelta64(self.step, "s")
+        ends = self.stamps - np.timedelta64(self.options.utc_offset, "s")
+        if self.options.stamp == "start":
+            ends = ends + step
+        out = np.full(((last - first) // step + 1, len(rows)), np.nan)
+        low = np.searchsorted(ends, first)
+        high = np.searchsorted(ends, last, "right")
+        if low < high:
+            out[(ends[low:high] - first) // step] = self.series(
+                "precipitation", slice(int(low), int(high)), rows, cols)
+        return out
 
     def sources(self):
         return {"forcing": file_source(self.path, self.described)}
@@ -564,24 +584,25 @@ def _stop(source, text):
     raise ForcingError(f"{source.path}: {text}")
 
 
-def _grid(case, options, period, most):
+def _grid(case, options, period, most, months):
     """Read the cells of a grid that the basin needs."""
     try:
         with netCDF4.Dataset(options.path) as nc:
             file = _File(nc, options)
             file.check_axis_units()
             cut = _cut(file.stamps, options, period, file.path)
+            file.step = cut.step
             found = _cells_of_basin(
                 file, case, options,
                 lambda window: _has_data(file, window, cut.records))
             _check_number(file, found[0], most)
-            return _cells(file, *found, cut, options, period)
+            return _cells(file, *found, cut, options, period, months)
     except (OSError, RuntimeError) as exc:
         raise ForcingError(f"{options.path}: cannot be read as NetCDF: "
                            f"{exc}") from exc
 
 
-def _aorc(case, options, period, most, dem, cache, say):
+def _aorc(case, options, period, most, dem, cache, say, months):
     """Fetch the cells of AORC that the basin needs, and read them as a grid.
     What can stop the build is looked at before that: the number of cells
     and the DEM under them without fetching anything, and which cells have
@@ -617,10 +638,10 @@ def _aorc(case, options, period, most, dem, cache, say):
         slice(int(v.min()), int(v.max()) + 1) for v in (rows, cols)),
         key=aorc.pieces)
     return _cells(weather(moments, window), rows, cols, filled, cut, options,
-                  period)
+                  period, months)
 
 
-def _nldas2(case, options, period, most, cache, say):
+def _nldas2(case, options, period, most, cache, say, months):
     """Fetch the cells of NLDAS-2 that the basin needs, and read them as a
     grid. Their number is looked at before anything is fetched. Which of them
     have data says the map of their heights, and at last what comes."""
@@ -650,7 +671,7 @@ def _nldas2(case, options, period, most, cache, say):
         has[rows[empty], cols[empty]] = False
     return _cells(weather, rows, cols,
                   _height_notes(case, weather, rows, cols) + filled, cut,
-                  options, period)
+                  options, period, months)
 
 
 def _height_notes(case, file, rows, cols):
@@ -678,9 +699,11 @@ def _check_number(source, rows, most):
               "needs fewer; joining cells is not supported yet")
 
 
-def _cells(file, rows, cols, filled, cut, options, period):
-    """Read these cells of a grid, a _File or the Weather of aorc.py or
-    nldas2.py. ``filled`` are notes on the cells."""
+def _cells(file, rows, cols, filled, cut, options, period, months):
+    """Read these cells of a grid, a _File or an aorc.Weather. ``filled`` are
+    the notes of _cells_of_basin, and ``months`` the sums that the
+    precipitation is brought to, or None."""
+    months = months and months()
     many = _count(rows, "cell")
     top, left = int(rows.min()), int(cols.min())
     shape = int(rows.max()) - top + 1, int(cols.max()) - left + 1
@@ -697,6 +720,12 @@ def _cells(file, rows, cols, filled, cut, options, period):
     lons, lats = _moved(file.crs, _DEGREES, x[at[1]], y[at[0]])
     values, record, notes = _usable(series, names, lats, lons, cut, options,
                                     period)
+    settings, more = {"missing_in_basin": options.missing_in_basin}, {}
+    if months is not None:
+        settings["monthly_precipitation"] = options.monthly_precipitation
+        record["monthly_precipitation"], said = _to_months(
+            months, file, values["precipitation"], rows, cols, cut, options)
+        notes, more = notes + said, months.sources()
     notes = [f"forcing: {many} of {file.title} "
              f"serve{'s' if len(rows) == 1 else ''} the basin; "
              + _timing_note(cut, options), *file.notes(rows, cols),
@@ -714,9 +743,30 @@ def _cells(file, rows, cols, filled, cut, options, period):
     elevation = file.elevation(np.s_[top:top + shape[0],
                                      left:left + shape[1]])
     return (dict(values=whole, elevation=elevation, x=x, y=y, crs=file.crs,
-                 needed=needed), cut, file.sources(),
-            {**file.settings(), "missing_in_basin": options.missing_in_basin},
-            record, notes)
+                 needed=needed), cut, {**file.sources(), **more},
+            {**file.settings(), **settings}, record, notes)
+
+
+def _to_months(months, file, rain, rows, cols, cut, options):
+    """Bring the precipitation in these cells of a grid to the monthly sums
+    ``months``, a prism.Totals, in place; return what was done and notes."""
+    name = "precipitation"
+
+    def beyond(first, last):
+        numbers = converted(file.rain(first, last, rows, cols), name,
+                            file.units[name], cut.step)
+        numbers[_outside(name, numbers, cut.step)[1]] = np.nan
+        _fill(numbers, options.longest_gap)
+        return numbers
+    cells = np.stack(_moved(file.crs, months.crs, file.x[cols], file.y[rows]),
+                     axis=1)
+    index, _ = needed_cells(np.stack([months.x, months.y], axis=1), cells,
+                            np.ones(len(rows), dtype=bool))
+    most = forcing_limits(name, timedelta(seconds=cut.step))[1]
+    try:
+        return months.bring(rain, cut.step, beyond, index, most, file.title)
+    except prism.MonthError as exc:
+        _stop(file, str(exc))
 
 
 def _cells_of_basin(file, case, options, has_data):
@@ -815,13 +865,7 @@ def _usable(series, names, lats, lons, cut, options, period):
     for variable, known in FORCING_VALUES.items():
         numbers = series(variable)
         low, high = forcing_limits(variable, timedelta(seconds=cut.step))
-        with np.errstate(invalid="ignore"):
-            near = ((numbers < low)
-                    & (numbers >= low - JUST_BELOW.get(variable, 0))
-                    | (numbers > high)
-                    & (numbers <= high + JUST_ABOVE.get(variable, 0)))
-            numbers[near] = np.clip(numbers[near], low, high)
-            bad = ~((numbers >= low) & (numbers <= high))
+        near, bad = _outside(variable, numbers, cut.step)
         was = numbers[cut.period].copy() if bad.any() else None
         numbers[bad] = np.nan
         done = _fill(numbers, options.longest_gap)
@@ -870,6 +914,20 @@ def _usable(series, names, lats, lons, cut, options, period):
             ("filled", line),
             ("set_to_the_limit", "records just outside the range, set to its "
              "limit")) if record[key]]
+
+
+def _outside(variable, numbers, step):
+    """Set what lies just outside the range of a variable to its limit, in
+    place. Returns where that was, and where a number is missing or farther
+    outside."""
+    low, high = forcing_limits(variable, timedelta(seconds=step))
+    with np.errstate(invalid="ignore"):
+        near = ((numbers < low)
+                & (numbers >= low - JUST_BELOW.get(variable, 0))
+                | (numbers > high)
+                & (numbers <= high + JUST_ABOVE.get(variable, 0)))
+        numbers[near] = np.clip(numbers[near], low, high)
+        return near, ~((numbers >= low) & (numbers <= high))
 
 
 def _sums(counts):
@@ -1102,20 +1160,29 @@ def add_forcing(case, options, period, most=None, dem=None, cache=None,
     model of the case can take; more of them stop the build, before any
     series is read.
 
-    Only AORC needs ``dem``, the file with the DEM of the case. What is
-    fetched needs the last two: the folder in which downloads are kept, and
-    what is called with a line on how far a download is."""
-    form = options.form
+    AORC needs the last three: the file with the DEM of the case, the folder in
+    which downloads are kept, and what is called with a line on how far a
+    download is. PRISM needs the last two."""
+    form, months = options.form, None
+    if options.monthly_precipitation == prism.NAME:
+        # called once the source of the hours is known to have the period
+        def months():
+            return prism.Totals(
+                *(np.datetime64(v.replace(tzinfo=None), "s")
+                  for v in (period.start, period.end)),
+                *case.grid.centres(*np.nonzero(
+                    case.fields["basin_mask"].values == 1)), case.grid.crs,
+                options.missing_in_basin == "nearest", cache, say)
     if form == FORCING_FORMS[0]:
         found = _stations(case, options, period, most)
     elif form == AORC:
         form = FORCING_FORMS[1]
-        found = _aorc(case, options, period, most, dem, cache, say)
+        found = _aorc(case, options, period, most, dem, cache, say, months)
     elif form == NLDAS2:
         form = FORCING_FORMS[1]
-        found = _nldas2(case, options, period, most, cache, say)
+        found = _nldas2(case, options, period, most, cache, say, months)
     else:
-        found = _grid(case, options, period, most)
+        found = _grid(case, options, period, most, months)
     parts, cut, sources, settings, record, notes = found
     settings = {
         "utc_offset_hours": options.utc_offset.total_seconds() / 3600,
