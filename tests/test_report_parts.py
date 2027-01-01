@@ -399,6 +399,43 @@ def test_the_weather_of_a_grid(found):
     assert "Whether a station stood there" not in text
 
 
+def test_the_months_of_prism(found):
+    """The reader sees both sums of every month, and what the one number was;
+    PRISM is not named as the source of the hours."""
+    case, forcing = found.case, found.case.forcing
+    points = forcing.points(case.grid.crs)
+    case.forcing = replace(
+        forcing, form="grid", crs=case.grid.crs, names=(),
+        sources=(*forcing.sources, "prism_2016"), values={
+            name: item[:, :, None] for name, item in forcing.values.items()},
+        x=points.x[:1], y=points.y[:1], elevation=np.array([[700.0]]),
+        needed=np.array([[True]]))
+    found.manifest["sources"]["prism_2016"] = {
+        "title": "PRISM: the precipitation of the months of 2016"}
+    plain_, tables = read(land.ground(found))
+    assert "PRISM" not in plain_ and "prism" not in tables
+    case.forcing.record["monthly_precipitation"] = {
+        "months": {
+            "2016-05": {"source_mm": 80.04, "prism_mm": 120.0,
+                        "case_mm": 119.5, "times": [1.2, 10.0]},
+            "2016-06": {"source_mm": 0.0, "prism_mm": 3.0, "case_mm": 0.0,
+                        "times": None}},
+        "left_as_they_are": {}, "hours_that_the_source_lacks": {}}
+    text, tables = read(land.ground(found))
+    title, = {found.manifest["sources"][name]["title"]
+              for name in forcing.sources}
+    assert f"1 cell of the grid of {title}, with a record" in text
+    assert tables["prism"] == [
+        ["Month", "Source, mm", "PRISM, mm", "This case, mm",
+         "Smallest factor", "Largest factor"],
+        ["2016-05", "80.0", "120.0", "119.5", "1.20", "10.00"],
+        ["2016-06", "0.0", "3.0", "0.0", "", ""],
+        ["All", "80.0", "123.0", "119.5", "", ""]]
+    assert "brought to the monthly sums of PRISM " \
+        "(forcing.monthly_precipitation)" in text
+    assert "cannot say which of the two amounts is closer to the truth" in text
+
+
 def test_the_places_of_the_weather_and_the_wind(found):
     """A file does not say whether a station stood there, and DHSVM takes
     the wind for that of another height."""

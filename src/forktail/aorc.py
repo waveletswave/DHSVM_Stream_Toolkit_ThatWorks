@@ -133,6 +133,10 @@ _HOUR = np.timedelta64(1, "h")
 _NETCDF = Lock()    # the NetCDF library takes one thread at a time
 
 
+class NoYearError(DownloadError):
+    """AORC does not have a year."""
+
+
 @dataclass(frozen=True)
 class Cells:
     """The cells of the whole product, as forcing.py looks at a grid."""
@@ -226,7 +230,7 @@ def _look_at(of, window):
     try:
         answer, _ = bucket_file(f"{of.address}/.zmetadata")
     except NotThereError as exc:
-        raise DownloadError(
+        raise NoYearError(
             f"{TITLE} has no year {of.year} ({exc}). The last hour of a "
             "period needs the record at its end, so a period can end at "
             f"{_say(of.first - _HOUR)}, if the year before is there") from exc
@@ -327,26 +331,33 @@ def _lots(window):
             for axis, size in zip(window, SHAPE)]
 
 
-def fetch(first, last, window, folder, say):
+def fetch(first, last, window, folder, say, names=tuple(VARIABLES)):
     """Have the records from the moment ``first`` to ``last`` of the cells in
     ``window``, a slice of the rows and one of the columns, in the cache
     ``folder``; what is not there yet is fetched. ``say`` is told how much
-    that is, and how far it is.
+    that is, and how far it is. ``names`` are the variables that are needed;
+    a part that is there with all of them is taken too.
 
     Returns [(part, what is kept of it)] in the order of time, and the rows
     and the columns that are kept, two ranges."""
     window, parts = _lots(window), _parts(first, last)
-    requests = {part: {
-        "address": ADDRESS, "version": VERSION, "year": part.of.year,
-        "hours": [part.first, part.last],
-        "rows": [window[0].start, window[0].stop],
-        "columns": [window[1].start, window[1].stop],
-        "variables": sorted(VARIABLES)} for part in parts}
+
+    def request(part, variables):
+        return {
+            "address": ADDRESS, "version": VERSION, "year": part.of.year,
+            "hours": [part.first, part.last],
+            "rows": [window[0].start, window[0].stop],
+            "columns": [window[1].start, window[1].stop],
+            "variables": sorted(variables)}
+    requests = {part: request(part, VARIABLES) for part in parts}
+    for part, whole in requests.items():
+        if not is_kept(folder, "aorc", whole):
+            requests[part] = request(part, names)
     missing = [part for part in parts
                if not is_kept(folder, "aorc", requests[part])]
     sizes = {of: _look_at(of, window) for of in sorted(
         {part.of for part in missing}, key=lambda of: of.year)}
-    files = len(missing) * len(VARIABLES) * pieces(window)
+    files = len(missing) * len(names) * pieces(window)
     if files:
         size = files / len(VARIABLES) * MB
         say(f"{TITLE}: fetching {files:,} files, about "
@@ -355,7 +366,7 @@ def fetch(first, last, window, folder, say):
 
     def have(part):
         return kept(folder, "aorc", requests[part], lambda draft: _fetch(
-            part, window, sizes[part.of], draft))
+            part, window, sizes[part.of], draft, names))
     with ThreadPoolExecutor(AT_ONCE) as pool:
         jobs = [pool.submit(have, part) for part in missing]
         try:
@@ -380,15 +391,15 @@ def _blocks(axis, size):
                slice(low - axis.start, high - axis.start))
 
 
-def _fetch(part, window, size, folder):
-    """Fetch the pieces of a part and write what lies in ``window`` into
-    ``folder``; return what the bucket says of each. The time axis is cut
-    into pieces of ``size``."""
+def _fetch(part, window, size, folder, names):
+    """Fetch the pieces of a part for the variables ``names`` and write what
+    lies in ``window`` into ``folder``; return what the bucket says of each.
+    The time axis is cut into pieces of ``size``."""
     values, said = {}, {}
     hours, number = part.last - part.first, part.first // PIECE[0]
     _check_axis(part.of, "time", size, part.first, 3600.0 * (
         part.start.astype(int) + np.arange(hours)), 0)
-    for name in VARIABLES:
+    for name in names:
         values[name] = np.empty((hours, *map(len, window)), "<i2")
         for row, rows, to_rows in _blocks(window[0], PIECE[1]):
             for col, cols, to_cols in _blocks(window[1], PIECE[2]):
@@ -425,6 +436,30 @@ def _write(path, part, window, values):
             out[:] = numbers
 
 
+def _numbers(parts, first, count, name, rows, cols):
+    """What the ``parts`` of fetch() have of a variable at ``count`` moments
+    from ``first`` on, as (moment, cell); NaN where AORC has no value.
+    ``rows`` and ``cols`` are counted from the first that are kept."""
+    top, left = rows.min(), cols.min()
+    window = np.s_[top:rows.max() + 1, left:cols.max() + 1]
+    out = np.empty((count, len(rows)))
+    # the moments that a part has, counted from the first that is needed
+    start = int((parts[0][0].start - first) / _HOUR)
+    for part, found in parts:
+        stop = start + part.last - part.first
+        low, high = max(0, start), min(count, stop)
+        if low < high:
+            with netCDF4.Dataset(found.folder / KEPT) as nc:
+                variable = nc[name]
+                variable.set_auto_maskandscale(False)
+                block = variable[(slice(low - start, high - start),
+                                  *window)][:, rows - top, cols - left]
+            out[low:high] = np.where(
+                block == NO_VALUE, np.nan, block * VARIABLES[name][1])
+        start = stop
+    return out
+
+
 # ----------------------------- the weather -----------------------------
 def relative_humidity(specific, pressure, temperature):
     """Over liquid water, in %, from kg/kg, Pa and degC (WMO-No. 8, 2018,
@@ -451,6 +486,8 @@ class Weather:
         self.moments, self.window = moments, window
         self.parts, kept_cells = fetch(moments[0], moments[-1], window,
                                        folder, say)
+        self.around = []        # parts with the rain before and after
+        self.folder, self.say = folder, say
         self.top, self.left = (axis.start for axis in kept_cells)
         self.dem = dem
         self.heights, self.covered, self.zeros, _ = mean_elevation(
@@ -476,6 +513,32 @@ class Weather:
             high = min(low + RECORDS, records.stop)
             out[low - records.start:high - records.start] = self._made(
                 name, low, high, rows, cols)
+        return out
+
+    def rain(self, first, last, rows, cols):
+        """The precipitation of the hours that end at ``first`` and at
+        ``last`` and of those between them, as (hour, cell); NaN where AORC
+        has none, as before FIRST and after its last year. Nothing else is
+        fetched for it."""
+        out = np.full((int((last - first) / _HOUR) + 1, len(rows)), np.nan)
+        for year in range(first.astype(object).year,
+                          last.astype(object).year + 1):
+            of = _Year(year)
+            low = max(first, of.first)
+            high = min(last, of.first + (of.hours - 1) * _HOUR)
+            if low > high:
+                continue
+            try:
+                parts, _ = fetch(low, high, self.window, self.folder,
+                                 self.say, ("APCP_surface",))
+            except NoYearError:
+                continue
+            at = int((low - first) / _HOUR)
+            count = int((high - low) / _HOUR) + 1
+            out[at:at + count] = _numbers(
+                parts, low, count, "APCP_surface", rows - self.top,
+                cols - self.left)
+            self.around += parts
         return out
 
     def _made(self, name, low, high, rows, cols):
@@ -510,25 +573,8 @@ class Weather:
     def _moments(self, name, low, high, rows, cols):
         """What AORC has of a variable at the moments ``low`` to ``high`` (not
         with it), as (moment, cell); NaN where it has no value."""
-        rows, cols = rows - self.top, cols - self.left
-        top, left = rows.min(), cols.min()
-        window = np.s_[top:rows.max() + 1, left:cols.max() + 1]
-        out = np.empty((high - low, len(rows)))
-        # the moments that a part has, counted as those of the case are
-        start = int((self.parts[0][0].start - self.moments[0]) / _HOUR)
-        for part, found in self.parts:
-            stop = start + part.last - part.first
-            first, last = max(low, start), min(high, stop)
-            if first < last:
-                with netCDF4.Dataset(found.folder / KEPT) as nc:
-                    variable = nc[name]
-                    variable.set_auto_maskandscale(False)
-                    block = variable[(slice(first - start, last - start),
-                                      *window)][:, rows - top, cols - left]
-                out[first - low:last - low] = np.where(
-                    block == NO_VALUE, np.nan, block * VARIABLES[name][1])
-            start = stop
-        return out
+        return _numbers(self.parts, self.moments[low], high - low, name,
+                        rows - self.top, cols - self.left)
 
     def _heights_by_pressure(self, rows, cols):
         """The height that the mean pressure of each cell belongs to, in m
@@ -554,11 +600,11 @@ class Weather:
 
     def sources(self):
         """The Source of each year, by its name in the case."""
-        years = {}
-        for part, found in self.parts:
+        years, sources = {}, {}
+        for part, found in {found.folder: (part, found) for part, found in
+                            self.parts + self.around}.values():
             years.setdefault(part.of, []).append(found)
-        sources = {}
-        for of, found in years.items():
+        for of, found in sorted(years.items(), key=lambda item: item[0].year):
             sums = "".join(f"{item.record['files'][KEPT]}\n"
                            for item in found)
             sources[f"aorc_{of.year}"] = Source(

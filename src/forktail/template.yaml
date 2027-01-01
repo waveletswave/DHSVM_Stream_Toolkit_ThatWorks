@@ -319,6 +319,15 @@ forcing:
   #                         # AORC has no data, such as at sea, take the
   #                         # weather of the nearest cell that has
   # interpolation: nearest  # or inverse_distance, between its cells
+  # monthly_precipitation: as_is  # or prism: all hours of a month are
+  #                         # multiplied by one factor, so that they add up to
+  #                         # the month of PRISM, a map of the precipitation
+  #                         # of the conterminous United States. When it rains
+  #                         # stays that of AORC, and nothing else is changed.
+  #                         # It downloads 60 MB for each month. Whether PRISM
+  #                         # is closer to the truth differs from place to
+  #                         # place: rain gauges or a measured flow can show
+  #                         # it. It does not take the place of a calibration
 
   # Weather of your own, instead of AORC: a text table for each station.
   # form: stations
@@ -374,6 +383,9 @@ forcing:
   # # Optional, with their defaults; wind_height_m as above
   # # missing_in_basin: stop  # or nearest, as for AORC
   # # interpolation: nearest  # or inverse_distance
+  # # monthly_precipitation: as_is     # or prism, as for AORC. The file has
+  # #                         # to hold the months of the period whole, each
+  # #                         # from 12 UTC on the last day of the one before
 
   # Optional for all three, with their defaults:
   # fill_gaps_up_to: 0        # records, by a straight line; the shortwave
