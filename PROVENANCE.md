@@ -97,6 +97,12 @@ is not distributed here; scripts fetch it from upstream. Two reports,
 tables that were made from it. Those of `docs/reports/camp_branch_aorc.html`
 were made from USGS 3DEP, SOLUS100, Annual NLCD and AORC; each report names its
 data with their terms.
+`docs/figures/`: pictures of two cases that `scripts/figures/draw.py` made from
+the same four sources. The boundary of the Chiwawa in them is the outline of the
+basin mask of PNNL's example, which is under BSD 2-clause
+(`LICENSES/DHSVM-PNNL.txt`), and that of Cane Creek is
+`docs/examples/cane_creek.geojson`. The bird in them, `black_bird.svg`, is a
+little forktail, drawn by hand for Forktail.
 `tests/fixtures/taudem/camp_branch.txt`: a table that TauDEM 5.3.8 wrote for
 Camp Branch, from the directions and the elevation of this package.
 `docs/audit/chiwawa_gauge_2026_12_30/`: small tables and three figures. The

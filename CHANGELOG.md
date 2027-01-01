@@ -30,7 +30,8 @@ The first release.
   checked and what was not, where every number comes from, and how to make the
   case again.
 - [A quick start](docs/quick_start.md), from an empty computer to a finished
-  run of DHSVM, and [how to add a model](docs/adding_a_model.md).
+  run of DHSVM, with figures of what a build does, and
+  [how to add a model](docs/adding_a_model.md).
 
 It has no roads, no impervious ground, no terrain shading, no calibration, no
 graphical interface, and no downloads outside the conterminous United States.
