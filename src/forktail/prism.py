@@ -133,7 +133,7 @@ def _fetch(month, folder):
     """Write the file of a month into ``folder``, as it came; return what it
     says of itself."""
     address = f"{ADDRESS}/{str(month).replace('-', '')}"
-    content = fetched(address, TRIES)
+    content = fetched(address, tries=TRIES)
     if not content.startswith(b"PK"):
         # a refusal comes as a page, with the status of a success
         text = " ".join(content[:400].decode("utf-8", "replace").split())
