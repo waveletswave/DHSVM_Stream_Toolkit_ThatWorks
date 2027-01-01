@@ -17,7 +17,7 @@ task without a status is open.
 | 12/29-31 | M2 soil, vegetation, forcing, state, configuration | T12-T16 | if forcing fails the conservation test, v0.1 supports local files only, stations and grids |
 | 1/1-2 | M3 DHSVM end to end | T17-T19 | if it does not run, M4 keeps only the uniform-rain test |
 | 1/3-4 | M4 EF5/CREST | T20-T22 | |
-| 1/5 | M5 gauge comparison, documentation, the DEM from 3DEP, release | T23-T26 | |
+| 1/5-7 | M5 gauge comparison, documentation, the DEM from 3DEP, release | T23-T26 | |
 
 Each milestone ends with a check report that someone outside the work can
 read.
@@ -562,6 +562,9 @@ only.
 - What sections 5, 8 and 9 of the quick start say of the precipitation of AORC
   and its gaps, of the warm-up and of the sunlight on slopes has the numbers of
   T23.
+- Five figures show how it works, one in the README and four in the quick
+  start. `scripts/figures/draw.py` draws them from two cases that it builds
+  from public data, and reads what they say of a basin from its case.
 - Status: `docs/audit/quick_start_2026_12_30.md`.
 
 **T26 The DEM from USGS 3DEP.** In the conterminous United States the boundary
@@ -633,11 +636,17 @@ The maintainer asked for it on 2026-12-31.
   passed", as issue #94 had it at first: somebody has to look at a map.
 - Status: `docs/audit/constant_drop_2026_12_31.md`.
 
-**T25 Release v0.1.0.**
+**T25 Release v0.1.0.** In this order: GitHub, Zenodo, PyPI, and the list of
+tools of CSDMS. How a release runs is in [AGENTS.md](../../AGENTS.md).
 - The package has had its name, Forktail, since 2027-01-01. Before that it was
   `casewright`, a working name.
+- `CITATION.cff`, `CHANGELOG.md`, what PyPI shows and the workflow that uploads
+  there are written. Open are the authors and the day.
 - Accepted when: authorship and acknowledgements are confirmed, and the
-  maintainer says yes.
+  maintainer says yes; `tests/test_release.py` finds nothing open; the record
+  at Zenodo has the title, the authors and the licence of `CITATION.cff`; and
+  `pip install forktail` gives the command of this version in a new
+  environment.
 
 ## After v0.1
 

@@ -765,7 +765,7 @@ def test_how_to_make_it_again(made, page):
     assert shown["report"]["flows"][0]["name"] == "the run before"
     programs = dict(page.tables["software"][1:])
     # the code of this test can be in a clone, and its commit in none but it
-    code = "[0-9a-f]{7}( and changes that are in no commit)?"
+    code = "([0-9a-f]{7}|v[0-9.]+)( and changes that are in no commit)?"
     there, number = re.escape(ADDRESS), re.escape(__version__)
     assert re.fullmatch(
         f"{there} at {code}, {number}"

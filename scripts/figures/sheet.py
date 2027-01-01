@@ -146,7 +146,7 @@ class Sheet:
         self.text(12, 34, words, HEAD, **BOLD)
         drawing = ElementTree.parse(BIRD).getroot()
         scale = width / float(drawing.get("viewBox").split()[2])
-        x, y = self.width - 8 - width, 7
+        x, y = self.width - 8 - width, 8.4
         codes = {"M": Line.MOVETO, "L": Line.LINETO, "C": Line.CURVE4}
         for part in drawing.iter("{http://www.w3.org/2000/svg}path"):
             points, kinds = [], []

@@ -29,9 +29,9 @@ connection these took four minutes. The computer has to reach `github.com`,
 reach `prd-tnm.s3.amazonaws.com` (elevations), `storage.googleapis.com`
 (soil), `www.mrlc.gov` (land cover) and
 `noaa-nws-aorc-v1-1-1km.s3.amazonaws.com` (weather). Everything on this page
-was typed as it stands here, but with the name that Forktail had then, into a
-new Ubuntu 24.04 and a new Ubuntu 26.04 on 2026-12-31
-(`docs/audit/dem_2026_12_31.md`). macOS and Windows were not tried.
+was typed as it stands here into a new Ubuntu 24.04 and a new Ubuntu 26.04 on
+2027-01-01 (`docs/audit/quick_start_2026_12_30.md`). macOS and Windows were not
+tried.
 
 **How to read it.** Type the boxes with commands from the top to the bottom,
 in one window and beginning in an empty folder. A box with `-` and `+` is a
@@ -184,6 +184,46 @@ start DHSVM in that folder: DHSVM INPUT
 Read the lines that begin with `note`. They name what the package had to
 assume, and `output/build.txt` keeps them. `output/standard_case` is the case
 without any model in it, and `output/dhsvm` is all that DHSVM reads.
+
+### What the build did
+
+The steps are the same for every basin. The figures show them for the Chiwawa
+River basin in Washington, which is more than a hundred times as large: Camp
+Branch has one class of soil and ten cells of weather.
+
+**Terrain and channel network** (the lines `dem`, `basin`, `network` and
+`outlet`). The elevations of 3DEP have cells of 1/3 arc-second, about 10 m. The
+cells of the case have the size of `grid.resolution`, and a larger cell gets
+the weighted mean. Flow follows the steepest descent to one of the eight
+neighbours (D8), on a DEM whose depressions are filled for this step alone; the
+model gets the DEM as it is. The basin is every cell upstream of the outlet,
+and a channel begins where the drainage area reaches `routing.channel_area_m2`.
+
+![Terrain and channel network of the Chiwawa River basin. (a) DEM and basin
+boundary. (b) D8 flow direction in 63 cells. (c) Delineated basin with the
+drainage area of every cell. (d) Channel
+network.](./figures/terrain.png)
+
+**Soil and vegetation** (the lines `soil` and `vegetation`). Map (a) has the
+clay content and not the texture class, because nearly all of this basin is
+sandy loam too. The values of a class can be set under `soil.classes` and
+`vegetation.classes`; section 9 says which of them to check first.
+
+![Soil and vegetation of the Chiwawa River basin. (a) Soil texture as clay
+content. (b) Soil depth. (c) Land cover in six classes. (d) Leaf area index of
+evergreen forest, woody wetland and shrub in every
+month.](./figures/ground.png)
+
+**Meteorological forcing** (the line `forcing`). Every cell of AORC that serves
+the basin becomes a station of DHSVM, at the mean elevation of the ground in
+it.
+
+![Meteorological forcing of the Chiwawa River basin. (a) Forcing grid with the
+precipitation of two months. (b) Hourly forcing at one cell for eight days: air
+temperature, relative humidity, wind speed, shortwave and longwave radiation,
+and precipitation.](./figures/forcing.png)
+
+### The run
 
 Now ask wader, before the run:
 
@@ -384,7 +424,7 @@ Nothing that was looked at is out of order: 28 checks passed. 1 check was not do
 
 EF5 puts four warnings about the compression of its own output on the screen,
 which do no harm. `both/report.html` has the flow of the two models on one
-chart. EF5 gives 1,010 mm in the year where DHSVM gives 890, and that says no
+chart. EF5 gives 1,012 mm in the year where DHSVM gives 890, and that says no
 more than that neither is calibrated. The numbers of EF5 are in
 `both/ef5/output/discharge.csv`, in m3/s, with the time at which a step ends,
 in UTC. EF5 adds to that file where it is there already, so delete it before
@@ -526,13 +566,22 @@ topographic map.
 
 **The DEM needs a repair.** In DHSVM water runs down the steepest way to a
 neighbour of its cell, and it leaves the ground in the first cell that has a
-channel. Where no neighbour is lower it stays, and DHSVM says nothing. Most
-DEMs have such places: level ground, a pond, a valley behind the embankment of
-a road, a valley narrower than a cell. To fill them is not enough, because that
+channel. Where no neighbour is lower it stays, and DHSVM does not say where. It
+may print `one grid cell has minor sink`, but it prints that for cells that
+drain too, and not for every place where water stays. Most DEMs have such
+places: level ground, a pond, a valley behind the embankment of a road, a valley
+narrower than a cell. To fill them is not enough, because that
 leaves level ground. `lower_dem.py` in `docs/examples` opens a way out of them.
 It starts at the lowest cell of each place that the build has found, follows
 the water of the case down to the first channel, and lowers those cells on the
-way that are not below the one before.
+way that are not below the one before. Parts (b) and (c) of the figure show the
+largest of the nine places, the first one in the list above.
+
+![Cells without drainage to a channel in the Cane Creek basin. (a) Their nine
+locations. (b) Opposing flow directions: two cells that drain to each other.
+(c) DEM correction: the elevation along the flow path, where one cell lowered
+by 0.3 m connects them to the
+channel.](./figures/undrained.png)
 
 ```bash
 python ../forktail/docs/examples/lower_dem.py cane_creek.yaml data/dem_lowered.tif
@@ -620,18 +669,19 @@ start DHSVM in that folder: DHSVM INPUT
 
 From here it goes on as in section 3, with wader and DHSVM. Before DHSVM runs,
 give `period` a year or more, and the case another `case.output_dir`, because a
-build overwrites nothing.
+build overwrites nothing. Add the section `report` at the end of the
+configuration as well, or the report says that it has no answer of wader.
 
 **A mass error can be rounding.** For this one month DHSVM itself says, in
-`output/Mass.Final.Balance`, that 1 mm does not add up, 0.9% of the rain. No
-water is lost. DHSVM rounds when it adds up the water in all cells. That error
-does not grow with the length of the run, but with the number of cells and with
-the water in their soil: with cells of 10 m, nine times as many, it reaches
-7.7 mm on the way through a year. So the report takes this rounding out before
-it judges. Here 0.001 mm are left, and the check is passed. The report needs
-the state at the end for that. With `output.state_at_end: false` it can only
-say how large the rounding may be, and the check is not done. What was tried,
-and what this does not see, is in the
+`output/dhsvm/output/Mass.Final.Balance`, that 1 mm does not add up, 0.9% of the
+rain. No water is lost. DHSVM rounds when it adds up the water in all cells.
+That error does not grow with the length of the run, but with the number of
+cells and with the water in their soil: with cells of 10 m, nine times as many,
+it reaches 7.7 mm on the way through a year. So the report takes this rounding
+out before it judges. Here 0.002 mm are left, and the check is passed. The
+report needs the state at the end for that. With `output.state_at_end: false`
+it can only say how large the rounding may be, and the check is not done. What
+was tried, and what this does not see, is in the
 [record](audit/mass_error_2026_12_31.md).
 
 What the repair is worth: in the water year 2020 the DEM as it was leaves
@@ -764,8 +814,8 @@ of them it knows to hold there.
 On a shared computer or a cluster, load Python 3.11 or later, git, CMake and a
 C and C++ compiler as modules, if it has them, and begin with the third line
 of section 1. Otherwise [Miniforge](https://conda-forge.org/download/) puts
-all of it into a folder of your own. With it, this stands in place of the
-first four lines of section 1:
+all of it into a folder of your own. It has to reach `conda.anaconda.org`. With
+it, this stands in place of the first four lines of section 1:
 
 ```console
 conda create -n forktail -c conda-forge python=3.12 git make cmake gcc gxx binutils
