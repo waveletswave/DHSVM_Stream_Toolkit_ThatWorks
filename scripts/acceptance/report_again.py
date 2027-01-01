@@ -109,6 +109,8 @@ DHSVMS_OWN = {      # if its input has none, InitConstants.c:127 and 600
 HERE = Path(__file__).resolve().parent
 PROGRAMS = {        # scripts/diagnostics/chiwawa_ef5/setup.sh fetches them
     "forktail": "https://github.com/waveletswave/forktail",
+    "casewright": "https://github.com/waveletswave/"
+                  "DHSVM_Stream_Toolkit_ThatWorks",     # its name before
     "dhsvm": "https://github.com/pnnl/DHSVM-PNNL at e6f333d",
     "ef5": "https://github.com/chrimerss/EF5 at ac5b513",
     "wader": "https://github.com/waveletswave/wader"}
@@ -1810,8 +1812,8 @@ class Case:
                            self.first_line())[1]
         known = self.manifest["software"].get(f"{own}_commit")
         if not known:
-            return (f"{PROGRAMS['forktail']}, {number}. manifest.json does "
-                    "not name the commit")
+            return (f"{PROGRAMS[own]}, {number}. manifest.json does not name "
+                    "the commit")
         there = subprocess.run(
             ["git", "-C", HERE, "branch", "--remotes", "--contains",
              known["id"]], capture_output=True)
@@ -1821,9 +1823,9 @@ class Case:
             known["changed"])
         if not known.get("public", True):       # older ones do not say it
             return (f"commit {code}, {number}. It is not known to be in "
-                    f"{PROGRAMS['forktail']}: it can be one of a fork, or "
+                    f"{PROGRAMS[own]}: it can be one of a fork, or "
                     "somebody's own")
-        return f"{PROGRAMS['forktail']} at {code}, {number}" \
+        return f"{PROGRAMS[own]} at {code}, {number}" \
             if there.stdout else "a commit that nobody has pushed"
 
     def first_line(self):
