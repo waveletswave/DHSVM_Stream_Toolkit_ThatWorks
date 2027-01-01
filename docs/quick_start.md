@@ -185,6 +185,46 @@ Read the lines that begin with `note`. They name what the package had to
 assume, and `output/build.txt` keeps them. `output/standard_case` is the case
 without any model in it, and `output/dhsvm` is all that DHSVM reads.
 
+### What the build did
+
+The steps are the same for every basin. The figures show them for the Chiwawa
+River basin in Washington, which is more than a hundred times as large: Camp
+Branch has one class of soil and ten cells of weather.
+
+**Terrain and channel network** (the lines `dem`, `basin`, `network` and
+`outlet`). The elevations of 3DEP have cells of 1/3 arc-second, about 10 m. The
+cells of the case have the size of `grid.resolution`, and a larger cell gets
+the weighted mean. Flow follows the steepest descent to one of the eight
+neighbours (D8), on a DEM whose depressions are filled for this step alone; the
+model gets the DEM as it is. The basin is every cell upstream of the outlet,
+and a channel begins where the drainage area reaches `routing.channel_area_m2`.
+
+![Terrain and channel network of the Chiwawa River basin. (a) DEM and basin
+boundary. (b) D8 flow direction in 63 cells. (c) Delineated basin with the
+drainage area of every cell. (d) Channel
+network.](./figures/terrain.png)
+
+**Soil and vegetation** (the lines `soil` and `vegetation`). Map (a) has the
+clay content and not the texture class, because nearly all of this basin is
+sandy loam too. The values of a class can be set under `soil.classes` and
+`vegetation.classes`; section 9 says which of them to check first.
+
+![Soil and vegetation of the Chiwawa River basin. (a) Soil texture as clay
+content. (b) Soil depth. (c) Land cover in six classes. (d) Leaf area index of
+evergreen forest, woody wetland and shrub in every
+month.](./figures/ground.png)
+
+**Meteorological forcing** (the line `forcing`). Every cell of AORC that serves
+the basin becomes a station of DHSVM, at the mean elevation of the ground in
+it.
+
+![Meteorological forcing of the Chiwawa River basin. (a) Forcing grid with the
+precipitation of two months. (b) Hourly forcing at one cell for eight days: air
+temperature, relative humidity, wind speed, shortwave and longwave radiation,
+and precipitation.](./figures/forcing.png)
+
+### The run
+
 Now ask wader, before the run:
 
 ```bash
@@ -532,7 +572,14 @@ a road, a valley narrower than a cell. To fill them is not enough, because that
 leaves level ground. `lower_dem.py` in `docs/examples` opens a way out of them.
 It starts at the lowest cell of each place that the build has found, follows
 the water of the case down to the first channel, and lowers those cells on the
-way that are not below the one before.
+way that are not below the one before. Parts (b) and (c) of the figure show the
+largest of the nine places, the first one in the list above.
+
+![Cells without drainage to a channel in the Cane Creek basin. (a) Their nine
+locations. (b) Opposing flow directions: two cells that drain to each other.
+(c) DEM correction: the elevation along the flow path, where one cell lowered
+by 0.3 m connects them to the
+channel.](./figures/undrained.png)
 
 ```bash
 python ../forktail/docs/examples/lower_dem.py cane_creek.yaml data/dem_lowered.tif

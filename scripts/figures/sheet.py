@@ -3,6 +3,9 @@ which it is shown, counted from the upper left corner, and the maps and charts
 that stand on it."""
 
 import math
+import re
+from pathlib import Path
+from xml.etree import ElementTree
 
 import matplotlib
 matplotlib.use("Agg")
@@ -11,31 +14,42 @@ import numpy as np  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 from matplotlib.collections import LineCollection  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
-from matplotlib.patches import (FancyArrowPatch, FancyBboxPatch,  # noqa: E402
-                                Polygon)
+from matplotlib.patches import (FancyArrowPatch, PathPatch,  # noqa: E402
+                                Polygon, Rectangle)
+from matplotlib.path import Path as Line  # noqa: E402
+from matplotlib.patheffects import withStroke  # noqa: E402
+from matplotlib.text import Text  # noqa: E402
 from PIL import Image  # noqa: E402
 
-INK, SOFT, LINE, PAPER = "#1f2328", "#57606a", "#d0d7de", "#f6f8fa"
+INK, SOFT = "#1f2328", "#4b535d"
 AXIS, GRID, ARROW = "#8c959f", "#e6e8eb", "#3c4043"
-OURS, OURS_LIGHT, OURS_DARK = "#5b3fc8", "#f0ecfb", "#45309b"
-WATER, MARK = "#1b64be", "#b3261e"
-HEAD, TEXT, CODE, SMALL = 16.5, 13.2, 12.4, 12  # size of letters, pixels
+GIVEN, WATER, MARK = "#5b3fc8", "#1b64be", "#b3261e"
+HEAD, TEXT, CODE, SMALL = 19, 16, 14.5, 14.5    # size of letters, pixels
+GAP = 19                                        # from one line to the next
 POINT = 0.72                                    # points in a pixel
+BOLD = {"weight": 700}
+BIRD = Path(__file__).resolve().parents[2] / "docs/figures/forktail.svg"
 # the steps of ESRI's flow directions, rows and columns
 STEPS = {1: (0, 1), 2: (1, 1), 4: (1, 0), 8: (1, -1), 16: (0, -1),
          32: (-1, -1), 64: (-1, 0), 128: (-1, 1)}
 
 
 def known(*names):
-    """The first of some fonts that this computer has. The figures of the
-    pages were drawn with the first; with others the words are as long as
-    those fonts make them."""
+    """The first of some fonts that this computer has."""
     have = {font.name for font in font_manager.fontManager.ttflist}
     return next(name for name in names if name in have)
 
 
-SANS = known("Inter", "Helvetica Neue", "Arial", "DejaVu Sans")
-MONO = known("JetBrains Mono", "Menlo", "Consolas", "DejaVu Sans Mono")
+# Latin Modern is the typeface of LaTeX, Computer Modern, with more letters and
+# signs. It is free: the package fonts-lmodern of Debian and Ubuntu, or
+# https://www.gust.org.pl/projects/e-foundry/latin-modern. With another one the
+# lines have other lengths
+ROMAN = known("LM Roman 10", "CMU Serif", "DejaVu Serif")
+LARGE = known("LM Roman 12", "CMU Serif", "DejaVu Serif")
+MONO = known("LM Mono Light 10", "CMU Typewriter Text", "DejaVu Sans Mono")
+# It was cut for ink, which spreads. On a screen its thin strokes are too thin,
+# so every letter that is not bold gets a line around it, this wide in pixels
+STROKE = 0.3
 
 
 def ramp(*colors):
@@ -47,7 +61,8 @@ class Sheet:
 
     def __init__(self, width, height, times=2):
         self.width, self.height, self.times = width, height, times
-        plt.rcParams.update({"font.family": SANS, "axes.unicode_minus": False})
+        plt.rcParams.update({"font.family": ROMAN,
+                             "axes.unicode_minus": False})
         self.fig = plt.figure(figsize=(width / 100, height / 100),
                               dpi=100 * times, facecolor="white")
         self.ax = self.fig.add_axes([0, 0, 1, 1])
@@ -65,47 +80,66 @@ class Sheet:
             x / self.width, 1 - (y + height) / self.height,
             width / self.width, height / self.height])
 
-    def text(self, x, y, words, size=TEXT, color=INK, weight=400, mono=False,
-             ha="left", va="baseline", gap=18, **more):
-        """Words from a baseline at ``y``, every further line ``gap`` below;
-        with ``va="middle"`` one line with the middle of its letters there."""
-        if va == "middle":
-            y += size * (0.365 if mono else 0.363)
+    def text(self, x, y, words, size=TEXT, color=INK, wide=None, **more):
+        """Words from a baseline at ``y``, every further line GAP below. What
+        stands between two signs ` is code. Stops where a line is longer than
+        ``wide``. Gives back the length of the last one."""
+        code = {"family": MONO, "fontsize": CODE * POINT, **BOLD}
         for i, line in enumerate(words.split("\n")):
-            made = self.ax.text(
-                x, y + i * gap, line, fontsize=size * POINT, color=color,
-                weight=weight, family=MONO if mono else SANS, ha=ha,
-                va="baseline", **more)
-        return made
+            length = 0
+            for j, part in enumerate(line.split("`")):
+                look = {"fontsize": size * POINT} | more | (
+                    code if j % 2 else {})
+                made = self.ax.text(x + length, y + i * GAP, part,
+                                    color=color, **look)
+                length += made.get_window_extent(
+                    self.fig.canvas.get_renderer()).width / self.times
+            if wide and length > wide:
+                raise SystemExit(f"{line!r} is {length:.0f} pixels long, and "
+                                 f"there is room for {wide:.0f}")
+        return length
 
-    def box(self, x, y, width, height, face="white", edge=LINE, line=1.0,
-            radius=6, z=1, **more):
-        self.ax.add_patch(FancyBboxPatch(
-            (x + radius, y + radius), width - 2 * radius, height - 2 * radius,
-            boxstyle=f"round,pad={radius},rounding_size={radius}",
-            facecolor=face, edgecolor=edge, linewidth=line * POINT, zorder=z,
-            **more))
+    def box(self, x, y, width, height, **more):
+        self.ax.add_patch(Rectangle(
+            (x, y), width, height, zorder=1, **{
+                "facecolor": "white", "edgecolor": AXIS,
+                "linewidth": 1.1 * POINT} | more))
 
-    def command(self, x, y, words, ours=True):
-        """A command as it is typed; ``y`` is the middle of its box."""
-        made = self.text(x + 9, y, words, CODE, OURS_DARK if ours else INK,
-                         500, mono=True, va="middle", zorder=3)
-        wide = made.get_window_extent(self.fig.canvas.get_renderer()).width
-        self.box(x, y - 12.5, wide / self.times + 18, 25,
-                 OURS_LIGHT if ours else "#eceff2", "none", 0, 5, z=2)
+    def panel(self, x, y, letter, words, size=TEXT, wide=None):
+        """The name of a part of the figure, after its letter."""
+        space = self.text(x, y, f"({letter})", size, **BOLD) + 6
+        self.text(x + space, y, words, size, wide=wide and wide - space)
 
-    def head(self, x, y, number, words):
-        """A heading with the number of the step in the overview."""
-        self.ax.add_patch(plt.Circle((x + 11, y - 5.6), 11, color=OURS,
-                                     linewidth=0, zorder=2))
-        self.text(x + 11, y - 5.6, str(number), TEXT, "white", 700,
-                  ha="center", va="middle", zorder=3)
-        self.text(x + 30, y, words, HEAD, INK, 600)
+    def title(self, words, width=96):
+        """What the figure shows, and in the other corner the forktail."""
+        self.text(12, 34, words, HEAD, family=LARGE, **BOLD)
+        drawing = ElementTree.parse(BIRD).getroot()
+        left, top, wide, _ = map(float, drawing.get("viewBox").split())
+        scale, x, y = width / wide, self.width - 10 - width, 5
+        codes = {"M": Line.MOVETO, "L": Line.LINETO, "Q": Line.CURVE3,
+                 "C": Line.CURVE4}
+        for part in drawing.iter("{http://www.w3.org/2000/svg}path"):
+            points, kinds = [], []
+            for kind, numbers in re.findall(r"([MLQCZ])([^MLQCZ]*)",
+                                            part.get("d")):
+                if kind == "Z":
+                    points.append(points[-1])
+                    kinds.append(Line.CLOSEPOLY)
+                    continue
+                pairs = np.array(numbers.split(), float).reshape(-1, 2)
+                points += list((pairs - (left, top)) * scale + (x, y))
+                kinds += [codes[kind]] * len(pairs)
+            self.ax.add_patch(PathPatch(
+                Line(points, kinds), facecolor=part.get("fill"),
+                edgecolor=part.get("stroke", "none"), linewidth=float(
+                    part.get("stroke-width", 0)) * scale * POINT,
+                capstyle="round", joinstyle="round", zorder=3))
+        self.text(x - 6, 34, "Forktail", HEAD, family=LARGE, ha="right")
 
     def arrow(self, a, b):
         self.ax.add_patch(FancyArrowPatch(
-            a, b, arrowstyle="-|>,head_length=0.62,head_width=0.36",
-            mutation_scale=11, linewidth=2.2 * POINT, color=OURS, shrinkA=0,
+            a, b, arrowstyle="-|>,head_length=0.6,head_width=0.28",
+            mutation_scale=10, linewidth=1.5 * POINT, color=ARROW, shrinkA=0,
             shrinkB=0, zorder=4, joinstyle="miter", capstyle="butt"))
 
     def picture(self, rgba, x, y, width):
@@ -134,27 +168,36 @@ class Sheet:
         ax.set_axisbelow(True)
         return ax
 
-    def scale_bar(self, map_, x, y, km):
-        wide = km * 1000 / map_.grid.dx * map_.scale
-        self.ax.plot([x, x, x + wide, x + wide], [y - 4, y, y, y - 4],
-                     color=INK, lw=1.1, solid_joinstyle="miter", zorder=6)
-        self.text(x + wide + 6, y + 1, f"{km} km", SMALL, SOFT)
+    def scale(self, x, y, numbers, words):
+        """The numbers of a scale that stands at ``y``, each below its place,
+        and under them what they are."""
+        for at, number in numbers.items():
+            self.text(at, y + 25, f"{number:,g}", SMALL, SOFT, ha="center")
+        self.text(x, y + 44, words, SMALL, ha="center")
 
-    def color_bar(self, x, y, width, colors, low, high, ticks, words):
-        """A scale of colors from ``low`` to ``high``, its numbers below."""
+    def color_bar(self, x, y, width, colors, low, high, ticks, words,
+                  by=float):
+        """A scale of colors from ``low`` to ``high``; ``by=math.log`` has its
+        steps grow."""
         self.ax.imshow(colors(np.linspace(0, 1, 400))[None, :, :3],
                        extent=(x, x + width, y + 9, y), aspect="auto",
                        zorder=3)
         self.limits()
-        for tick in ticks:
-            at = x + (tick - low) / (high - low) * width
+        places = {x + (by(tick) - by(low)) / (by(high) - by(low)) * width: tick
+                  for tick in ticks}
+        for at in places:
             self.ax.plot([at, at], [y + 9, y + 12.5], color=SOFT, lw=0.8)
-            self.text(at, y + 24, f"{tick:g}", SMALL, SOFT, ha="center")
-        self.text(x + width + 10, y + 9.5, words, SMALL, SOFT)
+        self.scale(x + width / 2, y, places, words)
 
     def save(self, path):
         """Write a PNG, without the transparency that matplotlib adds to it:
         nothing of a sheet is transparent, and the file is a tenth smaller."""
+        self.fig.canvas.draw()          # now every number of an axis is there
+        for words in self.fig.findobj(Text):
+            if words.get_weight() != BOLD["weight"] and \
+                    not words.get_path_effects():
+                words.set_path_effects([withStroke(
+                    linewidth=STROKE * POINT, foreground=words.get_color())])
         self.fig.canvas.draw()
         Image.fromarray(np.asarray(self.fig.canvas.buffer_rgba())[..., :3]
                         ).save(path, optimize=True)
@@ -199,6 +242,19 @@ class Map:
                      [top, top, end, end, top], color=INK, lw=line, zorder=z,
                      solid_joinstyle="miter", clip_on=False)
 
+    def scale_bar(self, km):
+        """How long some km are, in the lower left corner of the map."""
+        wide, pixel = km * 1000 / self.grid.dx, 1 / self.scale
+        x = self.part[2] - 0.5 + 8 * pixel
+        y = self.part[1] - 0.5 - 8 * pixel
+        halo = [withStroke(linewidth=3.5 * POINT, foreground="white")]
+        self.ax.plot([x, x, x + wide, x + wide],
+                     [y - 4 * pixel, y, y, y - 4 * pixel], color=INK, lw=1.1,
+                     solid_joinstyle="miter", zorder=8, path_effects=halo)
+        self.ax.text(x + wide + 6 * pixel, y + 1 * pixel, f"{km} km",
+                     fontsize=SMALL * POINT, color=INK, zorder=8,
+                     path_effects=halo)
+
     def edge(self, mask, line):
         """The border of the cells of ``mask``, along their sides."""
         full = np.pad(mask, 1)
@@ -232,14 +288,17 @@ class Map:
                 if step(row, col) is None:
                     continue
                 down, over = step(row, col)
-                color, line = look(row, col)
-                self.ax.annotate(
-                    "", (col + over * 0.42, row + down * 0.42),
-                    (col - over * 0.38, row - down * 0.38), arrowprops=dict(
-                        arrowstyle="-|>,head_length=0.42,head_width=0.22",
-                        color=color, lw=line, shrinkA=0, shrinkB=0,
-                        mutation_scale=7 + 3 * line))
-        self.frame(self.part, 1.6)
+                flow_arrow(self.ax, (col - over * 0.38, row - down * 0.38),
+                           (col + over * 0.42, row + down * 0.42),
+                           *look(row, col))
+        self.frame(self.part, 1.2)
+
+
+def flow_arrow(ax, a, b, color, line):
+    """An arrow from ``a`` to ``b`` whose head grows with its line."""
+    ax.annotate("", b, a, arrowprops=dict(
+        arrowstyle="-|>,head_length=0.42,head_width=0.22", color=color,
+        lw=line, shrinkA=0, shrinkB=0, mutation_scale=7 + 3 * line))
 
 
 def reach_lines(case):

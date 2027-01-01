@@ -1,6 +1,7 @@
 """The figures of the pages for users, scripts/figures/, as far as they can be
 held beside the package without the network and without matplotlib: the two
-cases that they show can still be made, and the commands in them exist."""
+cases that they show can still be made, the commands in them exist, and the
+pages show them."""
 
 import importlib
 import re
@@ -10,7 +11,9 @@ import pytest
 
 from forktail.cli import main
 
-FIGURES = Path(__file__).parents[1] / "scripts" / "figures"
+ROOT = Path(__file__).resolve().parents[1]
+FIGURES = ROOT / "scripts" / "figures"
+ADDRESS = "https://raw.githubusercontent.com/waveletswave/forktail/main/"
 
 
 @pytest.fixture
@@ -45,7 +48,7 @@ def test_a_value_that_is_changed_has_its_place_in_the_example(cases):
 
 
 def test_the_commands_in_the_figures_exist(capsys):
-    said = set(re.findall(r'"forktail (\w+)"', (FIGURES / "draw.py")
+    said = set(re.findall(r"`forktail (\w+)`", (FIGURES / "draw.py")
                           .read_text(encoding="utf-8")))
     assert said == {"init", "build", "report"}
     for command in said:
@@ -53,3 +56,24 @@ def test_the_commands_in_the_figures_exist(capsys):
             main([command, "--help"])
         assert stop.value.code == 0
         assert f"forktail {command}" in capsys.readouterr().out
+
+
+def test_the_pages_show_the_figures():
+    """Each figure is on one page, with words for who cannot see it. README.md
+    has the address of the repository in front, because PyPI shows that page
+    too and has no files beside it."""
+    shown = []
+    for page in (ROOT / "README.md", *(ROOT / "docs").glob("*.md")):
+        for words, link in re.findall(
+                r"!\[([^\]]*)\]\(([^)]+)\)", page.read_text(encoding="utf-8")):
+            assert len(words.split()) > 10, link
+            path = page.parent / link
+            if page.name == "README.md":
+                assert link.startswith(ADDRESS)
+                path = ROOT / link.removeprefix(ADDRESS)
+            assert path.resolve().parent == ROOT / "docs" / "figures", link
+            shown.append(path.stem)
+    drawn = re.search(r"\nFIGURES = .*?\(\n(.*?)\)\}", (FIGURES / "draw.py")
+                      .read_text(encoding="utf-8"), re.DOTALL)[1]
+    assert sorted(shown) == sorted(re.findall(r"\w+", drawn)) == sorted(
+        path.stem for path in (ROOT / "docs" / "figures").glob("*.png"))

@@ -562,6 +562,9 @@ only.
 - What sections 5, 8 and 9 of the quick start say of the precipitation of AORC
   and its gaps, of the warm-up and of the sunlight on slopes has the numbers of
   T23.
+- Five figures show how it works, one in the README and four in the quick
+  start. `scripts/figures/draw.py` draws them from two cases that it builds
+  from public data, and takes every number in them from these cases.
 - Status: `docs/audit/quick_start_2026_12_30.md`.
 
 **T26 The DEM from USGS 3DEP.** In the conterminous United States the boundary

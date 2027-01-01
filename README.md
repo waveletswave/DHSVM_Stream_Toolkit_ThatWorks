@@ -18,6 +18,10 @@ were flowing uphill.
 
 ## A preprocessor for people who hate preprocessing
 
+![Workflow in four parts. (a) Input: the basin boundary and one configuration file, which forktail init writes. (b) Data retrieval and preprocessing with forktail build: meteorological forcing, land cover, soil texture and depth, terrain and channel network. (c) Model simulation, run by the user: DHSVM, EF5/CREST or another model. (d) Verification with forktail report.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/overview.png)
+
+*Workflow for the Chiwawa River basin in Washington.* Part (b) shows, from top to bottom, the precipitation of October and November 2012, the land cover of 2012, the clay content of the soil, and the elevation with the channel network, all from the default downloads. The resolutions are those of the source data. The cells of a case have the size that is set with `grid.resolution`, here 90 m. The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#what-the-build-did) shows part (b) in detail.
+
 One configuration file goes in, and the whole input of a model comes out. Forktail first builds a case that belongs to no model: terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather. From that case it writes
 
 - the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start;
@@ -91,11 +95,11 @@ The measurements are in `docs/audit/`: `end_to_end_2026_12_28.md`, which compare
 ## Repository layout
 
 - `src/forktail/`, `tests/`: Forktail and its tests.
-- `docs/quick_start.md`, `docs/adding_a_model.md`: how to use Forktail, and how to put another model into it. `docs/examples/` holds what the quick start needs.
+- `docs/quick_start.md`, `docs/adding_a_model.md`: how to use Forktail, and how to put another model into it. `docs/examples/` holds what the quick start needs, and `docs/figures/` the figures of these pages.
 - `docs/reports/`: what `forktail report` writes, for Camp Branch and for Chiwawa.
 - `docs/plan/`: the plan and the task list. Read [`AGENTS.md`](./AGENTS.md) before changing anything.
 - `docs/audit/`: the audit trail. What was measured for Forktail, and for the earlier toolkit the standalone rebuild inventory and the per-stage audits (slope conditioning, soil-depth sensitivity, the Tier B unit fix, the Tier E network orientation fix, the drop-analysis Strahler cache, the cross-engine comparison with WW-DHSVM). Forktail was called `casewright` until January 1, 2027, and the records from before keep that name.
-- `scripts/`: `acceptance/` holds the checks of Forktail that need data or programs from outside, `diagnostics/` one-off analysis utilities, and `legacy/` earlier QGIS and standalone versions of the scripts. `README_legacy_v0.md` documents the older layout.
+- `scripts/`: `acceptance/` holds the checks of Forktail that need data or programs from outside, `figures/` the programs that draw the figures of the pages for users, `diagnostics/` one-off analysis utilities, and `legacy/` earlier QGIS and standalone versions of the scripts. `README_legacy_v0.md` documents the older layout.
 - `standalone_CA/`: the pipeline of the earlier toolkit (CLI / HPC). See below.
 - `qgis_CA/`: the original QGIS Python Console scripts and its own `README.md`.
 - `example_outputs/`: a sample stream-profile figure and its data.
