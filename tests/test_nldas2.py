@@ -4,6 +4,8 @@ for the service."""
 
 import json
 import re
+import threading
+import time
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs
@@ -419,12 +421,18 @@ def other_place(path):
         nc["lat"][:] = nc["lat"][::-1]
 
 
+def half_a_cell_off(path):
+    with netCDF4.Dataset(path, "a") as nc:
+        nc["lon"][:] = nc["lon"][:] - 0.0625
+
+
 def other_name(path):
     with netCDF4.Dataset(path, "a") as nc:
         nc.renameVariable("NLDAS_elev", "height")
 
 
-@pytest.mark.parametrize("change", [other_unit, other_place, other_name])
+@pytest.mark.parametrize("change", [other_unit, other_place, half_a_cell_off,
+                                    other_name])
 def test_a_map_of_the_heights_that_is_laid_out_in_another_way(
         change, service, tmp_path):
     service.folder = write_map(tmp_path / "map")
@@ -472,6 +480,21 @@ def test_a_second_time_needs_no_server_and_no_token(service, tmp_path,
     assert "fetching" not in said
 
 
+def test_how_much_is_fetched_is_told(service, tmp_path):
+    """Every hour from the first one of a year on, 24 bytes for each."""
+    said, (row, col) = [], CELL
+    nldas2.fetch(moment("2014-12-31T13"), moment("2015-12-31T23"),
+                 [CELL, (row, col + 1)], ["Rainf", "Tair"],
+                 tmp_path / "cache", said.append)
+    assert said == [
+        "NLDAS-2: fetching 4 series in 2 cells, about 2 MB, for 2014-12-31 "
+        "13:00 UTC to 2015-12-31 23:00 UTC",
+        *(f"NLDAS-2: {share}% fetched" for share in (20, 50, 70, 100))]
+    size = sum(path.stat().st_size for path in (tmp_path / "cache").glob(
+        "nldas2-*/series.csv"))
+    assert size == pytest.approx(4 * 24 * 24 * 2 * 365, rel=0.25)
+
+
 def fetched(tmp_path, first, last):
     """The rain of the cell around the small case, straight from fetch()."""
     found = nldas2.fetch(moment(first), moment(last), [CELL], ["Rainf"],
@@ -498,6 +521,11 @@ def test_years_come_together_and_are_kept_one_by_one(service, tmp_path,
             f"{hour}:00".replace("T", " ") for hour in hours.astype(str)]
         assert np.array([float(line[17:]) for line in lines]) == pytest.approx(
             numbers("Rainf", hours.astype(int), *CELL))
+    # the record of a year names the answer that it came in
+    assert {tuple(json.loads(path.read_text())["server"]["asked_for"])
+            for path in (tmp_path / "cache").glob("nldas2-*/record.json")} == {
+                ("2013-01-01T00", "2014-12-31T23"),
+                ("2015-01-01T00", "2016-02-01T07")}
     # a year that is there comes from the cache, and ends a run of others
     service.asked = []
     again = fetched(tmp_path, "2012-03-01T00", "2017-01-01T00")
@@ -505,6 +533,38 @@ def test_years_come_together_and_are_kept_one_by_one(service, tmp_path,
         "2012-01-01T00:00:00/2012-12-31T23:00:00",
         "2016-01-01T00:00:00/2017-01-01T00:00:00"]
     assert again["2014"] == found["2014"]
+
+
+def test_no_answer_has_more_than_ten_years(service, tmp_path):
+    """NASA's service turns longer ones down."""
+    fetched(tmp_path, "1979-01-01T13", "1990-01-01T00")
+    assert [time for *_, time in asked(service)] == [
+        "1979-01-01T13:00:00/1988-12-31T23:00:00",
+        "1989-01-01T00:00:00/1990-01-01T00:00:00"]
+
+
+def test_four_answers_at_once_and_none_after_a_refusal(service, tmp_path,
+                                                       monkeypatch):
+    """NASA's service is flooded neither by a wide basin nor by a token that
+    it does not take."""
+    found, lock, waiting = service.found, threading.Lock(), [0]
+
+    def slow(address, headers):
+        with lock:
+            waiting.append(waiting[-1] + 1)
+        time.sleep(0.02)
+        with lock:
+            waiting.append(waiting[-1] - 1)
+        return found(address, headers)
+    service.found = slow
+    weathered(tmp_path / "wide", case=wide_case())
+    whole = len(asked(service))
+    assert whole >= 32 and max(waiting) == 4
+    service.asked = []
+    monkeypatch.setenv("EARTHDATA_TOKEN", "old")
+    with pytest.raises(DownloadError, match="turns the request down"):
+        weathered(tmp_path / "late", case=wide_case())
+    assert len(asked(service)) <= whole / 2
 
 
 def test_what_is_kept_does_not_hang_on_how_it_was_asked_for(service,
@@ -554,16 +614,29 @@ def test_an_answer_that_breaks_off_is_asked_for_again(service, tmp_path):
     assert [name for name, *_ in asked(service)].count("PSurf") == 2
 
 
+def wide_weather(tmp_path):
+    """The weather of the wide case, and the rows and columns of its cells."""
+    case, _ = weathered(tmp_path, case=wide_case())
+    rows, cols = np.array(served(case.forcing))[:, 2:].T
+    return nldas2.Weather(
+        nldas2.moments(DAY), rows, cols, nldas2.heights(tmp_path / "cache"),
+        tmp_path / "cache", lambda line: None), rows, cols
+
+
+def test_the_weather_of_some_of_the_cells(service, tmp_path):
+    """Also in another order than that in which they were fetched."""
+    weather, rows, cols = wide_weather(tmp_path)
+    for name in "longwave", "precipitation":
+        whole = weather.series(name, slice(0, 24), rows, cols)
+        assert weather.series(name, slice(0, 24), rows[::-2],
+                              cols[::-2]) == pytest.approx(whole[:, ::-2])
+        assert np.ptp(whole, axis=1).max() > 0.1
+
+
 def test_the_rain_of_other_hours(service, tmp_path, monkeypatch):
     """What a correction by the month needs: whole months, which reach beyond
     the period."""
-    case, _ = weathered(tmp_path, case=wide_case())
-    places = [(row, col) for *_, row, col in served(case.forcing)]
-    rows, cols = np.array(places).T
-    options = (nldas2.moments(DAY), rows, cols,
-               nldas2.heights(tmp_path / "cache"), tmp_path / "cache",
-               lambda line: None)
-    weather = nldas2.Weather(*options)
+    weather, rows, cols = wide_weather(tmp_path)
     service.asked = []
     first, last = moment("2015-11-30T13"), moment("2016-02-29T12")
     some = rows[::2], cols[::2]
@@ -606,6 +679,18 @@ def test_where_the_weather_came_from(service, tmp_path):
     again = read_case(tmp_path / "written")
     same(case, again)
     same_forcing(case.forcing, again.forcing)
+
+
+def test_a_year_that_was_fetched_on_two_days(service, tmp_path):
+    """The case has the later one, and the build says both."""
+    case, _ = weathered(tmp_path)
+    today = case.sources["nldas2_2016"].retrieved
+    path = next((tmp_path / "cache").glob("nldas2-*/series.csv")).with_name(
+        "record.json")
+    path.write_text(path.read_text().replace(today, "2026-12-30"))
+    case, said = weathered(tmp_path)
+    assert case.sources["nldas2_2016"].retrieved == today
+    assert f", fetched on 2026-12-30 to {today} and kept in" in said
 
 
 @pytest.mark.parametrize("start, said", [

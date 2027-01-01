@@ -607,6 +607,24 @@ The maintainer asked for it on 2026-12-31.
   passed", as issue #94 had it at first: somebody has to look at a map.
 - Status: `docs/audit/constant_drop_2026_12_31.md`.
 
+**T29 NLDAS-2, a second weather that is downloaded.** With `forcing.form:
+nldas2` the build takes the hourly weather of NASA and NOAA since 1979, in cells
+of 1/8 degree (`src/forktail/nldas2.py`). AORC stays the choice of `forktail
+init`. NASA gives the data to who signs in, so the user makes a token, and only
+an environment variable holds it. The maintainer asked for it on 2027-01-01;
+issue #105 has the choices and the criteria.
+- Accepted when: every number in some windows of three basins is the one that
+  other code makes from NASA's hourly files; the shortwave keeps below the top of
+  the atmosphere and the day is warmest in the afternoon; a second build without a
+  network and a token gives the same case, and one with an empty cache says what
+  is missing; the token is in no file and in no message; cases with the other
+  three forms are the same byte for byte; DHSVM and EF5 run a water year of each
+  basin, wader finds nothing that it does not find with AORC, and the balance
+  passes.
+- `scripts/acceptance/t29_nldas2.py` looks at all of it, and beside it at the
+  temperature and the rain of public stations and at AORC.
+- Status: `docs/audit/nldas2_2027_01_01.md`.
+
 **T25 Release v0.1.0.**
 - The package has had its name, Forktail, since 2027-01-01. Before that it was
   `casewright`, a working name.

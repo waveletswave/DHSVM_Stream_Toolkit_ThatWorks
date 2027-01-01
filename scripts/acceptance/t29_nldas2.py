@@ -19,9 +19,14 @@ values    Every number of a case against the one that is made here from
           summer come from the case of the water year, and WINDOWS are read
           for themselves.
 heights   The height of each cell is that of NASA's map, read by GDAL.
-          Reported: how far the basin lies from it, and, in 11 by 11 cells
-          around the basin, how far the heights of the map are from those that
-          belong to the pressure.
+          Reported: how far the basin lies from it; and in 11 by 11 cells
+          around the basin how far the heights of the map are from those that
+          belong to the pressure, and how the longwave changes with them.
+steps     How the numbers go from one value of the three-hourly reanalysis
+          under NLDAS-2 to the next, at five places in 2013: how far they are
+          off a straight line, and off the value before; and whether the
+          longwave follows the temperature of the three hours after its stamp
+          or before it. No limit applies.
 clock     In the water year at most 2% of the records with shortwave lie
           above the top of the atmosphere, and the mean day is warmest between
           12 and 18 h solar time. Reported: the same where a stamp is read as
@@ -35,12 +40,14 @@ stations  The temperature beside that of public stations (GHCN-Daily) around
           the basins, water years 2011 to 2015: as NLDAS-2 has it, and brought
           to the station by 6.5 K/km. No limit applies.
 months    The rain of the days of every month from 1979 to 2025 beside that of
-          38 public stations all over the country: how well they agree, and
+          48 public stations all over the country: how well they agree, and
           whether they agree better some days earlier or later. No limit
-          applies. It fetches 190 series of ten years, about 400 MB, in ten
-          minutes.
+          applies. It fetches 240 series of ten years, 475 MB, in ten minutes.
 late      The same for each day around the two months of 2007 in which they
-          agree better four days later.
+          agree better four days later, and the rain of AORC too, read by
+          GDAL (CB_GDAL_PYTHON, as for t15_aorc.py).
+storm     The days of the flood in western Washington of December 2007 at two
+          stations, in both.
 beside    The six variables beside those of AORC in the same water year, as
           means of the basin. No limit applies.
 runs      DHSVM and EF5 run the water year with both. wader finds no error
@@ -116,7 +123,13 @@ AROUND = {"camp_branch": (35.18, -83.56, 0.45, -5),
           "cane_creek": (36.0, -79.2, 0.35, -5),
           "chiwawa": (48.0, -120.8, 0.45, -8)}
 SEASONS = {"dec_feb": (12, 1, 2), "jun_aug": (6, 7, 8)}
+PLACES = {"North Carolina": (35.3125, -83.5625),
+          "Washington": (47.9375, -120.8125), "Oklahoma": (36.5625, -97.4375),
+          "Arizona": (32.1875, -111.0625), "Maine": (45.1875, -69.0625)}
 LAGS = range(-6, 7)     # days
+# Airports with their latitude, longitude and the hours of standard time
+STORM = {"Olympia": ("USW00024227", 46.9733, -122.9033),
+         "Seattle": ("USW00024233", 47.4444, -122.3139)}
 AWAY = 5                # cells, to each side of the middle of a basin
 
 
@@ -302,7 +315,7 @@ def heights(work, given, _):
         with rasterio.open(f"netcdf:{path}:NLDAS_elev") as src:
             there = np.array([value[0] for value in src.sample(
                 zip(lons, lats))], "float64")
-            around, above = by_the_pressure(work, name, case, src)
+            around, above, longwave = cells_around(work, name, case, src)
         own = case.forcing.elevation[at]
         inside = case.fields["basin_mask"].values == 1
         ground = case.fields["elevation"].values[inside].mean(dtype=float)
@@ -315,15 +328,17 @@ def heights(work, given, _):
                "cells_around": around.size,
                "their_heights_sd_m": round(float(around.std()), 1),
                "by_the_pressure_off_sd_m": round(float(above.std()), 1),
+               "longwave_wm2_for_100_m": round(float(longwave), 1),
                "ok": bool(np.abs(own - there).max() < 0.001)}
 
 
-def by_the_pressure(work, name, case, src):
-    """The heights of NASA's map in the cells around a basin, and how far
-    those are from them that belong to the pressure and the temperature, on
-    the 15th of each month at 12 UTC in the mean: in air that is colder by
-    6.5 K for each km, and above a sea level at which the pressure changes
-    evenly from west to east and from south to north."""
+def cells_around(work, name, case, src):
+    """The heights of NASA's map in the cells around a basin; how far those
+    are from them that belong to the pressure and the temperature; and how
+    much the longwave changes for 100 m of height. All of it on the 15th of
+    each month at 12 UTC, in the mean. The air is colder by 6.5 K for each km,
+    and its pressure at sea level changes evenly from west to east and from
+    south to north; so does the longwave at one height."""
     down, right = (np.rint((edge.mean() - first) * 8).astype(int)
                    + np.arange(-AWAY, AWAY + 1)
                    for edge, first in ((case.forcing.y, 25.0625),
@@ -334,17 +349,21 @@ def by_the_pressure(work, name, case, src):
     moments = [np.datetime64(f"{first + np.timedelta64(n, 'M')}-15T12", "h")
                for n in range(12)]
     found = files_of(work / "around" / name, moments, down, right, place)
-    names = list(NAMES.values())
-    warmth, pressure = (found[:, names.index(key)] for key in ("Tair",
-                                                               "PSurf"))
+    warmth, pressure, longwave = (
+        found[:, list(NAMES.values()).index(key)]
+        for key in ("Tair", "PSurf", "LWdown"))
     above = (warmth / LAPSE * ((101325 / pressure)**(287.05 * LAPSE / 9.80665)
                                - 1)).mean(axis=0)
-    lon, lat = np.meshgrid(place.forcing.x, place.forcing.y)
-    there = np.array([value[0] for value in src.sample(zip(
-        lon.ravel(), lat.ravel()))], "float64")
+    lon, lat = (axis.ravel() for axis in np.meshgrid(place.forcing.x,
+                                                     place.forcing.y))
+    there = np.array([value[0] for value in src.sample(zip(lon, lat))],
+                     "float64")
+    evenly = np.stack([np.ones(there.size), lon, lat], axis=1)
     off = above.ravel() - there
-    plane = np.stack([np.ones(off.size), lon.ravel(), lat.ravel()], axis=1)
-    return there, off - plane @ np.linalg.lstsq(plane, off, rcond=None)[0]
+    off -= evenly @ np.linalg.lstsq(evenly, off, rcond=None)[0]
+    with_height = np.column_stack([evenly, there])
+    return there, off, 100 * np.linalg.lstsq(
+        with_height, longwave.mean(axis=0).ravel(), rcond=None)[0][3]
 
 
 def shares(case):
@@ -388,6 +407,42 @@ def series(work, names, lats, lons, first, last):
         out[name] = np.concatenate(parts)[:int((last - first) / HOUR) + 1]
         out[name][out[name] == -9999] = np.nan
     return out
+
+
+def steps(work, given, _):
+    begins = np.datetime64("2013-01-01T00", "h")
+    names = [key for key in NAMES.values() if key not in ("SWdown", "Rainf")]
+    found = series(work, names, *np.array(list(PLACES.values())).T, begins,
+                   begins + (365 * 24 + 3) * HOUR)
+    for i, place in enumerate(PLACES):
+        warmth = found["Tair"][:, i]
+        for name in names:
+            numbers = found[name][:, i]
+            ends = numbers[::3]         # at 00, 03, 06 UTC ...
+            between = np.stack([numbers[1::3], numbers[2::3]])
+            line = ends[:-1] + np.diff(ends) * np.array([[1], [2]]) / 3
+            step = np.abs(np.diff(ends)).mean()
+            row = {"place": place, "variable": name, **{
+                f"off_{what}_pct_of_a_step": round(float(
+                    100 * np.abs(between - there).mean() / step), 1)
+                for what, there in (("a_straight_line", line),
+                                    ("the_value_before", ends[:-1]))}}
+            if name == "LWdown":
+                at = np.arange(24, 365 * 24, 3)     # from the second day on
+                for when, hours in (("after", range(4)), ("at", [0]),
+                                    ("before", range(-3, 1))):
+                    row[f"r_with_the_warmth_{when}_it"] = round(float(
+                        np.corrcoef(*(within_a_day(part) for part in (
+                            numbers[at], np.mean([warmth[at + n]
+                                                  for n in hours], axis=0))
+                                      ))[0, 1]), 3)
+            yield {**row, "ok": None}
+
+
+def within_a_day(numbers):
+    """Eight numbers of each day without the mean of the day."""
+    days = numbers.reshape(-1, 8)
+    return (days - days.mean(axis=1, keepdims=True)).ravel()
 
 
 def clock(work, given, _):
@@ -610,18 +665,13 @@ def at_the_stations(work):
             if len(table) > 0.97 * 365.25 * 47:
                 chosen[number] = lat, lon, table.PRCP
                 break
-    begins, ends = nldas2.FIRST, np.datetime64("2026-01-01T12", "h")
-    cells = [cell_of(lat, lon) for lat, lon, _ in chosen.values()]
-    rain = series(work, ["Rainf"], *np.array(cells).T, begins, ends)["Rainf"]
-    # a record is the sum of the hour that ends at its stamp
-    when = pd.DatetimeIndex(begins + np.arange(len(rain)) * HOUR
-                            ) - pd.Timedelta(seconds=1)
-    own = pd.DataFrame({number: pd.Series(
-        rain[:, i], index=when + pd.Timedelta(hours=round(lon / 15))
-        ).resample("D").sum(min_count=20)
-        for i, (number, (_, lon, _)) in enumerate(chosen.items())})[:last]
-    return own, pd.DataFrame({number: there for number, (_, _, there)
-                              in chosen.items()}).reindex(own.index)
+    places = {number: item[:2] for number, item in chosen.items()}
+    begins = nldas2.FIRST
+    own = daily(series(work, ["Rainf"], *np.array(
+        [cell_of(*place) for place in places.values()]).T, begins,
+        np.datetime64("2026-01-01T12", "h"))["Rainf"], begins, places)[:last]
+    there = pd.DataFrame({number: item[2] for number, item in chosen.items()})
+    return own, there.reindex(own.index), places
 
 
 def like(own, there):
@@ -632,7 +682,7 @@ def like(own, there):
 
 
 def months(work, given, _):
-    own, there = at_the_stations(work)
+    own, there, _ = at_the_stations(work)
     for month, part in own.groupby(own.index.to_period("M")):
         found = {lag: like(part.to_numpy(), there.reindex(
             part.index - pd.Timedelta(days=lag)).to_numpy()) for lag in LAGS}
@@ -649,18 +699,64 @@ def months(work, given, _):
 
 def late(work, given, _):
     """The days around the two months in which months() finds them late."""
-    own, there = at_the_stations(work)
-    for day in pd.date_range("2007-10-29", "2008-01-04"):
+    own, there, places = at_the_stations(work)
+    days = pd.date_range("2007-10-29", "2008-01-04")
+    both = {"nldas2": own, "aorc": aorc_at(work, places, days[0], days[-1])}
+    for day in days:
         row = {"day": str(day.date()), "stations_mm": round(float(
-            there.loc[day].mean()), 1), "nldas2_mm": round(float(
-                own.loc[day].mean()), 1)}
-        for lag in (0, 4):
-            then = there.loc[day - pd.Timedelta(days=lag)]
-            row |= {f"r_{lag}_days_before": round(like(
-                own.loc[day].to_numpy(), then.to_numpy()), 2),
-                f"off_{lag}_days_before_mm": round(float(
-                    (own.loc[day] - then).abs().mean()), 1)}
+            there.loc[day].mean()), 1)}
+        for name, table in both.items():
+            row[f"{name}_mm"] = round(float(table.loc[day].mean()), 1)
+            for lag in (0, 4):
+                then = there.loc[day - pd.Timedelta(days=lag)]
+                row[f"{name}_r_{lag}_days_before"] = round(like(
+                    table.loc[day].to_numpy(), then.to_numpy()), 2)
         yield {**row, "ok": None}
+
+
+def storm(work, given, _):
+    days = pd.date_range("2007-11-30", "2007-12-10")
+    places = {number: (lat, lon) for number, lat, lon in STORM.values()}
+    first, last = (np.datetime64(day, "h") for day in (
+        "2007-11-30T00", "2007-12-12T00"))
+    found = {"nldas2": daily(series(work, ["Rainf"], *np.array(
+        [cell_of(*place) for place in places.values()]).T, first, last
+        )["Rainf"], first, places),
+        "aorc": aorc_at(work, places, days[0], days[-1])}
+    for name, (number, *_) in STORM.items():
+        table = pd.DataFrame({
+            "measured_mm": measured(work, number, ("PRCP",), "20071130",
+                                    "20071210").PRCP,
+            **{f"{key}_mm": part[number] for key, part in found.items()}},
+            index=days)
+        for day, row in table.iterrows():
+            yield {"station": name, "day": str(day.date()),
+                   **row.astype(float).round(1), "ok": None}
+
+
+def daily(rain, first, places):
+    """Sums of the days by the standard time of some places. The first row is
+    of the hour that ends at ``first``."""
+    ends = pd.DatetimeIndex(first + np.arange(len(rain)) * HOUR
+                            ) - pd.Timedelta(seconds=1)
+    return pd.DataFrame({number: pd.Series(
+        rain[:, i], index=ends + pd.Timedelta(hours=round(lon / 15))
+        ).resample("D").sum(min_count=20)
+        for i, (number, (_, lon)) in enumerate(places.items())})
+
+
+def aorc_at(work, places, first, last):
+    """The daily rain of AORC in the cells of some places."""
+    begins, ends = (np.datetime64(day, "h") for day in (
+        first, last + pd.Timedelta(days=2)))
+    reader = t15.Reader(work / "gdal")
+    with ThreadPoolExecutor(6) as pool:     # places far apart in no one piece
+        parts = list(pool.map(lambda place: reader.read(
+            ["APCP_surface"], begins, ends, [20 + round(
+                (place[0] - 20) * 120) / 120], [-130 + round(
+                    (place[1] + 130) * 120) / 120])[1]["APCP_surface"],
+            places.values()))
+    return daily(np.concatenate(parts, axis=1), begins, places)
 
 
 # ------------------------------ beside AORC ----------------------------
@@ -707,7 +803,7 @@ def runs(work, given, programs):
     for job in jobs:
         built(work, given, *job)
 
-    def one(job):
+    def dhsvm(job):
         folder = work / "cases" / "_".join(job)
         begins = time.monotonic()
         done = t26.one_run(folder, programs.dhsvm)
@@ -715,20 +811,28 @@ def runs(work, given, programs):
         if not taken.exists():
             taken.write_text(f"{(time.monotonic() - begins) / 60:.1f}")
         return done, float(taken.read_text())
-    with ThreadPoolExecutor(4) as pool:     # the longest first
-        dhsvm = dict(zip(reversed(jobs), pool.map(one, reversed(jobs))))
+
+    def ef5(job):
+        folder = work / "cases" / "_".join(job) / "out" / "ef5"
+        if not (folder / "output" / "results.json").exists():
+            run_ef5(programs.ef5, folder / "control.txt")
+    # EF5 takes every core, and two of them would wait for each other
+    os.environ["OMP_NUM_THREADS"] = "1"
+    jobs.reverse()                          # the longest first
+    with ThreadPoolExecutor(4) as pool:
+        found = {job: pool.submit(dhsvm, job) for job in jobs}
+        for done in [pool.submit(ef5, job) for job in jobs]:
+            done.result()
     for name in t26.BASINS:
         outlet = {}
         for form in ("aorc", "nldas2"):
             folder = work / "cases" / f"{name}_{form}"
-            outlet[form], minutes = dhsvm[name, form]
+            outlet[form], minutes = found[name, form].result()
             said, _, case = outlet[form]
-            if not (folder / "out/ef5/output/results.json").exists():
-                run_ef5(programs.ef5, folder / "out/ef5/control.txt")
-            ef5 = t20.table(folder / "out/ef5")
+            hours = t20.table(folder / "out/ef5")
             last = case.network.outlets.sort_values("drainage_area").iloc[-1]
             # m3/s of an hour over the basin, in mm
-            water = ef5.flow.sum() * 3.6 / (last.drainage_area / 1e6)
+            water = hours.flow.sum() * 3.6 / (last.drainage_area / 1e6)
             done = subprocess.run(
                 [sys.executable, "-m", "forktail", "report",
                  folder / "case.yaml"], text=True, capture_output=True)
@@ -737,7 +841,7 @@ def runs(work, given, programs):
             for key in ("precipitation_mm", "into_channels_mm",
                         "mass_error_mm", "wader_errors"):
                 row[key] = said[key]
-            row["ef5_rain_mm"] = round(float(ef5.precipitation.sum()), 1)
+            row["ef5_rain_mm"] = round(float(hours.precipitation.sum()), 1)
             row["ef5_flow_mm"] = round(float(water), 1)
             if form == "nldas2":
                 flows = t26.beside(outlet["aorc"], outlet["nldas2"])
@@ -828,8 +932,8 @@ def other_form(work, given, form):
 
 def main():
     parts = {part.__name__: part for part in (
-        values, heights, clock, again, stations, months, late, beside, runs,
-        before)}
+        values, heights, steps, clock, again, stations, months, late, storm,
+        beside, runs, before)}
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("work", type=Path)
     parser.add_argument("chiwawa", type=Path)
