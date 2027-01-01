@@ -58,7 +58,9 @@ def open_places(files):
             (not isinstance(day, date), "CITATION.cff: date-released"),
             (f"\n## {version} ({day})\n" not in files["CHANGELOG.md"],
              "CHANGELOG.md: day of the first section"),
-            ("is not out yet" in files["README.md"],
+            # PyPI shows this page as it was on the day, for good
+            ("is not out yet" in files["README.md"]
+             or "pip install forktail" not in files["README.md"],
              "README.md: how to install it")) if wrong)]
 
 
@@ -155,7 +157,8 @@ def test_files_that_do_not_agree(name, old, new, said):
     ("CITATION.cff", "authors:", f"authors:  # {OPEN}"),
     ("CITATION.cff", "date-released: 2031-01-02\n", ""),
     ("CHANGELOG.md", "2031-01-02", "2031-01-03"),
-    ("README.md", "pip", "Version 1.2 is not out yet.\npip")])
+    ("README.md", "pip", "Version 1.2 is not out yet.\npip"),
+    ("README.md", "install forktail", "install .")])
 def test_what_a_release_may_not_have(name, old, new):
     assert old in RELEASE[name]
     changed = {**RELEASE, name: RELEASE[name].replace(old, new)}
