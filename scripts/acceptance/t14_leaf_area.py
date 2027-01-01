@@ -151,11 +151,19 @@ class PresentCase(t14.CampBranch):
 
 
 def the_package_before(folder):
-    """The environment in which Python takes the package as it was."""
+    """The environment in which Python takes the package as it was. It was
+    called casewright then, and gets the name that it has now: so the same
+    command starts it, and it writes the same first line into its files."""
     packed = subprocess.run(["git", "archive", BEFORE, "src"], cwd=ROOT,
                             check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", t16.empty(folder)], input=packed,
                    check=True)
+    package = folder / "src" / "casewright"
+    for path in (*package.rglob("*.py"), *package.rglob("*.yaml")):
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "written by casewright", "written by Forktail").replace(
+            "casewright", "forktail"), encoding="utf-8")
+    package.rename(package.with_name("forktail"))
     environment = {"PYTHONPATH": str(folder / "src")}
     used = subprocess.run(
         [sys.executable, "-c", "import forktail; print(forktail.__file__)"

@@ -22,9 +22,13 @@ from forktail import ADDRESS
 
 HERE = Path(__file__).resolve().parent
 OWN = re.compile(r'(?m)^name *= *"forktail"')     # in pyproject.toml
+# The address before the repository was called forktail. GitHub sends it on to
+# the one of now, so a clone from that time still has it
+FORMERLY = "https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks"
 # The address as git takes it: https://..., git@github.com:... and the like
-PUBLIC = re.compile(r"(?i)(\w+://)?([^/@]*@)?" + re.escape(
-    ADDRESS.partition("://")[2]).replace("/", "[:/]", 1) + r"(\.git)?/*")
+PUBLIC = re.compile(r"(?i)(\w+://)?([^/@]*@)?(" + "|".join(
+    re.escape(address.partition("://")[2]).replace("/", "[:/]", 1)
+    for address in (ADDRESS, FORMERLY)) + r")(\.git)?/*")
 
 
 def of_the_code(package=HERE):

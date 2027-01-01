@@ -34,6 +34,7 @@ from forktail.vegetation import CONFIGURATION
 
 NOT_STATED = "not stated"
 SAME = "as the one above"       # of two data sets with the same words
+FORMERLY = "casewright"         # the name of Forktail until January 1, 2027
 NOTE = "note: "                 # begins a warning of the build
 FAR = 2                         # folders from a state up to its case
 LEFT = {                        # of a model, where in a case its run leaves it
@@ -381,8 +382,8 @@ def again(found):
     yield from _there_first(found)
     yield table(
         "software", ["Program", "Version"],
-        [*_made_with(manifest["software"]),
-         *manifest["other_software"].items(), *_programs(found)],
+        [*_made_with(found), *manifest["other_software"].items(),
+         *_programs(found)],
         "What the case was made with, on "
         f"{manifest['created'][:16].replace('T', ' ')} UTC, and the programs "
         "for its input. Each of these repositories says in its README how "
@@ -398,8 +399,8 @@ def again(found):
     yield tag("h3", "Then this case" if before else "The commands")
     said = leaves(_shown(found))
     folder = found.clean(PurePath(str(said["case.output_dir"])))
-    commands = _commands(config, folder, found.runs, *_answer(
-        found, folder, said.get("report.wader")))
+    commands = _commands(_name_then(found), config, folder, found.runs,
+                         *_answer(found, folder, said.get("report.wader")))
     yield para("The commands, in the folder of ", tag("code", config), " and "
                "in this order", *(
                    [". Take a folder of your own in the place of ",
@@ -498,12 +499,14 @@ def _blocks(text):
             else para(" ".join(line.strip() for line in lines))
 
 
-def _commands(config, folder, models, answer=None, new=None, name=None):
-    """What makes the case in the ``folder``, from that of its configuration.
-    One that gets a report has a file for the ``answer`` of wader, which can
-    need a ``new`` folder, and one whose folder has another ``name`` now gets
-    that at the end."""
-    steps = [f"forktail build {_typed(config)}"]
+def _commands(program, config, folder, models, answer=None, new=None,
+              name=None):
+    """What makes the case in the ``folder``, from that of its configuration,
+    with the package under the name that its ``program`` had. One that gets a
+    report has a file for the ``answer`` of wader, which can need a ``new``
+    folder, and one whose folder has another ``name`` now gets that at the
+    end."""
+    steps = [f"{program} build {_typed(config)}"]
     if "dhsvm" in models:
         steps += [*([f"mkdir -p {_typed(new)}"] if new else []),
                   f"cd {_typed(f'{folder}/dhsvm')}",
@@ -516,7 +519,7 @@ def _commands(config, folder, models, answer=None, new=None, name=None):
         # "mv -T" would refuse a folder that is there; a Mac's mv has no -T
         steps.append(f"mv {_typed(folder)} {_typed(name)}")
     if answer:
-        steps.append(f"forktail report {_typed(config)}")
+        steps.append(f"{program} report {_typed(config)}")
     return tag("pre", "\n".join(steps))
 
 
@@ -598,22 +601,30 @@ def _configuration(found):
     yield tag("pre", written(shown, found.clean), class_="two")
 
 
-def _made_with(programs):
+def _name_then(found):
+    """What the package and its command were called when it built the case."""
+    return FORMERLY if FORMERLY in found.manifest["software"] else "forktail"
+
+
+def _made_with(found):
     """The package with the commit of its code, and what it needs."""
-    known = programs.get("forktail_commit")
+    programs, own = found.manifest["software"], _name_then(found)
+    known = programs.get(f"{own}_commit")
     for name, version in programs.items():
-        if name == "forktail" and known:
+        called = f"{name}, as Forktail was called then" \
+            if name == FORMERLY else name
+        if name == own and known:
             code = known["id"][:7] + (" and changes that are in no commit"
                                       if known["changed"] else "")
             # the manifest of an older case does not say whether it is public
-            yield name, f"{ADDRESS} at {code}, {version}" \
+            yield called, f"{ADDRESS} at {code}, {version}" \
                 if known.get("public", True) else (
                     f"commit {code}, {version}. It is not known to be in "
                     f"{ADDRESS}: it can be one of a fork, or somebody's own")
-        elif name == "forktail":
-            yield name, (f"{ADDRESS}, {version}. {MANIFEST} does not name "
-                         "the commit")
-        elif name != "forktail_commit":
+        elif name == own:
+            yield called, (f"{ADDRESS}, {version}. {MANIFEST} does not name "
+                           "the commit")
+        elif name != f"{own}_commit":
             yield name, version
 
 
@@ -720,8 +731,8 @@ def _run_before(found, case, states):
         "The commands, in the folder of ", first, " and in this order", *(
             [". The last one gives the output the name under which ", this,
              " looks for it"] if name else []), ":")
-    yield _commands(BEFORE + config, folder, [key for key, *_ in states],
-                    name=name)
+    yield _commands(_name_then(found), BEFORE + config, folder,
+                    [key for key, *_ in states], name=name)
 
 
 def _still_before(found, config, folders):

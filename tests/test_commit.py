@@ -55,16 +55,22 @@ def test_the_code_of_a_clone(clone):
 
 
 HERE = ADDRESS.removeprefix("https://github.com/")
+OLD = "waveletswave/DHSVM_Stream_Toolkit_ThatWorks"     # its name before
 
 
 @pytest.mark.parametrize("address, public", [
     (ADDRESS, True), (f"{ADDRESS}.git", True), (f"{ADDRESS}/", True),
-    (ADDRESS.lower(), True), (f"git@github.com:{HERE}.git", True),
+    (ADDRESS.upper(), True), (f"git@github.com:{HERE}.git", True),
     (f"ssh://git@github.com/{HERE}.git", True),
     (f"https://me:secret@github.com/{HERE}", True),
+    # a clone from before the repository had this name
+    (f"https://github.com/{OLD}", True), (f"git@github.com:{OLD}.git", True),
+    (f"https://github.com/{OLD.lower()}", True),
     # that of somebody else, or on another computer
     (f"https://github.com/me/{HERE.split('/')[1]}", False),
+    (f"https://github.com/me/{OLD.split('/')[1]}", False),
     (f"{ADDRESS}_too", False), (f"https://example.org/{HERE}", False),
+    (f"https://github.com/{OLD}_too", False),
     (f"https://example.org/github.com/{HERE}", False),
     (f"https://example.org/me@github.com/{HERE}", False),
     (f"/home/me/github.com/{HERE}", False),

@@ -1767,7 +1767,9 @@ class Case:
                 "the user" if origin == "configuration" else origin]
 
     def software(self):
-        yield ["forktail", self.forktail()]
+        own = self.name_then()
+        yield [own if own == "forktail" else
+               f"{own}, as Forktail was called then", self.forktail(own)]
         yield ["python", platform.python_version()]
         yield ["gdal", rasterio.__gdal_version__]
         for name in ("numpy", "rasterio", "netCDF4", "geopandas"):
@@ -1794,13 +1796,19 @@ class Case:
                    "answer does not name the commit; its rules have the "
                    f"numbers of the {len(rules)} at commit {pin}"]
 
-    def forktail(self):
+    def name_then(self):
+        """What the package and its command were called when it made the case:
+        casewright until January 1, 2027."""
+        return next(name for name in ("casewright", "forktail")
+                    if name in self.manifest["software"])
+
+    def forktail(self, own):
         """The code that made the case: its version, by the first line of the
         input, and its commit, by the manifest. That has to be one of this
         repository, and one that was pushed if the manifest says so."""
-        number = re.search(r"written by Forktail (\S+?)\.?\n",
+        number = re.search(rf"(?i)written by {own} (\S+?)\.?\n",
                            self.first_line())[1]
-        known = self.manifest["software"].get("forktail_commit")
+        known = self.manifest["software"].get(f"{own}_commit")
         if not known:
             return (f"{PROGRAMS['forktail']}, {number}. manifest.json does "
                     "not name the commit")
@@ -1848,7 +1856,7 @@ class Case:
             config, folder, new = (
                 os.path.join(".", name) if name.startswith("-") else name
                 for name in (config, folder, new))
-            yield ["forktail", "build", config]
+            yield [self.name_then(), "build", config]
             if new and "dhsvm" in models:
                 yield ["mkdir", "-p", new]
             for model in models:
@@ -1862,7 +1870,7 @@ class Case:
             if name:
                 yield ["mv", folder, name]
             if answer:
-                yield ["forktail", "report", config]
+                yield [self.name_then(), "report", config]
         case, out, asked = (Path(os.path.abspath(self.path.parent / name))
                             for name in ("", self.out, self.report["wader"]))
         # nobody knows which way leads back into this folder from another one

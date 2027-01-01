@@ -2164,6 +2164,38 @@ def test_from_which_commit_the_case_is(found, known, said):
         assert dict(read(origin.again(found))[1]["software"][1:]) == rows
 
 
+def test_a_case_from_before_the_package_was_called_forktail(found, tmp_path):
+    """It was casewright until January 1, 2027. Who makes such a case again
+    takes the package at the commit of the case, where the command has the
+    old name."""
+    states = tmp_path / "first" / "out" / "dhsvm" / "output"
+    states.mkdir(parents=True)
+    (states.parents[1] / "build.yaml").write_text(found.read)
+    found.config = replace(found.config, dhsvm=replace(
+        found.config.dhsvm, start=GivenStates(states, None)))
+    now = read(origin.again(found))[1]["software"]
+    found.manifest["software"] = {
+        "casewright": "0.1", "casewright_commit": {
+            "id": "0123456789" * 4, "changed": False, "public": True},
+        **{name: number for name, number
+           in found.manifest["software"].items()
+           if not name.startswith("forktail")}}
+    then = read(origin.again(found))[1]["software"]
+    assert then[1] == ["casewright, as Forktail was called then",
+                       "https://github.com/waveletswave/forktail at 0123456, "
+                       "0.1"]
+    assert then[2:] == now[2:]
+    first, second, _ = pasted(origin.again(found))
+    assert first.startswith("casewright build before_case.yaml\n")
+    assert second.startswith("casewright build case.yaml\n")
+    assert second.endswith("\ncasewright report case.yaml")
+    assert "forktail" not in first + second
+    del found.manifest["software"]["casewright_commit"]
+    assert read(origin.again(found))[1]["software"][1:] == [
+        [then[1][0], "https://github.com/waveletswave/forktail, 0.1. "
+         "manifest.json does not name the commit"], *now[2:]]
+
+
 def test_a_program_that_is_no_package_is_named_too(found):
     """GRASS draws the channels of some cases, and no row of the packages
     tells its version."""

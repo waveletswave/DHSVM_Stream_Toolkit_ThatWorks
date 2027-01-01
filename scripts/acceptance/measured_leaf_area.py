@@ -358,9 +358,15 @@ def other_rows():
 def change_rows(revision):
     """What the table has for every class that it did not have in an earlier
     revision."""
-    source = subprocess.run(
-        ["git", "show", f"{revision}:src/forktail/nlcd.py"], cwd=ROOT,
-        check=True, capture_output=True, text=True).stdout
+    def git(*arguments):
+        return subprocess.run(["git", *arguments], cwd=ROOT, check=True,
+                              capture_output=True, text=True).stdout
+    # the package and its folder were called casewright until January 1, 2027
+    path = next(name for name in git(
+        "ls-tree", "-r", "--name-only", revision, "src").split()
+        if name.endswith("/nlcd.py"))
+    source = git("show", f"{revision}:{path}").replace("casewright",
+                                                       "forktail")
     earlier = types.ModuleType("nlcd_before")
     sys.modules["nlcd_before"] = earlier        # dataclasses look there
     exec(compile(source, f"nlcd.py at {revision}", "exec"), earlier.__dict__)
