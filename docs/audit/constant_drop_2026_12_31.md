@@ -5,6 +5,8 @@
 minutes on 4 cores, and `t27_mapped_streams.py`, 40 seconds; their tables are in
 `constant_drop_2026_12_31/`. Public data only.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 The check report now says whether `routing.channel_area_m2`, the area at which
 channels begin, passes the constant drop test of Tarboton, Bras and
 Rodriguez-Iturbe (1991), and suggests a least area by a rule of its own. It only

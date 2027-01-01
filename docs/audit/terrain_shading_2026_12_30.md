@@ -7,6 +7,8 @@ Branch were added on 2026-12-31, after a review of #88, and the light of land
 that leans to another side after one of #91. Camp Branch has a script of its
 own, `scripts/acceptance/terrain_shading_camp_branch.py`, 8 minutes.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 This package writes `Shading = FALSE`. Without terrain shading the year on
 Chiwawa was said to have 7% more flow where both runs begin with PNNL's first
 state (`input_set_2026_12_27.md`), and 4% more where each begins with the

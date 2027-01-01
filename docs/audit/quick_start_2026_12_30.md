@@ -6,6 +6,8 @@ DHSVM-PNNL `e6f333d`, EF5 `ac5b513`. Pages: `docs/quick_start.md` and
 `t24_quick_start.py`, `t24_boundary.py`, `t24_repair.py`, `t24_landscapes.py`
 and `t24_mass_error.py`; tables in `quick_start_2026_12_30/`. Public data only.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 Brought up to date on 2026-12-31, after the two reviews of pull request #85 and
 the one of #90. What is marked with (review) was measured in them and not
 repeated here.

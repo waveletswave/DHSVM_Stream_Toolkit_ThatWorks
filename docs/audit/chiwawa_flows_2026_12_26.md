@@ -4,6 +4,8 @@ DHSVM-PNNL `e6f333d`, wader `8f14c04` (runs the case), pyflwdir 0.6.0, GRASS
 8.3.2. Script: `scripts/acceptance/t11_chiwawa_flows.py`; tables in
 `chiwawa_flows_2026_12_26/`.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 PNNL's Chiwawa case, 1970-10-01 to 1971-10-01, once with PNNL's own network
 and once with each network below. Only the three stream files and
 `Channel.State` change; PNNL's mask, soil and vegetation stay. The first five

@@ -7,6 +7,8 @@ pyflwdir 0.6.0, GRASS 8.3.2. Scripts: `scripts/acceptance/t23_runs.py`,
 The maintainer confirmed it before the runs, with the six runs, the years and
 every measure below.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 So far every flow in this repository was compared with that of another run.
 Here the flow that DHSVM gives for Chiwawa is compared with a measured one,
 that of USGS 12456500, Chiwawa River near Plain, Washington, in the 22 water

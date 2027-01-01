@@ -1,5 +1,5 @@
-"""The pages for users: docs/quick_start.md, docs/adding_a_model.md and the
-programs in docs/examples.
+"""The pages for users: README.md, docs/quick_start.md,
+docs/adding_a_model.md and the programs in docs/examples.
 
 What a page shows is held beside the package, without the network and without
 a model: every change to a configuration has its place in the example that
@@ -69,19 +69,24 @@ def commands(boxes):
             for line in body]
 
 
-# ----------------------------- both pages ------------------------------
-@pytest.mark.parametrize("name", PAGES)
-def test_a_link_leads_somewhere(name):
-    page = PAGES[name]
-    heads = {re.sub(r"[^\w\- ]", "", head.lower()).replace(" ", "-")
-             for head in re.findall(r"^#+ (.+)$", page, re.MULTILINE)}
-    links = re.findall(r"\]\(([^)]+)\)", page)
+# ------------------------------- the pages -----------------------------
+@pytest.mark.parametrize("path", (ROOT / "README.md", QUICK, MODEL),
+                         ids=lambda path: path.name)
+def test_a_link_leads_somewhere(path):
+    """To a file that is there and, if it names one, to a heading in it."""
+    links = re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8"))
     assert links
     for link in links:
-        if link.startswith("#"):
-            assert link[1:] in heads, link
-        elif not link.startswith("http"):
-            assert (DOCS / link.partition("#")[0]).exists(), link
+        if link.startswith("http"):
+            continue
+        name, _, wanted = link.partition("#")
+        there = path.parent / name if name else path
+        assert there.exists(), link
+        if wanted:
+            heads = re.findall(r"^#+ (.+)$", there.read_text(
+                encoding="utf-8"), re.MULTILINE)
+            assert wanted in {re.sub(r"[^\w\- ]", "", head.lower()).replace(
+                " ", "-") for head in heads}, link
 
 
 @pytest.mark.parametrize("name", PAGES)

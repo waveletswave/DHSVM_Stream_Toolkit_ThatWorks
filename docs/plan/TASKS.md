@@ -607,6 +607,8 @@ The maintainer asked for it on 2026-12-31.
 - Status: `docs/audit/constant_drop_2026_12_31.md`.
 
 **T25 Release v0.1.0.**
+- The package has had its name, Forktail, since 2027-01-01. Before that it was
+  `casewright`, a working name.
 - Accepted when: authorship and acknowledgements are confirmed, and the
   maintainer says yes.
 

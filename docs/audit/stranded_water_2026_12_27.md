@@ -7,6 +7,8 @@ tables in `stranded_water_2026_12_27/`. The model runs behind it are those of
 after a review: the limit and the record in the case, see "What the review
 changed".
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 ## The fault and the decision
 
 DHSVM reads no flow directions. It takes them from the DEM, and where they

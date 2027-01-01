@@ -7,6 +7,8 @@ maintainer on 2026-12-31. DHSVM is `e6f333d`. Scripts:
 `scripts/acceptance/t19_mass_error.py`, `t19_report.py` and `report_again.py`;
 tables in `mass_error_2026_12_31/`. Public data only.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 ## What was wrong
 
 The user guide has a case of one month on Cane Creek, 21,675 cells of 30 m.

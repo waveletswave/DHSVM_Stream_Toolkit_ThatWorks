@@ -29,8 +29,9 @@ connection these took four minutes. The computer has to reach `github.com`,
 reach `prd-tnm.s3.amazonaws.com` (elevations), `storage.googleapis.com`
 (soil), `www.mrlc.gov` (land cover) and
 `noaa-nws-aorc-v1-1-1km.s3.amazonaws.com` (weather). Everything on this page
-was typed as it stands here into a new Ubuntu 24.04 and a new Ubuntu 26.04 on
-2026-12-31 (`docs/audit/dem_2026_12_31.md`). macOS and Windows were not tried.
+was typed as it stands here, but with the name that Forktail had then, into a
+new Ubuntu 24.04 and a new Ubuntu 26.04 on 2026-12-31
+(`docs/audit/dem_2026_12_31.md`). macOS and Windows were not tried.
 
 **How to read it.** Type the boxes with commands from the top to the bottom,
 in one window and beginning in an empty folder. A box with `-` and `+` is a
@@ -674,7 +675,7 @@ was fetched whole is kept.
 
 ## 9. Before you use a number
 
-The [README](../README.md#the-new-preprocessor-forktail-in-development) has
+The [README](../README.md#what-to-know-before-the-first-run) has
 the measurements behind these points, and the report on your case says which
 of them it knows to hold there.
 

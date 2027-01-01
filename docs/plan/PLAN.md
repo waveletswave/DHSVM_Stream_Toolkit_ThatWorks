@@ -6,7 +6,8 @@ target 2027-01-05. Tasks and acceptance: [TASKS.md](TASKS.md). Working rules:
 [AGENTS.md](../../AGENTS.md).
 
 This file and TASKS.md are the current plan. Change them by pull request when
-a decision or a measurement changes them. Versions checked on 2026-12-25:
+a decision or a measurement changes them. Until January 1, 2027 the package had
+the working name `casewright`. Versions checked on 2026-12-25:
 Toolkit `d806329`, wader `8f14c04`, DHSVM-PNNL `e6f333d`, EF5
 `chrimerss/EF5@ac5b513`, pyflwdir 0.5.12 and 0.6.0, GRASS 8.3.2.
 
@@ -1521,7 +1522,6 @@ public descriptions, not on a systematic review.
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
 | Terrain shading (slope, aspect and shadows). DHSVM reads maps of it for each month and each step of the day. v0.1 leaves it out, so every cell gets the sunlight of flat, open ground. For the flow of all of Chiwawa that is worth little once the maps keep the light (section 2.9). In small streams inside it the season moves: 28% of the reaches that drain 1 to 10 km2 have over 20% more or less flow in May of the water year 1971. A small basin can face one way as a whole: Camp Branch, 3.4 km2 that face southeast, has 2% more flow in a year without it, and with the light turned as if it faced north 3 to 5% less. PNNL's repository has two programs that make such maps (`DHSVM/program/make_shade_maps_bin.c`, `average_shadow_bin.c`), but not as they are: their maps lose a tenth of the sunlight, and with them the default values fit the gauge worse than with none, with a daily NSE of 0.47 in place of 0.51. The places that have to be mended are in `scripts/acceptance/t23_runs.py` (`MENDED`); `make_shade_maps_netcdf.c`, which does what the first program does for another format, has the same four mistakes, in lines 291, 647, 674 to 676 and 695. What maps of this package would need is in `docs/audit/terrain_shading_2026_12_30.md`, with a function that makes them (`own_maps` in `scripts/acceptance/terrain_shading.py`) | terrain shading, after v0.1 |
 | Authorship and acknowledgements | T25 |
-| Package name; `forktail` is a working name | T25 |
 
 **From the review of M2, for later.** The review of the pull requests 57 to
 67, on 2026-12-27, found what had to change before they are merged, which is

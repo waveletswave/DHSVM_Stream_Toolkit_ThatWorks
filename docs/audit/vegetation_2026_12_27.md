@@ -4,6 +4,8 @@ DHSVM-PNNL `e6f333d`, wader `ecd5ca3`. Script:
 `scripts/acceptance/t14_vegetation.py`; tables in `vegetation_2026_12_27/`.
 Issue #54; the design is in PLAN.md 2.8.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 The two cases are those of `soil_2026_12_27.md`, each with all it has now:
 PNNL's Chiwawa case, one year from 1970-10-01 in 3-hour steps, 55,046 basin
 cells; and the calibrated Camp Branch case, 2016 to 2018 in hourly steps,

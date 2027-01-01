@@ -6,6 +6,8 @@ rules for DHSVM, pyflwdir 0.6.0, GRASS 8.3.2, Chromium 159. Scripts in
 program. Tables in `check_report_2026_12_29/`. Issue #76; the design is in
 PLAN.md 2.12.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 `casewright report` writes one page for a case: what it is, what of it is in
 order, what is not, and what nobody has looked at, and then ten parts with its
 maps, flows, sources and parameters. It was tried on four cases, each with both
@@ -668,7 +670,7 @@ package's own values (`chiwawa_gauge_2026_12_30.md`).
 
 ## The tests
 
-3,074 tests pass with Python 3.12 and with 3.11, and none is skipped. 1,120 of
+3,084 tests pass with Python 3.12 and with 3.11, and none is skipped. 1,120 of
 them came with this task, 44 of these after the test with the third reader, 46
 after the third review, 18 after the test with the fourth reader, 46 after the
 fourth review, 54 after the fifth, 122 after the second look at #86, 92 after
