@@ -25,13 +25,12 @@ that input before a model runs.
 **What you need.** A computer with Linux, 2 GB of free disk and a connection
 that can take 1.5 GB for sections 1 to 5. On four cores and with a fast
 connection these took four minutes. The computer has to reach `github.com`,
-`pypi.org` and `files.pythonhosted.org` to install. For a build it has to reach
-`prd-tnm.s3.amazonaws.com` (elevations), `storage.googleapis.com` (soil),
-`www.mrlc.gov` (land cover) and `noaa-nws-aorc-v1-1-1km.s3.amazonaws.com`
-(weather), and for the weather of NLDAS-2, which this page does not use,
-`api.giovanni.earthdata.nasa.gov` and `ldas.gsfc.nasa.gov`. Everything on this
-page was typed as it stands here, but with the name that Forktail had then,
-into a new Ubuntu 24.04 and a new Ubuntu 26.04 on 2026-12-31
+`pypi.org` and `files.pythonhosted.org` to install. For a build it has to
+reach `prd-tnm.s3.amazonaws.com` (elevations), `storage.googleapis.com`
+(soil), `www.mrlc.gov` (land cover) and
+`noaa-nws-aorc-v1-1-1km.s3.amazonaws.com` (weather). Everything on this page
+was typed as it stands here, but with the name that Forktail had then, into a
+new Ubuntu 24.04 and a new Ubuntu 26.04 on 2026-12-31
 (`docs/audit/dem_2026_12_31.md`). macOS and Windows were not tried.
 
 **How to read it.** Type the boxes with commands from the top to the bottom,
@@ -667,7 +666,8 @@ Press the enter key, paste the token and press it again. The terminal shows
 nothing of it and keeps it out of its history. It is gone when you close the
 window, and NASA ends it after 60 days. Write it into no file, because a
 configuration and a case are passed on. A build that finds the weather in
-`cache` needs none. Then put `form: nldas2` in the place of `form: aorc`.
+`cache` needs none. The computer has to reach `api.giovanni.earthdata.nasa.gov`
+and `ldas.gsfc.nasa.gov`. Then put `form: nldas2` in the place of `form: aorc`.
 
 - **When to take it.** For a first look at many years, and to see how much your
   result hangs on the precipitation, which the two have from other sources since

@@ -332,7 +332,8 @@ forcing:
   # temperature from there to the basin by their lapse rate; the build says
   # how far apart the two are. NLDAS-2 is no second opinion on AORC, which
   # takes all but the rain from it until 2015, and the rain of its days until
-  # 2001.
+  # 2001. Behind a mountain range its precipitation can be far too low: hold it
+  # against the flow at a gauge (README.md).
   # form: nldas2
   # # missing_in_basin: stop  # as for AORC
   # # interpolation: nearest
