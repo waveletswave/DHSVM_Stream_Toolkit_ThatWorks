@@ -210,8 +210,8 @@ sandy loam too. The values of a class can be set under `soil.classes` and
 `vegetation.classes`; section 9 says which of them to check first.
 
 ![Soil and vegetation of the Chiwawa River basin. (a) Soil texture as clay
-content. (b) Soil depth. (c) Land cover in six classes. (d) Leaf area index of
-evergreen forest, woody wetland and shrub in every
+content. (b) Soil depth. (c) Land cover, with the six largest classes named.
+(d) Leaf area index of evergreen forest, woody wetland and shrub in every
 month.](./figures/ground.png)
 
 **Meteorological forcing** (the line `forcing`). Every cell of AORC that serves
@@ -754,8 +754,12 @@ of them it knows to hold there.
     either. On the Chiwawa its newest mean is 110 mm a year above AORC and its
     oldest 315 mm.
 
-  Where AORC is wrong, give the case the weather of stations or a grid of your
-  own (`forcing.form`).
+  Where AORC is wrong, scale its precipitation to the monthly totals of PRISM
+  (`forcing.monthly_precipitation: prism`), or give the case the weather of
+  stations or a grid of your own (`forcing.form`). [Scaling precipitation to
+  PRISM monthly totals](./precipitation.md) shows what the first does on the
+  Chiwawa, and where it helps and where it does not. Whether PRISM is right a
+  gauge has to say here too.
 - **Do not compare years before and after 2016 with AORC.** Its terrain, and
   with it its temperature, changed there. In the two mountain basins that were
   looked at its precipitation changed too, then and again about 2020. At
@@ -763,7 +767,8 @@ of them it knows to hold there.
   the calendar years 2011 to 2015, 75% in 2016 to 2019 and 102% in 2020 to
   2024. On Camp Branch it has 98% of NOAA's grid nClimGrid in 1980 to 2015 and
   79% in 2016 to 2022, while at three stations in the valleys around it nothing
-  fell like that.
+  fell like that. Scaled to PRISM the step of 2016 is smaller, but PRISM has
+  steps of its own ([how large](./precipitation.md)).
 - **Nothing is calibrated.** The values of a soil and of a vegetation class
   come from tables, papers and one example of PNNL. A first case shows whether
   the input is in order, not how much water the basin has. The default conifers

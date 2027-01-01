@@ -125,6 +125,23 @@ They were made from the elevation maps of USGS 3DEP, which are in the public
 domain, with the weather of AORC, SOLUS100 and Annual NLCD, and for the Chiwawa
 from PNNL's example, which is under BSD 2-clause (`LICENSES/DHSVM-PNNL.txt`).
 
+`docs/audit/prism_2027_01_01/`: tables of sums, factors and differences, and
+`docs/figures/precipitation.png`, which `scripts/figures/precipitation.py` draws
+from them. Fetched on 2027-01-01. The basin of the Chiwawa is that of PNNL's
+example (BSD 2-clause, `LICENSES/DHSVM-PNNL.txt`), and that of Camp Branch is
+`tests/fixtures/camp_branch/`.
+- Monthly precipitation: PRISM Group, Oregon State University,
+  https://prism.oregonstate.edu, accessed 2027-01-01. PRISM allows to reproduce
+  and to distribute its data with this note.
+- Sums of the hours of AORC: NOAA, free for any use. Those of NLDAS-2: NASA,
+  doi:10.5067/THUF4J1RLSYG, free for any use.
+- The precipitation of 79 gauges and the flow at the gauge 12456500: USGS,
+  public domain.
+- The precipitation of eight more stations: USDA NRCS and the observers of NOAA,
+  taken from NOAA's GHCN-Daily; public domain.
+- The bird in the figure is `docs/figures/black_bird.svg`, drawn by hand for
+  Forktail.
+
 `tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
 any part of the map.
 `tests/fixtures/leaf_area/`: small tables made from three published sets of

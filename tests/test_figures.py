@@ -59,9 +59,10 @@ def test_the_commands_in_the_figures_exist(capsys):
 
 
 def test_the_pages_show_the_figures():
-    """Each figure is on one page, with words for who cannot see it. README.md
-    has the address of the repository in front, because PyPI shows that page
-    too and has no files beside it."""
+    """README.md shows every figure, and one of the pages in docs/ explains
+    each, all with words for who cannot see them. The overview is in README.md
+    alone. There the address of the repository stands in front, because PyPI
+    shows that page too and has no files beside it."""
     shown = []
     for page in (ROOT / "README.md", *(ROOT / "docs").glob("*.md")):
         for words, link in re.findall(
@@ -75,5 +76,8 @@ def test_the_pages_show_the_figures():
             shown.append(path.stem)
     drawn = re.search(r"\nFIGURES = .*?\(\n(.*?)\)\}", (FIGURES / "draw.py")
                       .read_text(encoding="utf-8"), re.DOTALL)[1]
-    assert sorted(shown) == sorted(re.findall(r"\w+", drawn)) == sorted(
-        path.stem for path in (ROOT / "docs" / "figures").glob("*.png"))
+    there = sorted(path.stem for path in (ROOT / "docs" / "figures").glob(
+        "*.png"))
+    assert sorted([*re.findall(r"\w+", drawn), "precipitation"]) == there
+    assert sorted(shown[:len(there)]) == there      # README.md comes first
+    assert sorted(["overview", *shown[len(there):]]) == there

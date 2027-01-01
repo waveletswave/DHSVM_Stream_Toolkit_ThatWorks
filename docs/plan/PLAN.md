@@ -326,6 +326,52 @@ bucket on.
   the precipitation matters, for instance before and after the fire of that
   year.
 
+**The monthly totals of PRISM**, on request (`forcing.monthly_precipitation:
+prism`, `forktail.prism`, T30, `docs/audit/prism_2027_01_01.md`). The
+maintainer asked for it on 2027-01-01: PRISM changes the precipitation and
+nothing else. `docs/precipitation.md` explains it to users. All hours of a
+month in a cell of AORC or of a grid are multiplied by one factor, so that they
+add up to the month of PRISM.
+
+- *It is off by default*, and then every file is the same byte for byte. PRISM
+  is not always nearer to a gauge. Beside 79 gauges of the USGS that it does not
+  use, the scaled months of AORC are closer at 79% of them in 2011 to 2015, 43%
+  in 2016 to 2019 and 59% in 2020 to 2024, and in the South at less than half
+  from 2016 on (run). Without the 17 gauges around Atlanta it is 74%, 55% and
+  68%. It gives the totals of PRISM and is no calibration.
+- *Months, not days.* PRISM has days too. But a year of them is 365 maps of 60
+  MB, its day ends with the morning hour at which observers read, which the
+  source does not know, and the more a time is cut up, the more often one of
+  the two is dry and the other not. One factor for a month leaves the days of
+  AORC as good as they were: beside the same gauges they have a correlation of
+  0.96 to 0.97 with and without it (by hand).
+- *The months are PRISM's own*, from 12 UTC on the last day of the month before
+  to 12 UTC on their own last day. Over 14 years the factors scatter less with
+  these than with months from midnight UTC or local midnight, on both basins and
+  with both sources (run). The hours before and after the period that belong to
+  the same month are read too, so an hour has the same number whatever period a
+  case has.
+- *The aim* is the mean of PRISM over those cells of the basin that take their
+  weather from a cell of the source. So the basin has the total of PRISM with
+  cells of 800 m as with cells of 12 km. The maps of 800 m are taken and not
+  those of 4 km. In 2021 these are more than 10% off the finer ones at 5% of all
+  places of 2.5 km2 west of 105 degrees west, and at 9% of those with more than
+  1,000 mm (by hand).
+- *What a factor cannot do.* A month without rain in the source stays dry. No
+  hour is multiplied by more than 10, the limit that Hempel et al. (2013),
+  doi:10.5194/esd-4-219-2013, section 3.1.2, set to a factor for a month. In 14
+  years that costs 9 mm of 21,448 on Chiwawa and nothing on Camp Branch (run).
+  The build tells how much is missing.
+- *Missing hours.* Up to 24 hours that the source lacks in a month count as
+  dry, and the build tells of them. With more the build stops, because the month
+  could not be compared. If the period has no more than 24 hours of such a
+  month, they stay as they are.
+- *Not for stations.* What a gauge has measured is not changed, and PRISM is
+  made from gauges.
+- *PRISM has steps too*, where a gauge begins or ends. On Chiwawa its months fit
+  the measured flow from 2010 on, when the snow station Trinity had begun, and
+  before that they are as low as those of AORC (section 7).
+
 **For DHSVM** both forms become stations, one entry and one file for each,
 with `Outside = TRUE`. In that mode the elevation is the one in the input
 file (`InitMetSources.c:185`). DHSVM has a mode of its own for gridded
@@ -829,8 +875,8 @@ runs from such a cell to the next one until it has filled up.
 ### 2.10 Data from public servers
 
 `forktail build` downloads the elevations of 3DEP (T26), SOLUS100 (T12),
-Annual NLCD (T14) and AORC (T15). The same holds for all of them
-(`forktail.downloads`):
+Annual NLCD (T14), AORC (T15) and, on request, the months of PRISM (T30). The
+same holds for all of them (`forktail.downloads`):
 
 - **Once.** What a request brings is kept in a folder of its own under
   `case.cache_dir`, by default `cache` beside the configuration. The name of
@@ -910,6 +956,22 @@ What is particular to the elevations (`forktail.threedep`,
   before anything is fetched, and from 50 million cells on the build says how
   much it fetches.
 - A file of the user is read as before, and gives the same case byte for byte.
+
+What is particular to PRISM (`forktail.prism`, `docs/audit/prism_2027_01_01.md`):
+
+- **A file is sent twice in 24 hours** to one address on the internet, and then
+  no more until they are over; who asks too often can be shut out. So a map is
+  fetched once, one after the other, and tried a second time only where nothing
+  came. The whole file of a month is kept, 60 MB, and not the part under the
+  basin, because the next basin needs the same file.
+- **A refusal comes as a page with the status of a success**, and so does the
+  answer for a month that PRISM does not have. What is no map is not kept. The
+  build says what the server wrote, and a later one goes on from there.
+- **A map is made anew in each of the six months after its month.** The build
+  tells of maps that were fetched before the last time.
+- **The version** is in the file of each month, and the case names it. Until
+  December 2020 the maps follow PRISM's mean of 1981 to 2010, from January 2021
+  on that of 1991 to 2020, and the build tells where a period has both.
 
 ### 2.11 Input of EF5/CREST
 
@@ -1527,7 +1589,8 @@ public descriptions, not on a systematic review.
 | The terrain of AORC from 2016 on is smoother than the land, so in steep land its temperature is off by a degree or more in a cell. The build says by how much the heights differ and changes no number. AORC names neither the terrain nor the lapse rate it used, and the rate that fits best changes from year to year: 0.30 to 0.40 degC for 100 m. With the stations at the heights of that terrain and 6.5 K/km from there, the flow of the water year 2017 changes by -0.8% at the outlet of Chiwawa and by -2.5% at that of Camp Branch. In Chiwawa's snow it moves in time: +7.2% from November to March, +26% in the highest 1% of the steps, and a Nash-Sutcliffe efficiency of 0.79 of the daily flow between the two (`docs/audit/aorc_2026_12_27.md`, and with the leaves of the forests as they are now `docs/audit/leaf_area_2026_12_29.md`) | a comparison of years before and after 2016; any snow basin after 2015 |
 | Relative humidity in frost. Stations report it over liquid water, and AORC's is made so; DHSVM takes it over ice (section 4). With the numbers that give DHSVM the vapour of AORC, the flow of the water year 2017 changes by +1.7% on Chiwawa and +0.1% on Camp Branch, and the largest snow by +2.7% and +3.5%. To convert it for DHSVM changes the present cases too, and for a file of the user it has to be known which of the two it holds | a basin with cold winters |
 | The wind of AORC. It is that at 10 m above the ground, and DHSVM takes it as that at `Reference Height`, 36 m in the example. A logarithmic profile over short grass has 1.20 times as much wind there. With that, the flow of the water year 2017 changes by -2.5% on Chiwawa and by -2.2% on Camp Branch, and the highest 1% of the steps by -7.4% on Chiwawa. AORC names no surface for its wind, and over a forest the profile is another one, so to convert it needs a choice (`docs/audit/m2_report_2026_12_28.md`, and `docs/audit/leaf_area_2026_12_29.md` for the numbers). The gauge of Chiwawa cannot make it: 2.5% is little beside what the precipitation of AORC is short of there (`docs/audit/chiwawa_gauge_2026_12_30.md`) | use of AORC with DHSVM |
-| The precipitation of AORC is too low on Chiwawa, by 8% against PRISM's newest mean and by 20% against its oldest (section 2.5), and the build says nothing of it. It could set the mean of the case beside PRISM's newest mean and tell; that of 1981 to 2010 is no test, because until 2015 AORC is made with it. It could also mend it: DHSVM multiplies the precipitation by a map, `Precipitation Multiplier Map` (section 4), and PRISM's mean over AORC's would be one. But the means of PRISM do not agree there either, so a station has to choose between them. Not tried | the user guide, T24; any use of AORC behind the crest of a mountain range |
+| The precipitation of AORC is too low on Chiwawa, by 8% against PRISM's newest mean and by 20% against its oldest (section 2.5), and the build says nothing of it. On request it is brought to the months of PRISM (T30). There these fit the measured flow since 2010 alone: in the water years 1992 to 2010 they leave 213 mm a year to evaporate, as AORC does with 216, and in 2012 to 2024 504 mm, where AORC leaves 269. The build could set the mean of the case beside PRISM's newest mean and tell; that of 1981 to 2010 is no test, because until 2015 AORC is made with it. Not tried | the user guide, T24; any use of AORC behind the crest of a mountain range |
+| The months of PRISM step where a gauge begins or ends, and one gauge can make a month of a small basin. On Chiwawa the map has 0.57 to 0.61 times as much at Trinity as at the next gauge until 2009, before Trinity is in it, and about 0.8 times since 2011. On Camp Branch a gauge on a summit 2 km away is in 65 of 171 months, and in January 2017 PRISM has more than twice what AORC has. The file of each month lists the gauges, so the build could tell when those near the basin change. Not done | any comparison of years with the months of PRISM |
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
 | Terrain shading (slope, aspect and shadows). DHSVM reads maps of it for each month and each step of the day. v0.1 leaves it out, so every cell gets the sunlight of flat, open ground. For the flow of all of Chiwawa that is worth little once the maps keep the light (section 2.9). In small streams inside it the season moves: 28% of the reaches that drain 1 to 10 km2 have over 20% more or less flow in May of the water year 1971. A small basin can face one way as a whole: Camp Branch, 3.4 km2 that face southeast, has 2% more flow in a year without it, and with the light turned as if it faced north 3 to 5% less. PNNL's repository has two programs that make such maps (`DHSVM/program/make_shade_maps_bin.c`, `average_shadow_bin.c`), but not as they are: their maps lose a tenth of the sunlight, and with them the default values fit the gauge worse than with none, with a daily NSE of 0.47 in place of 0.51. The places that have to be mended are in `scripts/acceptance/t23_runs.py` (`MENDED`); `make_shade_maps_netcdf.c`, which does what the first program does for another format, has the same four mistakes, in lines 291, 647, 674 to 676 and 695. What maps of this package would need is in `docs/audit/terrain_shading_2026_12_30.md`, with a function that makes them (`own_maps` in `scripts/acceptance/terrain_shading.py`) | terrain shading, after v0.1 |
 | Authorship and acknowledgements | T25 |

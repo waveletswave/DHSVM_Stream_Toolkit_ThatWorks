@@ -21,6 +21,10 @@ The first release.
   soil of USDA-NRCS (SOLUS100), land cover of USGS (Annual NLCD) and hourly
   weather of NOAA since 1979 (AORC). What was fetched is kept, and a later
   build needs no network. Files of your own will do as well, and everywhere.
+- **The monthly precipitation of PRISM**, on request
+  (`forcing.monthly_precipitation: prism`): the hours of AORC or of a grid of
+  your own are scaled to it. `docs/precipitation.md` says where that helps and
+  where it does not.
 - **Weather of stations or of a grid**, with its clock held against the sun.
 - **Two routing engines** for the channel network: pyflwdir, and GRASS GIS
   where it is installed.

@@ -6,6 +6,7 @@ from datetime import timedelta
 import numpy as np
 import pandas as pd
 
+from forktail import prism
 from forktail.channels import REGIONS
 from forktail.ef5.forcing import on_the_basin
 from forktail.forcing import CLOCK_LIMIT, clock_name
@@ -435,7 +436,8 @@ def _weather(found):
     forcing = case.forcing
     points = forcing.points(case.grid.crs)
     titles = dict.fromkeys(found.manifest["sources"][name]["title"]
-                           for name in forcing.sources)
+                           for name in forcing.sources
+                           if not name.startswith(f"{prism.NAME}_"))
     grid = forcing.form != "stations"
     where = (f"{count(len(points.names), 'cell')} of the grid of "
              f"{_and([found.clean(title) for title in titles])}" if grid else
@@ -500,6 +502,7 @@ def _weather(found):
         "The mean over the cells of the basin, before a model changes it "
         "with the elevation. Months are those of a clock of "
         f"{clock_name(clock)}.", range(1, 5))
+    yield from _by_prism(forcing.record.get("monthly_precipitation"))
     span = forcing.record.get("over_the_period") or {}
     yield table(
         "means", ["Mean over the whole time", "Lowest place",
@@ -509,6 +512,38 @@ def _weather(found):
          for name, (low, high) in span.items() if name != "precipitation"],
         None, (1, 2))
     yield from _record(found)
+
+
+def _by_prism(record):
+    """What the precipitation was before it was brought to PRISM."""
+    if record is None:
+        return
+    name, months = prism.TITLE, record["months"]
+    yield para(
+        f"The precipitation is brought to the monthly sums of {name} "
+        "(forcing.monthly_precipitation): in every cell of the grid all "
+        "hours of a month are multiplied by one factor. So the amount of a "
+        f"month is that of {name}, and the hours in which it falls are those "
+        "of the source of the weather. This report cannot say which of the "
+        "two amounts is closer to the truth; rain gauges or a measured flow "
+        "may. It is no calibration of a model.")
+    rows = [[month, *(number(item[key], 1) for key in (
+        "source_mm", "prism_mm", "case_mm")), *(
+            number(v, 2) for v in item["times"] or ()), *(
+                [] if item["times"] else ["", ""])]
+            for month, item in months.items()]
+    yield table(
+        "prism", ["Month", "Source, mm", f"{name}, mm", "This case, mm",
+                  "Smallest factor", "Largest factor"],
+        rows + [["All", *(number(sum(item[key] for item in months.values()),
+                                 1) for key in ("source_mm", "prism_mm",
+                                                "case_mm")), "", ""]],
+        f"Months as {name} counts them: each ends at 12 UTC on its own last "
+        "day, where the next one begins. They are whole here, also where the "
+        "period has only a part of one. Sums are the mean of the basin, and "
+        "the factors are those of its cells. This case stays below "
+        f"{name} where a cell has no rain in a month, or so little that it "
+        f"would take a factor above {prism.MOST}.", range(1, 6))
 
 
 def _wind(found):

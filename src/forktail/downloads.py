@@ -152,9 +152,9 @@ def about(address):
         "changed": changed and parsedate_to_datetime(changed).isoformat()}
 
 
-def fetched(address):
+def fetched(address, tries=TRIES):
     """What a server sends for an address, as bytes."""
-    return _ask(address, "GET")[1]
+    return _ask(address, "GET", tries=tries)[1]
 
 
 def bucket_file(address):
@@ -244,12 +244,12 @@ def _authorities():
     return context
 
 
-def _ask(address, method, whole=None):
+def _ask(address, method, whole=None, tries=TRIES):
     """The headers and the content of a server's answer. One that is busy,
     cannot be reached, breaks off or sends nothing is asked again, and so is
     one that is not ``whole(headers, content)``; what it does not have is not
     asked for twice."""
-    for number in range(TRIES):
+    for number in range(tries):
         if number:
             time.sleep(WAIT * 2 ** (number - 1))
         try:
