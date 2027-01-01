@@ -188,6 +188,18 @@ def test_a_run_that_ended_early(case):
     assert "EF5 found the precipitation of every step" not in said
 
 
+def test_a_balance_without_the_precipitation(case):
+    """A line can be gone. Nothing is held against the rest."""
+    path = case / "out" / "dhsvm" / "output" / "Mass.Final.Balance"
+    lines = path.read_text().splitlines(keepends=True)
+    rest = [line for line in lines if "Precip/Inflow" not in line]
+    assert len(rest) == len(lines) - 1
+    path.write_text("".join(rest))
+    said = found(case)
+    assert said[MASS] == (OPEN, "DHSVM did not write its balance")
+    assert said[ENDS][0] == PASSED and not {SAYS, GOT} & said.keys()
+
+
 def test_a_run_that_stopped_before_its_balance(case):
     (case / "out" / "dhsvm" / "output" / "Mass.Final.Balance").unlink()
     assert found(case)[ENDS] == (
@@ -702,7 +714,7 @@ def test_a_lapse_rate_that_ends_the_precipitation(case):
 # An even storm over 781,043 cells: the sum of DHSVM can be off by 2.3% of it
 OFF_AS_WELL = "; with the rounding {:.3f} mm. DHSVM's sum of the " \
     "precipitation can be off by up to {} mm as well, and nobody can say by " \
-    "how much, because the case has another one"
+    "how much, because the case may have another one"
 
 
 @pytest.mark.parametrize("rain, error, asked, unknown, mass, got", [

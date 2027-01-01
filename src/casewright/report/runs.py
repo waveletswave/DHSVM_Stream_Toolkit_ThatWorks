@@ -156,8 +156,8 @@ class Run:
     @property
     def rain_unsure(self):
         """By how much DHSVM's sum of the precipitation can be off, mm, where
-        nobody can say how far it is, because the case has another one; else
-        0. Nobody can say it either where the case has none. But then the
+        nobody can say how far it is, because the case may have another one;
+        else 0. Nobody can say it either where the case has none. But then the
         lapse rate takes more away than there is, and the cells get so
         different amounts that they are not all rounded to the same side."""
         got = self.of_balance(RAIN)

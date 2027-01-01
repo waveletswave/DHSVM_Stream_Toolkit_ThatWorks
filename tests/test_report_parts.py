@@ -662,6 +662,8 @@ def test_what_is_left_of_the_mass_error(found, rain, error, start, end, part,
     assert f"Added up with more digits, {left}" + (
         f" That is {MORE}. Rounding does not explain it: {more}"
         if more else " The water of EF5") in text
+    # where nothing falls there is no sum of it
+    assert ("The precipitation is added up cell by cell" in text) == (rain > 0)
 
 
 def test_the_sum_of_the_precipitation_is_off_too(found):
@@ -672,17 +674,17 @@ def test_the_sum_of_the_precipitation_is_off_too(found):
     said = "and the balance takes the one from the other. {}Added up with " \
         "more digits, {} of the precipitation.{} The water of EF5"
     assert said.format(
-        "The precipitation is added up in the same way, and that sum is off "
+        "The precipitation is added up cell by cell too, and that sum is off "
         "by -1.073 mm in the whole run. ", "0.001 mm are left, 0.0010%", ""
         ) in read(outcome.runs(found))[0]
     # its rounding does not make 9 mm: another storm came in, and nobody
     # knows how far the sum of that one is off
     run.asked = 90.0
     assert said.format(
-        "", "1.072 mm are left, 1.0836%", " The precipitation is added up in "
-        "the same way, and that sum can be off by up to 2.30 mm. Nobody can "
-        "say by how much, because the case has another one. So water can be "
-        "lost here, or none.") in read(outcome.runs(found))[0]
+        "", "1.072 mm are left, 1.0836%", " The precipitation is added up "
+        "cell by cell too, and that sum can be off by up to 2.30 mm. Nobody "
+        "can say by how much, because the case may have another one. So water "
+        "can be lost here, or none.") in read(outcome.runs(found))[0]
     # more than that
     run.balance = [("Precip/Inflow", 98.932), ("Mass Error (mm)", -13.9)]
     assert said.format(
@@ -707,6 +709,18 @@ def test_water_that_did_not_come_in(found, rain, error, left, more):
         in read(outcome.runs(found))[0]
 
 
+def test_a_balance_without_the_precipitation(found):
+    """Then there is no share of it, and no sum of it that can be off."""
+    run = found.runs["dhsvm"]
+    run.balance = [("Mass Error (mm)", -0.985)]
+    run.rounding, run.asked = Rounding(12345, 0.911, -0.073), 113.0
+    text = read(outcome.runs(found))[0]
+    assert "What does not add up is 0.985 mm by DHSVM's own balance. That " \
+        "number includes a rounding" in text
+    assert "and the balance takes the one from the other. Added up with " \
+        "more digits, 0.001 mm are left. The water of EF5" in text
+
+
 def test_a_dhsvm_that_adds_up_with_more_digits(found):
     run = found.runs["dhsvm"]
     run.balance = [("Precip/Inflow", 113.0), ("Mass Error (mm)", 0.002)]
@@ -718,7 +732,7 @@ def test_a_dhsvm_that_adds_up_with_more_digits(found):
         "digits for that than the seven of the published DHSVM. This sum is " \
         "off by 0.000 mm at the start and by 0.000 mm at the end, and the " \
         "balance takes the one from the other. The precipitation is added " \
-        "up in the same way, and that sum is off by 0.000 mm in the whole " \
+        "up cell by cell too, and that sum is off by 0.000 mm in the whole " \
         "run. Added up with more digits, 0.002 mm are left" in text
     assert "includes a rounding" not in text
 

@@ -350,17 +350,17 @@ def _what_is_left(run):
         f"This sum is off by {signed(off.start, 3)} mm at the start and by "
         f"{signed(off.end, 3)} mm at the end, and the balance takes the one "
         "from the other. "
-        + (f"The precipitation is added up in the same way, and that sum is "
+        + ("The precipitation is added up cell by cell too, and that sum is "
            f"off by {signed(run.rain_off, 3)} mm in the whole run. "
            if rain and run.rain_off is not None else "")
         + f"Added up with more digits, {number(abs(left), 3)} mm are left"
         f"{share(left)}."
     ) + {True: f" That is {more}. Rounding does not explain it: {loses}",
          False: "", None:
-         " The precipitation is added up in the same way, and that sum can be "
-         f"off by up to {number(run.rain_unsure, 2)} mm. Nobody can say by "
-         "how much, because the case has another one. So water can be lost "
-         "here, or none."}[lost(run)]
+         " The precipitation is added up cell by cell too, and that sum can "
+         f"be off by up to {number(run.rain_unsure, 2)} mm. Nobody can say by "
+         "how much, because the case may have another one. So water can be "
+         "lost here, or none."}[lost(run)]
 
 
 def _two_ways(found, run):
