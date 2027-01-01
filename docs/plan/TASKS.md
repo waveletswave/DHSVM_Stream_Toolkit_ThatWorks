@@ -584,29 +584,6 @@ has the choices and the criteria.
   in part (Cane Creek needs the repair of the quick start; 62 of the 64 basins)
   and missed (the overlap of the Chiwawa, by 0.05 points).
 
-**T27 Does the area at which channels begin fit the terrain?** Issue #94. The
-check report says whether `routing.channel_area_m2` passes the constant drop
-test, and suggests a least area. It changes no value of the user and no default.
-The maintainer asked for it on 2026-12-31.
-- Accepted when: the numbers are those of TauDEM's DropAnalysis at each of 60
-  areas on Camp Branch, Cane Creek and Chiwawa; `report_again.py` gets every
-  number of the page again, with the streams found in another way; the standard
-  case and the input of the models are the same byte for byte as before; each
-  word of the first page stands on a real case.
-- `standalone_CA/diagnostics/drop_analysis.py` is no source for it: it takes
-  each link between two confluences for a stream. Its result for Camp Branch,
-  0.095 km2, is wrong, and so are the documents that had it. They say so now.
-- Result: all of it is met. The area of the Camp Branch case passes, which says
-  little there. PNNL's area for Chiwawa, 0.405 km2, just fails, |t| 2.09, and
-  from 0.5 km2 on every area that was tried passes.
-- Beside the streams that the USGS has mapped the test is no good judge. In 14
-  of 62 basins, and on Chiwawa, the area that the report suggests gives fewer km
-  of channel, and in 6 of the 14 so does the smallest one that passes, which the
-  papers take. In dunes and on karst the test has nothing against channels at
-  all. So an area that fails is "not done" on the first page and not "not
-  passed", as issue #94 had it at first: somebody has to look at a map.
-- Status: `docs/audit/constant_drop_2026_12_31.md`.
-
 **T30 The precipitation by the monthly totals of PRISM.** On request
 (`forcing.monthly_precipitation: prism`, off by default) the hours of a month in
 a cell of AORC or of a grid are multiplied by one factor, so that they add up to
@@ -632,6 +609,29 @@ and both scaled to PRISM.
 - Not done: the figure for a basin of the user; a word of the build where the
   gauges of PRISM near the basin change (PLAN.md, section 7).
 - Status: `docs/audit/prism_2027_01_01.md`.
+
+**T27 Does the area at which channels begin fit the terrain?** Issue #94. The
+check report says whether `routing.channel_area_m2` passes the constant drop
+test, and suggests a least area. It changes no value of the user and no default.
+The maintainer asked for it on 2026-12-31.
+- Accepted when: the numbers are those of TauDEM's DropAnalysis at each of 60
+  areas on Camp Branch, Cane Creek and Chiwawa; `report_again.py` gets every
+  number of the page again, with the streams found in another way; the standard
+  case and the input of the models are the same byte for byte as before; each
+  word of the first page stands on a real case.
+- `standalone_CA/diagnostics/drop_analysis.py` is no source for it: it takes
+  each link between two confluences for a stream. Its result for Camp Branch,
+  0.095 km2, is wrong, and so are the documents that had it. They say so now.
+- Result: all of it is met. The area of the Camp Branch case passes, which says
+  little there. PNNL's area for Chiwawa, 0.405 km2, just fails, |t| 2.09, and
+  from 0.5 km2 on every area that was tried passes.
+- Beside the streams that the USGS has mapped the test is no good judge. In 14
+  of 62 basins, and on Chiwawa, the area that the report suggests gives fewer km
+  of channel, and in 6 of the 14 so does the smallest one that passes, which the
+  papers take. In dunes and on karst the test has nothing against channels at
+  all. So an area that fails is "not done" on the first page and not "not
+  passed", as issue #94 had it at first: somebody has to look at a map.
+- Status: `docs/audit/constant_drop_2026_12_31.md`.
 
 **T25 Release v0.1.0.**
 - The package has had its name, Forktail, since 2027-01-01. Before that it was

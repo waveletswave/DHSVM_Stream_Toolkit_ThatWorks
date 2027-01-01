@@ -93,7 +93,6 @@ The measurements are in `docs/audit/`: `end_to_end_2026_12_28.md`, which compare
 
 - `src/forktail/`, `tests/`: Forktail and its tests.
 - `docs/quick_start.md`, `docs/adding_a_model.md`: how to use Forktail, and how to put another model into it. `docs/examples/` holds what the quick start needs.
-- `docs/precipitation.md`: AORC, NLDAS-2 and the monthly totals of PRISM, on Chiwawa and beside rain gauges.
 - `docs/reports/`: what `forktail report` writes, for Camp Branch and for Chiwawa.
 - `docs/plan/`: the plan and the task list. Read [`AGENTS.md`](./AGENTS.md) before changing anything.
 - `docs/audit/`: the audit trail. What was measured for Forktail, and for the earlier toolkit the standalone rebuild inventory and the per-stage audits (slope conditioning, soil-depth sensitivity, the Tier B unit fix, the Tier E network orientation fix, the drop-analysis Strahler cache, the cross-engine comparison with WW-DHSVM). Forktail was called `casewright` until January 1, 2027, and the records from before keep that name.
