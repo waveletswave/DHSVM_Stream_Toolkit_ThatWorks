@@ -3,7 +3,7 @@ programs in docs/examples.
 
 What a page shows is held beside the package, without the network and without
 a model: every change to a configuration has its place in the example that
-`casewright init` writes, what comes out of the changes is a configuration
+`forktail init` writes, what comes out of the changes is a configuration
 that can be used, and a message that is quoted is one that the package has.
 The walk through the quick start on a new computer is an acceptance run
 (scripts/acceptance/t24_quick_start.py)."""
@@ -30,15 +30,15 @@ from scipy.ndimage import binary_erosion
 from test_dhsvm_input import camp_branch
 from test_routing import CAMP_BRANCH
 
-from casewright import threedep
-from casewright.basin import BasinError
-from casewright.cli import main
-from casewright.config import load_config, parse_config, template_text
-from casewright.dhsvm.directions import (StrandedWaterError,
-                                         check_stranded_water)
-from casewright.grid import RegularGrid
-from casewright.routing import flow_graph
-from casewright.terrain import terrain_case
+from forktail import threedep
+from forktail.basin import BasinError
+from forktail.cli import main
+from forktail.config import load_config, parse_config, template_text
+from forktail.dhsvm.directions import (StrandedWaterError,
+                                       check_stranded_water)
+from forktail.grid import RegularGrid
+from forktail.routing import flow_graph
+from forktail.terrain import terrain_case
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -107,11 +107,11 @@ def test_the_configurations_of_the_quick_start_can_be_used(script, tmp_path):
             path.write_text(path.read_text() + "\n".join(body) + "\n")
         elif kind == "bash":
             for words in map(shlex.split, body):
-                if words[:2] == ["casewright", "init"]:
+                if words[:2] == ["forktail", "init"]:
                     (tmp_path / words[2]).write_text(template_text())
                 elif words[0] == "cp" and words[1].endswith(".yaml"):
                     shutil.copy(tmp_path / words[1], tmp_path / words[2])
-                elif words[:2] == ["casewright", "build"]:
+                elif words[:2] == ["forktail", "build"]:
                     config = load_config(tmp_path / words[2])
                     used.add((config.name, config.output_dir.name,
                               config.models))
@@ -134,9 +134,9 @@ def test_the_configurations_of_the_quick_start_can_be_used(script, tmp_path):
 
 def test_the_commands_of_the_quick_start_exist(script):
     said = commands(script.boxes(PAGES[QUICK.name]))
-    ours = {words[1] for words in said if words[0] == "casewright"}
+    ours = {words[1] for words in said if words[0] == "forktail"}
     assert ours == {"--version", "init", "validate", "build", "report"}
-    toolkit = "../DHSVM_Stream_Toolkit_ThatWorks/"
+    toolkit = "../forktail/"
     files = {word for words in said for word in words
              if word.startswith(toolkit)}
     assert len(files) == 4
@@ -163,7 +163,7 @@ def test_a_message_that_is_quoted_is_one_of_the_package():
     quoted = re.findall(r"^\| `([^`]+)`", table, re.MULTILINE)
     assert len(quoted) == 12
     texts = "\n".join(
-        node.value for path in (ROOT / "src" / "casewright").rglob("*.py")
+        node.value for path in (ROOT / "src" / "forktail").rglob("*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.Constant) and isinstance(node.value, str))
     for part in quoted:
@@ -199,14 +199,14 @@ def test_the_walk_types_what_the_page_says(script, tmp_path):
 
 
 def test_a_build_that_stops_where_the_page_says_so(script):
-    page = "```bash\ncasewright build a.yaml\n```\n```text\n{}\n```\n"
-    log = ("#### $ casewright build a.yaml\ncasewright: no\n"
-           "#### failed: casewright build a.yaml\n#### box 0: 1 s\n")
-    assert script.problems(page.format("casewright: ..."), log) == []
+    page = "```bash\nforktail build a.yaml\n```\n```text\n{}\n```\n"
+    log = ("#### $ forktail build a.yaml\nforktail: no\n"
+           "#### failed: forktail build a.yaml\n#### box 0: 1 s\n")
+    assert script.problems(page.format("forktail: ..."), log) == []
     assert "failed" in script.problems(page.format("..."), log)[0]
-    went = log.replace("#### failed: casewright build a.yaml\n", "")
+    went = log.replace("#### failed: forktail build a.yaml\n", "")
     assert "did not stop" in script.problems(
-        page.format("casewright: ..."), went)[0]
+        page.format("forktail: ..."), went)[0]
 
 
 # ----------------------------- the examples ----------------------------
@@ -325,7 +325,7 @@ def test_a_dam_is_lowered_and_the_case_can_be_built(tmp_path, capsys):
     assert data["dem"] == {
         "map": "file", "path": "lowered.tif", "source":
         f"3DEP, in cells of 28.1577 m, {count} of them lowered by up to "
-        f"{fall.max():.3f} m with docs/examples/lower_dem.py of casewright",
+        f"{fall.max():.3f} m with docs/examples/lower_dem.py of Forktail",
         "version": "2022-07-25", "licence": "public domain"}
     path.write_text(yaml.safe_dump(data))
     assert main(["build", str(path)]) == 0
@@ -368,7 +368,7 @@ def test_a_new_dem_of_a_file_of_which_nothing_is_known(lower_dem, tmp_path):
     assert data["dem"] == {
         "map": "file", "path": "new.tif", "source": "dem.tif, in cells of 30 "
         "m, 2 of them lowered by up to 1.500 m with docs/examples/"
-        "lower_dem.py of casewright"}
+        "lower_dem.py of Forktail"}
     assert parse_config(data, tmp_path).dem_path == tmp_path / "new.tif"
 
 
@@ -595,8 +595,8 @@ def test_the_runoff_of_a_month(tmp_path):
 def test_the_model_of_the_page_works(script, tmp_path):
     """Put the boxes into a copy of the package, run the tests that the page
     has, and let the model run on a case."""
-    shutil.copytree(ROOT / "src" / "casewright",
-                    tmp_path / "src" / "casewright",
+    shutil.copytree(ROOT / "src" / "forktail",
+                    tmp_path / "src" / "forktail",
                     ignore=shutil.ignore_patterns("__pycache__"))
     boxes = script.boxes(PAGES[MODEL.name])
     for kind, name, body in boxes:
@@ -629,5 +629,5 @@ def test_the_model_of_the_page_works(script, tmp_path):
     rain, flow, left = map(float, re.findall(r"([\d.]+) m3", said))
     assert flow > 0 and rain == pytest.approx(flow + left, abs=0.01)
     # the example of the package can still be read
-    run("-c", "from casewright.config import template_text; import yaml; "
+    run("-c", "from forktail.config import template_text; import yaml; "
               "assert yaml.safe_load(template_text())")

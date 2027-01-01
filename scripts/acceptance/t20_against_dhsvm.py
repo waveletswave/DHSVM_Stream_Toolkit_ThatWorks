@@ -9,7 +9,7 @@
 
 EF5 and WORK are those of t20_ef5.py; run that first, it fetches the data.
 
-One configuration names both models, and `casewright build` writes the input
+One configuration names both models, and `forktail build` writes the input
 of both from the same standard case. Each routing engine has two:
 
 - `aorc`: that of t20_ef5.py for the water year 2017, with the soil of
@@ -59,9 +59,9 @@ import t18_end_to_end as t18  # noqa: E402
 import t20_ef5 as t20  # noqa: E402
 from crest_again import Case  # noqa: E402
 
-from casewright.config import template_text  # noqa: E402
-from casewright.ef5.check import run_ef5  # noqa: E402
-from casewright.standard_case import read_case  # noqa: E402
+from forktail.config import template_text  # noqa: E402
+from forktail.ef5.check import run_ef5  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 POINTS = HERE.parents[1] / "docs/audit/end_to_end_2026_12_28/points.csv"
 ENGINES = "pyflwdir", "grass"

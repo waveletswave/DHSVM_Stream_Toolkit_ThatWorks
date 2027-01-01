@@ -21,7 +21,7 @@ that is not public. scripts/diagnostics/chiwawa_ef5/setup.sh fetches and
 builds it: DHSVM, EF5, wader and PNNL's example; and it lists the packages of
 Ubuntu that it needs, GRASS among them. DHSVM and the example are taken from
 where setup.sh leaves them, CHI_WORK or else ~/chiwawa_ef5, and CB_DHSVM can
-name another DHSVM. wader has to be installed beside casewright, with pip. Then
+name another DHSVM. wader has to be installed beside Forktail, with pip. Then
 this makes chiwawa, which starts no EF5, in about 10 minutes:
 
     python scripts/acceptance/t19_report.py none ~/chiwawa_again chiwawa
@@ -30,8 +30,8 @@ camp_branch needs CB_MET and CB_GDAL_PYTHON besides, and arrowwood what begins
 with AR: see t18_end_to_end.py.
 
 Each case is made as somebody makes it who has the README: its files lie in
-its folder, `casewright build` runs there, wader is asked and its answer is
-kept, the models run, and `casewright report` writes the report. Then the case
+its folder, `forktail build` runs there, wader is asked and its answer is
+kept, the models run, and `forktail report` writes the report. Then the case
 is made once more from the states at the end, and the report of this second
 one is looked at. The criteria are those of issue #76:
 
@@ -130,7 +130,7 @@ import wader_rules  # noqa: E402
 from report_again import (Case, Page, compared,  # noqa: E402
                           of_the_runs_before)
 
-from casewright.report.wader import KNOWN_AT, RULES  # noqa: E402
+from forktail.report.wader import KNOWN_AT, RULES  # noqa: E402
 
 RECORD = HERE.parents[1] / "docs" / "audit" / "end_to_end_2026_12_28"
 ENGINES, PASSES = ("pyflwdir", "grass"), ("first", "second")
@@ -164,15 +164,15 @@ PNNL = {"version": "commit e6f333d of https://github.com/pnnl/DHSVM-PNNL",
         "stay with it. They stand in LICENSE.txt, which was added to the "
         "repository at d9a7d10 on 2026-12-19, so e6f333d does not have it "
         "yet. The example names no other terms"}
-SCRIPT = "scripts/acceptance/{}.py of casewright"
+SCRIPT = "scripts/acceptance/{}.py of Forktail"
 TYPED = """\
-    git clone https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks
-    cd DHSVM_Stream_Toolkit_ThatWorks
+    git clone https://github.com/waveletswave/forktail
+    cd forktail
     git checkout {commit}
     bash scripts/diagnostics/chiwawa_ef5/setup.sh
-    python3.12 -m venv ~/casewright
-    ~/casewright/bin/pip install -e ".[dev]" ~/chiwawa_ef5/wader
-    ~/casewright/bin/python scripts/acceptance/t19_report.py \\
+    python3.12 -m venv ~/forktail-env
+    ~/forktail-env/bin/pip install -e ".[dev]" ~/chiwawa_ef5/wader
+    ~/forktail-env/bin/python scripts/acceptance/t19_report.py \\
       """
 THEN = ("On Ubuntu 24.04, with the packages that the head of "
         "scripts/diagnostics/chiwawa_ef5/setup.sh lists, these lines start "
@@ -194,7 +194,7 @@ PREPARED = {    # how the files of a case were made, and its runs
         "called by this one, and nobody has to start it."),
     AORC: (
         "The two files in given/ are those of tests/fixtures/camp_branch in "
-        "the repository of casewright. The README there says how they were "
+        "the repository of Forktail. The README there says how they were "
         "made: two commands of GDAL cut the DEM out of a tile of 3DEP, and "
         "the polygon is the outline of the basin in an earlier DEM. The build "
         "fetches the soil, the vegetation and the weather by itself.",
@@ -208,7 +208,7 @@ PREPARED = {    # how the files of a case were made, and its runs
         "camp_branch_aorc/pyflwdir/second then."),
     "camp_branch": (
         "The DEM and the polygon in given/ are those of "
-        "tests/fixtures/camp_branch in the repository of casewright, and the "
+        "tests/fixtures/camp_branch in the repository of Forktail, and the "
         "README there says how they were made. The station file is the user's "
         "own, and so is the input of the case as it is now.",
         "scripts/acceptance/t19_report.py there makes the run before, this "
@@ -216,7 +216,7 @@ PREPARED = {    # how the files of a case were made, and its runs
         "it."),
     "arrowwood": (
         "The DEM in given/ is that of tests/fixtures/arrowwood in the "
-        "repository of casewright, and the README there says how it was made. "
+        "repository of Forktail, and the README there says how it was made. "
         "The polygon is the outline of the basin in the case as it is now. "
         "That case and the station file are the user's own.",
         "scripts/acceptance/t19_report.py there makes the run before, this "
@@ -335,10 +335,10 @@ def gathered(folder, data):
 
 def told(folder, *arguments):
     """Run a command of the package in a folder; return what it said."""
-    done = subprocess.run([sys.executable, "-m", "casewright", *arguments],
+    done = subprocess.run([sys.executable, "-m", "forktail", *arguments],
                           cwd=folder, capture_output=True, text=True)
     if done.returncode:
-        raise SystemExit(f"{folder}: casewright {' '.join(arguments)} "
+        raise SystemExit(f"{folder}: forktail {' '.join(arguments)} "
                          f"failed\n{done.stderr}")
     return done.stdout
 
@@ -380,7 +380,7 @@ def of_this_code():
                               capture_output=True, text=True,
                               check=True).stdout.strip()
     return {"id": git("rev-parse", "HEAD"), "changed": bool(
-        git("status", "--porcelain", "--", "src/casewright")),
+        git("status", "--porcelain", "--", "src/forktail")),
         "public": bool(git("branch", "--remotes", "--contains", "HEAD"))}
 
 
@@ -440,7 +440,7 @@ def known_findings(basin, engine, says):
 def built_by(folder):
     """What the build of the case at ``folder`` says of its own code."""
     return json.loads((folder / "out" / "standard_case" / "manifest.json"
-                       ).read_text())["software"]["casewright_commit"]
+                       ).read_text())["software"]["forktail_commit"]
 
 
 def section(folder, basin, engine, others):
@@ -621,7 +621,7 @@ def by_its_report(folder, ef5):
         f"{folder.parent.name}_by_its_report"))         # as deep
     programs = root / "bin"
     programs.mkdir()
-    for name, program in (("casewright", f"{sys.executable} -m casewright"),
+    for name, program in (("forktail", f"{sys.executable} -m forktail"),
                           ("wader", f"{sys.executable} -m wader"),
                           ("DHSVM", os.environ["CB_DHSVM"]), ("ef5", ef5)):
         (programs / name).write_text(f'#!/bin/sh\nexec {program} "$@"\n')

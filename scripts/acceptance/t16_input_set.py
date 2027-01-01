@@ -36,7 +36,7 @@ Chiwawa the channel network is this package's, as in t11_chiwawa_flows.py.
   them takes away the shadows of the terrain; the sun and the snow of both
   runs are reported for it.
 
-Part 3, both basins from the start with `casewright build`, with each routing
+Part 3, both basins from the start with `forktail build`, with each routing
 engine: the package's own basin and network, the present numbers for soil,
 vegetation and constants, a cold start.
 
@@ -110,20 +110,20 @@ import wader_rules  # noqa: E402
 from common import CASE, CHI, DHSVM  # noqa: E402
 from stranded_water import chiwawa_files  # noqa: E402
 
-from casewright.channels import cut_depths  # noqa: E402
-from casewright.config import load_config  # noqa: E402
-from casewright.dhsvm.input_set import write_input_set  # noqa: E402
-from casewright.dhsvm.settings import CONSTANTS  # noqa: E402
-from casewright.dhsvm.streams import write_streams  # noqa: E402
-from casewright.forcing import add_forcing  # noqa: E402
-from casewright.routing import ENGINES  # noqa: E402
-from casewright.soil import add_soil  # noqa: E402
-from casewright.soil_depth import (add_cut_depths,  # noqa: E402
-                                   add_soil_depth)
-from casewright.standard_case import (Field, Source,  # noqa: E402
-                                      StandardCase, read_case, write_case)
-from casewright.terrain import terrain_case  # noqa: E402
-from casewright.vegetation import add_vegetation  # noqa: E402
+from forktail.channels import cut_depths  # noqa: E402
+from forktail.config import load_config  # noqa: E402
+from forktail.dhsvm.input_set import write_input_set  # noqa: E402
+from forktail.dhsvm.settings import CONSTANTS  # noqa: E402
+from forktail.dhsvm.streams import write_streams  # noqa: E402
+from forktail.forcing import add_forcing  # noqa: E402
+from forktail.routing import ENGINES  # noqa: E402
+from forktail.soil import add_soil  # noqa: E402
+from forktail.soil_depth import (add_cut_depths,  # noqa: E402
+                                 add_soil_depth)
+from forktail.standard_case import (Field, Source,  # noqa: E402
+                                    StandardCase, read_case, write_case)
+from forktail.terrain import terrain_case  # noqa: E402
+from forktail.vegetation import add_vegetation  # noqa: E402
 
 SOURCE = DHSVM.parents[1] / "src" / "DHSVM" / "sourcecode"
 KEYS = TESTS / "fixtures" / "dhsvm" / "keys.csv"
@@ -332,12 +332,12 @@ def finished(folder):
 
 
 def build(path):
-    """Run `casewright build` as a command; return the folder of the input of
+    """Run `forktail build` as a command; return the folder of the input of
     DHSVM and what the command said."""
-    done = subprocess.run([sys.executable, "-m", "casewright", "build", path],
+    done = subprocess.run([sys.executable, "-m", "forktail", "build", path],
                           capture_output=True, text=True)
     if done.returncode:
-        raise SystemExit(f"{path}: casewright build failed\n{done.stderr}")
+        raise SystemExit(f"{path}: forktail build failed\n{done.stderr}")
     out = yaml.safe_load(path.read_text())["case"]["output_dir"]
     return path.parent / out / "dhsvm", done.stdout
 
@@ -466,7 +466,7 @@ def same_files(old, new):
 def present_case(basin):
     """The present case as this package has it: the grid, the DEM and the
     mask of the DHSVM input with this package's network, and all else from
-    the configuration, in the order of `casewright build`."""
+    the configuration, in the order of `forktail build`."""
     folder = empty(basin.folder / "present")
     own = {"folder": str(own_states(basin)), "stamp": basin.tag(basin.start)}
     (folder / "case.yaml").write_text(yaml.safe_dump(basin.configuration(

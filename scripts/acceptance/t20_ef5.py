@@ -7,9 +7,9 @@ the script may fill, about 1 GB. GRASS must be installed. The first time needs
 the network: AORC, SOLUS100 and Annual NLCD are fetched, about 2 GB, and what
 the case needs of them, 22 MB, stays in WORK/cache.
 
-`casewright build` writes the input for the water year 2017, 8,760 steps of an
+`forktail build` writes the input for the water year 2017, 8,760 steps of an
 hour, from the boundary and the DEM on, and EF5 runs in the folder as it is.
-crest_again.py, which uses nothing of casewright, says what EF5 should make
+crest_again.py, which uses nothing of Forktail, says what EF5 should make
 of the case. Each routing engine has a case whose parameters are `derived`.
 All of its runoff goes into the interflow. A third case, `given`, has numbers
 and rasters of a user, among them one that is impervious in part, so that
@@ -81,11 +81,11 @@ sys.path[:0] = [str(HERE), str(TESTS)]
 from crest_again import Case, water_balance, water_left  # noqa: E402
 from test_standard_case import same  # noqa: E402
 
-from casewright.config import template_text  # noqa: E402
-from casewright.ef5.check import check_inputs, check_log, run_ef5  # noqa: E402
-from casewright.ef5.grids import COMPRESSION, tiff_tags  # noqa: E402
-from casewright.ef5.terrain import EF5Error  # noqa: E402
-from casewright.standard_case import read_case  # noqa: E402
+from forktail.config import template_text  # noqa: E402
+from forktail.ef5.check import check_inputs, check_log, run_ef5  # noqa: E402
+from forktail.ef5.grids import COMPRESSION, tiff_tags  # noqa: E402
+from forktail.ef5.terrain import EF5Error  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 FIXTURES = TESTS / "fixtures" / "camp_branch"
 START, MIDDLE, END = (datetime(2016, 10, 1, 5), datetime(2017, 3, 17, 5),
@@ -106,7 +106,7 @@ CASES = ("pyflwdir", "grass", "given")
 
 # ----------------------------- the cases -------------------------------
 def configuration(work, folder, case, start=START, end=END, minutes=60):
-    """The example of `casewright init` for Camp Branch and EF5."""
+    """The example of `forktail init` for Camp Branch and EF5."""
     data = yaml.safe_load(template_text())
     data["case"] = {"name": "camp_branch", "output_dir": str(folder / "out"),
                     "cache_dir": str(work / "cache")}
@@ -154,15 +154,15 @@ def write_rasters(work):
 
 
 def build(folder, data):
-    """Run `casewright build`; return the folder for EF5."""
+    """Run `forktail build`; return the folder for EF5."""
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     path = folder / "case.yaml"
     path.write_text(yaml.safe_dump(data))
-    done = subprocess.run([sys.executable, "-m", "casewright", "build", path],
+    done = subprocess.run([sys.executable, "-m", "forktail", "build", path],
                           capture_output=True, text=True)
     if done.returncode:
-        raise SystemExit(f"{path}: casewright build failed\n{done.stderr}")
+        raise SystemExit(f"{path}: forktail build failed\n{done.stderr}")
     (folder / "said.txt").write_text(done.stdout)
     return folder / "out" / "ef5"
 

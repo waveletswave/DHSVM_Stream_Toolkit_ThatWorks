@@ -106,8 +106,8 @@ import t16_input_set as t16  # noqa: E402
 import t18_end_to_end as t18  # noqa: E402
 import t20_ef5 as t20  # noqa: E402
 
-from casewright import nlcd  # noqa: E402
-from casewright.standard_case import read_case  # noqa: E402
+from forktail import nlcd  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 ROOT = HERE.parents[1]
 AUDIT = ROOT / "docs" / "audit"
@@ -158,7 +158,7 @@ def the_package_before(folder):
                    check=True)
     environment = {"PYTHONPATH": str(folder / "src")}
     used = subprocess.run(
-        [sys.executable, "-c", "import casewright; print(casewright.__file__)"
+        [sys.executable, "-c", "import forktail; print(forktail.__file__)"
          ], env={**os.environ, **environment}, check=True,
         capture_output=True, text=True).stdout
     if not used.startswith(str(folder)):
@@ -173,7 +173,7 @@ def built(folder, data, name, environment=()):
     path.write_text(yaml.safe_dump(data))
     status, said = solus.build(path, environment)
     if status:
-        raise SystemExit(f"{path}: casewright build failed\n{said}")
+        raise SystemExit(f"{path}: forktail build failed\n{said}")
     made = folder / name
     made.parent.mkdir(exist_ok=True)
     return Path(data["case"]["output_dir"]).rename(made)

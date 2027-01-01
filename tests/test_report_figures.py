@@ -1,4 +1,4 @@
-"""The figures of a report (casewright/report/figures.py)."""
+"""The figures of a report (forktail/report/figures.py)."""
 
 import re
 import warnings
@@ -14,9 +14,9 @@ from rasterio.errors import NotGeoreferencedWarning
 from rasterio.io import MemoryFile
 from test_dhsvm_input import camp_branch
 
-from casewright.cli import main
-from casewright.report import figures
-from casewright.standard_case import read_case
+from forktail.cli import main
+from forktail.report import figures
+from forktail.standard_case import read_case
 
 
 @pytest.fixture(scope="module")

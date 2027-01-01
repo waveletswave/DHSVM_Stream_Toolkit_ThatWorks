@@ -3,7 +3,7 @@
 From an empty computer to a finished run of DHSVM: first on a small basin
 whose files are in this repository, then on a basin of your own.
 
-`casewright` prepares the input of hydrological models. You give it the
+Forktail prepares the input of hydrological models. You give it the
 boundary of a basin and one configuration file. For the conterminous United
 States it downloads the elevations, the soil, the land cover and the weather.
 It writes every file that DHSVM reads, and from the same case the input of
@@ -11,7 +11,7 @@ EF5/CREST. The models are programs of their own, and so is
 [wader](https://github.com/waveletswave/wader), which looks for mistakes in
 that input before a model runs.
 
-1. [Install casewright](#1-install-casewright)
+1. [Install Forktail](#1-install-forktail)
 2. [Build DHSVM and install wader](#2-build-dhsvm-and-install-wader)
 3. [A first case](#3-a-first-case)
 4. [Look at the flow](#4-look-at-the-flow)
@@ -38,20 +38,20 @@ change in a file: the lines with `-` go, those with `+` come, and the others
 show the place. The other boxes show what comes out, with `...` for what is
 left out.
 
-## 1. Install casewright
+## 1. Install Forktail
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y git python3-venv build-essential cmake
-python3 -m venv casewright-env
-. casewright-env/bin/activate
-git clone https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks.git
-pip install ./DHSVM_Stream_Toolkit_ThatWorks
-casewright --version
+python3 -m venv forktail-env
+. forktail-env/bin/activate
+git clone https://github.com/waveletswave/forktail.git
+pip install ./forktail
+forktail --version
 ```
 ```text
 ...
-casewright 0.1.0.dev0
+forktail 0.1.0.dev0
 ```
 
 It needs Python 3.11 or later. The first two lines are for Ubuntu and need the
@@ -59,7 +59,7 @@ rights of an administrator; section 10 has a way without them. On Debian the
 two lines should be the same, but that was not tried.
 
 The environment holds for this window. In a new one, or after a break, go to
-the same folder and activate it again with `. casewright-env/bin/activate`.
+the same folder and activate it again with `. forktail-env/bin/activate`.
 
 ## 2. Build DHSVM and install wader
 
@@ -77,7 +77,7 @@ bash wader/scripts/build_dhsvm.sh
 
 The second line takes wader as it was when this page was written; a newer one
 may have more rules. Its script fetches DHSVM from PNNL's repository at the
-commit `e6f333d`, for which `casewright` writes, and builds it. The last line
+commit `e6f333d`, for which Forktail writes, and builds it. The last line
 that it prints says where the program is. The line with `export` is for
 computers with CMake 4 or with GCC 14 and later, which refuse DHSVM as it is
 written. Older ones do not mind it: with GCC 13 the program is the same, byte
@@ -92,8 +92,8 @@ forest. Its boundary is among the tests of this repository.
 mkdir first
 cd first
 mkdir data
-cp ../DHSVM_Stream_Toolkit_ThatWorks/tests/fixtures/camp_branch/basin.geojson data/
-casewright init camp_branch.yaml
+cp ../forktail/tests/fixtures/camp_branch/basin.geojson data/
+forktail init camp_branch.yaml
 ```
 
 `init` writes an example configuration in which every setting is explained.
@@ -127,14 +127,14 @@ report:
   wader: wader.json
   preparation: >-
     basin.geojson is that of tests/fixtures/camp_branch in the repository of
-    casewright, whose README says how it was made
+    Forktail, whose README says how it was made
 ```
 
 `validate` reads the configuration and looks for the files that it names. It
 says all that is wrong at once, with the name of the setting.
 
 ```bash
-casewright validate camp_branch.yaml
+forktail validate camp_branch.yaml
 ```
 ```text
 camp_branch.yaml: ok
@@ -157,7 +157,7 @@ weather, and keeps the 24 MB that it needs in the folder `cache`. A later
 build takes them from there.
 
 ```bash
-casewright build camp_branch.yaml
+forktail build camp_branch.yaml
 ```
 ```text
 dem: 3DEP of USGS, 1/3 arc-second, tile n36w084 of 2026-12-18; fetched on ... and kept in /home/you/first/cache
@@ -223,7 +223,7 @@ number. It should be small beside the others.
 
 ```bash
 cd ../..
-casewright report camp_branch.yaml
+forktail report camp_branch.yaml
 ```
 ```text
 not done: The flow beside another run or a gauge: the configuration names none to compare with, report.flows
@@ -273,12 +273,12 @@ Every case has a folder of its own, because a build never writes over an
 older one. This one needs no download.
 
 ```bash
-casewright build second.yaml
+forktail build second.yaml
 cd second/dhsvm
 wader check dhsvm INPUT --json > ../../wader_second.json
 ~/.cache/wader/dhsvm/e6f333d/bin/DHSVM INPUT > dhsvm.log
 cd ../..
-casewright report second.yaml
+forktail report second.yaml
 ```
 
 This is the same year again, from the state that it left the first time. A
@@ -287,7 +287,7 @@ month. The first number is what drains through the outlet, in km2, from what
 the build says.
 
 ```bash
-python ../DHSVM_Stream_Toolkit_ThatWorks/docs/examples/monthly_runoff.py 3.425 output second
+python ../forktail/docs/examples/monthly_runoff.py 3.425 output second
 ```
 ```text
          output  second
@@ -363,7 +363,7 @@ A `derived` parameter is made from the soil, the slopes and the channels that
 DHSVM gets as well. None is calibrated.
 
 ```bash
-casewright build both.yaml
+forktail build both.yaml
 cd both/ef5
 wader check ef5 control.txt
 ~/.cache/wader/ef5/ac5b513/bin/ef5 control.txt > ef5.log
@@ -371,7 +371,7 @@ cd ../dhsvm
 wader check dhsvm INPUT --json > ../../wader_both.json
 ~/.cache/wader/dhsvm/e6f333d/bin/DHSVM INPUT > dhsvm.log
 cd ../..
-casewright report both.yaml
+forktail report both.yaml
 ```
 ```text
 ...
@@ -425,8 +425,8 @@ cd ..
 mkdir own
 cd own
 mkdir data
-cp ../DHSVM_Stream_Toolkit_ThatWorks/docs/examples/cane_creek.geojson data/basin.geojson
-casewright init cane_creek.yaml
+cp ../forktail/docs/examples/cane_creek.geojson data/basin.geojson
+forktail init cane_creek.yaml
 ```
 
 **The elevations** come with the build. It takes them from the map of 3DEP
@@ -502,13 +502,13 @@ build goes through; take years later.
 +  end: 2019-11-01T05:00
 ```
 ```bash
-casewright build cane_creek.yaml
+forktail build cane_creek.yaml
 ```
 ```text
 dem: 3DEP of USGS, 1/3 arc-second, n37w080 of 2021-03-05, n36w080 of 2024-06-11; fetched on ... and kept in /home/you/own/cache
 ...
 note: two tiles of the elevation map meet in the basin, and they are not of the same terrain: in 5,699 cells that both have they differ by 0.16 m in the median and 1.25 m at most, at x ... y .... There may be a step in the terrain along that line. Look at the channels there
-casewright: DHSVM would leave water on the ground:
+forktail: DHSVM would leave water on the ground:
   - from 304 of the 21679 basin cells (1.40%) DHSVM's own flow directions, which it takes from the DEM, lead to no channel cell; their water would stay on the ground, in 9 places
   - x 665535.0 y 3984735.0: 116 cells; the water goes round in 2 of them
 ...
@@ -534,7 +534,7 @@ the water of the case down to the first channel, and lowers those cells on the
 way that are not below the one before.
 
 ```bash
-python ../DHSVM_Stream_Toolkit_ThatWorks/docs/examples/lower_dem.py cane_creek.yaml data/dem_lowered.tif
+python ../forktail/docs/examples/lower_dem.py cane_creek.yaml data/dem_lowered.tif
 ```
 ```text
 the water of 304 basin cells, 1.40% of the basin, stayed in 9 places
@@ -586,16 +586,16 @@ printed at its end:
 -  as_of: 2024-06-11         # the map as it was on that day
 +  map: file
 +  path: data/dem_lowered.tif
-+  source: '3DEP of USGS, 1/3 arc-second: elevation, in cells of 30 m, 15 of them lowered by up to 0.421 m with docs/examples/lower_dem.py of casewright'
++  source: '3DEP of USGS, 1/3 arc-second: elevation, in cells of 30 m, 15 of them lowered by up to 0.421 m with docs/examples/lower_dem.py of Forktail'
 +  version: n37w080 of 2021-03-05, n36w080 of 2024-06-11
 +  licence: public domain; USGS asks to be named as the source of what is made from it
 ```
 ```bash
-casewright build cane_creek.yaml
+forktail build cane_creek.yaml
 ```
 ```text
 ...
-casewright: SOLUS100: 79 cells of the basin, 0.4% of it, have no value. Set soil.missing_in_basin to nearest to give them the class of the nearest cell that has one
+forktail: SOLUS100: 79 cells of the basin, 0.4% of it, have no value. Set soil.missing_in_basin to nearest to give them the class of the nearest cell that has one
 ```
 
 **The soil map has holes**, mostly at open water and bare rock. For a few
@@ -606,7 +606,7 @@ cells the nearest soil will do:
 +  missing_in_basin: nearest   # or stop: basin cells where the map has no
 ```
 ```bash
-casewright build cane_creek.yaml
+forktail build cane_creek.yaml
 ```
 ```text
 ...
@@ -674,7 +674,7 @@ was fetched whole is kept.
 
 ## 9. Before you use a number
 
-The [README](../README.md#the-new-preprocessor-casewright-in-development) has
+The [README](../README.md#the-new-preprocessor-forktail-in-development) has
 the measurements behind these points, and the report on your case says which
 of them it knows to hold there.
 
@@ -692,7 +692,7 @@ of them it knows to hold there.
     mm ([USGS](https://pubs.usgs.gov/sir/2007/5007/table2.html), the Naches and
     the upper Yakima). A case with every default has a third less flow there
     than the gauge, and this is likely the larger part of the reason
-    ([issue #83](https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks/issues/83)).
+    ([issue #83](https://github.com/waveletswave/forktail/issues/83)).
   - *Without one.* Build a case of whole years, and hold the mm a year that
     the build prints against those of
     [PRISM](https://prism.oregonstate.edu/explorer) for the same months, and of
@@ -762,8 +762,8 @@ all of it into a folder of your own. With it, this stands in place of the
 first four lines of section 1:
 
 ```console
-conda create -n casewright -c conda-forge python=3.12 git make cmake gcc gxx binutils
-conda activate casewright
+conda create -n forktail -c conda-forge python=3.12 git make cmake gcc gxx binutils
+conda activate forktail
 ```
 
 In a new window, activate it again with the second line. For EF5, in place of

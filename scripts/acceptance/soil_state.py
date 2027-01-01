@@ -33,7 +33,7 @@ tables say what the state holds, the moisture of each layer and the water on
 the ground, and the moisture that the run from it has after the year.
 
 At last the package writes the input of the example from this state, as
-`casewright build` does, and has to tell how many cells hold less than no
+`forktail build` does, and has to tell how many cells hold less than no
 water, less than field capacity under the root zones and more than their pores
 hold, and how much is missing under the root zones. The cells are counted here
 in the file; the water is what DHSVM starts with in the third run beyond the

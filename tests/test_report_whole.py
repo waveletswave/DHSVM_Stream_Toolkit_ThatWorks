@@ -1,4 +1,4 @@
-"""The report as a whole (casewright/report/whole.py and its parts) and the
+"""The report as a whole (forktail/report/whole.py and its parts) and the
 command that writes it."""
 
 import json
@@ -25,18 +25,18 @@ from test_report_checks import ask, flow, path_of, report
 from test_report_wader import FLATS, THREE, says
 from test_routing import configuration
 
-from casewright import ADDRESS, __version__
-from casewright.cli import main
-from casewright.dhsvm.input_set import at_the_example
-from casewright.dhsvm.settings import CONSTANTS
-from casewright.report import land, origin, outcome, whole
-from casewright.report.checks import FAILED, NONE, OPEN, PASSED
-from casewright.report.look import look, without_report
-from casewright.report.page import Paths
-from casewright.report.wader import RULES
-from casewright.report.whole import NUMBER, PARTS, WORDS
-from casewright.standard_case import (OVERSTORY_VALUES, SOIL_VALUES,
-                                      VEGETATION_VALUES, checksum, read_case)
+from forktail import ADDRESS, __version__
+from forktail.cli import main
+from forktail.dhsvm.input_set import at_the_example
+from forktail.dhsvm.settings import CONSTANTS
+from forktail.report import land, origin, outcome, whole
+from forktail.report.checks import FAILED, NONE, OPEN, PASSED
+from forktail.report.look import look, without_report
+from forktail.report.page import Paths
+from forktail.report.wader import RULES
+from forktail.report.whole import NUMBER, PARTS, WORDS
+from forktail.standard_case import (OVERSTORY_VALUES, SOIL_VALUES,
+                                    VEGETATION_VALUES, checksum, read_case)
 
 
 class Page(HTMLParser):
@@ -453,7 +453,7 @@ def test_the_channels(made, page):
 def test_the_ground(made, page):
     assert page.tables["soil_classes"][1:] == [
         ["sandy_loam", "4,276", "100.0",
-         "defaults of casewright, not calibrated"]]
+         "defaults of Forktail, not calibrated"]]
     (name, cells, part, has, _), = page.tables["vegetation_classes"][1:]
     assert (name, cells, part, has) == ("forest", "4,276", "100.0",
                                         "overstory of 20 m over 95% of a "
@@ -675,10 +675,10 @@ def test_the_constants_and_the_options(page):
     options = {row[0]: row[1:] for row in page.tables["options"][1:]}
     assert options["Shading"] == [
         "FALSE", "every cell gets the sunlight of flat ground",
-        "set by casewright"]
+        "set by Forktail"]
     assert options["Gradient"][2] == "the user, models.dhsvm.gradient"
     assert options["Interpolation"][2] == \
-        "a default of casewright, forcing.interpolation"
+        "a default of Forktail, forcing.interpolation"
 
 
 def test_the_constants_of_the_basin_that_pnnls_example_has(made):
@@ -748,13 +748,13 @@ def test_the_parameters_of_ef5(made, page):
 
 def test_how_to_make_it_again(made, page):
     text = "".join(page.parts["again"])
-    steps = ["casewright build case.yaml", "cd out/dhsvm",
+    steps = ["forktail build case.yaml", "cd out/dhsvm",
              "wader check dhsvm INPUT --json > ../../wader.json",
              "DHSVM INPUT", "cd out/ef5", "ef5 control.txt > ef5.log",
-             "casewright report case.yaml"]
+             "forktail report case.yaml"]
     places = [text.index(step) for step in steps]
     assert places == sorted(places)
-    assert f"casewright build {path_of(made).name}" in text
+    assert f"forktail build {path_of(made).name}" in text
     # the configuration is there as a whole, but for its folders
     shown = yaml.safe_load(text.split("no build reads it.")[1])
     read = yaml.safe_load((made / "out" / "build.yaml").read_text())
@@ -771,7 +771,7 @@ def test_how_to_make_it_again(made, page):
         f"{there} at {code}, {number}"
         fr"|{there}, {number}\. manifest.json does not name the commit"
         fr"|commit {code}, {number}\. It is not known to be in {there}: it "
-        "can be one of a fork, or somebody's own", programs["casewright"])
+        "can be one of a fork, or somebody's own", programs["forktail"])
     assert programs["DHSVM, the one that the input is written for"] == \
         "https://github.com/pnnl/DHSVM-PNNL at e6f333d"
     assert programs["EF5, the one that the input is written for"] == \
@@ -954,7 +954,7 @@ def test_a_case_that_cannot_be_read(case, capsys, break_it, said):
     capsys.readouterr()
     assert main(["report", str(path_of(case))]) == 1
     err = capsys.readouterr().err
-    assert err.startswith("casewright: ") and said in err
+    assert err.startswith("forktail: ") and said in err
     assert not (case / "out" / "report.html").exists()
 
 
@@ -1020,7 +1020,7 @@ def test_classes_of_the_drainage_area():
     ({"folder": "s", "stamp": "10.01.2017.00.00.00"}, None,
      "the state of 2017-10-01 00:00, the end of another run")])
 def test_where_a_run_starts(made, state, begin, said):
-    from casewright.config import GivenStates
+    from forktail.config import GivenStates
     found = look(path_of(made))
     run = found.runs["dhsvm"]
     options = replace(found.config.dhsvm, start=GivenStates(

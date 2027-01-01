@@ -1,5 +1,5 @@
 """The precipitation that DHSVM should get from the weather of a case
-(casewright/report/rain.py)."""
+(forktail/report/rain.py)."""
 
 from types import SimpleNamespace
 
@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from rasterio.crs import CRS
 
-from casewright.grid import RegularGrid
-from casewright.report.rain import _rounded, for_dhsvm
+from forktail.grid import RegularGrid
+from forktail.report.rain import _rounded, for_dhsvm
 
 HEIGHT = np.array([[500.0, 900.0, 1300.0], [600.0, 700.0, 2000.0]])
 INSIDE = np.array([[1, 1, 1], [1, 1, 0]])       # the highest is outside

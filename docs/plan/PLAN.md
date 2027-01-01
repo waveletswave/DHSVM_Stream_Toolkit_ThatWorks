@@ -1,4 +1,4 @@
-# Plan for casewright v0.1
+# Plan for Forktail v0.1
 
 A preprocessor for distributed hydrological models: from a basin boundary, a
 grid and a period to a case the model runs, for more than one model. Release
@@ -118,7 +118,7 @@ leaves the region.
 7. Writers put a valid soil and vegetation class outside the basin too.
 8. **A case for DHSVM is checked against DHSVM's own flow directions.** DHSVM
    reads none: it takes them from the DEM, whatever directions the network
-   was made from (section 4). `casewright build` follows them on the DEM of
+   was made from (section 4). `forktail build` follows them on the DEM of
    the case, for eight routing neighbours, and stops where they lead from a
    cell of the basin to no channel cell, because the water of that cell would
    stay on the ground without a message. It names the number of cells, their
@@ -249,7 +249,7 @@ the conterminous United States, in cells of 30 arc seconds, about 800 m. Every
 number of the two test cases was made a second time by other code, from the
 bucket on.
 
-- *What is fetched* (`casewright.aorc`). NOAA keeps a Zarr store for each year
+- *What is fetched* (`forktail.aorc`). NOAA keeps a Zarr store for each year
   in a public bucket, cut into pieces of 144 hours by 128 rows by 256 columns.
   The pieces under the basin are fetched whole, eight variables with about 1 GB
   for a year, and checked against the checksums of the bucket; the cells around
@@ -360,7 +360,7 @@ just south of it. DHSVM takes it for one in the grid there, reads its maps
 past their end and stops with a segmentation fault (run). It misreads the
 column just east of the grid in the same way, and goes on. A station in
 either is written one cell further out, and
-`casewright.dhsvm.forcing.notes` says which. On PNNL's grid of Chiwawa two of
+`forktail.dhsvm.forcing.notes` says which. On PNNL's grid of Chiwawa two of
 the cells of AORC are.
 
 EF5 reads grids, so stations are interpolated for it, with the same weights
@@ -414,7 +414,7 @@ every cell, here and in 2.3, 2.7 and 2.8. What GDAL does by default, to save
 time, lets it be an eighth of a cell of that map off, and gave 0.7% of the
 cells of Chiwawa the land cover next door. rasterio's `reproject` can be told
 otherwise only from version 1.5 on, and older ones say nothing, so
-`casewright.grid.warped` does it for all (run:
+`forktail.grid.warped` does it for all (run:
 `docs/audit/nlcd_2026_12_27.md`).
 
 **SOLUS100** is the 100 m soil map of USDA-NRCS for the conterminous United
@@ -452,7 +452,7 @@ first of these that has a value gives it:
    capillary drive, albedo, thermal conductivity and capacity), PNNL's
    Chiwawa example, the same for every class.
 
-Neither 2 nor 3 is calibrated, and `casewright build` names each class that
+Neither 2 nor 3 is calibrated, and `forktail build` names each class that
 relies on them. A class with a name of one's own needs the seven values of 2
 from the configuration.
 
@@ -512,7 +512,7 @@ greatest depth have no default, there or here (source:
 `createstreamnetwork.py:43-44`): they are the choice that decides the map,
 and a range that suits one basin does not suit another (see below, the soil
 survey). Among the cells at or above a maximum the term makes no difference;
-`casewright build` prints their share of the basin for each term, and the
+`forktail build` prints their share of the basin for each term, and the
 manifest holds it.
 
 What differs from PNNL's script:
@@ -539,7 +539,7 @@ the soil layers add up to; the message gives the number of such cells and
 the shallowest. Bedrock data make no map here: the soil survey is a
 comparison only.
 
-**Cut depth.** `casewright build` gives every channel cell its cut depth
+**Cut depth.** `forktail build` gives every channel cell its cut depth
 from the soil depth of that cell: `channels.cut_depth: soil_depth` (the
 default) for `channels.cut_depth_fraction` of it, 0.95 by default, or
 `bank_height` for the bank height of the reach where that is less.
@@ -612,14 +612,14 @@ that has the value gives it:
    its stomata close, twelve of an overstory and four of an understory,
    PNNL's Chiwawa example, the same for every class.
 
-What comes from 2 or 3 is not calibrated, and `casewright build` names each
+What comes from 2 or 3 is not calibrated, and `forktail build` names each
 class that relies on it. The other values say which vegetation it is and have
 no default with `uniform` and `file`: cover, height, trunk space, leaf area
 and albedo of each month, the least resistance of the stomata, and the share
 of the roots in each soil layer. Those shares have to add up to 1, which
 DHSVM does not check.
 
-**The table for the classes of Annual NLCD** (`casewright.nlcd`). DHSVM comes
+**The table for the classes of Annual NLCD** (`forktail.nlcd`). DHSVM comes
 with none: PNNL's input files have one class each. The four forest classes,
 woody wetlands among them, have an overstory and an understory; shrub, grass,
 pasture, crops, herbaceous wetlands and the two lower classes of developed
@@ -660,7 +660,7 @@ land an understory; the other five no canopy.
 The default moisture thresholds are one number for every soil. That of the
 understory, 0.1, is not above the wilting point of nine of the twelve texture
 classes of 2.6. On such a soil the stomata stay open until the soil is at its
-wilting point, and close at once; `casewright build` names each canopy layer
+wilting point, and close at once; `forktail build` names each canopy layer
 and soil of the basin where that is so.
 
 **Burn severity.** `vegetation.burn` names a raster of a burn severity index,
@@ -727,7 +727,7 @@ input:
 Issue #56. Record: `docs/audit/input_set_2026_12_27.md`. The whole chain
 against the present cases: issue #69, `docs/audit/end_to_end_2026_12_28.md`.
 
-With the section `models.dhsvm` in the configuration, `casewright build`
+With the section `models.dhsvm` in the configuration, `forktail build`
 writes a second folder next to the standard case. It holds the input file of
 DHSVM and every file that this names, and DHSVM is started in it. Its paths
 are relative, so the folder can be moved, and its place does not count for
@@ -744,7 +744,7 @@ the room that DHSVM has for a path (section 4).
 
 None of the constants has a default. They depend on the basin or on the
 forcing, and PNNL's examples hold some that were fitted. The example of
-`casewright init` has 13 of PNNL's Chiwawa case, DHSVM's own numbers for two
+`forktail init` has 13 of PNNL's Chiwawa case, DHSVM's own numbers for two
 that this case lacks, and a `Reference Height` of 36 m, as the case of Camp
 Branch, where PNNL's has 75 m. They are not calibrated for another basin. The
 build says so and names those that are PNNL's.
@@ -827,9 +827,9 @@ runs from such a cell to the next one until it has filled up.
 
 ### 2.10 Data from public servers
 
-`casewright build` downloads the elevations of 3DEP (T26), SOLUS100 (T12),
+`forktail build` downloads the elevations of 3DEP (T26), SOLUS100 (T12),
 Annual NLCD (T14) and AORC (T15). The same holds for all of them
-(`casewright.downloads`):
+(`forktail.downloads`):
 
 - **Once.** What a request brings is kept in a folder of its own under
   `case.cache_dir`, by default `cache` beside the configuration. The name of
@@ -864,7 +864,7 @@ Annual NLCD (T14) and AORC (T15). The same holds for all of them
 - The tests have a server of their own on the computer that runs them, and
   use no network.
 
-What is particular to the elevations (`casewright.threedep`,
+What is particular to the elevations (`forktail.threedep`,
 `docs/audit/dem_2026_12_31.md`):
 
 - **The map of 1/3 arc-second**, about 10 m, serves every size of a cell. A
@@ -906,7 +906,7 @@ What is particular to the elevations (`casewright.threedep`,
 Issue #74. Records: `docs/audit/ef5_input_set_2026_12_28.md`, and for snow
 `docs/audit/ef5_snow_2026_12_29.md`.
 
-With the section `models.ef5` in the configuration, `casewright build` writes
+With the section `models.ef5` in the configuration, `forktail build` writes
 a folder `ef5` beside the standard case, and EF5 is started in it: `ef5
 control.txt`. It holds the terrain (T10), a grid of precipitation, one of
 evapotranspiration and with snow one of the temperature for every step, the
@@ -1006,7 +1006,7 @@ what EF5 makes of them, with the numbers of the case. No two numbers make the
 one season of the melt into the other, and a set that was calibrated with EF5
 has the difference in it.
 
-**Before EF5 starts**, `casewright build` and `run_ef5` read every file that
+**Before EF5 starts**, `forktail build` and `run_ef5` read every file that
 the control file names. They stop where one is missing, lies elsewhere than
 the DEM, has a cell of the basin without a value or is no GeoTIFF of the one
 kind that EF5 reads (section 3.4), or where a temperature is above 70 degC,
@@ -1073,7 +1073,7 @@ h with both engines, and on Camp Branch with the weather made 10 degC colder:
 Issue #76. Record: `docs/audit/check_report_2026_12_29.md`. The reports of three
 cases are in `docs/reports/`, one of them with a gauge.
 
-`casewright report` writes `report.html` into the folder of the case: one file
+`forktail report` writes `report.html` into the folder of the case: one file
 with its maps and charts inside, for any browser and for paper. It is made for
 someone who has not seen the work. Its first page says what the case is, what
 of it is in order, what is not, and what nobody has looked at. Above the checks
@@ -1434,7 +1434,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | An understory may be without leaf area, but in such a month neither it nor the soil under it gives off water: the soil evaporates only where a class has no understory | source: `MassEnergyBalance.c:400`, `CanopyResistance.c:73`; run: DHSVM goes on, without NaN |
 | The leaf area of a canopy layer is that of the ground which the layer covers: DHSVM multiplies it by the cover. An understory covers the whole cell | source: `InitNewMonth.c:124`, `InitTables.c:531`, `545` |
 | The trunk space of an overstory ends at 0.76 of the height of the understory or above it; without an understory, at `Ground Roughness` or above | source: `CalcAerodynamic.c:115-128`, `constants.h:26`, `56`; run: 1.0 m above an understory of 1.5 m stops DHSVM with status 48, 1.2 m does not |
-| `Reference Height` is above 0.76 of the tallest canopy. Below that the wind in the canopy comes out negative, below 0.63 it is no number, and DHSVM goes on: with 10 m over trees of 20 m, evapotranspiration and mass error are NaN, the exit status is 0, and the flow of the first day still looks right. `casewright build` asks for a height above the top of the tallest canopy | source: `CalcAerodynamic.c:102-103`, `131-137`; run: `docs/audit/vegetation_2026_12_27.md` |
+| `Reference Height` is above 0.76 of the tallest canopy. Below that the wind in the canopy comes out negative, below 0.63 it is no number, and DHSVM goes on: with 10 m over trees of 20 m, evapotranspiration and mass error are NaN, the exit status is 0, and the flow of the first day still looks right. `forktail build` asks for a height above the top of the tallest canopy | source: `CalcAerodynamic.c:102-103`, `131-137`; run: `docs/audit/vegetation_2026_12_27.md` |
 | A vegetation class whose name starts with glacier, in small letters or capitals, is ice: where less than 1 m of snow water is left on it, DHSVM sets 5 m | source: `InitTables.c:344-351`, `MassEnergyBalance.c:314-320`; run: all 4,334 cells of Camp Branch on the first day |
 | `Diffuse Radiation Attenuation` is the share of the diffuse light that passes the overstory. With `Canopy radiation attenuation mode = VARIABLE` DHSVM computes that share itself, from a leaf area that it never sets, and always gets 1; this package writes `FIXED` | source: `RadiationBalance.c:311-312`, `data.h:565`, `InitTables.c:433`, `InitNewMonth.c:140-149` |
 | An impervious fraction above 0 needs a routing file for impervious surfaces, which v0.1 has no data for, so 0.0 is written | source: `InitTables.c:384-393`, `618-624` |
@@ -1474,7 +1474,7 @@ The plan uses `chrimerss/EF5@ac5b513` only.
 | The albedo of snow falls with its age, which DHSVM counts in steps and stops at 365 of them: with hourly steps after 15 days | source: `MakeLocalMetData.c:333-336`, `CalcSnowAlbedo.c:43-61` |
 | The path of the initial state folder, with its closing `/`, has at most 85 characters | source: `InitModelState.c:77-80`, `settings.h:94` |
 | No road files in v0.1: a misplaced parenthesis keeps this version from reading road classes | source: `DHSVMChannel.c:107-108`; reported |
-| Every cell of the mask needs a way to a channel cell along DHSVM's own flow directions. DHSVM reads none: it takes them from the DEM by steepest descent, counts a level neighbour as downhill, and lets a pit give to its lowest neighbour. Where cells pass the water round on a flat or in a pit, it stays on the ground unless one of them has a channel. DHSVM gives no message and ends with status 0. PNNL's Chiwawa case has 147 such cells, 0.27% of the basin. `casewright build` checks this and stops (section 2.3); the check holds for `Routing Neighbors = 8`, which the input file has to set. An elevation of exactly 0 m inside the basin is taken for a cell outside, so its neighbours pass over it, except a pit; the check follows that too | source: `SlopeAspect.c:178-227`, `264`, `282-308`, `RouteSurface.c:61-114`, `DHSVMChannel.c:240-251`; run, without the case of 0 m: `docs/audit/chiwawa_flows_2026_12_26.md`, `docs/audit/stranded_water_2026_12_27.md` |
+| Every cell of the mask needs a way to a channel cell along DHSVM's own flow directions. DHSVM reads none: it takes them from the DEM by steepest descent, counts a level neighbour as downhill, and lets a pit give to its lowest neighbour. Where cells pass the water round on a flat or in a pit, it stays on the ground unless one of them has a channel. DHSVM gives no message and ends with status 0. PNNL's Chiwawa case has 147 such cells, 0.27% of the basin. `forktail build` checks this and stops (section 2.3); the check holds for `Routing Neighbors = 8`, which the input file has to set. An elevation of exactly 0 m inside the basin is taken for a cell outside, so its neighbours pass over it, except a pit; the check follows that too | source: `SlopeAspect.c:178-227`, `264`, `282-308`, `RouteSurface.c:61-114`, `DHSVMChannel.c:240-251`; run, without the case of 0 m: `docs/audit/chiwawa_flows_2026_12_26.md`, `docs/audit/stranded_water_2026_12_27.md` |
 
 DHSVM has no dynamic vegetation in this version. Land-use change over time
 means consecutive runs linked by state files; that is left for v0.2.
@@ -1521,7 +1521,7 @@ public descriptions, not on a systematic review.
 | DHSVM with `Routing Neighbors = 4`, its default, splits the water of a cell between at most two neighbours (`SlopeAspect.c:135-177`). The check of section 2.3 is for 8. With 4 and PNNL's network 280 cells of Chiwawa, 0.51%, have no way out at all, and 0.87% of its water reaches no channel (review of M2, not repeated here) | a case that sets 4 |
 | Terrain shading (slope, aspect and shadows). DHSVM reads maps of it for each month and each step of the day. v0.1 leaves it out, so every cell gets the sunlight of flat, open ground. For the flow of all of Chiwawa that is worth little once the maps keep the light (section 2.9). In small streams inside it the season moves: 28% of the reaches that drain 1 to 10 km2 have over 20% more or less flow in May of the water year 1971. A small basin can face one way as a whole: Camp Branch, 3.4 km2 that face southeast, has 2% more flow in a year without it, and with the light turned as if it faced north 3 to 5% less. PNNL's repository has two programs that make such maps (`DHSVM/program/make_shade_maps_bin.c`, `average_shadow_bin.c`), but not as they are: their maps lose a tenth of the sunlight, and with them the default values fit the gauge worse than with none, with a daily NSE of 0.47 in place of 0.51. The places that have to be mended are in `scripts/acceptance/t23_runs.py` (`MENDED`); `make_shade_maps_netcdf.c`, which does what the first program does for another format, has the same four mistakes, in lines 291, 647, 674 to 676 and 695. What maps of this package would need is in `docs/audit/terrain_shading_2026_12_30.md`, with a function that makes them (`own_maps` in `scripts/acceptance/terrain_shading.py`) | terrain shading, after v0.1 |
 | Authorship and acknowledgements | T25 |
-| Package name; `casewright` is a working name | T25 |
+| Package name; `forktail` is a working name | T25 |
 
 **From the review of M2, for later.** The review of the pull requests 57 to
 67, on 2026-12-27, found what had to change before they are merged, which is

@@ -12,11 +12,11 @@ import rasterio
 from rasterio.crs import CRS
 from rasterio.transform import Affine
 
-from casewright import standard_case
-from casewright.grid import RegularGrid, UnsupportedOption
-from casewright.standard_case import (CaseError, Check, Field, Network,
-                                      Parameter, Source, StandardCase,
-                                      read_case, write_case)
+from forktail import standard_case
+from forktail.grid import RegularGrid, UnsupportedOption
+from forktail.standard_case import (CaseError, Check, Field, Network,
+                                    Parameter, Source, StandardCase,
+                                    read_case, write_case)
 
 UTM = CRS.from_epsg(32617)
 
@@ -103,8 +103,8 @@ def test_the_manifest_names_the_commit_of_the_code(tmp_path, monkeypatch):
         folder = tmp_path / str(known is None)
         write_case(case(), folder)
         made = json.loads((folder / "manifest.json").read_text())
-        assert made["software"]["casewright_commit"] == known
-        assert "casewright" in made["software"]
+        assert made["software"]["forktail_commit"] == known
+        assert "forktail" in made["software"]
 
 
 def test_round_trip_changes_nothing(tmp_path):

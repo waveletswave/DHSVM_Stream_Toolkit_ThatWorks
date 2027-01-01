@@ -16,18 +16,18 @@ from test_routing import CAMP_BRANCH, configuration, needs_grass
 from test_soil import SOIL, class_raster, classes
 from test_standard_case import UTM, case as small_case, same
 
-from casewright.channels import CUT_FRACTION
-from casewright.cli import main
-from casewright.config import load_config, parse_config, template_text
-from casewright.dhsvm.soil import SoilFileError, write_soil_depth_map
-from casewright.dhsvm.streams import write_streams
-from casewright.grid import RegularGrid
-from casewright.soil_depth import (DRAINAGE_AREA, ELEVATION, SLOPE, Formula,
-                                   SoilDepthError, Term, add_cut_depths,
-                                   add_soil_depth, horn_slope, terrain_depth)
-from casewright.standard_case import (CaseError, Field, Soil, SoilDepth,
-                                      Source, StandardCase, read_case,
-                                      write_case)
+from forktail.channels import CUT_FRACTION
+from forktail.cli import main
+from forktail.config import load_config, parse_config, template_text
+from forktail.dhsvm.soil import SoilFileError, write_soil_depth_map
+from forktail.dhsvm.streams import write_streams
+from forktail.grid import RegularGrid
+from forktail.soil_depth import (DRAINAGE_AREA, ELEVATION, SLOPE, Formula,
+                                 SoilDepthError, Term, add_cut_depths,
+                                 add_soil_depth, horn_slope, terrain_depth)
+from forktail.standard_case import (CaseError, Field, Soil, SoilDepth,
+                                    Source, StandardCase, read_case,
+                                    write_case)
 
 PNNL = Formula(2.0, 6.0)
 DEPTH = {"map": "formula", "least_m": 2.0, "greatest_m": 6.0}
@@ -825,7 +825,7 @@ def test_build_stops_at_soil_that_is_too_shallow(tmp_path, capsys):
     path = with_depth(tmp_path, least_m=1.9, greatest_m=6.0)
     assert main(["build", str(path)]) == 1
     err = capsys.readouterr().err
-    found = re.search(r"casewright: soil depth: (\d+) cells of the basin "
+    found = re.search(r"forktail: soil depth: (\d+) cells of the basin "
                       r"\((\d+\.\d)%\) have soil that is not deeper than the "
                       r"soil layers, which add up to 1.9 m; the shallowest "
                       r"has 1.9 m", err)
@@ -1003,7 +1003,7 @@ def test_validate_names_a_missing_depth_raster(tmp_path, capsys):
 
 
 def test_the_template_has_a_soil_depth(tmp_path):
-    path = tmp_path / "casewright.yaml"
+    path = tmp_path / "forktail.yaml"
     path.write_text(template_text(), encoding="utf-8")
     config = load_config(path)
     assert config.soil.depth.map == "formula"

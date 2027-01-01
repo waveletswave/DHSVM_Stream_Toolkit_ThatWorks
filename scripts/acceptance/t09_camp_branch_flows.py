@@ -30,7 +30,7 @@ maintainer chooses the default from the result.
 
 standing_water.csv, added on 2026-12-27: what is on the ground and the canopy
 at the end of each run, and the cells from which DHSVM's own flow directions
-lead to no channel cell of the run's network (casewright.dhsvm.directions).
+lead to no channel cell of the run's network (forktail.dhsvm.directions).
 """
 
 import argparse
@@ -48,11 +48,11 @@ import pandas as pd
 import rasterio
 import yaml
 
-from casewright.channels import REGIONS, bank_cut_depths, cut_depths
-from casewright.config import load_config
-from casewright.dhsvm.directions import dhsvm_targets, stranded
-from casewright.dhsvm.streams import write_streams
-from casewright.terrain import terrain_case
+from forktail.channels import REGIONS, bank_cut_depths, cut_depths
+from forktail.config import load_config
+from forktail.dhsvm.directions import dhsvm_targets, stranded
+from forktail.dhsvm.streams import write_streams
+from forktail.terrain import terrain_case
 
 ROOT = Path(__file__).resolve().parents[2]
 OLD = ROOT / "standalone_CA"

@@ -28,14 +28,14 @@ from pathlib import Path
 import numpy as np
 from t08_outlets import camp_branch, chiwawa
 
-from casewright.basin import derive_basin
-from casewright.ef5.check import check_inputs, check_log
-from casewright.ef5.terrain import NODATA, read_ascii, write_ascii
-from casewright.ef5.uniform_rain import (BEGIN, run_uniform_rain,
-                                         write_uniform_rain)
-from casewright.network import build_network
-from casewright.routing import ENGINES, route, to_grass
-from casewright.standard_case import Field, Source, StandardCase
+from forktail.basin import derive_basin
+from forktail.ef5.check import check_inputs, check_log
+from forktail.ef5.terrain import NODATA, read_ascii, write_ascii
+from forktail.ef5.uniform_rain import (BEGIN, run_uniform_rain,
+                                       write_uniform_rain)
+from forktail.network import build_network
+from forktail.routing import ENGINES, route, to_grass
+from forktail.standard_case import Field, Source, StandardCase
 
 LIMIT = 0.01
 
@@ -112,7 +112,7 @@ def main():
              for name, basin in (("Chiwawa", chiwawa(args.chiwawa)),
                                  ("Camp Branch", camp_branch()))
              for engine in ENGINES]
-    work = Path(tempfile.mkdtemp(prefix="casewright-ef5-"))
+    work = Path(tempfile.mkdtemp(prefix="forktail-ef5-"))
     try:
         with ThreadPoolExecutor(4) as pool:
             rain = list(pool.map(lambda i: rain_line(

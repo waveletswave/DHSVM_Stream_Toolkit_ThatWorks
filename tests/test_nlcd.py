@@ -23,18 +23,18 @@ from test_soil import SOIL, camp_branch_grid, class_raster, soiled, with_soil
 from test_standard_case import same
 from test_vegetation import BURN, CHIWAWA, as_configured
 
-from casewright import downloads, nlcd
-from casewright.cli import main
-from casewright.config import parse_config
-from casewright.downloads import DownloadError
-from casewright.grid import RegularGrid
-from casewright.nlcd import (CLASSES, LEAVES, NOAH, land_cover, root_shares,
-                             table)
-from casewright.standard_case import (layer_values, read_case,
-                                      vegetation_class_problems)
-from casewright.vegetation import (VegetationError, add_vegetation,
-                                   build_classes, uncalibrated,
-                                   uncalibrated_notes)
+from forktail import downloads, nlcd
+from forktail.cli import main
+from forktail.config import parse_config
+from forktail.downloads import DownloadError
+from forktail.grid import RegularGrid
+from forktail.nlcd import (CLASSES, LEAVES, NOAH, land_cover, root_shares,
+                           table)
+from forktail.standard_case import (layer_values, read_case,
+                                    vegetation_class_problems)
+from forktail.vegetation import (VegetationError, add_vegetation,
+                                 build_classes, uncalibrated,
+                                 uncalibrated_notes)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LAYERS = (0.1, 0.3, 0.6)
@@ -858,7 +858,7 @@ def test_build_without_a_server(server, tmp_path, capsys):
     server.busy = 10**6
     path = with_nlcd(tmp_path)
     assert main(["build", str(path)]) == 1
-    assert f"casewright: {server.address}?" in (
+    assert f"forktail: {server.address}?" in (
         said := capsys.readouterr().err) and "503" in said
     assert not (tmp_path / "out").exists()
 

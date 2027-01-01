@@ -16,7 +16,7 @@ Part 1, the map.
   value at the same places, and there they add up to 100. Reported: where a
   depth has none although another has one.
 
-Part 2, both basins from the start with `casewright build`, as in
+Part 2, both basins from the start with `forktail build`, as in
 t16_input_set.py but for the soil: its classes come from SOLUS100, with the
 values of the package's table. The eight values that no texture table gives
 stay those of the case.
@@ -73,11 +73,11 @@ import t16_input_set as t16  # noqa: E402
 import wader_rules  # noqa: E402
 from test_standard_case import same  # noqa: E402
 
-from casewright import solus100  # noqa: E402
-from casewright.downloads import about  # noqa: E402
-from casewright.soil import texture_classes  # noqa: E402
-from casewright.standard_case import (FRACTIONS, CaseError,  # noqa: E402
-                                      read_case)
+from forktail import solus100  # noqa: E402
+from forktail.downloads import about  # noqa: E402
+from forktail.soil import texture_classes  # noqa: E402
+from forktail.standard_case import (FRACTIONS, CaseError,  # noqa: E402
+                                    read_case)
 
 # numpy before 2.0 has it under its older name
 trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -180,9 +180,9 @@ def soils(basin):
 
 # ----------------------------- from the start --------------------------
 def build(path, environment=()):
-    """Run `casewright build` as a command; return its exit status and what
+    """Run `forktail build` as a command; return its exit status and what
     it said."""
-    done = subprocess.run([sys.executable, "-m", "casewright", "build", path],
+    done = subprocess.run([sys.executable, "-m", "forktail", "build", path],
                           capture_output=True, text=True,
                           env={**os.environ, **dict(environment)})
     return done.returncode, done.stderr if done.returncode else done.stdout
@@ -211,7 +211,7 @@ def built_twice(basin, folder, data, product):
     cache, first = t16.empty(folder / "cache"), folder / "first"
     status, said = built(cache)
     if status:
-        raise SystemExit(f"{path}: casewright build failed\n{said}")
+        raise SystemExit(f"{path}: forktail build failed\n{said}")
     out = Path(data["case"]["output_dir"])
     out.rename(first)
     status, again = built(cache, NO_NETWORK)

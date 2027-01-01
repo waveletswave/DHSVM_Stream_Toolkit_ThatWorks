@@ -27,16 +27,16 @@ from test_ef5_input import SNOWY
 from test_report_wader import CLOCK, FLATS
 from test_report_whole import Page
 
-from casewright.checksums import AsBuilt
-from casewright.config import Expected, GivenStates, OtherFlow, Point
-from casewright.report import figures, land, origin, outcome, whole
-from casewright.report.checks import FAILED, OPEN, PASSED, Check, checks
-from casewright.report.flow import Pair, Series
-from casewright.report.look import Compared, Place, _with_others, look
-from casewright.report.page import NOTHING, Paths
-from casewright.report.storage import Rounding
-from casewright.report.wader import KNOWN_AT, RULES, Answer, Rule
-from casewright.standard_case import checksum
+from forktail.checksums import AsBuilt
+from forktail.config import Expected, GivenStates, OtherFlow, Point
+from forktail.report import figures, land, origin, outcome, whole
+from forktail.report.checks import FAILED, OPEN, PASSED, Check, checks
+from forktail.report.flow import Pair, Series
+from forktail.report.look import Compared, Place, _with_others, look
+from forktail.report.page import NOTHING, Paths
+from forktail.report.storage import Rounding
+from forktail.report.wader import KNOWN_AT, RULES, Answer, Rule
+from forktail.standard_case import checksum
 
 WEST = timedelta(hours=-5)
 
@@ -280,15 +280,15 @@ def test_where_the_numbers_of_a_class_come_from(found):
 
     def said(*texts):
         return land._origin(replace(item, sources=dict(enumerate(texts))))
-    assert said(default, default) == "defaults of casewright, not calibrated"
+    assert said(default, default) == "defaults of Forktail, not calibrated"
     assert said(user, user) == "the user gave them"
     assert said(user, default, user) == (
-        "1 of 3 are defaults of casewright, not calibrated; the user gave "
+        "1 of 3 are defaults of Forktail, not calibrated; the user gave "
         "the others")
     # the user may name where they have them from
     assert said("a pit", "a pit") == "the user took them from a pit"
     assert said("a pit", default, user, "a book") == (
-        "1 of 4 are defaults of casewright, not calibrated; the user took "
+        "1 of 4 are defaults of Forktail, not calibrated; the user took "
         "the others from a pit; a book")
     assert said("a", "b", "c") == "the user took them from a; b; c"
     assert said("a", "b", "c", "d") == (
@@ -1165,12 +1165,12 @@ def test_what_the_user_gave_and_what_is_a_default(found):
     rows = {row[0]: row[3] for row in read(origin.parameters(found))[1][
         "settings"][1:]}
     assert rows["routing.engine"] == "the user"
-    assert rows["routing.max_stranded_share"] == "a default of casewright"
+    assert rows["routing.max_stranded_share"] == "a default of Forktail"
     options = {row[0]: row[3] for row in read(origin.parameters(found))[1][
         "options"][1:]}
     assert options["Gradient"] == \
-        "a default of casewright, models.dhsvm.gradient"
-    assert options["Shading"] == "set by casewright"
+        "a default of Forktail, models.dhsvm.gradient"
+    assert options["Shading"] == "set by Forktail"
 
 
 def test_a_parameter_of_ef5_is_the_number_times_the_grid(found, tmp_path):
@@ -1303,11 +1303,11 @@ def test_the_commands_go_where_the_configuration_says(
                       for name in (folder, answer))
     commands, shown = pasted(origin.again(found))
     assert commands.splitlines() == [
-        "casewright build case.yaml", *([f"mkdir -p {new}"] if new else []),
+        "forktail build case.yaml", *([f"mkdir -p {new}"] if new else []),
         f"cd {folder}/dhsvm",
         f"wader check dhsvm INPUT --json > {answer}", "DHSVM INPUT", "cd -",
         f"cd {folder}/ef5", "ef5 control.txt > ef5.log", "cd -",
-        "casewright report case.yaml"]
+        "forktail report case.yaml"]
     assert str(PurePath(yaml.safe_load(shown)["case"]["output_dir"])) == \
         folder
     text, tables = read(origin.again(found))
@@ -1319,9 +1319,9 @@ def test_the_commands_go_where_the_configuration_says(
 
 
 PROGRAMS = {                    # what the commands need of each of them
-    "casewright": 'case $1 in build) test -f "$2" && test ! -e "$OUTPUT" && '
-                  'mkdir -p "$OUTPUT/dhsvm" "$OUTPUT/ef5" && '
-                  'touch "$OUTPUT/dhsvm/INPUT";; *) cat "$ANSWER";; esac',
+    "forktail": 'case $1 in build) test -f "$2" && test ! -e "$OUTPUT" && '
+                'mkdir -p "$OUTPUT/dhsvm" "$OUTPUT/ef5" && '
+                'touch "$OUTPUT/dhsvm/INPUT";; *) cat "$ANSWER";; esac',
     "wader": 'test -f "$3" && echo "an answer"', "DHSVM": 'test -f "$1"',
     "ef5": "true"}
 
@@ -1362,12 +1362,12 @@ def test_names_that_begin_like_an_option(found, tmp_path):
     found.path = tmp_path / "-case.yaml"
     named_by(found, "-my out", "-a b/it.json")
     assert pasted(origin.again(found))[0].splitlines() == [
-        "casewright build ./-case.yaml", "mkdir -p './-a b'",
+        "forktail build ./-case.yaml", "mkdir -p './-a b'",
         "cd './-my out/dhsvm'",
         "wader check dhsvm INPUT --json > '../../-a b/it.json'",
         "DHSVM INPUT", "cd -", "cd './-my out/ef5'",
         "ef5 control.txt > ef5.log", "cd -",
-        "casewright report ./-case.yaml"]
+        "forktail report ./-case.yaml"]
 
 
 @pytest.mark.parametrize("output, wader, told", [
@@ -1414,11 +1414,11 @@ def test_names_with_spaces_in_the_commands(found, tmp_path):
     found.path = tmp_path / "my case.yaml"
     named_by(found, "my out", "what it said.json")
     assert pasted(origin.again(found))[0].splitlines() == [
-        "casewright build 'my case.yaml'", "cd 'my out/dhsvm'",
+        "forktail build 'my case.yaml'", "cd 'my out/dhsvm'",
         "wader check dhsvm INPUT --json > '../../what it said.json'",
         "DHSVM INPUT", "cd -", "cd 'my out/ef5'",
         "ef5 control.txt > ef5.log", "cd -",
-        "casewright report 'my case.yaml'"]
+        "forktail report 'my case.yaml'"]
     # what stands for the folders above is no name, and ~ none for a shell
     named_by(found, "/data/Jane/my out")
     assert "cd \N{HORIZONTAL ELLIPSIS}/'my out/dhsvm'" in \
@@ -1494,16 +1494,16 @@ def test_the_run_that_comes_first_is_the_first_that_is_told(found, tmp_path):
     assert "files that the models read, the states at the start among them." \
         in text
     first, second, _ = pasted(origin.again(found))
-    assert first == ("casewright build before_case.yaml\ncd out/dhsvm\n"
+    assert first == ("forktail build before_case.yaml\ncd out/dhsvm\n"
                      "DHSVM INPUT\ncd -")
-    assert second.startswith("casewright build case.yaml\ncd out/dhsvm\n"
+    assert second.startswith("forktail build case.yaml\ncd out/dhsvm\n"
                              "wader check dhsvm INPUT --json > ")
-    assert second.endswith("\ncasewright report case.yaml")
+    assert second.endswith("\nforktail report case.yaml")
     assert text.index("First the run that leaves the state") \
         < text.index("That run comes first") \
-        < text.index("casewright build before_case.yaml") \
+        < text.index("forktail build before_case.yaml") \
         < text.index("Then this case") \
-        < text.index("casewright build case.yaml")
+        < text.index("forktail build case.yaml")
 
     # what this case says of its report is no change
     found.read += "report:\n  leave_out_days: 3\n"
@@ -1542,7 +1542,7 @@ def test_what_somebody_needs_is_told_before_the_first_command(found):
         < text.index("For the commands below, save that configuration") \
         < text.index("What the case was made with") \
         < text.index("so it has to be on the PATH") \
-        < text.index("casewright build case.yaml")
+        < text.index("forktail build case.yaml")
 
 
 def test_where_the_files_of_the_configuration_have_to_lie(found, tmp_path):
@@ -1830,7 +1830,7 @@ def test_where_the_configuration_of_the_run_before_has_to_lie(
     text, commands = after(name, output)
     assert f"Save before_case.yaml {there}" in text
     assert "The commands, in the folder of before_case.yaml and in this " \
-        "order: casewright build before_case.yaml" in text
+        "order: forktail build before_case.yaml" in text
     assert commands[-1] == "cd -"
     assert "in a folder of its own" not in text and "mv would" not in text
 
@@ -1862,7 +1862,7 @@ def test_an_output_that_has_another_name_now(after, name, output, there,
     assert f"Save before_case.yaml {there}" in text
     assert "The commands, in the folder of before_case.yaml and in this " \
         "order. The last one gives the output the name under which " \
-        "case.yaml looks for it: casewright build before_case.yaml" in text
+        "case.yaml looks for it: forktail build before_case.yaml" in text
     assert commands[-2:] == ["cd -", last]
     # who does it a second time has that one too (review of #86)
     assert f"If there is a folder {shlex.split(last)[-1]} already, from an " \
@@ -1974,7 +1974,7 @@ def test_two_models_that_start_from_one_run_or_from_two(found, tmp_path):
     assert "Save before_case.yaml in ../one, seen" in text
     first, *_ = made = pasted(origin.again(found))
     assert len(made) == 3 and first == (
-        "casewright build before_case.yaml\ncd out/dhsvm\nDHSVM INPUT\n"
+        "forktail build before_case.yaml\ncd out/dhsvm\nDHSVM INPUT\n"
         "cd -\ncd out/ef5\nef5 control.txt > ef5.log\ncd -")
     # both were in the output that has another name now
     names = {key: data["models"][key]["start"]["folder"] for key
@@ -2152,15 +2152,15 @@ def test_from_which_commit_the_case_is(found, known, said):
     """The number of a version that is not out yet holds for many. And who
     looks for a commit where it is not has lost it (review of #79)."""
     found.manifest["software"] |= {
-        "casewright": "0.1", "casewright_commit": known and {
+        "forktail": "0.1", "forktail_commit": known and {
             "id": "0123456789" * 4, **known}}
     rows = dict(read(origin.again(found))[1]["software"][1:])
-    assert rows["casewright"] == said.format(
-        "https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks")
-    assert "casewright_commit" not in rows
+    assert rows["forktail"] == said.format(
+        "https://github.com/waveletswave/forktail")
+    assert "forktail_commit" not in rows
     # a case from before the manifest had it
     if known is None:
-        del found.manifest["software"]["casewright_commit"]
+        del found.manifest["software"]["forktail_commit"]
         assert dict(read(origin.again(found))[1]["software"][1:]) == rows
 
 

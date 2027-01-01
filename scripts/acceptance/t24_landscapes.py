@@ -58,14 +58,14 @@ from rasterio.features import shapes
 from rasterio.warp import transform_bounds
 from scipy.ndimage import binary_erosion
 
-from casewright.basin import BasinError, OutletError
-from casewright.config import load_config, template_text
-from casewright.dhsvm.directions import (StrandedWaterError,
-                                         check_stranded_water)
-from casewright.downloads import DownloadError
-from casewright.routing import flow_graph, route
-from casewright.terrain import InputError, read_dem, terrain_case
-from casewright.threedep import MAP_CRS, elevation
+from forktail.basin import BasinError, OutletError
+from forktail.config import load_config, template_text
+from forktail.dhsvm.directions import (StrandedWaterError,
+                                       check_stranded_water)
+from forktail.downloads import DownloadError
+from forktail.routing import flow_graph, route
+from forktail.terrain import InputError, read_dem, terrain_case
+from forktail.threedep import MAP_CRS, elevation
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "docs" / "examples"))
 import lower_dem  # noqa: E402

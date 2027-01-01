@@ -11,21 +11,21 @@ The repository holds two implementations of the same preprocessing logic:
 
 The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` and calls GRASS GIS for the slope and hydrology stages, instead of the QGIS Python API, so it runs headless and is scriptable into batch jobs.
 
-## The new preprocessor (`casewright`, in development)
+## The new preprocessor (`forktail`, in development)
 
-`casewright` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. From the same case it writes the whole input of EF5/CREST, without snow or with EF5's own snow model: the control file, the terrain, a grid of precipitation, of evapotranspiration and with snow of the temperature for every step, and the parameters. The elevations come from 3DEP, the map of the U.S. Geological Survey with cells of about 10 m, soil classes from SOLUS100, the 100 m soil map of USDA-NRCS, and vegetation classes from Annual NLCD, the 30 m land cover of the U.S. Geological Survey, for the year you name. The weather comes from AORC, NOAA's hourly weather for the conterminous United States since 1979, in cells of about 800 m. `build` downloads all four for the basin; local files will do as well, for the weather those of stations or of a grid. Python 3.11 or later:
+`forktail` is the next version of this toolkit: an installable package that turns one configuration file into the input of more than one distributed model, DHSVM and EF5/CREST first. So far it builds a model-neutral case (terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather) and from it the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start. From the same case it writes the whole input of EF5/CREST, without snow or with EF5's own snow model: the control file, the terrain, a grid of precipitation, of evapotranspiration and with snow of the temperature for every step, and the parameters. The elevations come from 3DEP, the map of the U.S. Geological Survey with cells of about 10 m, soil classes from SOLUS100, the 100 m soil map of USDA-NRCS, and vegetation classes from Annual NLCD, the 30 m land cover of the U.S. Geological Survey, for the year you name. The weather comes from AORC, NOAA's hourly weather for the conterminous United States since 1979, in cells of about 800 m. `build` downloads all four for the basin; local files will do as well, for the weather those of stations or of a grid. Python 3.11 or later:
 
 **Start with the [quick start](./docs/quick_start.md).** It goes from an empty computer to a finished run of DHSVM, first for a basin whose files are in this repository and then for one of your own. [Adding a model](./docs/adding_a_model.md) shows how to write the input of another model from the same case. In short:
 
 ```bash
 pip install .
-casewright init my_basin.yaml       # write a commented example configuration
-casewright validate my_basin.yaml   # check it, and the files it names
-casewright build my_basin.yaml      # write output/standard_case and output/dhsvm
+forktail init my_basin.yaml       # write a commented example configuration
+forktail validate my_basin.yaml   # check it, and the files it names
+forktail build my_basin.yaml      # write output/standard_case and output/dhsvm
 cd output/dhsvm                     # DHSVM is started in the folder of its input file
 /path/to/DHSVM INPUT
 cd -
-casewright report my_basin.yaml     # write output/report.html, one page on the case
+forktail report my_basin.yaml     # write output/report.html, one page on the case
 ```
 
 In the conterminous United States the example needs one file of your own, the boundary of the basin. Set the coordinate system (`grid.crs`), the clock (`time_zone_meridian`) and the period to those of your basin. The first build downloads the rest, about 1 GB of weather for each year of the period. Without the settings of a model `build` writes no input for it, and says so.
@@ -67,14 +67,14 @@ The scripts below stay where they are and keep working until the package replace
 
 ## Repository layout
 
-- `src/casewright/`, `tests/`: the new package and its tests.
+- `src/forktail/`, `tests/`: the new package and its tests.
 - `standalone_CA/`: the current pipeline (CLI / HPC). See below.
 - `qgis_CA/`: the original QGIS Python Console scripts and its own `README.md`.
 - `scripts/`: archived material. `legacy/` holds earlier QGIS and standalone versions of the scripts, and `diagnostics/` holds one-off analysis utilities. `README_legacy_v0.md` documents the older layout.
 - `docs/audit/`: the audit trail. The standalone rebuild inventory and the per-stage audits (slope conditioning, soil-depth sensitivity, the Tier B unit fix, the Tier E network orientation fix, the drop-analysis Strahler cache, the cross-engine comparison with WW-DHSVM).
 - `docs/quick_start.md`, `docs/adding_a_model.md`: how to use the new package, and how to put another model into it. `docs/examples/` holds what the quick start needs.
-- `docs/reports/`: what `casewright report` writes, for Camp Branch and for Chiwawa.
-- `docs/plan/`: the plan and the task list for the next version, `casewright`. Read [`AGENTS.md`](./AGENTS.md) before changing anything.
+- `docs/reports/`: what `forktail report` writes, for Camp Branch and for Chiwawa.
+- `docs/plan/`: the plan and the task list for the next version, `forktail`. Read [`AGENTS.md`](./AGENTS.md) before changing anything.
 - `example_outputs/`: a sample stream-profile figure and its data.
 - `DHSVM_Workflow_merged.tex` and `Workflow_for_Preparing_DHSVM_Input_Files_...pdf`: the written narrative of the full workflow.
 
@@ -105,7 +105,7 @@ The code under `standalone_CA/` is grouped by role.
 **`diagnostics/`** holds the figures and checks.
 
 - `quicklook.py`: six-panel diagnostic figure (DEM with network, soil depth, slope, flow, location)
-- `drop_analysis.py`: a drop analysis that does not test the streams of the method, kept for the record only ([why](docs/audit/constant_drop_2026_12_31.md)). The check report of `casewright` has the constant drop test
+- `drop_analysis.py`: a drop analysis that does not test the streams of the method, kept for the record only ([why](docs/audit/constant_drop_2026_12_31.md)). The check report of `forktail` has the constant drop test
 - `check_network_orientation.py`: read-only check that the written network drains downhill to the basin mouth (the Tier E invariants)
 - `plot_drop.py`, `iso_check_*.py`, `check_slope_units.py`: the drop-sweep plot and the isolation checks
 
@@ -153,7 +153,7 @@ To reproduce the development basin's calibrated 28 m grid for the regression tes
 python -m pytest
 ```
 
-runs two suites. `tests/` has some 3,000 tests of `casewright`, which need neither the network nor a model. `standalone_CA/tests/` has 31, which take a few seconds: the network stage on synthetic grids (topology, ranks, two outlets, negative direction codes, a cycle, the end-to-end file formats), the invariant check and the writers of the stream files on synthetic networks, and the CA 28 m regression, which reruns `segments_from_raster.py`, `channelclass_standalone.py` and `network_files.py` on the real GRASS-stage rasters of Camp Branch and requires `segments.csv` and `stream_cells.csv` to agree value by value and `stream.class.dat`, `stream.map.dat` and `stream.network.dat` to be byte-identical to the files the audited DHSVM reruns used (`standalone_CA/tests/fixtures/CA_28m/README.md`), and the old threshold sweep on the same DEM (`test_drop_analysis.py` holds the numbers that the script gives, which are no result of the constant drop test). GitHub Actions runs the same suite on Python 3.11, 3.12 and 3.13 for every push and pull request (`.github/workflows/tests.yml`). A deliberate change to the network stage means regenerating the expected files and recording why in the validation log.
+runs two suites. `tests/` has some 3,000 tests of `forktail`, which need neither the network nor a model. `standalone_CA/tests/` has 31, which take a few seconds: the network stage on synthetic grids (topology, ranks, two outlets, negative direction codes, a cycle, the end-to-end file formats), the invariant check and the writers of the stream files on synthetic networks, and the CA 28 m regression, which reruns `segments_from_raster.py`, `channelclass_standalone.py` and `network_files.py` on the real GRASS-stage rasters of Camp Branch and requires `segments.csv` and `stream_cells.csv` to agree value by value and `stream.class.dat`, `stream.map.dat` and `stream.network.dat` to be byte-identical to the files the audited DHSVM reruns used (`standalone_CA/tests/fixtures/CA_28m/README.md`), and the old threshold sweep on the same DEM (`test_drop_analysis.py` holds the numbers that the script gives, which are no result of the constant drop test). GitHub Actions runs the same suite on Python 3.11, 3.12 and 3.13 for every push and pull request (`.github/workflows/tests.yml`). A deliberate change to the network stage means regenerating the expected files and recording why in the validation log.
 
 ## Validation
 
@@ -185,7 +185,7 @@ The original scripts, run from the QGIS Python Console with the Processing plugi
 
 ## Licence and sources
 
-MIT, see [`LICENSE`](./LICENSE). The soil depth formula, the channel classes and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the licence in [`LICENSES/DHSVM-PNNL.txt`](./LICENSES/DHSVM-PNNL.txt). The tables of soil and land cover classes in `casewright` hold values from [WRF](https://github.com/wrf-model/WRF), which is in the public domain; its notice is in [`LICENSES/WRF.txt`](./LICENSES/WRF.txt). [`PROVENANCE.md`](./PROVENANCE.md) lists them file by file.
+MIT, see [`LICENSE`](./LICENSE). The soil depth formula, the channel classes and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the licence in [`LICENSES/DHSVM-PNNL.txt`](./LICENSES/DHSVM-PNNL.txt). The tables of soil and land cover classes in `forktail` hold values from [WRF](https://github.com/wrf-model/WRF), which is in the public domain; its notice is in [`LICENSES/WRF.txt`](./LICENSES/WRF.txt). [`PROVENANCE.md`](./PROVENANCE.md) lists them file by file.
 
 ---
 

@@ -4,7 +4,7 @@
     python scripts/acceptance/t24_repair.py OWN DHSVM [--write FOLDER]
 
 OWN is the folder `own` that the walk through the page leaves, with
-cane_creek.yaml and data/dem_lowered.tif, and DHSVM the program. casewright and
+cane_creek.yaml and data/dem_lowered.tif, and DHSVM the program. Forktail and
 wader must be installed. The script builds two cases there for the water year
 2020, `as_it_is` with the elevations of 3DEP and `lowered` with the DEM that
 the page makes of them. The first one is allowed to leave 3% of the basin
@@ -36,9 +36,9 @@ import rasterio
 import yaml
 from rasterio.warp import Resampling, reproject
 
-from casewright.config import load_config
-from casewright.report.runs import read_balance
-from casewright.terrain import elevations, terrain_case
+from forktail.config import load_config
+from forktail.report.runs import read_balance
+from forktail.terrain import elevations, terrain_case
 
 START, END = "2019-10-01T05:00", "2020-10-01T05:00"
 PARTS = 6           # of the side of a cell, where the finer DEM is read
@@ -57,7 +57,7 @@ def build(own, name):
     data["routing"]["max_stranded_share"] = share
     data["period"].update(start=START, end=END)
     (own / f"{name}.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
-    done = subprocess.run([sys.executable, "-m", "casewright", "build",
+    done = subprocess.run([sys.executable, "-m", "forktail", "build",
                            f"{name}.yaml"], cwd=own, text=True,
                           capture_output=True)
     if done.returncode:

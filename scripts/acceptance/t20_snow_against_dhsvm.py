@@ -79,8 +79,8 @@ import t20_snow  # noqa: E402
 from crest_again import (FAULTS, Case, Rows, Snow, under_snow,  # noqa: E402
                          water_balance)
 
-from casewright.ef5.check import run_ef5  # noqa: E402
-from casewright.standard_case import read_case  # noqa: E402
+from forktail.ef5.check import run_ef5  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 CLOCK = timedelta(hours=-8)                     # DHSVM's, from UTC
 HOURS = 3                                       # of a step

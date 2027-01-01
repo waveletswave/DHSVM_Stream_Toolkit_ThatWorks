@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"
 
 import measured_leaf_area as script  # noqa: E402
 
-from casewright.nlcd import LEAVES, SEASON, table  # noqa: E402
+from forktail.nlcd import LEAVES, SEASON, table  # noqa: E402
 
 DATA = Path(__file__).parent / "fixtures" / "leaf_area"
 DAYS = 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31

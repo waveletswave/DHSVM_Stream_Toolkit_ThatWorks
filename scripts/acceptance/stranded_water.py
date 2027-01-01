@@ -1,4 +1,4 @@
-"""What `casewright build` says about water that reaches no channel in DHSVM
+"""What `forktail build` says about water that reaches no channel in DHSVM
 (issue #58).
 
     python scripts/acceptance/stranded_water.py CHIWAWA [--write FOLDER]
@@ -70,10 +70,10 @@ sys.path[:0] = [str(HERE), str(HERE.parents[1] / "tests")]
 from t08_outlets import CAMP_BRANCH, chiwawa  # noqa: E402
 from test_dhsvm_directions import places_as_in_the_source  # noqa: E402
 
-from casewright.basin import polygon_cells  # noqa: E402
-from casewright.cli import main as casewright  # noqa: E402
-from casewright.routing import ENGINES  # noqa: E402
-from casewright.standard_case import read_case  # noqa: E402
+from forktail.basin import polygon_cells  # noqa: E402
+from forktail.cli import main as forktail  # noqa: E402
+from forktail.routing import ENGINES  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 SAID = re.compile(r"from (\d+) of the (\d+) basin cells \((.+?)\) .* in "
                   r"(\d+) places?")
@@ -138,7 +138,7 @@ def camp_branch_files():
 
 
 def build(folder, name, parts, engine, limit):
-    """Run `casewright build`; return its exit status, what it printed and
+    """Run `forktail build`; return its exit status, what it printed and
     the folder of the case."""
     out = folder / f"{name}_{engine}_{limit}"
     routing = {**parts["routing"], "engine": engine}
@@ -152,7 +152,7 @@ def build(folder, name, parts, engine, limit):
     said, problem = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(said), contextlib.redirect_stderr(
             problem):
-        status = casewright(["build", str(path)])
+        status = forktail(["build", str(path)])
     return status, said.getvalue(), problem.getvalue(), out / "standard_case"
 
 

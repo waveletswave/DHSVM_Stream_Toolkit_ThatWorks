@@ -14,21 +14,21 @@ from test_soil import (SOIL, camp_branch_grid, class_raster,
                        country_raster, soiled, with_soil)
 from test_standard_case import same
 
-from casewright.cli import main
-from casewright.config import load_config, parse_config, template_text
-from casewright.dhsvm.vegetation import (VegetationFileError, notes,
-                                         vegetation_entries,
-                                         write_vegetation_map)
-from casewright.standard_case import (CANOPY_LAYERS, OVERSTORY_VALUES,
-                                      VEGETATION_VALUES, CaseError, Field,
-                                      Vegetation, VegetationClass,
-                                      layer_values, read_case,
-                                      vegetation_class_problems, write_case)
-from casewright.vegetation import (EVERY_CLASS, VegetationError,
-                                   add_vegetation, build_classes,
-                                   burn_classes_from, burned,
-                                   mean_burn_severity, uncalibrated,
-                                   uncalibrated_notes)
+from forktail.cli import main
+from forktail.config import load_config, parse_config, template_text
+from forktail.dhsvm.vegetation import (VegetationFileError, notes,
+                                       vegetation_entries,
+                                       write_vegetation_map)
+from forktail.standard_case import (CANOPY_LAYERS, OVERSTORY_VALUES,
+                                    VEGETATION_VALUES, CaseError, Field,
+                                    Vegetation, VegetationClass,
+                                    layer_values, read_case,
+                                    vegetation_class_problems, write_case)
+from forktail.vegetation import (EVERY_CLASS, VegetationError,
+                                 add_vegetation, build_classes,
+                                 burn_classes_from, burned,
+                                 mean_burn_severity, uncalibrated,
+                                 uncalibrated_notes)
 
 # The vegetation class of PNNL's Chiwawa example, INPUT.Chiwawa.Baseline at
 # e6f333d, as written there, under the keys as DHSVM compares them. Left out
@@ -1045,7 +1045,7 @@ def test_vegetation_needs_the_soil_layers(tmp_path):
 
 
 def test_the_template_has_a_vegetation_section(tmp_path):
-    path = tmp_path / "casewright.yaml"
+    path = tmp_path / "forktail.yaml"
     before, section = template_text().split("\nvegetation:\n")
     section, after = section.split("\n\n# The weather of", 1)
 

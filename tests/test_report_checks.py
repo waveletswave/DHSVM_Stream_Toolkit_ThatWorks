@@ -1,4 +1,4 @@
-"""What of a case is in order (casewright/report/look.py and checks.py). Each
+"""What of a case is in order (forktail/report/look.py and checks.py). Each
 of the faults that a report must show is made here in the folder of a small
 case that is in order."""
 
@@ -21,14 +21,14 @@ from test_ef5 import GOOD_LOG
 from test_report_wader import CLOCK, FLATS, answer, says
 from test_routing import configuration
 
-from casewright.cli import main
-from casewright.config import GivenStates
-from casewright.report.checks import (FAILED, NONE, OPEN, PASSED, checks)
-from casewright.report.look import look
-from casewright.report.storage import Rounding
-from casewright.report.wader import RULES
-from casewright.report.whole import NUMBER, verdict
-from casewright.standard_case import read_case
+from forktail.cli import main
+from forktail.config import GivenStates
+from forktail.report.checks import (FAILED, NONE, OPEN, PASSED, checks)
+from forktail.report.look import look
+from forktail.report.storage import Rounding
+from forktail.report.wader import RULES
+from forktail.report.whole import NUMBER, verdict
+from forktail.standard_case import read_case
 
 ENDS = "DHSVM came to its end"
 MASS = "The mass error of DHSVM, without the rounding of its sums"
@@ -648,7 +648,7 @@ def test_the_water_of_all_outlets(case, monkeypatch):
                     reaches.reach_id != other, 0)),
             outlets=pd.concat([outlets, outlets.assign(
                 reach_id=other, drainage_area=1e5)], ignore_index=True)))
-    monkeypatch.setattr("casewright.report.look.read_case", of_two)
+    monkeypatch.setattr("forktail.report.look.read_case", of_two)
     dhsvm = case / "out" / "dhsvm"
     run_dhsvm(dhsvm, {"outlet_1": 0.2 * WAVE, "outlet_2": WAVE})
     assert found(case)[THROUGH] == (
@@ -693,7 +693,7 @@ def test_the_precipitation_that_dhsvm_got(case, monkeypatch, asked, rain,
     byte each, which makes less than 0.05 mm of so little and less than 0.1%
     of the precipitation of years."""
     if asked:
-        monkeypatch.setattr("casewright.report.look.for_dhsvm",
+        monkeypatch.setattr("forktail.report.look.for_dhsvm",
                             lambda case, rate: asked)
     run_dhsvm(case / "out" / "dhsvm", rain=rain)
     assert found(case)[GOT][0] == word

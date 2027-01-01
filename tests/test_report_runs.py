@@ -1,5 +1,5 @@
 """What the report reads of the runs of a model
-(casewright/report/runs.py)."""
+(forktail/report/runs.py)."""
 
 import os
 import shutil
@@ -12,7 +12,7 @@ from report_case import (AHEAD, BALANCE, HOUR, START, STEPS, WAVE, build,
                          run_dhsvm, run_ef5, square_metres, streamflow)
 from test_ef5 import GOOD_LOG
 
-from casewright.report import runs
+from forktail.report import runs
 
 
 @pytest.fixture(scope="module")

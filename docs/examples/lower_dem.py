@@ -32,12 +32,12 @@ import numpy as np
 import rasterio
 import yaml
 
-from casewright.basin import BasinError, OutletError
-from casewright.config import load_config
-from casewright.dhsvm.directions import (dhsvm_targets, enough, numbers,
-                                         stranded)
-from casewright.routing import flow_graph
-from casewright.terrain import elevations, terrain_case
+from forktail.basin import BasinError, OutletError
+from forktail.config import load_config
+from forktail.dhsvm.directions import (dhsvm_targets, enough, numbers,
+                                       stranded)
+from forktail.routing import flow_graph
+from forktail.terrain import elevations, terrain_case
 
 STEP = np.float32(0.001)    # m, how far a cell lies below the one before it
 ROUNDS = 20                 # at most
@@ -195,7 +195,7 @@ def section(config, path, count, deepest):
             "source": f"{old.source.title}, in cells of "
                       f"{config.resolution:g} m, {count} of them lowered by "
                       f"up to {deepest:.3f} m with docs/examples/lower_dem.py "
-                      "of casewright",
+                      "of Forktail",
             "version": version, "licence": licence}
     return textwrap.indent(yaml.safe_dump(
         {key: value for key, value in said.items() if value},

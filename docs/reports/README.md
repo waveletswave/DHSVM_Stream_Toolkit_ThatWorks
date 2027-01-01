@@ -1,6 +1,6 @@
 # Check reports of three cases
 
-What `casewright report` writes, for someone who has not seen how the case was
+What `forktail report` writes, for someone who has not seen how the case was
 made. Each report is one file with its maps and charts inside. GitHub shows
 the source of such a file and not the page: open the file there, take
 "Download raw file", and open the copy in a browser. It needs no network, and
@@ -10,10 +10,10 @@ it prints on A4 and Letter.
 |---|---|
 | `camp_branch_aorc.html` | Camp Branch in North Carolina, 3.4 km2, from October 2016 to September 2017, for DHSVM and EF5. The weather is AORC's. Neither flow is compared with another run or a gauge |
 | `chiwawa.html` | The Chiwawa in Washington, 446 km2, from October 1970 to September 1971, for DHSVM, with the weather, the soil depth and the numbers of PNNL's example. Its flow stands beside that of PNNL's own input, without the old snow of its first state and with it |
-| `chiwawa_gauge.html` | The Chiwawa from October 2012 to September 2013, for DHSVM, as the example of `casewright init` makes it: the weather of AORC and the default values of soil and vegetation. The basin and its elevation are those of PNNL's example. Its flow stands beside a measured one, that of the gauge USGS 12456500 |
+| `chiwawa_gauge.html` | The Chiwawa from October 2012 to September 2013, for DHSVM, as the example of `forktail init` makes it: the weather of AORC and the default values of soil and vegetation. The basin and its elevation are those of PNNL's example. Its flow stands beside a measured one, that of the gauge USGS 12456500 |
 
 All three show the second run of the case, which starts from the states at the
-end of the first, with the network of pyflwdir. casewright calibrated nothing
+end of the first, with the network of pyflwdir. Forktail calibrated nothing
 for them. A small difference in `chiwawa.html` says that two runs of DHSVM
 agree, and not that one of them is right.
 

@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from casewright.ef5.snow import melt_factors
+from forktail.ef5.snow import melt_factors
 
 # What a run of EF5 melted a day at a constant temperature, as the share of
 # the way from MFMIN to MFMAX (docs/audit/ef5_snow_2026_12_29.md), and what

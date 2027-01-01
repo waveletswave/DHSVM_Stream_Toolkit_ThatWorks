@@ -17,18 +17,18 @@ from test_routing import configuration
 from test_solus100 import NONE, place_of, publish, server  # noqa: F401
 from test_standard_case import case as small_case, same
 
-from casewright.cli import main
-from casewright.config import load_config, parse_config
-from casewright.dhsvm.soil import SoilFileError, soil_entries, write_soil_map
-from casewright.grid import RegularGrid
-from casewright.soil import (COSBY, EVERY_CLASS, TEXTURE_VALUES, TEXTURES,
-                             SoilError, add_soil, basin_shares, build_classes,
-                             fill_from_nearest, read_numbers, texture_class,
-                             texture_classes, uncalibrated,
-                             uncalibrated_notes)
-from casewright.standard_case import (SOIL_VALUES, CaseError, Field, Soil,
-                                      SoilClass, SoilTexture, read_case,
-                                      soil_class_problems, write_case)
+from forktail.cli import main
+from forktail.config import load_config, parse_config
+from forktail.dhsvm.soil import SoilFileError, soil_entries, write_soil_map
+from forktail.grid import RegularGrid
+from forktail.soil import (COSBY, EVERY_CLASS, TEXTURE_VALUES, TEXTURES,
+                           SoilError, add_soil, basin_shares, build_classes,
+                           fill_from_nearest, read_numbers, texture_class,
+                           texture_classes, uncalibrated,
+                           uncalibrated_notes)
+from forktail.standard_case import (SOIL_VALUES, CaseError, Field, Soil,
+                                    SoilClass, SoilTexture, read_case,
+                                    soil_class_problems, write_case)
 
 WRF_ROWS = (Path(__file__).parent / "fixtures" / "wrf"
             / "SOILPARM_STAS_1_12.TBL")
@@ -462,7 +462,7 @@ def class_raster(path, values, west, north, cell, crs=32617, nodata=None,
 
 def camp_branch_grid(tmp_path):
     """The grid of the case that `build` cuts from the fixture."""
-    from casewright.terrain import terrain_case
+    from forktail.terrain import terrain_case
     case, _ = terrain_case(load_config(configuration(tmp_path)))
     return case
 
@@ -1175,8 +1175,8 @@ def test_numbers_with_an_exponent_are_numbers(tmp_path):
 
 
 def test_the_template_has_a_soil_section(tmp_path):
-    from casewright.config import template_text
-    path = tmp_path / "casewright.yaml"
+    from forktail.config import template_text
+    path = tmp_path / "forktail.yaml"
     path.write_text(template_text(), encoding="utf-8")
     config = load_config(path)
     soil = config.soil

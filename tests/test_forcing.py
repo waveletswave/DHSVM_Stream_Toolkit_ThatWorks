@@ -15,18 +15,18 @@ from test_routing import configuration
 from test_standard_case import case as small_case
 from test_standard_case import same
 
-from casewright.cli import main
-from casewright.config import (ConfigError, Period, load_config, parse_config,
-                               template_text)
-from casewright.dhsvm.forcing import (MAX_STATIONS, ForcingFileError,
-                                      station_entries, write_station_files)
-from casewright.dhsvm.forcing import notes as forcing_notes
-from casewright.forcing import (LIKELY, ForcingError, above_the_sky,
-                                add_forcing, fill_shortwave, needed_cells,
-                                read_table)
-from casewright.standard_case import (FORCING_VALUES, CaseError, read_case,
-                                      write_case)
-from casewright.sun import sky_radiation
+from forktail.cli import main
+from forktail.config import (ConfigError, Period, load_config, parse_config,
+                             template_text)
+from forktail.dhsvm.forcing import (MAX_STATIONS, ForcingFileError,
+                                    station_entries, write_station_files)
+from forktail.dhsvm.forcing import notes as forcing_notes
+from forktail.forcing import (LIKELY, ForcingError, above_the_sky,
+                              add_forcing, fill_shortwave, needed_cells,
+                              read_table)
+from forktail.standard_case import (FORCING_VALUES, CaseError, read_case,
+                                    write_case)
+from forktail.sun import sky_radiation
 
 UTC = timezone.utc
 HOUR = timedelta(hours=1)
@@ -882,7 +882,7 @@ def test_the_nearest_cell_of_each_basin_cell():
 
 def test_too_many_cells_stop_before_a_series_is_read(tmp_path, monkeypatch):
     assert MAX_STATIONS == 1000
-    monkeypatch.setattr("casewright.forcing.series_of", None)
+    monkeypatch.setattr("forktail.forcing.series_of", None)
     grid = small_case().grid
     place = dict(west=grid.west + grid.dx / 2, north=grid.north - grid.dy / 2,
                  dx=grid.dx, dy=grid.dy, shape=grid.shape)

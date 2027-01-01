@@ -3,7 +3,7 @@
     python monthly_runoff.py 3.389 output second
 
 The first number is what drains through the outlet, in km2; the build says
-it. The others are folders that `casewright build` wrote.
+it. The others are folders that `forktail build` wrote.
 """
 
 import sys

@@ -21,16 +21,16 @@ from test_dhsvm_input import camp_branch
 from test_downloads import Server
 from test_routing import CAMP_BRANCH, UTM
 
-from casewright import cli, downloads, terrain, threedep
-from casewright.basin import BasinError
-from casewright.cli import main
-from casewright.config import load_config
-from casewright.dhsvm.directions import StrandedWaterError
-from casewright.downloads import DownloadError
-from casewright.standard_case import read_case
-from casewright.terrain import (InputError, elevations, read_dem,
-                                terrain_case)
-from casewright.threedep import elevation
+from forktail import cli, downloads, terrain, threedep
+from forktail.basin import BasinError
+from forktail.cli import main
+from forktail.config import load_config
+from forktail.dhsvm.directions import StrandedWaterError
+from forktail.downloads import DownloadError
+from forktail.standard_case import read_case
+from forktail.terrain import (InputError, elevations, read_dem,
+                              terrain_case)
+from forktail.threedep import elevation
 
 FOLDER = "StagedProducts/Elevation/13/TIFF/historical/"
 PER = 10800                 # cells in a degree
@@ -572,7 +572,7 @@ def test_a_part_of_the_basin_without_elevations(server, tmp_path, capsys):
         terrain_case(load_config(from_3dep(tmp_path)))
     assert main(["build", str(from_3dep(tmp_path))]) == 1
     said = capsys.readouterr()
-    assert said.err.startswith("casewright: 3DEP has no elevation")
+    assert said.err.startswith("forktail: 3DEP has no elevation")
     assert said.out.startswith(NAMED) and said.out.count("\n") == 1
     # outside the polygon it is no matter
     camp_branch_tile(server.folder, "20230101", lambda values: None)
@@ -651,7 +651,7 @@ def test_a_build_that_stops_has_named_the_map(
     meet(load_config(path), 267500, STEPS)
     assert main(["build", str(path)]) == 1
     said = capsys.readouterr()
-    assert said.err.startswith(f"casewright: {why}")
+    assert said.err.startswith(f"forktail: {why}")
     first, *others = said.out.splitlines()
     assert first.startswith(NAMED)
     assert "as_of: 2022-07-25 in the section dem" in first

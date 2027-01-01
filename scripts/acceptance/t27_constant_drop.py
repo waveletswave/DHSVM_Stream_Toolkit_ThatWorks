@@ -5,7 +5,7 @@
         [--taudem BIN] [--cells] [--write FOLDER]
 
 The report says whether the area at which channels begin passes the constant
-drop test, and suggests one by it (src/casewright/constant_drop.py). This
+drop test, and suggests one by it (src/forktail/constant_drop.py). This
 script takes these cases:
 
 - `camp_branch`, of tests/fixtures, with the cells and the area of the present
@@ -15,7 +15,7 @@ script takes these cases:
   places of t24_landscapes.py and around Camp Branch. The edge of the square
   cuts none of them. The DEMs come from 3DEP, 5 MB for each square, and stay in
   WORK;
-- each CONFIG, a configuration file of casewright. For the record these are
+- each CONFIG, a configuration file of Forktail. For the record these are
   the one of Cane Creek, which section 7 of docs/quick_start.md had at 7d90b28,
   with the DEM of 1 arc-second that it fetched there, and the two of Chiwawa,
   which t19_report.py leaves in its folder.
@@ -85,12 +85,12 @@ from scipy.ndimage import binary_dilation
 from scipy.stats import ttest_ind
 from shapely.geometry import Point
 
-from casewright import constant_drop
-from casewright.config import load_config, template_text
-from casewright.constant_drop import LIMIT, Drops, divide, drop_test, of_areas
-from casewright.routing import flow_graph, route
-from casewright.standard_case import ESRI_STEPS
-from casewright.terrain import read_dem, terrain_case
+from forktail import constant_drop
+from forktail.config import load_config, template_text
+from forktail.constant_drop import LIMIT, Drops, divide, drop_test, of_areas
+from forktail.routing import flow_graph, route
+from forktail.standard_case import ESRI_STEPS
+from forktail.terrain import read_dem, terrain_case
 
 sys.path.insert(0, str(Path(__file__).parent))
 import t24_landscapes as t24  # noqa: E402

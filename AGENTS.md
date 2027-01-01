@@ -7,7 +7,7 @@ the design and the measurements behind it are in
 
 ## The two parts of the repository
 
-- `src/casewright/` and `tests/`: the new preprocessor. New work goes here.
+- `src/forktail/` and `tests/`: the new preprocessor. New work goes here.
   `scripts/acceptance/` holds checks that need data or programs that are not
   in the repository.
 - `standalone_CA/`, `qgis_CA/`, `scripts/`: the earlier pipeline. It stays in
@@ -65,7 +65,7 @@ Python 3.11 is the lowest supported version.
 - The DEM that is written to a model is the original one. Filling and burning
   serve the flow directions only and are stored separately.
 - A model adapter never changes terrain, soil or forcing code.
-- casewright does not import wader, and wader does not depend on casewright:
+- Forktail does not import wader, and wader does not depend on Forktail:
   the checker has to stay independent of what it checks.
 - Documents and comments in this repository are in English.
 

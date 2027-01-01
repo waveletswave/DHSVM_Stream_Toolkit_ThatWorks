@@ -41,7 +41,7 @@ water_balance.csv          DHSVM's Mass.Final.Balance of the ten runs, in mm
 standing_water.csv         the water on the ground at the start and the end
                            of each run, and the part of the basin from which
                            DHSVM's own flow directions lead to no channel
-                           cell (casewright.dhsvm.directions)
+                           cell (forktail.dhsvm.directions)
 cut_depth_placeholder.csv  no run of this script: the placeholder cut depth
                            of the earlier pipeline against 0.95 x soil depth
                            on the same network, from flow_bias.csv of the
@@ -73,17 +73,17 @@ from common import (BASELINE, CASE, CELL, CHI, DHSVM,  # noqa: E402
                     set_entries, streamflow)
 from t08_outlets import chiwawa  # noqa: E402
 
-from casewright.basin import derive_basin, outlet_problems  # noqa: E402
-from casewright.channels import (REGIONS, bank_cut_depths,  # noqa: E402
-                                 cut_depths, reach_slopes)
-from casewright.dhsvm.directions import (dhsvm_targets,  # noqa: E402
-                                         stranded)
-from casewright.dhsvm.streams import write_streams  # noqa: E402
-from casewright.network import build_network  # noqa: E402
-from casewright.routing import (ENGINES, downstream_cell,  # noqa: E402
-                                route)
+from forktail.basin import derive_basin, outlet_problems  # noqa: E402
+from forktail.channels import (REGIONS, bank_cut_depths,  # noqa: E402
+                               cut_depths, reach_slopes)
+from forktail.dhsvm.directions import (dhsvm_targets,  # noqa: E402
+                                       stranded)
+from forktail.dhsvm.streams import write_streams  # noqa: E402
+from forktail.network import build_network  # noqa: E402
+from forktail.routing import (ENGINES, downstream_cell,  # noqa: E402
+                              route)
 
-OUT = WORK / "casewright"
+OUT = WORK / "forktail"
 GEOMETRY = REGIONS["pacific_mountain_system"]
 CUTS = {"soil": cut_depths, "bank": bank_cut_depths}
 INITIAL_DEPTH = 0.05        # m of water in the channels, as in states.py

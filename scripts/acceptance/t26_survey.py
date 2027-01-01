@@ -1,5 +1,5 @@
 """What the elevation maps of 3DEP are like, as far as the download of the
-package, src/casewright/threedep.py, depends on it (T26).
+package, src/forktail/threedep.py, depends on it (T26).
 
     python scripts/acceptance/t26_survey.py [PART ...] [--write FOLDER]
 
@@ -47,7 +47,7 @@ from rasterio.windows import Window
 from scipy.ndimage import (binary_erosion, gaussian_filter, shift,
                            uniform_filter)
 
-from casewright.downloads import fetched
+from forktail.downloads import fetched
 
 ADDRESS = "https://prd-tnm.s3.amazonaws.com/"
 FOLDER = "StagedProducts/Elevation/"

@@ -8,9 +8,9 @@ from importlib.metadata import Distribution
 
 import pytest
 
-from casewright import ADDRESS, commit
+from forktail import ADDRESS, commit
 
-OWN = '[build-system]\nrequires = []\n\n[project]\nname = "casewright"\n'
+OWN = '[build-system]\nrequires = []\n\n[project]\nname = "forktail"\n'
 
 
 def git(folder, *arguments):
@@ -23,7 +23,7 @@ def git(folder, *arguments):
 @pytest.fixture
 def clone(tmp_path):
     """A repository that is laid out as that of the package."""
-    package = tmp_path / "clone" / "src" / "casewright"
+    package = tmp_path / "clone" / "src" / "forktail"
     package.mkdir(parents=True)
     (package / "__init__.py").write_text("one = 1\n")
     (tmp_path / "clone" / "README.md").write_text("read me\n")
@@ -116,7 +116,7 @@ def test_the_clone_of_a_version(clone):
 def test_the_code_of_a_second_work_tree(clone, tmp_path):
     """git has a file .git there, and no folder."""
     git(clone, "worktree", "add", "-q", tmp_path / "second")
-    there = tmp_path / "second" / "src" / "casewright"
+    there = tmp_path / "second" / "src" / "forktail"
     assert commit.of_the_code(there) == commit.of_the_code(clone)
     (there / "__init__.py").write_text("one = 2\n")
     assert commit.of_the_code(there)["changed"]
@@ -148,13 +148,13 @@ def test_code_that_lies_in_the_clone_of_something_else(clone):
     """In an environment inside of another repository, or copied into it, the
     commit would be that of the other."""
     root = clone.parents[1]
-    copied = root / "env" / "site-packages" / "casewright"
+    copied = root / "env" / "site-packages" / "forktail"
     copied.mkdir(parents=True)
     (copied / "__init__.py").touch()
     assert commit.of_the_code(copied) is None
     about = root / "pyproject.toml"
-    about.write_text(OWN.replace("casewright", "another")
-                     + '[tool.another]\ncopy-name = "casewright"\n')
+    about.write_text(OWN.replace("forktail", "another")
+                     + '[tool.another]\ncopy-name = "forktail"\n')
     git(root, "commit", "-q", "-a", "-m", "another package that has a copy")
     assert commit.of_the_code(clone) is None
     about.write_bytes(b'name = "\xe9"\n')
@@ -166,7 +166,7 @@ def test_code_that_lies_in_the_clone_of_something_else(clone):
 
 
 def without_a_commit(folder):
-    package = folder / "src" / "casewright"
+    package = folder / "src" / "forktail"
     package.mkdir(parents=True)
     (package / "__init__.py").touch()
     (folder / "pyproject.toml").write_text(OWN)
@@ -200,14 +200,14 @@ def installed(tmp_path, monkeypatch):
     """The package as pip installed it, with what pip wrote of it: from where
     it is, and the checksum of each file."""
     there = tmp_path / "environment" / "site-packages"
-    package, about = there / "casewright", there / "casewright-0.1.dist-info"
+    package, about = there / "forktail", there / "forktail-0.1.dist-info"
     (package / "report").mkdir(parents=True)
     about.mkdir()
-    files = {"casewright/__init__.py": "one = 1\n",
-             "casewright/report/page.py": "two = 2\n",
-             "../bin/casewright": f"#!{tmp_path}/bin/python\n"}
-    lines = ["casewright-0.1.dist-info/RECORD,,",
-             "casewright/__pycache__/__init__.cpython-312.pyc,,"]
+    files = {"forktail/__init__.py": "one = 1\n",
+             "forktail/report/page.py": "two = 2\n",
+             "../bin/forktail": f"#!{tmp_path}/bin/python\n"}
+    lines = ["forktail-0.1.dist-info/RECORD,,",
+             "forktail/__pycache__/__init__.cpython-312.pyc,,"]
     (there.parent / "bin").mkdir()
     for name, text in files.items():
         (there / name).write_text(text)
@@ -215,7 +215,7 @@ def installed(tmp_path, monkeypatch):
         lines.append(f"{name},sha256={made.decode().rstrip('=')},{len(text)}")
     (about / "RECORD").write_text("\n".join(lines) + "\n")
     monkeypatch.setattr(commit, "distribution", lambda name: {
-        "casewright": Distribution.at(about)}[name])
+        "forktail": Distribution.at(about)}[name])
 
     def written(said):
         if said is not None:
@@ -233,10 +233,10 @@ def test_of_a_clone_that_pip_made_git_says_it(clone, monkeypatch, tmp_path):
     """pip install --editable git+https://... The code may have changed since
     pip wrote the commit down."""
     there = commit.of_the_code(clone)
-    about = clone.parent / "casewright-0.1.dist-info"
+    about = clone.parent / "forktail-0.1.dist-info"
     about.mkdir()
     (about / "direct_url.json").write_text(by_git(ADDRESS))
-    (about / "RECORD").write_text("casewright/__init__.py,,\n")
+    (about / "RECORD").write_text("forktail/__init__.py,,\n")
     monkeypatch.setattr(commit, "distribution",
                         lambda _: Distribution.at(about))
     assert commit.of_the_code(clone) == there
@@ -251,7 +251,7 @@ def test_a_package_that_pip_took_from_a_repository(installed, tmp_path):
     assert written(by_git("https://example.org/a.git")) == known | {
         "public": False}
     # the code that runs is another one than what pip installed
-    elsewhere = tmp_path / "elsewhere" / "casewright"
+    elsewhere = tmp_path / "elsewhere" / "forktail"
     elsewhere.mkdir(parents=True)
     (elsewhere / "__init__.py").touch()
     assert commit.of_the_code(elsewhere) is None
@@ -266,7 +266,7 @@ def test_a_package_that_somebody_changed_after_pip(installed):
     # what python makes of the code, and the script that starts it
     (package / "__pycache__").mkdir()
     (package / "__pycache__" / "__init__.cpython-312.pyc").touch()
-    (package.parents[1] / "bin" / "casewright").write_text("#!/usr/bin/env\n")
+    (package.parents[1] / "bin" / "forktail").write_text("#!/usr/bin/env\n")
     assert not written(said)["changed"]
     page = package / "report" / "page.py"
     page.write_text("two = 3\n")
@@ -276,7 +276,7 @@ def test_a_package_that_somebody_changed_after_pip(installed):
     page.unlink()
     assert written(said)["changed"]
     # nobody can say it without the checksums
-    (about / "RECORD").write_text("casewright/__init__.py\n")
+    (about / "RECORD").write_text("forktail/__init__.py\n")
     assert written(said) is None
     (about / "RECORD").unlink()
     assert written(said) is None

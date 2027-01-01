@@ -9,7 +9,7 @@ case and for what is downloaded. terrain_shading.py asks the same of Chiwawa,
 where snow makes the flow. Camp Branch, 3.4 km2 in North Carolina, faces
 southeast, and all that is used here is public.
 
-`casewright build` makes the case: the example of `casewright init` with the
+`forktail build` makes the case: the example of `forktail init` with the
 boundary, the DEM and the clock of Camp Branch, for the water years 2017 to
 2019 by the hour. So the weather is that of AORC, the soil that of SOLUS100,
 the land cover Annual NLCD's of 2016, and the values are the package's own.
@@ -75,8 +75,8 @@ from terrain_shading import (LEFT_OUT, change, checks, empty,  # noqa: E402
                              flows, light_of_a_day, means, own_maps, percent,
                              rounded, unsound)
 
-from casewright.config import template_text  # noqa: E402
-from casewright.standard_case import read_case  # noqa: E402
+from forktail.config import template_text  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 FIXTURE = TOOLKIT / "tests" / "fixtures" / "camp_branch"
 CELL = 28.15774009521518            # m
@@ -111,7 +111,7 @@ def build(work):
                                 "output": {"streamflow": "all"}}
     (work / "case.yaml").write_text(yaml.safe_dump(data))
     shutil.rmtree(work / "out", ignore_errors=True)
-    subprocess.run([sys.executable, "-m", "casewright", "build",
+    subprocess.run([sys.executable, "-m", "forktail", "build",
                     str(work / "case.yaml")], check=True)
     return work / "out" / "dhsvm"
 

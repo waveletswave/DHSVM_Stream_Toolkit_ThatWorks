@@ -110,7 +110,7 @@ Two things about this step.
 
 First, the clip. `prep_dem` clips the grid tight to the basin by default, with a whole-cell margin of zero, so the grid hugs the basin and there is no wide nodata border. If you want a buffer of cells around the basin, pass `--pad-cells N` (or set `DHSVM_DEM_PAD_CELLS`).
 
-Second, A_c. This is the one number per basin that you choose. Compare the network of the quick-look with the streams of a topographic map or of the National Hydrography Dataset. Until 2026-12-31 this guide took A_c from `diagnostics/drop_analysis.py`. Do not: that script does not test the streams of the method (`docs/audit/constant_drop_2026_12_31.md`). `casewright`, the new package of this repository, has the constant drop test in its check report. It says whether the area of a case passes and from which area on nothing speaks against it.
+Second, A_c. This is the one number per basin that you choose. Compare the network of the quick-look with the streams of a topographic map or of the National Hydrography Dataset. Until 2026-12-31 this guide took A_c from `diagnostics/drop_analysis.py`. Do not: that script does not test the streams of the method (`docs/audit/constant_drop_2026_12_31.md`). Forktail, the new package of this repository, has the constant drop test in its check report. It says whether the area of a case passes and from which area on nothing speaks against it.
 
 ### Step 3: run the pipeline (geometry env)
 

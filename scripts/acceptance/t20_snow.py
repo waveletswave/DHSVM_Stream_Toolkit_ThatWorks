@@ -11,8 +11,8 @@
 EF5 and WORK are those of t20_ef5.py; run that first, it fetches the data of
 Camp Branch. BASIN is camp_branch or chiwawa; without one it takes both.
 
-`casewright build` writes the input with `snow: snow17`, and EF5 runs in the
-folder as it is. crest_again.py, which uses nothing of casewright, says what
+`forktail build` writes the input with `snow: snow17`, and EF5 runs in the
+folder as it is. crest_again.py, which uses nothing of Forktail, says what
 EF5 should make of the case. Four cases of one year, from a cold start:
 
 - `cold`: Camp Branch with the weather of AORC, but 10 degC colder, as a grid
@@ -85,8 +85,8 @@ from rasterio.transform import from_origin  # noqa: E402
 import t20_ef5 as t20  # noqa: E402
 from crest_again import Case, Rows, Snow, under_snow  # noqa: E402
 
-from casewright.config import template_text  # noqa: E402
-from casewright.ef5.check import run_ef5  # noqa: E402
+from forktail.config import template_text  # noqa: E402
+from forktail.ef5.check import run_ef5  # noqa: E402
 
 LAPSE = -0.0065                         # degC/m
 NAMES = "uadj", "mbase", "mfmax", "mfmin", "tipm", "nmf", "plwhc", "scf"

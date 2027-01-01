@@ -5,9 +5,9 @@ from datetime import timedelta
 import pytest
 import yaml
 
-from casewright.config import (ConfigError, Expected, OtherFlow, Point,
-                               ReportOptions, load_config, parse_config,
-                               template_text)
+from forktail.config import (ConfigError, Expected, OtherFlow, Point,
+                             ReportOptions, load_config, parse_config,
+                             template_text)
 from test_config import GOOD
 
 FLOWS = {"name": "gauge at the bridge", "kind": "gauge", "form": "table",

@@ -16,5 +16,5 @@ WRF is in the public domain. UCAR asks that its notice stays with full or
 partial copies: [LICENSES/WRF.txt](../../../LICENSES/WRF.txt).
 
 `tests/test_soil.py` compares the columns BB, MAXSMC, SATPSI and SATDK with
-the table in `src/casewright/soil.py`, and `tests/test_nlcd.py` the others
-with the two in `src/casewright/nlcd.py`.
+the table in `src/forktail/soil.py`, and `tests/test_nlcd.py` the others
+with the two in `src/forktail/nlcd.py`.

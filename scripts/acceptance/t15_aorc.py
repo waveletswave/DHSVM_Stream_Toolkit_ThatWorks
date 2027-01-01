@@ -18,7 +18,7 @@ the sun after Blanco-Muriel et al. (2001) and the pressure of saturation after
 Murphy and Koop (2005), which are not the formulas of the package.
 
 Part 1, the water year 2017 (October 2016 to September 2017) of both basins
-with `casewright build`. The configuration is the example of `casewright
+with `forktail build`. The configuration is the example of `forktail
 init`. Only the boundary, the DEM, the routing, the period, the meridian and
 the year of the land cover are those of the basin, and DHSVM writes the flow
 of every reach. For Chiwawa two settings let the build go on where it would
@@ -120,11 +120,11 @@ from common import CHI, WORK  # noqa: E402
 from stranded_water import (camp_branch_files,  # noqa: E402
                             chiwawa_files)
 
-from casewright import aorc  # noqa: E402
-from casewright.config import Period, load_config, template_text  # noqa: E402
-from casewright.forcing import (ForcingError, add_forcing,  # noqa: E402
-                                fill_shortwave)
-from casewright.standard_case import read_case  # noqa: E402
+from forktail import aorc  # noqa: E402
+from forktail.config import Period, load_config, template_text  # noqa: E402
+from forktail.forcing import (ForcingError, add_forcing,  # noqa: E402
+                              fill_shortwave)
+from forktail.standard_case import read_case  # noqa: E402
 
 HOUR = np.timedelta64(1, "h")
 LIMITS = {"air_temperature": 0.001, "wind_speed": 0.001,
@@ -167,7 +167,7 @@ class Basin:
     @property
     def folder(self):
         if self.name == "chiwawa":
-            return WORK / "casewright" / "t15_aorc"
+            return WORK / "forktail" / "t15_aorc"
         return Path(os.environ["CB_WORK"]) / "t15_aorc"
 
     @property
@@ -176,7 +176,7 @@ class Basin:
                 for year in (2016, 2017)]
 
     def configuration(self, folder, end=None):
-        """The example of `casewright init` for this basin."""
+        """The example of `forktail init` for this basin."""
         data = yaml.safe_load(template_text())
         parts = self.files(folder)
         for key, more in self.settings.items():
@@ -544,13 +544,13 @@ def water_year(basin, reader, tables, stopped):
         path.write_text(yaml.safe_dump(data))
         status, said = solus.build(path, solus.NO_NETWORK)
         if status:
-            raise SystemExit(f"{path}: casewright build failed\n{said}")
+            raise SystemExit(f"{path}: forktail build failed\n{said}")
         run = folder / "out" / "dhsvm"
     return run, case, moments, found["APCP_surface"]
 
 
 def the_example():
-    """The case of `casewright init` with nothing changed, for the boundary
+    """The case of `forktail init` with nothing changed, for the boundary
     of Camp Branch. Returns the folder of the run, what the build said, and
     what wader says of the input before DHSVM runs."""
     folder = t16.empty(Path(os.environ["CB_WORK"]) / "t15_example")
@@ -558,11 +558,11 @@ def the_example():
     data.mkdir()
     geopandas.read_file(files["basin"]["polygon"]).to_file(
         data / "basin.gpkg")
-    path = folder / "casewright.yaml"
+    path = folder / "forktail.yaml"
     path.write_text(template_text(), encoding="utf-8")
     status, said = solus.build(path)
     if status:
-        raise SystemExit(f"{path}: casewright build failed\n{said}")
+        raise SystemExit(f"{path}: forktail build failed\n{said}")
     run = folder / "output" / "dhsvm"
     found = rules("the example", run)
     return t16.finished(run), said, found

@@ -1,4 +1,4 @@
-"""How the report compares two flows (casewright/report/flow.py)."""
+"""How the report compares two flows (forktail/report/flow.py)."""
 
 import importlib
 from datetime import datetime, timedelta
@@ -8,9 +8,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from casewright.report.flow import (FlowError, Series, by_month, by_year,
-                                    marks, measures, millimetres, pair,
-                                    percent, years)
+from forktail.report.flow import (FlowError, Series, by_month, by_year,
+                                  marks, measures, millimetres, pair,
+                                  percent, years)
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 START = datetime(2016, 10, 1)

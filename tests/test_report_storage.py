@@ -1,5 +1,5 @@
 """How far the sums are off in which DHSVM adds up the water of a basin
-(casewright/report/storage.py). What they are held against is added up as in
+(forktail/report/storage.py). What they are held against is added up as in
 the source of DHSVM, line by line, or by hand."""
 
 import re
@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 from report_case import F, added_up, ground, shape_of, steps
 
-from casewright.report.runs import read_input
-from casewright.report.storage import FIRST, LAST, Rounding, rounding
+from forktail.report.runs import read_input
+from forktail.report.storage import FIRST, LAST, Rounding, rounding
 
 BEGIN, END = datetime(2019, 10, 1), datetime(2019, 10, 8, 6)
 INPUT = """# Input of DHSVM for a test

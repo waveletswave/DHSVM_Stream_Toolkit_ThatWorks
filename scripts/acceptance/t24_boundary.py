@@ -27,8 +27,8 @@ from rasterio.crs import CRS
 from rasterio.features import shapes
 from shapely.geometry import shape
 
-from casewright.routing import flow_graph, route
-from casewright.terrain import read_dem
+from forktail.routing import flow_graph, route
+from forktail.terrain import read_dem
 
 NEAR = 400          # m, how far the gauge may be moved
 SMOOTH = 20         # m

@@ -1,7 +1,7 @@
 """What EF5 should make of a standard case, by a second program (for T20).
 
 It reads the files of the case and makes from them, without a line of
-casewright, what the package makes for EF5 and what EF5 makes of it at ac5b513:
+Forktail, what the package makes for EF5 and what EF5 makes of it at ac5b513:
 
 - precipitation and evapotranspiration of every cell of the basin in every
   step, from the nearest place of the forcing or from all, by their distance;

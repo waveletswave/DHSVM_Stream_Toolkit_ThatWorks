@@ -10,7 +10,7 @@
 Each case keeps all it has: Camp Branch as t09_camp_branch_flows.py sets up
 its run `new_soil`, Chiwawa as PNNL distributes it. Only the soil class map
 and the class entries of [SOILS] come from this package. They are made from
-the `soil` section of a configuration, as `casewright build` makes them, on
+the `soil` section of a configuration, as `forktail build` makes them, on
 the grid and with the basin mask of the DHSVM input.
 
 Part 1, the present soil. The configuration gives the values that the INPUT
@@ -80,14 +80,14 @@ import wader_rules  # noqa: E402
 from common import CASE, CHI, streamflow  # noqa: E402
 from t08_outlets import chiwawa  # noqa: E402
 
-from casewright.config import load_config, template_text  # noqa: E402
-from casewright.dhsvm.soil import (KEYS, soil_entries,  # noqa: E402
-                                   write_soil_map)
-from casewright.grid import RegularGrid  # noqa: E402
-from casewright.soil import (EVERY_CLASS, TEXTURE_VALUES,  # noqa: E402
-                             TEXTURES, add_soil, texture_values)
-from casewright.standard_case import (SOIL_VALUES, Field,  # noqa: E402
-                                      Source, StandardCase)
+from forktail.config import load_config, template_text  # noqa: E402
+from forktail.dhsvm.soil import (KEYS, soil_entries,  # noqa: E402
+                                 write_soil_map)
+from forktail.grid import RegularGrid  # noqa: E402
+from forktail.soil import (EVERY_CLASS, TEXTURE_VALUES,  # noqa: E402
+                           TEXTURES, add_soil, texture_values)
+from forktail.standard_case import (SOIL_VALUES, Field,  # noqa: E402
+                                    Source, StandardCase)
 
 WINTER = (11, 12, 1, 2, 3)
 OTHER = ("loamy_sand", "sandy_loam")
@@ -287,7 +287,7 @@ def soils(basin):
 
 def build(basin, name, soil):
     """The soil of a configuration on the grid of the DHSVM case: the
-    standard case, the map for DHSVM and what `casewright build` says."""
+    standard case, the map for DHSVM and what `forktail build` says."""
     folder = basin.folder / name
     folder.mkdir(parents=True, exist_ok=True)
     data = yaml.safe_load(template_text())

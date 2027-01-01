@@ -10,13 +10,13 @@ from test_forcing import (START, STATION, forced, gridded, options, period,
                           table, weather)
 from test_standard_case import case as small_case
 
-from casewright.ef5.forcing import (cold_share, frequency, mean_rain,
-                                    on_the_basin, write_forcing)
-from casewright.ef5.grids import (COMPRESSION, NODATA, PLANAR_CONFIGURATION,
-                                  TILE_WIDTH, tiff_tags)
-from casewright.ef5.terrain import EF5Error
-from casewright.evapotranspiration import NAME, add_evapotranspiration
-from casewright.forcing import add_forcing
+from forktail.ef5.forcing import (cold_share, frequency, mean_rain,
+                                  on_the_basin, write_forcing)
+from forktail.ef5.grids import (COMPRESSION, NODATA, PLANAR_CONFIGURATION,
+                                TILE_WIDTH, tiff_tags)
+from forktail.ef5.terrain import EF5Error
+from forktail.evapotranspiration import NAME, add_evapotranspiration
+from forktail.forcing import add_forcing
 
 UTC = timezone.utc
 HOUR = timedelta(hours=1)
@@ -196,7 +196,7 @@ def test_a_grid_of_weather_gives_every_cell_its_own(tmp_path):
 def test_many_places_and_cells_go_through_in_blocks(tmp_path, monkeypatch):
     case = stations(tmp_path, "inverse_distance", (0, 0), (4, 2), (5, 1))
     whole = on_the_basin(case, case.forcing.values["precipitation"])
-    monkeypatch.setattr("casewright.ef5.forcing.BLOCK", 7)
+    monkeypatch.setattr("forktail.ef5.forcing.BLOCK", 7)
     write_forcing(case, period(), tmp_path / "ef5")
     values = read(tmp_path / "ef5" / "precip" / "precip_2016060105.tif")
     assert values[:3].ravel() == pytest.approx(whole[4], rel=1e-6)
@@ -208,7 +208,7 @@ def test_steps_of_several_hours_go_through_in_blocks(tmp_path, monkeypatch):
     case, _ = forced(tmp_path, weather(24, precipitation=rain),
                      wind_height_m=10)
     # the nine cells of the basin in two steps, 18 numbers
-    monkeypatch.setattr("casewright.ef5.forcing.BLOCK", 20)
+    monkeypatch.setattr("forktail.ef5.forcing.BLOCK", 20)
     write_forcing(ready(case), period(8, step=3 * HOUR), tmp_path / "ef5")
     assert list(written(tmp_path / "ef5", "precip").values()) == \
         pytest.approx(rain.reshape(8, 3).mean(axis=1), rel=1e-6)
@@ -310,7 +310,7 @@ def test_the_temperature_goes_through_in_blocks(block, tmp_path,
     # in the first twelve hours it snows in every cell, in the last nowhere
     assert 0.2 < share < 0.4
     # nine cells and three kinds: 27 numbers for each step
-    monkeypatch.setattr("casewright.ef5.forcing.BLOCK", block)
+    monkeypatch.setattr("forktail.ef5.forcing.BLOCK", block)
     assert write_forcing(case, when, tmp_path / "parts",
                          LAPSE) == pytest.approx(share)
     for path in (tmp_path / "whole").rglob("*.tif"):

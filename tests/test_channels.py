@@ -7,16 +7,16 @@ from rasterio.crs import CRS
 from test_config import GOOD, changed
 from test_routing import both_engines, configuration
 
-from casewright.channels import (CUT_FRACTION, REGIONS, HydraulicGeometry,
-                                 bank_cut_depths, cut_depths, reach_slopes)
-from casewright.cli import main
-from casewright.config import load_config, parse_config
-from casewright.dhsvm.streams import StreamFileError, write_streams
-from casewright.grid import RegularGrid
-from casewright.network import build_network
-from casewright.routing import downstream_cell, route
-from casewright.standard_case import read_case
-from casewright.terrain import terrain_case
+from forktail.channels import (CUT_FRACTION, REGIONS, HydraulicGeometry,
+                               bank_cut_depths, cut_depths, reach_slopes)
+from forktail.cli import main
+from forktail.config import load_config, parse_config
+from forktail.dhsvm.streams import StreamFileError, write_streams
+from forktail.grid import RegularGrid
+from forktail.network import build_network
+from forktail.routing import downstream_cell, route
+from forktail.standard_case import read_case
+from forktail.terrain import terrain_case
 
 CELL = 10.0
 

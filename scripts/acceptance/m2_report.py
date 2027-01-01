@@ -26,12 +26,12 @@ Part 2, how much later than the sun DHSVM has its noon, for every day of a
 year. The noon of DHSVM comes from its own function SolarDay, which is
 compiled from the source with a C compiler (`cc`) and run alone. That of the
 sun is the middle of the radiation at the top of the atmosphere in
-casewright.sun, whose formulas are those of the U.S. Naval Observatory. The
+forktail.sun, whose formulas are those of the U.S. Naval Observatory. The
 place and the meridian are at longitude 0, so what remains is the equation of
 time. Beside it stands the same with the sign of that equation turned.
 
-Part 3, the time that the example of `casewright init` takes with nothing
-changed, for the boundary of Camp Branch: `casewright build` from an empty
+Part 3, the time that the example of `forktail init` takes with nothing
+changed, for the boundary of Camp Branch: `forktail build` from an empty
 folder, with its downloads, and DHSVM after it. The DEM is one of the
 downloads since T26; before, that of tests/fixtures/camp_branch was given. It
 depends on the machine and the network, so nothing else should run beside it.
@@ -83,12 +83,12 @@ import t16_input_set as t16  # noqa: E402
 from common import CASE, streamflow  # noqa: E402
 from stranded_water import camp_branch_files  # noqa: E402
 
-from casewright import aorc as weather  # noqa: E402
-from casewright.config import template_text  # noqa: E402
-from casewright.grid import resampled  # noqa: E402
-from casewright.nlcd import land_cover  # noqa: E402
-from casewright.sun import sky_radiation  # noqa: E402
-from casewright.terrain import InputError  # noqa: E402
+from forktail import aorc as weather  # noqa: E402
+from forktail.config import template_text  # noqa: E402
+from forktail.grid import resampled  # noqa: E402
+from forktail.nlcd import land_cover  # noqa: E402
+from forktail.sun import sky_radiation  # noqa: E402
+from forktail.terrain import InputError  # noqa: E402
 
 AUDIT = HERE.parents[1] / "docs" / "audit"
 DEM = HERE.parents[1] / "tests" / "fixtures" / "camp_branch" / "dem.tif"
@@ -211,7 +211,7 @@ def example_row():
     data.mkdir()
     geopandas.read_file(files["basin"]["polygon"]).to_file(
         data / "basin.gpkg")
-    path = folder / "casewright.yaml"
+    path = folder / "forktail.yaml"
     path.write_text(template_text(), encoding="utf-8")
     start = time.monotonic()
     run, _ = t16.build(path)

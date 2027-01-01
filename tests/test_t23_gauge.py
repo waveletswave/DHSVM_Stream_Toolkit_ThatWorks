@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from casewright.report import flow as page
+from forktail.report import flow as page
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACES = ("CB_MET", "CB_DHSVM", "CB_GDAL_PYTHON", "CB_WORK", "CHI_WORK",

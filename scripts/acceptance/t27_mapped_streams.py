@@ -55,9 +55,9 @@ from rasterio.features import shapes
 from scipy.ndimage import distance_transform_edt
 from scipy.stats import spearmanr
 
-from casewright import constant_drop
-from casewright.config import load_config
-from casewright.terrain import terrain_case
+from forktail import constant_drop
+from forktail.config import load_config
+from forktail.terrain import terrain_case
 
 sys.path.insert(0, str(Path(__file__).parent))
 import t27_constant_drop as t27  # noqa: E402

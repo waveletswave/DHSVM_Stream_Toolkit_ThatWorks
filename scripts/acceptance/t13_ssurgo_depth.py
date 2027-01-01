@@ -56,7 +56,7 @@ import t11_chiwawa_flows as chi  # noqa: E402
 from common import CHI, WORK  # noqa: E402
 from t08_outlets import chiwawa  # noqa: E402
 
-from casewright.grid import RegularGrid  # noqa: E402
+from forktail.grid import RegularGrid  # noqa: E402
 
 SERVICE = "https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest"
 KEPT = WORK / "ssurgo"

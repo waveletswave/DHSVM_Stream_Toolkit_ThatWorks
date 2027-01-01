@@ -1,5 +1,5 @@
 """What the report makes of the findings of wader
-(casewright/report/wader.py). wader is not run here: its answers are written
+(forktail/report/wader.py). wader is not run here: its answers are written
 by hand in the form in which it gives them."""
 
 import json
@@ -7,10 +7,10 @@ import os
 
 import pytest
 
-from casewright.config import Expected
-from casewright.report.runs import ResultError
-from casewright.report.wader import (ERROR, RULES, WARNING, about_this,
-                                     judge, lacking, read_answer)
+from forktail.config import Expected
+from forktail.report.runs import ResultError
+from forktail.report.wader import (ERROR, RULES, WARNING, about_this,
+                                   judge, lacking, read_answer)
 
 CLOCK, FLATS, MAPS = "DHSVM-CFG-001", "DHSVM-NET-014", "DHSVM-MAP-001"
 THREE = CLOCK, FLATS, MAPS

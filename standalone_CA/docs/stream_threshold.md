@@ -74,7 +74,7 @@ from its boundary.
 Value. A_c is a choice, and the pipeline consumes the area it is given. The plan
 was to set it by constant drop analysis, with diagnostics/drop_analysis.py. That
 script is wrong (see the next section) and must not be used for it. The check
-report of casewright has the constant drop test as the papers define it. It says
+report of Forktail has the constant drop test as the papers define it. It says
 whether the area of a case passes and from which area on the test finds nothing
 against it, and leaves the choice to the user. On a basin of a few square
 kilometres it can say little, because there are few streams. NHD serves as a
@@ -87,7 +87,7 @@ Wrong, found on 2026-12-31 (docs/audit/constant_drop_2026_12_31.md). The script
 takes each link between two confluences for a stream. The method compares whole
 Strahler streams, and with these the default of 60 cells, 0.0476 km square,
 passes: absolute t is 1.4, from 20 streams of first order and 8 of higher ones
-on the terrain that casewright draws for the same basin. The objective of 120
+on the terrain that Forktail draws for the same basin. The objective of 120
 cells, 0.0951 km square, and the sentence that the default does not satisfy the
 law are no results of the method. The text below is kept as the record of what
 was done.

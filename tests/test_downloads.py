@@ -20,10 +20,10 @@ import pytest
 import rasterio
 from rasterio.windows import Window
 
-from casewright import downloads
-from casewright.downloads import (DownloadError, NotThereError, about,
-                                  bucket_file, bucket_list, fetched, is_kept,
-                                  kept, raster, server_said)
+from forktail import downloads
+from forktail.downloads import (DownloadError, NotThereError, about,
+                                bucket_file, bucket_list, fetched, is_kept,
+                                kept, raster, server_said)
 
 REQUEST = {"address": "https://example.org/", "layers": ["a", "b"],
            "rows": [3, 9], "columns": [4, 5]}
