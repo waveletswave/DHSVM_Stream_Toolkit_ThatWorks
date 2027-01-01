@@ -253,15 +253,17 @@ def terrain_case(config, crop=True, grass="grass", say=None):
          f"{basin.overlap:.1%}")
     network = build_network(flow, basin.mask, dem, grid, ("dem",),
                             config.channels.shortest_reach)
-    tell(f"network: {len(network.reaches)} reaches, "
-         f"{len(network.channel_cells)} channel cells",
-         *describe_outlets(network.outlets, grid),
-         *_add_channel_properties(network, flow, dem, config.channels))
-
     problems = outlet_problems(network.outlets, flow.filled, basin.mask,
                                basin.area, options.other_outlets_limit)
     problems += distance_problems(basin.outlet, inside, flow.filled,
                                   options.max_outlet_distance)
+    stops = problems and options.on_outlet_problem == "stop"
+    outlets = describe_outlets(network.outlets, grid)
+    tell(f"network: {len(network.reaches)} reaches, "
+         f"{len(network.channel_cells)} channel cells",
+         *([] if stops else outlets),       # the error names them
+         *_add_channel_properties(network, flow, dem, config.channels))
+
     checks = looked_at(basin, network.outlets, inside, flow.filled)
     parameters = _parameters(options, config.channels)
     if basin.touches_edge:
@@ -273,11 +275,10 @@ def terrain_case(config, crop=True, grass="grass", say=None):
         checks["dem.tiles"], more = between_tiles(found.map, basin.mask, grid)
         tell(*more)
         parameters |= _of_3dep(config)
-    if problems and options.on_outlet_problem == "stop":
+    if stops:
         raise OutletError("\n".join(
             ["the channel network breaks the outlet rule:"]
-            + [f"  - {p}" for p in
-               problems + describe_outlets(network.outlets, grid)]
+            + [f"  - {p}" for p in problems + outlets]
             + ["set routing.on_outlet_problem to report to go on anyway"]))
     tell(*(f"outlet rule broken, allowed: {p}" for p in problems))
 

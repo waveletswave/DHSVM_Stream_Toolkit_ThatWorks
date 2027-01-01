@@ -100,6 +100,17 @@ def is_kept(cache, product, request):
     return _place(cache, product, request)[0].exists()
 
 
+def server_said(cache, product, request):
+    """What the server said of the files that ``cache`` has for the request,
+    {} if no record says so. The files are not looked at; ``kept`` does that.
+    """
+    record = _place(cache, product, request)[0] / RECORD
+    try:
+        return json.loads(record.read_text(encoding="utf-8"))["server"]
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
 def _place(cache, product, request):
     """The folder of a request, and the request as its record has it."""
     request = json.loads(json.dumps({"product": product, **request}))

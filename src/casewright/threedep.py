@@ -42,7 +42,7 @@ from rasterio.transform import Affine
 from rasterio.windows import Window, transform
 
 from casewright.downloads import (DownloadError, bucket_list, is_kept,
-                                  kept, raster)
+                                  kept, raster, server_said)
 from casewright.grid import RegularGrid, window_under
 from casewright.standard_case import Source
 
@@ -114,9 +114,9 @@ def elevation(bounds, crs, cache, as_of=None, say=None):
             "rows": [rows.start, rows.stop],
             "columns": [cols.start, cols.stop]}
     day = as_of
-    if as_of and not is_kept(*asked(as_of)) and is_kept(*asked(None)):
-        newest = kept(*asked(None), None).record["server"].values()
-        if max(said["day"] for said in newest) == as_of:
+    if as_of and not is_kept(*asked(as_of)):
+        newest = server_said(*asked(None)).values()
+        if max((said["day"] for said in newest), default=None) == as_of:
             day = None
     found = kept(*asked(day), lambda folder: _fetch(rows, cols, day, folder,
                                                     say))

@@ -359,6 +359,22 @@ def test_the_map_of_a_day_stays_the_one_that_was_fetched_for_it(server,
     assert again.path != newest.path
 
 
+def test_a_kept_map_that_changed_stops_only_who_needs_it(server, tmp_path):
+    publish(server.folder, CORNER, n36w081=["20210305"])
+    first = elevation(CORNER, UTM, tmp_path / "cache")
+    first.path.write_text("another")
+    for as_of in (None, "2024-06-11"):
+        with pytest.raises(DownloadError, match="elevation.tif changed since "
+                           f"it was .*{first.path.parent.name} to fetch it"):
+            elevation(CORNER, UTM, tmp_path / "cache", as_of)
+    other = elevation(CORNER, UTM, tmp_path / "cache", "2026-01-01")
+    # without its record nobody knows for which day it could serve
+    (first.path.parent / "record.json").unlink()
+    again = elevation(CORNER, UTM, tmp_path / "cache", "2024-06-11")
+    assert first.days == other.days == again.days
+    assert len({first.path, other.path, again.path}) == 3
+
+
 @pytest.mark.parametrize("other", [
     {"crs": CRS.from_epsg(4326)}, {"dtype": "float64"}, {"nodata": -9999},
     {"width": SIZE - 1},
@@ -644,8 +660,14 @@ def test_a_build_that_stops_has_named_the_map(
     note = others[-1]
     assert f"note: two tiles of the elevation map meet in the {where}" in note
     assert "1.25 m at most" in note and note.endswith(then)
+    # no line twice, nor again in what stopped it
     assert len(set(said.out.splitlines())) == len(said.out.splitlines())
+    assert not [line for line in others if line in said.err]
     assert not (tmp_path / "out" / "standard_case").exists()
+    # a line beside the basin and the polygon is no matter here either
+    meet(load_config(path), 265500, 5.0)
+    assert main(["build", str(path)]) == 1
+    assert "two tiles" not in capsys.readouterr().out
 
 
 def test_the_basin_must_fit_the_polygon_with_any_map(server, tmp_path):
