@@ -220,6 +220,7 @@ def installed(tmp_path, monkeypatch):
         made = base64.urlsafe_b64encode(hashlib.sha256(text.encode()).digest())
         lines.append(f"{name},sha256={made.decode().rstrip('=')},{len(text)}")
     (about / "RECORD").write_text("\n".join(lines) + "\n")
+    (about / "METADATA").write_text("Name: forktail\nVersion: 0.1.0.dev0\n")
     monkeypatch.setattr(commit, "distribution", lambda name: {
         "forktail": Distribution.at(about)}[name])
 
@@ -293,6 +294,21 @@ def test_a_package_that_somebody_changed_after_pip(installed):
     '{"url": "https://example.org/a.tar.gz", "archive_info": {}}', "{", "[]"])
 def test_a_package_of_which_pip_does_not_say_it(installed, said):
     assert installed[0](said) is None
+
+
+@pytest.mark.parametrize("number", ("0.1.0", "0.10.12"))
+def test_a_package_from_pypi(installed, number):
+    """pip writes down no origin then. A version that is out has its number
+    for itself, and the tag of the release names the commit."""
+    written, package, about = installed
+    assert written(None) is None        # a number for many commits
+    (about / "METADATA").write_text(f"Name: forktail\nVersion: {number}\n")
+    known = {"id": f"v{number}", "changed": False, "public": True}
+    assert written(None) == known
+    (package / "report" / "page.py").write_text("two = 3\n")
+    assert written(None) == known | {"changed": True}
+    # a folder of one's own can have that number as well
+    assert written('{"url": "file:///home/me/clone", "dir_info": {}}') is None
 
 
 def test_a_package_that_is_not_installed(monkeypatch, tmp_path):

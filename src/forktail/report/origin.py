@@ -606,6 +606,11 @@ def _name_then(found):
     return FORMERLY if FORMERLY in found.manifest["software"] else "forktail"
 
 
+def _short(name):
+    """A commit, or the tag of one as it is."""
+    return name if name.startswith("v") else name[:7]
+
+
 def _made_with(found):
     """The package with the commit of its code, and what it needs."""
     programs, own = found.manifest["software"], _name_then(found)
@@ -614,8 +619,8 @@ def _made_with(found):
         called = f"{name}, as Forktail was called then" \
             if name == FORMERLY else name
         if name == own and known:
-            code = known["id"][:7] + (" and changes that are in no commit"
-                                      if known["changed"] else "")
+            code = _short(known["id"]) + (" and changes that are in no commit"
+                                          if known["changed"] else "")
             # the manifest of an older case does not say whether it is public
             yield called, f"{ADDRESS} at {code}, {version}" \
                 if known.get("public", True) else (

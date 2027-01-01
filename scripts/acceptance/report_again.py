@@ -1817,8 +1817,9 @@ class Case:
              known["id"]], capture_output=True)
         if there.returncode:
             return "a commit that is not here"
-        code = known["id"][:7] + " and changes that are in no commit" * bool(
-            known["changed"])
+        name = known["id"]                      # or the tag of a release
+        code = (name if name[0] == "v" else name[:7]) + (
+            " and changes that are in no commit" * bool(known["changed"]))
         if not known.get("public", True):       # older ones do not say it
             return (f"commit {code}, {number}. It is not known to be in "
                     f"{PROGRAMS['forktail']}: it can be one of a fork, or "
