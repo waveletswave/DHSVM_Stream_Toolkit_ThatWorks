@@ -460,6 +460,32 @@ def _numbers(parts, first, count, name, rows, cols):
     return out
 
 
+def rain(first, last, window, rows, cols, folder, say):
+    """The precipitation of the hours that end at ``first`` and at ``last``
+    and of those between them, as (hour, cell), and the parts of fetch() that
+    hold it. NaN where AORC has none, as before FIRST and after its last year.
+    Nothing but the precipitation is fetched for it."""
+    out, found = np.full((int((last - first) / _HOUR) + 1, len(rows)),
+                         np.nan), []
+    for year in range(first.astype(object).year, last.astype(object).year + 1):
+        of = _Year(year)
+        low = max(first, of.first)
+        high = min(last, of.first + (of.hours - 1) * _HOUR)
+        if low > high:
+            continue
+        try:
+            parts, (top, left) = fetch(low, high, window, folder, say,
+                                       ("APCP_surface",))
+        except NoYearError:
+            continue
+        at, count = (int(v / _HOUR) for v in (low - first, high - low))
+        out[at:at + count + 1] = _numbers(
+            parts, low, count + 1, "APCP_surface", rows - top.start,
+            cols - left.start)
+        found += parts
+    return out, found
+
+
 # ----------------------------- the weather -----------------------------
 def relative_humidity(specific, pressure, temperature):
     """Over liquid water, in %, from kg/kg, Pa and degC (WMO-No. 8, 2018,
@@ -516,29 +542,10 @@ class Weather:
         return out
 
     def rain(self, first, last, rows, cols):
-        """The precipitation of the hours that end at ``first`` and at
-        ``last`` and of those between them, as (hour, cell); NaN where AORC
-        has none, as before FIRST and after its last year. Nothing else is
-        fetched for it."""
-        out = np.full((int((last - first) / _HOUR) + 1, len(rows)), np.nan)
-        for year in range(first.astype(object).year,
-                          last.astype(object).year + 1):
-            of = _Year(year)
-            low = max(first, of.first)
-            high = min(last, of.first + (of.hours - 1) * _HOUR)
-            if low > high:
-                continue
-            try:
-                parts, _ = fetch(low, high, self.window, self.folder,
-                                 self.say, ("APCP_surface",))
-            except NoYearError:
-                continue
-            at = int((low - first) / _HOUR)
-            count = int((high - low) / _HOUR) + 1
-            out[at:at + count] = _numbers(
-                parts, low, count, "APCP_surface", rows - self.top,
-                cols - self.left)
-            self.around += parts
+        """The precipitation of other hours in these cells; see rain()."""
+        out, parts = rain(first, last, self.window, rows, cols, self.folder,
+                          self.say)
+        self.around += parts
         return out
 
     def _made(self, name, low, high, rows, cols):
