@@ -159,7 +159,10 @@ def about(address):
 
 
 def fetched(address, whole=None, token=None, tries=TRIES):
-    """What a server sends for an address, as bytes."""
+    """What a server sends for an address, as bytes; what is not
+    ``whole(headers, content)`` is asked for again. ``token`` tells the server
+    who asks. It is in no message, and it does not go along to another server
+    that this one may point to."""
     return _ask(address, "GET", whole, token, tries)[1]
 
 

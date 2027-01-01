@@ -18,11 +18,13 @@ from pyproj import Transformer
 from test_config import changed, problems
 from test_downloads import Server
 from test_forcing import same_forcing, sun
+from test_prism import LEFT
+from test_prism import write_map as month_map
 from test_routing import configuration
 from test_standard_case import case as small_case
 from test_standard_case import same
 
-from forktail import downloads, nldas2
+from forktail import downloads, nldas2, prism
 from forktail.cli import main
 from forktail.config import Period, parse_config
 from forktail.downloads import DownloadError
@@ -1048,3 +1050,36 @@ def test_the_checksum_of_a_year_covers_every_variable(name, service,
     second, _ = weathered(tmp_path / "second")
     assert (first.sources["nldas2_2016"].sha256
             != second.sources["nldas2_2016"].sha256)
+
+
+def test_the_rain_is_brought_to_the_months_of_prism(service, tmp_path,
+                                                    monkeypatch):
+    """PRISM has more to the east, and each cell of NLDAS-2 takes the mean of
+    that over the cells of the basin in it."""
+    sums = 50.0 + np.arange(50)
+    month_map(tmp_path / "prism", "201601", sums)
+    with Server(tmp_path / "prism") as running:
+        monkeypatch.setattr(prism, "ADDRESS", running.address.rstrip("/"))
+        case, said = weathered(tmp_path, case=wide_case(),
+                               monthly_precipitation="prism")
+    plain, _ = weathered(tmp_path, case=wide_case())
+    hours = np.arange(moment("2015-12-31T13"), moment("2016-01-31T12") + STEP)
+    x, y = case.grid.centres(*np.nonzero(
+        case.fields["basin_mask"].values == 1))
+    lon, lat = Transformer.from_crs(case.grid.crs, 4269, always_xy=True
+                                    ).transform(x, y)
+    wanted = {}
+    for east, north in zip(lon, lat):   # of a cell of the basin
+        cell = round((north - 25.0625) * 8), round((east + 124.9375) * 8)
+        wanted.setdefault(cell, []).append(
+            sums[round(east * 120) - LEFT])
+    assert len(wanted) > 1 and len(set(map(np.mean, wanted.values()))) > 1
+    for i, j, row, col in served(case.forcing):
+        month = numbers("Rainf", hours.astype(int), row, col).sum()
+        for name in FORCING_VALUES:
+            times = np.mean(wanted[row, col]) / month \
+                if name == "precipitation" else 1
+            assert case.forcing.values[name][:, i, j] == pytest.approx(
+                plain.forcing.values[name][:, i, j] * times, rel=1e-5)
+    assert "brought to the monthly sums of PRISM" in said
+    assert case.forcing.sources == (*plain.forcing.sources, "prism_2016")

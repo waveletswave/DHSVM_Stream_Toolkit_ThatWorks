@@ -700,9 +700,9 @@ def _check_number(source, rows, most):
 
 
 def _cells(file, rows, cols, filled, cut, options, period, months):
-    """Read these cells of a grid, a _File or an aorc.Weather. ``filled`` are
-    the notes of _cells_of_basin, and ``months`` the sums that the
-    precipitation is brought to, or None."""
+    """Read these cells of a grid, a _File or the Weather of aorc.py or
+    nldas2.py. ``filled`` are notes on the cells, and ``months`` the sums that
+    the precipitation is brought to, or None."""
     months = months and months()
     many = _count(rows, "cell")
     top, left = int(rows.min()), int(cols.min())
@@ -1162,7 +1162,7 @@ def add_forcing(case, options, period, most=None, dem=None, cache=None,
 
     AORC needs the last three: the file with the DEM of the case, the folder in
     which downloads are kept, and what is called with a line on how far a
-    download is. PRISM needs the last two."""
+    download is. NLDAS-2 and PRISM need the last two."""
     form, months = options.form, None
     if options.monthly_precipitation == prism.NAME:
         # called once the source of the hours is known to have the period
