@@ -1266,7 +1266,7 @@ passes a report on has to know that the terms of the data allow it.
 
 **Measured** on four cases, each with both engines: a page has 137 to 336 kB
 and prints on 20 to 26 sheets of A4. A second program reads the files of the
-models itself and computed each of the 1,186 to 1,890 numbers in the tables of
+models itself and computed each of the 1,192 to 1,895 numbers in the tables of
 a page again; none is another. The differences of flow are those of T18.
 Thirty-five mistakes were made on purpose, such as a run that is stopped, a
 grid that EF5 does not find, or an input that somebody changed between the

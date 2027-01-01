@@ -777,15 +777,20 @@ page missed that in three of them. It is criterion 6 once more: one year after
 a cold start the last tenths of a percent are not there yet. Now the script
 asks for the numbers of the same run and shows A beside them.
 
-*The page that is there was made anew on 2026-12-31, at `ff832bd`,* because the
-report had changed: in what it says of terrain shading, with the drop test, and
-in the mass error of DHSVM. That is 0.007 mm of 1,250 mm here without the
-rounding of its sums, and 0.209 mm with it (`mass_error_2026_12_31.md`). Both
-years were built and run again. The input of DHSVM is that of the first page,
-byte for byte, but for a comment in `INPUT`, and so is all that DHSVM wrote. So
-the table above did not change. This time both years ran at once: the second
-began with a copy of the state that the first had left on 2026-12-30, and the
-first left the same four files again.
+*The page that is there was made anew on 2027-01-01, at `71c3154`,* because the
+package has had the name Forktail since that day, and a page has the name in
+its header, in its terms and in its commands. The one before it is of
+2026-12-31, at `ff832bd`. There the report had changed: in what it says of
+terrain shading, with the drop test, and in the mass error of DHSVM. That is
+0.007 mm of 1,250 mm here without the rounding of its sums, and 0.209 mm with
+it (`mass_error_2026_12_31.md`). Each time both years were built and run again,
+on 2027-01-01 with data that were fetched anew. The input of DHSVM is that of
+the first page, byte for byte, but for a comment in `INPUT` and the name of the
+package in its first line. What DHSVM wrote is the same as well. On 2026-12-31
+all of it was compared, and on 2027-01-01 the flow, the balance and the state
+between the years. So the table above did not change. Both times the two years
+ran at once: the second began with a copy of the state that the first had left
+on 2026-12-30, and the first left the same four files again.
 
 *The first try showed two gaps in `report_again.py`,* the second program of
 T19. It had never had a gauge with days, and set one step of 3 h beside a whole

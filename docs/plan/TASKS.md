@@ -438,7 +438,8 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   PR #86, and what the second look at that one suggests in PR #89. The mass
   error without the rounding of DHSVM's sums came in PR #100. PR #102 has what
   its review suggested, and the pages made anew. What the review of #102
-  suggested came with the new name of the package.
+  suggested came with the new name of the package, and so did the pages, made
+  once more.
 
 ## M4
 

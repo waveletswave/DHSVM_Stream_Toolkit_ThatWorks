@@ -35,10 +35,10 @@ many percent the flow differs, as in T18.
 
 | | limit | A | B | C | D |
 |---|---|---|---|---|---|
-| 1. size of the file, kB | 2,000 | 145 / 137 | 336 / 314 | 152 / 145 | 144 / 140 |
+| 1. size of the file, kB | 2,000 | 145 / 137 | 336 / 313 | 152 / 145 | 144 / 140 |
 | 1. scripts, and files that it loads | 0 | 0 | 0 | 0 | 0 |
 | 1. bytes that differ in a second call | 0 | 0 | 0 | 0 | 0 |
-| 3. cells of the tables that were made again; numbers in them | all | 1,420 / 1,363; 1,411 / 1,345 | 1,445 / 1,376; 1,890 / 1,836 | 1,336 / 1,279; 1,246 / 1,193 | 1,329 / 1,279; 1,236 / 1,186 |
+| 3. cells of the tables that were made again; numbers in them | all | 1,420 / 1,363; 1,412 / 1,341 | 1,445 / 1,376; 1,895 / 1,837 | 1,336 / 1,279; 1,250 / 1,192 | 1,329 / 1,279; 1,235 / 1,194 |
 | 3. of these another one | 0 | 0 | 0 | 0 | 0 |
 | 4. rows of flow, and numbers in each, as in T18 | all | none | 16 of 16; 5 of 5 | 8 of 8; 8 of 8 | 8 of 8; 8 of 8 |
 | 6. constants of DHSVM that the build says are PNNL's, and that are | the same | 13, the same | 14, the same | 12, the same | 12, the same |
@@ -542,7 +542,7 @@ user there with those in the configuration, and sees whether the changes that
 the page names turn that configuration into the one of the run before. It does
 the same for the reports of the seven cases whose run before was moved, and for
 those of the sixteen short runs, which lack much of what a year has, such as a
-winter or any precipitation. The short runs have 1,122 to 1,562 numbers in
+winter or any precipitation. The short runs have 1,119 to 1,563 numbers in
 each, and none is another (`short_runs.csv`).
 
 It found two faults of the report, which are mended: names of sources were cut
@@ -739,25 +739,47 @@ The pages were read on the screen and on paper, A4 and Letter.
 ## The last run
 
 The tables here, the mistakes, the short runs and the pages of A and B in
-`docs/reports/` come from one run of `t19_report.py` at `ff832bd`, on
-2026-12-31 from 22:01 to 22:27 UTC, and the pages name that commit. It has all
-that changed on the page since `77b2c0a`, with which the pages before these
-were made: what a page keeps of a path; what it says of a DEM that the package
-fetched; the constant drop test; the mass error without the rounding of DHSVM's
-sums; three things that another basin showed; what terrain shading is worth
-with this package's own values; and what the review of #100 found. The run made
-every build again and every run of both models, those of PNNL's case and of the
-present cases too. All criteria are met.
+`docs/reports/` come from one run of `t19_report.py` at `71c3154`, on
+2027-01-01 from 05:41 to 06:10 UTC, and the pages name that commit. It is the
+first one with the name Forktail. The run made every build again and every run
+of both models, those of PNNL's case and of the present cases too. All criteria
+are met.
 
-No model sees any of this. `flows.csv` and `mistakes.csv` are the files of the
-run before, byte for byte, and every mass error in `short_runs.csv` is the
-same. The pages of A and B have one check more than those before, that of the
+The eight pages are those of the run before but for names, the commit, times,
+one sentence and one checksum. Every other word is the same, and so is every
+map and every chart of the two in `docs/reports/` (by hand). The sentence says
+that the precipitation "is added up cell by cell too", which the review of #102
+asked for. The checksum is that of the list of all input. The first line of
+`INPUT` and of `control.txt` names the package, so these two are other files
+now, and with the old name in that line the list has its old checksum.
+
+No number of a model is another one. The models read 105,558 files in the 18
+folders with the runs of the four cases, and all but `INPUT` and `control.txt`
+are those of the run before, byte for byte. Of the 198 files that they wrote
+there only EF5's `results.json` is another one, for it has the seconds that EF5
+took (by hand). `flows.csv`, `mistakes.csv` and `by_its_report.csv` are the
+same files too, and every mass error in `short_runs.csv` is the same. The
+second program counts up to eight numbers more on a page, or four fewer,
+because it takes each group of digits in a commit or in a checksum for a
+number.
+
+The run before was made at `ff832bd`, on 2026-12-31 from 22:01 to 22:27 UTC. It
+had all that had changed on the page since `77b2c0a`, with which the pages
+before those were made: what a page keeps of a path; what it says of a DEM that
+the package fetched; the constant drop test; the mass error without the
+rounding of DHSVM's sums; three things that another basin showed; what terrain
+shading is worth with this package's own values; and what the review of #100
+found. All criteria were met.
+
+No model saw any of that. `flows.csv` and `mistakes.csv` were the files of the
+run before it, byte for byte, and every mass error in `short_runs.csv` was the
+same. The pages of A and B had one check more than those before, that of the
 drop test. A passes it. The area of B just fails it, and the word for that is
 not done, because the test alone does not prove an area wrong
 (`constant_drop_2026_12_31.md`). A page with that part takes one or two sheets
 more.
 
-The run before had the code that takes the rounding out of the mass error
+One more run had the code that takes the rounding out of the mass error
 (#100), on 2026-12-31 from 09:45 to 10:20 UTC. It met all criteria too.
 
 Before that the tables came from a run at `a18fc2e`, on 2026-12-30 from 08:38 to
@@ -770,13 +792,14 @@ cases too. All criteria are met.
 What was changed after the fifth review (`77b2c0a`) is only how the page is
 written. So the script ran again for A and B alone, on 2026-12-31 from 01:37 to
 01:56 UTC. All criteria are met. The two pages that were in `docs/reports/`
-until the last run came from this one, and named that commit. But for that and
-for the times they were those of `a18fc2e`. The reports of C and D, written
-again by the new code, were the same byte for byte. The tables of this run were
-those of the first but for one thing: the second program counted one number
-more on each page, because `77b2c0a` has digits in three places and `a18fc2e`
-in two. Each commit was on GitHub before its run began, and `ff832bd` too, for
-of any other one the pages would say that it is not known there.
+until the run at `ff832bd` came from this one, and named that commit. But for
+that and for the times they were those of `a18fc2e`. The reports of C and D,
+written again by the new code, were the same byte for byte. The tables of this
+run were those of the first but for one thing: the second program counted one
+number more on each page, because `77b2c0a` has digits in three places and
+`a18fc2e` in two. Each commit was on GitHub before its run began, `ff832bd` and
+`71c3154` too, for of any other one the pages would say that it is not known
+there.
 
 What was changed after the second look at #86 is only how the page is written
 too, and none of the four reports has one of the texts above. The new code
@@ -816,16 +839,18 @@ written. The script gives it a fixed one. So all twelve that it writes for
 Chiwawa in one run are the same file, and somebody else can make the checksum
 in the report of B again.
 
-What the two pages say was done as well (by hand), with those of `a18fc2e` and
-again with those of `ff832bd`. The lines at the start of part 10 were typed as
+What the two pages say was done as well (by hand), with those of `a18fc2e`, of
+`ff832bd` and of `71c3154`. The lines at the start of part 10 were typed as
 they stand there, for A and for B: each in an empty home folder, from a new
 clone, with the packages that pip finds today and with nothing but public
 files. Only what `setup.sh` fetches and builds was there already, because that
-computer has no access to the other repositories. All criteria were met. The
-checksums that part 10 has under "What has to come out" were the same, and each
-page was the one of the acceptance but for its times, and that of A for the
-days on which its data were fetched. Both ran at the same time. Alone on four
-cores A takes 11 minutes, its downloads among them, and B 9, without EF5.
+computer has no access to the other repositories. The last time the repository
+still had its old name, so a line in the settings of git led from the new
+address to the old one. All criteria were met. The checksums that part 10 has
+under "What has to come out" were the same, and each page was the one of the
+acceptance but for its times, and that of A for the days on which its data were
+fetched. Both ran at the same time. Alone on four cores A takes 11 minutes, its
+downloads among them, and B 9, without EF5.
 
 The fifth review typed the lines of B on another computer, with all that
 `setup.sh` fetches and builds. That and the clone took 2 minutes and a half,
@@ -875,10 +900,10 @@ whoever wants to be the reader should go to the file first.
 | 12 | What did wader find? Which of it was expected, and why? | The clock, 1 error, because PNNL's case gets its weather three hours late and the comparison keeps that; 8 warnings for the 8 places of question 3. Both are listed in the configuration, so all of it was expected | 1, 5 |
 | 13 | With what is the flow compared? Was that measured? | With DHSVM's flow from PNNL's own input, without the snow of its first state and with it; no | 1, 7 |
 | 14 | How large is the difference over the year and from November to March, at the outlet and where it is largest? | At the outlet +0.05 and -0.04%. The largest are +0.15% at 113 km2 and -0.25% at 30 km2; with the snow of the first state -3.78 and -4.45% at 113 km2 | 7 |
-| 15 | Which numbers are calibrated for this basin, and which are not? | casewright calibrated none; of those that the user gave only the user knows | 9, 11 |
+| 15 | Which numbers are calibrated for this basin, and which are not? | Forktail calibrated none; of those that the user gave only the user knows | 9, 11 |
 | 16 | Which constants of DHSVM are taken from another basin? | None. 14 of the 16 are those of PNNL's Chiwawa example, which is this basin. The other two are not in the example, and the page has the number that DHSVM takes for them by itself | 9 |
 | 17 | What may one not conclude from this case? | Whether the flow is right, for it was compared with no measured flow; and seven more | 11 |
-| 18 | How would you make it again? | With one script of casewright, by the lines at the start of part 10: it makes all of it from PNNL's example, the files in `given/` too. Or by hand, with these files: first the run that starts cold, in `../first` seen from the folder of `case.yaml`: `build`, DHSVM. Then this case from the state at its end: `build`, wader, DHSVM, `report`. The page has the commands, both configurations, the programs with their addresses and versions, and the checksums that tell whether it is the same | 8, 10 |
+| 18 | How would you make it again? | With one script of Forktail, by the lines at the start of part 10: it makes all of it from PNNL's example, the files in `given/` too. Or by hand, with these files: first the run that starts cold, in `../first` seen from the folder of `case.yaml`: `build`, DHSVM. Then this case from the state at its end: `build`, wader, DHSVM, `report`. The page has the commands, both configurations, the programs with their addresses and versions, and the checksums that tell whether it is the same | 8, 10 |
 
 </details>
 
