@@ -29,9 +29,9 @@ connection these took four minutes. The computer has to reach `github.com`,
 reach `prd-tnm.s3.amazonaws.com` (elevations), `storage.googleapis.com`
 (soil), `www.mrlc.gov` (land cover) and
 `noaa-nws-aorc-v1-1-1km.s3.amazonaws.com` (weather). Everything on this page
-was typed as it stands here, but with the name that Forktail had then, into a
-new Ubuntu 24.04 and a new Ubuntu 26.04 on 2026-12-31
-(`docs/audit/dem_2026_12_31.md`). macOS and Windows were not tried.
+was typed as it stands here into a new Ubuntu 24.04 and a new Ubuntu 26.04 on
+2027-01-01 (`docs/audit/quick_start_2026_12_30.md`). macOS and Windows were not
+tried.
 
 **How to read it.** Type the boxes with commands from the top to the bottom,
 in one window and beginning in an empty folder. A box with `-` and `+` is a
@@ -384,7 +384,7 @@ Nothing that was looked at is out of order: 28 checks passed. 1 check was not do
 
 EF5 puts four warnings about the compression of its own output on the screen,
 which do no harm. `both/report.html` has the flow of the two models on one
-chart. EF5 gives 1,010 mm in the year where DHSVM gives 890, and that says no
+chart. EF5 gives 1,012 mm in the year where DHSVM gives 890, and that says no
 more than that neither is calibrated. The numbers of EF5 are in
 `both/ef5/output/discharge.csv`, in m3/s, with the time at which a step ends,
 in UTC. EF5 adds to that file where it is there already, so delete it before
@@ -620,18 +620,19 @@ start DHSVM in that folder: DHSVM INPUT
 
 From here it goes on as in section 3, with wader and DHSVM. Before DHSVM runs,
 give `period` a year or more, and the case another `case.output_dir`, because a
-build overwrites nothing.
+build overwrites nothing. Add the section `report` at the end of the
+configuration as well, or the report says that it has no answer of wader.
 
 **A mass error can be rounding.** For this one month DHSVM itself says, in
-`output/Mass.Final.Balance`, that 1 mm does not add up, 0.9% of the rain. No
-water is lost. DHSVM rounds when it adds up the water in all cells. That error
-does not grow with the length of the run, but with the number of cells and with
-the water in their soil: with cells of 10 m, nine times as many, it reaches
-7.7 mm on the way through a year. So the report takes this rounding out before
-it judges. Here 0.001 mm are left, and the check is passed. The report needs
-the state at the end for that. With `output.state_at_end: false` it can only
-say how large the rounding may be, and the check is not done. What was tried,
-and what this does not see, is in the
+`output/dhsvm/output/Mass.Final.Balance`, that 1 mm does not add up, 0.9% of the
+rain. No water is lost. DHSVM rounds when it adds up the water in all cells.
+That error does not grow with the length of the run, but with the number of
+cells and with the water in their soil: with cells of 10 m, nine times as many,
+it reaches 7.7 mm on the way through a year. So the report takes this rounding
+out before it judges. Here 0.002 mm are left, and the check is passed. The
+report needs the state at the end for that. With `output.state_at_end: false`
+it can only say how large the rounding may be, and the check is not done. What
+was tried, and what this does not see, is in the
 [record](audit/mass_error_2026_12_31.md).
 
 What the repair is worth: in the water year 2020 the DEM as it was leaves
@@ -672,6 +673,9 @@ to change. These are the common ones:
 
 A download that breaks off can be started again with the same command. What
 was fetched whole is kept.
+
+A build that ends with `Reprojection failed` met a setting of conda. Section 10
+says how to turn it off.
 
 ## 9. Before you use a number
 
@@ -759,8 +763,8 @@ of them it knows to hold there.
 On a shared computer or a cluster, load Python 3.11 or later, git, CMake and a
 C and C++ compiler as modules, if it has them, and begin with the third line
 of section 1. Otherwise [Miniforge](https://conda-forge.org/download/) puts
-all of it into a folder of your own. With it, this stands in place of the
-first four lines of section 1:
+all of it into a folder of your own. It has to reach `conda.anaconda.org`. With
+it, this stands in place of the first four lines of section 1:
 
 ```console
 conda create -n forktail -c conda-forge python=3.12 git make cmake gcc gxx binutils
@@ -772,6 +776,14 @@ the first line of section 6:
 
 ```console
 conda install -c conda-forge autoconf automake libtiff geotiff zlib
+export PROJ_NETWORK=OFF
 export CPPFLAGS="-I$CONDA_PREFIX/include"
 export LDFLAGS="-L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib"
 ```
+
+The second line has to be typed again in every new window, after
+`conda activate forktail`. With `geotiff` comes the package `proj` of
+conda-forge, and wherever that is installed, programs fetch corrections of
+coordinates from `cdn.proj.org`. They move the maps of this page by at most
+0.3 m, but some of its numbers then come out a little different. Where that
+address cannot be reached, `forktail build` stops with `Reprojection failed`.
