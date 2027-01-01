@@ -33,12 +33,12 @@ PNNL's values. The gauge has 855 mm. No setting was chosen by them.
 - **The default trees probably use too much water.** A evaporates 559 mm a
   year, and C, the same values with PNNL's weather, 683 mm. The precipitation
   of PRISM, by its newest and its oldest mean, less the measured flow leaves
-  322 and 526 mm. Models of places nearby have 424 and 485 mm (two basins of
-  the USGS) and 580 mm (the Entiat forest) (*reported*).
+  322 and 526 mm. The models of the USGS for two basins nearby have 424 and
+  485 mm (*reported*).
 - **PNNL's example fits much better, and for reasons that are wrong.** It has
   1% too much flow, an NSE of 0.77 and a KGE of 0.86. For the year two mistakes
-  cancel: its precipitation is too low, and it evaporates 219 mm, where its
-  neighbours have 424 to 580 (*reported*). For the days two others hold its
+  cancel: its precipitation is too low, and it evaporates 219 mm, where these
+  two basins have 424 and 485 (*reported*). For the days two others hold its
   snow back: it reads its weather three hours late, and its maps of the terrain
   shading (slope, aspect and shadows) lose a tenth of the sunlight. With these
   put right the NSE is 0.50, and the calendar has 0.63.
@@ -506,15 +506,16 @@ says little.
   (SIR 2007-5007, table 2, *reported*);
 - 580 mm in a model of the Entiat Experimental Forest, a forest of pine and
   Douglas fir in the next valley to the east, before it burned in 1970 (Bowles
-  et al. 1975, p. 33, *reported*). That is rather an upper limit. In this model
+  et al. 1975, p. 33, *reported*). That is rather an upper limit: in this model
   as much evaporates in every month as two evaporation pans elsewhere and the
   temperature would allow (pp. 10 and 33), and its authors expect less than
   that in late summer. The model was fitted to the flow of the three basins of
-  the forest, and nothing else tested it. So what was measured there is no
-  second witness: 710 mm of precipitation, in the mean of the area, less the
-  108 to 181 mm that ran off (pp. 4 and 5) are 529 to 602 mm (by hand). Seibert
-  et al. (2010, p. 380) give 580 mm of precipitation. That is one gauge at
-  920 m, low in basins that go up to 2,164 m, and no mean of them.
+  the forest, and nothing else tested it. So the balance of that forest is no
+  second witness: 710 mm of precipitation less the 108 to 181 mm that ran off
+  (pp. 4 and 5) are 529 to 602 mm (by hand), but the 710 mm are what the
+  authors estimated for the area, and not measured. Seibert et al. (2010, p.
+  380) give 580 mm of precipitation. That is one gauge at 920 m, low in basins
+  that go up to 2,164 m, and no mean of them.
 
 So A, with 559 mm, is above the two basins of the USGS and close to what is
 rather the upper limit of the Entiat forest. C, with 683 mm, is above all of
@@ -591,13 +592,13 @@ too, and the rest (by hand).
 - *So AORC lacks 110 mm a year by the newest map and 315 mm by the oldest.*
   These are the differences to two maps, and no bounds of the truth. By the
   newest map 322 mm are left to evaporate, less than any of the neighbours has,
-  and by the oldest 526. If as much evaporates as in the Entiat forest, 529 to
-  602 mm, AORC lacks 317 to 390 mm. The maps can be too low, too: in wind a
-  gauge catches less snow than falls, often by 20 to 50% (Rasmussen et al.
-  2012, p. 811, *reported*), and PRISM does not make up for that (Daly et al.
-  2021, p. 1981, of its daily maps, *reported*). The flow is not exact either:
-  were it a tenth more or less than the gauge has, the 526 mm would be 419 or
-  634 mm.
+  and by the oldest 526. With the 529 to 602 mm of the Entiat forest, rather an
+  upper limit, AORC would lack 317 to 390 mm. The maps can be too low, too: in
+  wind a gauge catches less snow than falls, often by 20 to 50% (Rasmussen et
+  al. 2012, p. 811, *reported*), and PRISM does not make up for that (Daly et
+  al. 2021, p. 1981, of its daily maps, *reported*). The flow is not exact
+  either: were it a tenth more or less than the gauge has, the 526 mm would be
+  419 or 634 mm.
 - *AORC has the precipitation of the crest, and loses it too fast in the
   valley behind.* North of Trinity it has as much as PRISM, whichever map is
   taken, and in the rest 73%, 96% or 87% of it.
@@ -686,17 +687,18 @@ truth, and that is not known (by hand, from the numbers above):
 | 424 | the USGS has it for the Naches | 212 | 135 |
 | 485 | the USGS has it for the upper Yakima | 273 | 74 |
 | 526 | PRISM's mean of 1971 to 2000 less the gauge | 314 | 33 |
-| 580 | a model of the Entiat forest has it | 368 | -21 |
+| 580 | a model of the Entiat forest has it, rather an upper limit | 368 | -21 |
 | 529 to 602 | the precipitation of the Entiat forest less its runoff, to which that model was fitted | 317 to 390 | 30 to -43 |
 
 By each line but the first the larger part of the gap is precipitation that is
 missing: three fifths to three quarters of it if the basins of the USGS are the
-guide, and nine tenths to all of it if the Entiat forest is. Then the trees of
-A use no more than such a forest does, or hardly more. The two lines of that
-forest are one piece of evidence, not two (above). What is missing would mostly
-run off. In the 22 years of A a year with 100 mm more precipitation has 8 mm
-more that evaporates, and in C 15 mm (by hand, a straight line through the
-years of `water.csv`).
+guide. With the numbers of the Entiat forest it would be nine tenths to all of
+it, and the trees of A would use no more than such a forest does, or hardly
+more. But they are rather an upper limit, and the two lines of that forest are
+one piece of evidence, not two (above). What is missing would mostly run off.
+In the 22 years of A a year with 100 mm more precipitation has 8 mm more that
+evaporates, and in C 15 mm (by hand, a straight line through the years of
+`water.csv`).
 
 **The open questions of PLAN.md that named this task.**
 
@@ -745,15 +747,17 @@ seemed. PLAN.md, section 7, has all three.
 
 The last point of the issue asks for a page of `casewright report` with a gauge
 on it. `t23_report.py` makes it: run A for the water year 2013, after a run of
-2012 that begins cold. The page is `docs/reports/chiwawa_gauge.html`, 0.64 MB.
+2012 that begins cold. The page is `docs/reports/chiwawa_gauge.html`, 0.65 MB.
 2013 was chosen before any flow was compared, because its measured flow is the
 nearest to the mean of the 22 years.
 
 The script asks of the page what `t19_report.py` asks of every page
 (`check_report_2026_12_29.md`), and all of that is met. 19 of its checks are
-passed, none is not passed, and two are "not done": PNNL's map ends at the edge
-of the basin, and the flow has no limit. `report_again.py` finds each of the
-7,625 numbers again. What the page says of the gauge is also what
+passed, none is not passed, and three are "not done": PNNL's map ends at the
+edge of the basin, the flow has no limit, and the area at which the channels
+begin, PNNL's 0.405 km2, just fails the constant drop test. That alone does not
+make it wrong (`constant_drop_2026_12_31.md`). `report_again.py` finds each of
+the 7,790 numbers again. What the page says of the gauge is also what
 `t23_gauge.py` finds from the same run:
 
 | 2013, without the first 5 days | the page | the same run by `t23_gauge.py` | run A of this record |
@@ -770,6 +774,16 @@ script first asked for the numbers of A within 0.1 percentage points, and the
 page missed that in three of them. It is criterion 6 once more: one year after
 a cold start the last tenths of a percent are not there yet. Now the script
 asks for the numbers of the same run and shows A beside them.
+
+*The page that is there was made anew on 2026-12-31, at `ff832bd`,* because the
+report had changed: in what it says of terrain shading, with the drop test, and
+in the mass error of DHSVM. That is 0.007 mm of 1,250 mm here without the
+rounding of its sums, and 0.209 mm with it (`mass_error_2026_12_31.md`). Both
+years were built and run again. The input of DHSVM is that of the first page,
+byte for byte, but for a comment in `INPUT`, and so is all that DHSVM wrote. So
+the table above did not change. This time both years ran at once: the second
+began with a copy of the state that the first had left on 2026-12-30, and the
+first left the same four files again.
 
 *The first try showed two gaps in `report_again.py`,* the second program of
 T19. It had never had a gauge with days, and set one step of 3 h beside a whole

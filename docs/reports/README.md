@@ -30,9 +30,13 @@ a script of its own, the other two by the one that is named below:
 
 The first page of `chiwawa.html` has a check that is not passed. PNNL's example
 gets its weather three hours late, and this case does the same on purpose, so
-that the flows of the two can be compared. Another one is not done: the basin
-touches the edge of PNNL's elevation map with 22 of its cells, and nobody knows
-from that map what lies beyond.
+that the flows of the two can be compared. Two are not done. The basin touches
+the edge of PNNL's elevation map with 22 of its cells, and nobody knows from
+that map what lies beyond. And 0.405 km2, the area of PNNL's example at which
+channels begin, just fails the constant drop test; the report suggests 0.5 km2.
+The USGS has mapped more streams in this basin than even 0.405 km2 gives, so
+the area stays as it is (`docs/audit/constant_drop_2026_12_31.md`). Both stand
+on the first page of `chiwawa_gauge.html` too.
 
 The reports were made by
 

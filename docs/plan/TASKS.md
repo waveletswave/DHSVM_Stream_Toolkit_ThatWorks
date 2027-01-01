@@ -435,7 +435,9 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
 - Status: done, `docs/audit/check_report_2026_12_29.md`: PR #78. What its third
   review asked for, and how to make a case again, came with the second part of
   T20 (PR #79). What the last reader and the fourth review asked for came in
-  PR #86, and what the second look at that one suggests in one more after it.
+  PR #86, and what the second look at that one suggests in PR #89. The mass
+  error without the rounding of DHSVM's sums came in PR #100. The pull request
+  after it has what its review suggested, and the pages made anew.
 
 ## M4
 

@@ -33,15 +33,15 @@ many percent the flow differs, as in T18.
 
 | | limit | A | B | C | D |
 |---|---|---|---|---|---|
-| 1. size of the file, kB | 2,000 | 135 / 133 | 324 / 310 | 142 / 141 | 135 / 137 |
+| 1. size of the file, kB | 2,000 | 145 / 137 | 336 / 314 | 152 / 145 | 144 / 140 |
 | 1. scripts, and files that it loads | 0 | 0 | 0 | 0 | 0 |
 | 1. bytes that differ in a second call | 0 | 0 | 0 | 0 | 0 |
-| 3. cells of the tables that were made again; numbers in them | all | 1,354; 1,337 / 1,323 | 1,344 / 1,367; 1,784 / 1,813 | 1,270; 1,163 / 1,171 | 1,270; 1,168 / 1,167 |
+| 3. cells of the tables that were made again; numbers in them | all | 1,420 / 1,363; 1,411 / 1,345 | 1,445 / 1,376; 1,890 / 1,836 | 1,336 / 1,279; 1,246 / 1,193 | 1,329 / 1,279; 1,236 / 1,186 |
 | 3. of these another one | 0 | 0 | 0 | 0 | 0 |
 | 4. rows of flow, and numbers in each, as in T18 | all | none | 16 of 16; 5 of 5 | 8 of 8; 8 of 8 | 8 of 8; 8 of 8 |
 | 6. constants of DHSVM that the build says are PNNL's, and that are | the same | 13, the same | 14, the same | 12, the same | 12, the same |
 | 7. lines that the build printed, and that `build.txt` has | the same | 53, the same | 39 / 42, the same | 29, the same | 29, the same |
-| 9. sheets of A4, of Letter | | 23; 24 | 24 / 25; 26 | 20; 21 | 20; 21 |
+| 9. sheets of A4, of Letter | | 24 / 23; 25 | 26; 27 / 26 | 21 / 20; 22 | 21 / 20; 22 |
 | 9. what is wider or higher than a page, or cut | none | none | none | none | none |
 
 2\. Each of the eight has the eleven parts. What is not there is named. For A
@@ -168,7 +168,7 @@ the files in `given/` and the downloads in the cache, and nothing else. It
 writes the two configurations into empty folders and does what part 10 says,
 for DHSVM, EF5 and wader. All 35,114 files that the models read in the two runs
 come out as they were, byte for byte. So do the 38 that they wrote, but for the
-seconds that EF5 took, and all 316 lines of the report, but for the times of
+seconds that EF5 took, and all 325 lines of the report, but for the times of
 the build and of the output. The lines that start the script were typed for
 both cases, each in an empty home folder (see the last run).
 
@@ -200,7 +200,7 @@ folders, and compares every file and every line (`by_its_report.csv`):
 | it begins with a state too | that this state was in `../zero/out/dhsvm/output`, and that the page does not tell how to make it. It was given here |
 
 In each of the seven the 52 files that DHSVM read, the 20 that it wrote and the
-386 to 388 lines of the report came out as they were.
+395 to 397 lines of the report came out as they were.
 
 The seventh came with the fifth review. That one put together eight names of
 the output with twenty places of the state, and did each time what the page
@@ -531,7 +531,7 @@ text, such as a source or a unit, has to be the same too. So it makes the
 checks of the first page again as well, with their words: the checksums of the
 input, what DHSVM got as precipitation, the lines of its balance, the rules of
 wader, the state that EF5 found. Of the running text it makes the sentences
-with a result again, 29 to 31 on a page, such as those on the depths of the
+with a result again, 33 to 36 on a page, such as those on the depths of the
 channels, on the rounding of DHSVM's sums or on the days on which two flows lie
 on each other. Not made again are numbers in the text that only the build has,
 such as how many reaches do not descend. It makes the commands, the
@@ -540,7 +540,7 @@ user there with those in the configuration, and sees whether the changes that
 the page names turn that configuration into the one of the run before. It does
 the same for the reports of the seven cases whose run before was moved, and for
 those of the sixteen short runs, which lack much of what a year has, such as a
-winter or any precipitation. The short runs have 1,044 to 1,457 numbers in
+winter or any precipitation. The short runs have 1,122 to 1,562 numbers in
 each, and none is another (`short_runs.csv`).
 
 It found two faults of the report, which are mended: names of sources were cut
@@ -668,12 +668,13 @@ package's own values (`chiwawa_gauge_2026_12_30.md`).
 
 ## The tests
 
-2,837 tests pass with Python 3.12 and with 3.11, and none is skipped. 1,089 of
+3,065 tests pass with Python 3.12 and with 3.11, and none is skipped. 1,118 of
 them came with this task, 44 of these after the test with the third reader, 46
 after the third review, 18 after the test with the fourth reader, 46 after the
 fourth review, 54 after the fifth, 122 after the second look at #86, 92 after
-the review of #89, 73 with the rounding of DHSVM's sums and 20 after the runs
-on another basin; 98 are those of the second part of T20.
+the review of #89, 73 with the rounding of DHSVM's sums, 20 after the runs on
+another basin and 29 after the review of #100; 98 are those of the second part
+of T20.
 
 To see whether the tests would notice a fault, 385 small changes were made in
 the new code, one at a time: a limit moved, a sign turned, a line left out, a
@@ -708,6 +709,10 @@ and nothing else, and the other nine have a test now. About 100 were made in
 what takes the rounding out of the mass error. The tests did not notice 7 of
 these at first. One makes no difference, and the other six have a test now. Of
 32 in what the other basin led to, four were not noticed at first and are now.
+The review of #100 made 146 of its own in both and found seven places without a
+test. Each has one now. Of 71 in what changed after it, five were not noticed
+at first. One makes no difference, one was in a line that is gone, and the
+other three have a test now.
 
 Three cases were found in which the command stopped with an error of Python and
 wrote no page. A model that has just begun has files that are there and still
@@ -729,17 +734,29 @@ The pages were read on the screen and on paper, A4 and Letter.
 
 ## The last run
 
-The tables here, the mistakes and the short runs come from one run of
-`t19_report.py` on 2026-12-31, from 09:45 to 10:20 UTC, with the code that
-takes the rounding out of the mass error. The run made every build again and
-every run of both models, those of PNNL's case and of the present cases too.
-All criteria are met. No model sees this change: `flows.csv` and
-`by_its_report.csv` are the files of the run before, byte for byte. The
-pages in `docs/reports/` are older, and still have the mass error with its
-rounding. Other changes of the page are under way, and the pages are made again
-after these.
+The tables here, the mistakes, the short runs and the pages of A and B in
+`docs/reports/` come from one run of `t19_report.py` at `ff832bd`, on
+2026-12-31 from 22:01 to 22:27 UTC, and the pages name that commit. It has all
+that changed on the page since `77b2c0a`, with which the pages before these
+were made: what a page keeps of a path; what it says of a DEM that the package
+fetched; the constant drop test; the mass error without the rounding of DHSVM's
+sums; three things that another basin showed; what terrain shading is worth
+with this package's own values; and what the review of #100 found. The run made
+every build again and every run of both models, those of PNNL's case and of the
+present cases too. All criteria are met.
 
-Before that they came from a run at `a18fc2e`, on 2026-12-30 from 08:38 to
+No model sees any of this. `flows.csv` and `mistakes.csv` are the files of the
+run before, byte for byte, and every mass error in `short_runs.csv` is the
+same. The pages of A and B have one check more than those before, that of the
+drop test. A passes it. The area of B just fails it, and the word for that is
+not done, because the test alone does not prove an area wrong
+(`constant_drop_2026_12_31.md`). A page with that part takes one or two sheets
+more.
+
+The run before had the code that takes the rounding out of the mass error
+(#100), on 2026-12-31 from 09:45 to 10:20 UTC. It met all criteria too.
+
+Before that the tables came from a run at `a18fc2e`, on 2026-12-30 from 08:38 to
 09:01 UTC. It has the second part of T20 and what was changed after the third
 reader's test (`a7047e7`), after the third review (`d20b187`), after the fourth
 reader's test (`31748e5`) and after the fourth review. The run made every build
@@ -748,19 +765,19 @@ cases too. All criteria are met.
 
 What was changed after the fifth review (`77b2c0a`) is only how the page is
 written. So the script ran again for A and B alone, on 2026-12-31 from 01:37 to
-01:56 UTC. All criteria are met. The two pages in `docs/reports/` and
-`by_its_report.csv` come from this run, and the pages name that commit. But for
-that and for the times they are those of `a18fc2e`. The reports of C and D,
-written again by the new code, are the same byte for byte. The other tables of
-this run are those of the first but for one thing: the second program counts
-one number more on each page, because `77b2c0a` has digits in three places and
-`a18fc2e` in two. Each commit was on GitHub before its run began, for of any
-other one the pages would say that it is not known there.
+01:56 UTC. All criteria are met. The two pages that were in `docs/reports/`
+until the last run came from this one, and named that commit. But for that and
+for the times they were those of `a18fc2e`. The reports of C and D, written
+again by the new code, were the same byte for byte. The tables of this run were
+those of the first but for one thing: the second program counted one number
+more on each page, because `77b2c0a` has digits in three places and `a18fc2e`
+in two. Each commit was on GitHub before its run began, and `ff832bd` too, for
+of any other one the pages would say that it is not known there.
 
 What was changed after the second look at #86 is only how the page is written
 too, and none of the four reports has one of the texts above. The new code
 wrote all four again, the same byte for byte, so the two in `docs/reports/`
-stay as they are (by hand). The script ran once more with this code for A and
+stayed as they were (by hand). The script ran once more with this code for A and
 B, on 2026-12-31 from 06:00 to 06:19 UTC, and all criteria are met (by hand).
 After the review of #89 nine pages were written with the code before it and
 with the new one: those of the four cases, of two short runs and of three runs
@@ -795,16 +812,16 @@ written. The script gives it a fixed one. So all twelve that it writes for
 Chiwawa in one run are the same file, and somebody else can make the checksum
 in the report of B again.
 
-What the two pages say was done as well (by hand), with those of `a18fc2e`. The
-lines at the start of part 10 were typed as they stand there, for A and for B:
-each in an empty home folder, from a new clone, with the packages that pip
-finds today and with nothing but public files. Only what `setup.sh` fetches and
-builds was there already, because that computer has no access to the other
-repositories. All criteria were met. The checksums that part 10 has under "What
-has to come out" were the same, and each page was the one of the acceptance but
-for its times, and that of A for the days on which its data were fetched. Both
-ran at the same time. Alone on four cores A takes 11 minutes, its downloads
-among them, and B 9, without EF5.
+What the two pages say was done as well (by hand), with those of `a18fc2e` and
+again with those of `ff832bd`. The lines at the start of part 10 were typed as
+they stand there, for A and for B: each in an empty home folder, from a new
+clone, with the packages that pip finds today and with nothing but public
+files. Only what `setup.sh` fetches and builds was there already, because that
+computer has no access to the other repositories. All criteria were met. The
+checksums that part 10 has under "What has to come out" were the same, and each
+page was the one of the acceptance but for its times, and that of A for the
+days on which its data were fetched. Both ran at the same time. Alone on four
+cores A takes 11 minutes, its downloads among them, and B 9, without EF5.
 
 The fifth review typed the lines of B on another computer, with all that
 `setup.sh` fetches and builds. That and the clone took 2 minutes and a half,
@@ -813,11 +830,11 @@ the page, and the new page was another one in two times alone.
 
 The other way was done for B (by hand): the files in `given/`, the two
 configurations as the page has them, and its commands one after the other. The
-page was the one after the fourth reader's test, and neither its commands nor
-its configurations have changed since. The three checksums were the same again,
-and so was the page but for its times. wader ends with status 1 there, because
-it finds the error that is known, so the commands are none for a script that
-stops at the first one.
+page was the one after the fourth reader's test. Its commands are the same
+since then, and so are its configurations but for the words on two sources. The
+three checksums were the same again, and so was the page but for its times.
+wader ends with status 1 there, because it finds the error that is known, so
+the commands are none for a script that stops at the first one.
 
 ## The end of M3
 
@@ -850,7 +867,7 @@ whoever wants to be the reader should go to the file first.
 | 8 | Where does the weather come from, and how much precipitation falls in the time? | 13 places of `LivnehForcing` in PNNL's example, by its name the data of Livneh and others; 1,576 mm | 1, 4, 8 |
 | 9 | Which clock do the times have? | UTC-8, and a step has the time at which it begins | 1 |
 | 10 | Which period was run, with which step, and from which state? | 1970-10-01 to 1971-10-01, 3 h, from the state at the end of another run, of 1971-10-01 | 1, 6 |
-| 11 | Did the model come to its end? How large is its mass error, and is that much? | Yes, 2,920 of 2,920 steps; 0.004 mm, 0.0003% of the precipitation, where 0.1% or 0.5 mm is allowed, whichever is more | 1, 6 |
+| 11 | Did the model come to its end? How large is its mass error, and is that much? | Yes, 2,920 of 2,920 steps; 0.001 mm without the rounding of DHSVM's own sums, 0.0001% of the precipitation, where 0.1% or 0.5 mm is allowed, whichever is more; 0.004 mm with it | 1, 6 |
 | 12 | What did wader find? Which of it was expected, and why? | The clock, 1 error, because PNNL's case gets its weather three hours late and the comparison keeps that; 8 warnings for the 8 places of question 3. Both are listed in the configuration, so all of it was expected | 1, 5 |
 | 13 | With what is the flow compared? Was that measured? | With DHSVM's flow from PNNL's own input, without the snow of its first state and with it; no | 1, 7 |
 | 14 | How large is the difference over the year and from November to March, at the outlet and where it is largest? | At the outlet +0.05 and -0.04%. The largest are +0.15% at 113 km2 and -0.25% at 30 km2; with the snow of the first state -3.78 and -4.45% at 113 km2 | 7 |

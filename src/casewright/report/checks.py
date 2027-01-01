@@ -361,12 +361,17 @@ def _balance(run):
     if rain:
         text = (f"{number(100 * size / rain, 4)}%, {size:.3f} mm of "
                 f"{number(rain, 0 if rain >= 10 else 2)} mm")
-    if wrong is False and size + (0 if known else off.most) > much:
+    if wrong is False and size + run.rain_unsure + (
+            0 if known else off.most) > much:
         text += ("; " + f"above {MASS_ERROR:g}%, and " * bool(
             rain and size > much) + "passed only because it is not above "
             f"{LEAST:g} mm")
     if known:
-        text += f"; with the rounding {abs(error):.3f} mm"
+        text += f"; with the rounding {abs(error):.3f} mm" + (
+            ". DHSVM's sum of the precipitation can be off by up to "
+            f"{number(run.rain_unsure, 2)} mm as well, and nobody can say by "
+            "how much, because the case has another one"
+            if wrong is None else "")
     else:
         text += (". It has the rounding in it, " + (
             f"up to {number(off.most, 2)} mm, " if off.most else "")
@@ -399,7 +404,7 @@ def _rain(run):
     if word == FAILED and abs(got - asked) <= run.rain_most:
         may_be = ("the sum of DHSVM can be off by "
                   f"{number(run.rain_most, 2)} mm")
-        if run.rain_off is not None and not lost(run):
+        if run.rain_off is not None and near(asked + run.left, asked):
             word = PASSED
             text += (f"; passed only because {may_be} for its rounding, and "
                      "its balance adds up with what the case has")

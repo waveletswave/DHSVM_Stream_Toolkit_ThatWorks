@@ -130,9 +130,12 @@ class Run:
     @property
     def rain_most(self):
         """How far DHSVM's sum of the precipitation can be off, mm, for its
-        rounding."""
+        rounding, if what the case has came in."""
+        return self._most(self.asked)
+
+    def _most(self, rain):
         cells = self.rounding.cells if self.rounding else None
-        return most(self.asked, cells or 0, self.steps)
+        return most(rain, cells or 0, self.steps)
 
     @property
     def rain_off(self):
@@ -151,10 +154,24 @@ class Run:
         return more
 
     @property
+    def rain_unsure(self):
+        """By how much DHSVM's sum of the precipitation can be off, mm, where
+        nobody can say how far it is, because the case has another one; else
+        0. Nobody can say it either where the case has none. But then the
+        lapse rate takes more away than there is, and the cells get so
+        different amounts that they are not all rounded to the same side."""
+        got = self.of_balance(RAIN)
+        if None in (got, self.asked) or self.rain_off is not None \
+                or near(got, self.asked):
+            return 0
+        return self._most(got)
+
+    @property
     def left(self):
         """What does not add up in the balance of DHSVM, mm, without the
         rounding of its sums, in as many digits as DHSVM writes; None if
-        nobody can say."""
+        nobody can say. That of the precipitation is still in it where nobody
+        knows it."""
         if self.rounding is None or self.rounding.unknown:
             return None
         return round(self.of_balance(ERROR) - self.rounding.change
@@ -358,15 +375,15 @@ def lost(run):
     without the rounding of its sums: then it lost water or made some. None if
     nobody can say how large that rounding is and it can be the reason, or can
     hide it."""
-    error, off = run.of_balance(ERROR), run.rounding
-    may_be = allowed(run.of_balance(RAIN) or 0)
-    if run.left is not None:
-        return not abs(run.left) <= may_be          # or no number
-    if off is None or off.most is None:
-        return None
-    if abs(error) - off.most > may_be:
+    may_be, size, unsure = (allowed(run.of_balance(RAIN) or 0), run.left,
+                            run.rain_unsure)
+    if size is None:
+        if run.rounding.most is None:
+            return None
+        size, unsure = run.of_balance(ERROR), unsure + run.rounding.most
+    if not abs(size) - unsure <= may_be:            # or no number
         return True
-    return False if abs(error) + off.most <= may_be else None
+    return False if abs(size) + unsure <= may_be else None
 
 
 def odd_lines(balance):

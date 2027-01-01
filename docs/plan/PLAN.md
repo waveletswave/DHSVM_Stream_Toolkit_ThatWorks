@@ -303,18 +303,17 @@ bucket on.
   among them, the pressure is that of a grid of 12 km.
 - *Too little precipitation on Chiwawa.* In the water years 1992 to 2013 AORC
   has 1,288 mm a year there, and 1,076 mm left the basin at the gauge. That
-  leaves 212 mm to evaporate, where models of places nearby have 424, 485 and
-  580 mm (*reported*). Until 2015 AORC is made with PRISM's mean of 1981 to
+  leaves 212 mm to evaporate, where models of two basins nearby have 424 and
+  485 mm (*reported*). Until 2015 AORC is made with PRISM's mean of 1981 to
   2010 (Fall et al. 2023, sections 2.2 and 2.4, *reported*), and that is the
   lowest of three: 1,305 mm there, where the means of 1971 to 2000 and of 1991
   to 2020 have 1,603 and 1,398 mm. The one station in the basin speaks for the
   highest. So AORC lacks 110 mm a year by the newest of the three and 315 mm by
-  the oldest, in the valley behind the crest of the Cascades. These are no
-  bounds: with what evaporates in the Entiat forest it would lack 317 to 390
-  mm. The build cannot see that. A user can: where there is a gauge, the
-  precipitation less the flow of many years is what is left to evaporate, and
-  the EPA has PRISM's newest mean for every reach of a river (StreamCat)
-  (`docs/audit/chiwawa_gauge_2026_12_30.md`).
+  the oldest, in the valley behind the crest of the Cascades. These are the
+  differences to two maps, and no bounds. The build cannot see that. A user
+  can: where there is a gauge, the precipitation less the flow of many years is
+  what is left to evaporate, and the EPA has PRISM's newest mean for every
+  reach of a river (StreamCat) (`docs/audit/chiwawa_gauge_2026_12_30.md`).
 - *Its precipitation is not made in the same way in all years.* From 2016 on it
   is no longer held to a climate (Fall et al. 2023, section 2.4.1, *reported*).
   In the two mountain basins that were looked at it changed: in the cell of the
@@ -1130,7 +1129,7 @@ the input, and has no rule of its own for a value there. What it asks itself:
   within 0.1% or 0.05 mm, whichever is more (0.0012% at most in the runs of T19
   of a year or more). With hundreds of thousands of cells that get the same,
   the sum of DHSVM can be further off for its rounding, and then its balance
-  tells what came in;
+  tells what came in, within the same limit;
 - whether what runs into the channels of DHSVM leaves them at the outlets, but
   for the flow of the first step and for what they hold more at the end
   (section 4): within 0.01% or 0.005 mm, whichever is more. In 35 runs of 1 day
@@ -1173,10 +1172,12 @@ and in double precision, and it knows from the case what fell
 Cane Creek was not passed for its rounding, and a DHSVM that loses 1 mm in it
 was passed. If the state at the end is not there, nobody can say how much is
 rounding, and the check is not done, unless even the most that it can be
-changes nothing. The 0.5 mm are not in issue #76. They came when a run of ten
-days showed that a share alone does not hold for a short or a dry run. At first
-it was 1 mm, and the review of the pull request found that too much. Where a
-run passes only by the 0.5 mm, the page says so.
+changes nothing. It is the same if other precipitation came in than the case
+has, because somebody changed its file after the build. The 0.5 mm are not in
+issue #76. They came when a run of ten days showed that a share alone does not
+hold for a short or a dry run. At first it was 1 mm, and the review of the pull
+request found that too much. Where a run passes only by the 0.5 mm, the page
+says so.
 
 **The area at which channels begin** (issue #94). Part 3 has the constant drop
 test for the channels of the case and for other areas, 1, 1.5, 2, 3, 5 and 7
@@ -1262,15 +1263,15 @@ writes the same bytes. No script. What it does have are the places of the
 weather, the precipitation and the flow. The command says so each time: whoever
 passes a report on has to know that the terms of the data allow it.
 
-**Measured** on four cases, each with both engines: a page has 133 to 324 kB
-and prints on 20 to 25 sheets of A4. A second program reads the files of the
-models itself and computed each of the 1,163 to 1,813 numbers in the tables of
+**Measured** on four cases, each with both engines: a page has 137 to 336 kB
+and prints on 20 to 26 sheets of A4. A second program reads the files of the
+models itself and computed each of the 1,186 to 1,890 numbers in the tables of
 a page again; none is another. The differences of flow are those of T18.
-Thirty-two mistakes were made on purpose, such as a run that is stopped, a grid
-that EF5 does not find, or an input that somebody changed between the build and
-the run. The first page tells 31 of them by the word of a check. A flow that is
-moved by 30 days stays passed, for the limits are on volumes, and the
-efficiency of the daily flow beside the word tells it.
+Thirty-five mistakes were made on purpose, such as a run that is stopped, a
+grid that EF5 does not find, or an input that somebody changed between the
+build and the run. The first page tells 34 of them by the word of a check. A
+flow that is moved by 30 days stays passed, for the limits are on volumes, and
+the efficiency of the daily flow beside the word tells it.
 
 ## 3. Measurements behind the plan
 
@@ -1507,7 +1508,7 @@ public descriptions, not on a systematic review.
 | The leaf area of mixed forest in winter, 45% of that in summer, follows from taking half of it for evergreen forest with 4.0 all year. It was not measured: the four mixed forests of the data have 10 to 45%, 30% in the mean, and that in April, before the other trees have leaves. None was visited in winter. With a third of conifers, which gives 30%, the same case has 1.3% more flow; with a sixth 2.6%, and 5.4% more from November to March. What is needed is the share of conifers in the basin (`docs/audit/leaf_area_2026_12_29.md`) | a basin with much mixed forest |
 | The sixteen default values of a canopy come from one example case, for every class; nobody measured them for another stand | any use of the default values beyond a first run |
 | The soil table was taken from WRF's file and not compared with Cosby et al. (1984). The eight values that no texture table gives come from one example case, for every class | any use of the default values beyond a first run |
-| The default conifers probably use too much water. On Chiwawa, three quarters evergreen forest, 559 mm a year evaporate with the default values and the weather of AORC, and 683 mm with PNNL's, which has 37 mm more precipitation and is colder. Of that the trees transpire 325 and 405 mm. Models of places nearby have 424 and 485 mm in all (two basins of the USGS) and 580 mm (the Entiat forest) (*reported*). The least resistance of the conifers is Noah's, 140 s/m, where Kelliher et al. (1995) have 175, and they cover 95% of a cell. In the water year 1992, with PNNL's weather, they evaporate 720 mm in all; with the resistance of PNNL's trees, 666 s/m, alone it is 519 mm, with their cover of 15% alone 412 mm, with PNNL's soil 638 mm, with PNNL's whole vegetation 381 mm and with all of PNNL's values 326 mm. The gauge chooses none of them, because the precipitation there is less certain than that (`docs/audit/chiwawa_gauge_2026_12_30.md`). A value is to be chosen by what was measured for the class, as the leaf area was | any use of the default values in conifers |
+| The default conifers probably use too much water. On Chiwawa, three quarters evergreen forest, 559 mm a year evaporate with the default values and the weather of AORC, and 683 mm with PNNL's, which has 37 mm more precipitation and is colder. Of that the trees transpire 325 and 405 mm. The models of the USGS for two basins nearby have 424 and 485 mm in all (*reported*). The least resistance of the conifers is Noah's, 140 s/m, where Kelliher et al. (1995) have 175, and they cover 95% of a cell. In the water year 1992, with PNNL's weather, they evaporate 720 mm in all; with the resistance of PNNL's trees, 666 s/m, alone it is 519 mm, with their cover of 15% alone 412 mm, with PNNL's soil 638 mm, with PNNL's whole vegetation 381 mm and with all of PNNL's values 326 mm. The gauge chooses none of them, because the precipitation there is less certain than that (`docs/audit/chiwawa_gauge_2026_12_30.md`). A value is to be chosen by what was measured for the class, as the leaf area was | any use of the default values in conifers |
 | Terms of the EF5 parameter data sets. EF5-US-Parameters v1.0.0 states none (its page, read on 2026-12-28). It is not used here; its authors could be asked | a comparison with published parameters |
 | `ke`, `im` and the overland roughness of EF5 have no data behind them in this package | any use of EF5 beyond a first run |
 | EF5 has one speed for the interflow of a cell, and the derived one is that of a soil full of water. DHSVM's is 0.2 to 0.5 times as fast while the water table is deeper than 0.5 m. With the slower one the flow of the whole time was 0.4 to 2.5% lower, and that of days of low flow 62 to 174% higher (`docs/audit/ef5_input_set_2026_12_28.md`) | the low flow of EF5; a calibration of `under` and `leaki` |
@@ -1563,7 +1564,7 @@ change before the merge, and these points for later:
 
 | point | needed for |
 |---|---|
-| The report takes the rounding out of two of DHSVM's sums, that of the water in the basin and that of the precipitation. The sums of what evaporates and of what runs into the channels are made in the same way, and no file has them for each cell, so nobody can say how far they are off. With all of them in double precision the mass error of DHSVM was within 0.002 mm of what the report leaves, in the six cases that were tried, and in a year with 781,043 cells the report leaves 0.012 mm in all (`docs/audit/mass_error_2026_12_31.md`). And water that is lost is seen above the limit only, 0.1% of the precipitation or 0.5 mm | a basin of millions of cells; a DHSVM that was changed |
+| The report takes the rounding out of two of DHSVM's sums, that of the water in the basin and that of the precipitation. The sums of what evaporates and of what runs into the channels are made in the same way, and no file has them for each cell, so nobody can say how far they are off. With all of them in double precision the mass error of DHSVM was within 0.002 mm of what the report leaves, in the six cases that were tried, in a year with 781,043 cells the report leaves 0.012 mm in all, and with 2,169,146 cells the two sums were off by 0.009 mm at most (`docs/audit/mass_error_2026_12_31.md`). And water that is lost is seen above the limit only, 0.1% of the precipitation or 0.5 mm | a basin of many millions of cells; a DHSVM that adds up in another order |
 | The build does not see that a DEM is in feet, because it stops only at values below -500 and above 9,000 (`terrain.py`). With the DEM of Cane Creek in feet the terrain goes through without a word, and every slope of a channel is 3.28 times too steep (run). A key such as `dem.unit` could ask for the unit. The quick start says that it has to be metres | a DEM from a state or a county |
 | A channel cannot end in a hollow of the land. The network comes from the filled DEM, so it crosses a sinkhole, a quarry or a lake without an outlet and goes on behind it, and DHSVM lets the water that comes to it there leave the basin. `lower_dem.py --leave` keeps the DEM of such a place, but not all of its water: in 24 basins of karst, dunes, lakes, potholes and quarries, 145 of 184 hollows deeper than 5 m have a channel, and the water of 48% of the cells that drain to them stays (run). A key could name the places where channels end. The quick start says that there is no way yet. It names the file with the channels, because the map in the report has no coordinates and does not mark the places where water stays | a basin with closed hollows |
 | What the size of a cell does to the flow. With the same weather and the same values 392 mm went into the channels of Cane Creek with cells of 10 m and 310 mm with cells of 30 m, in the water year 2020 and from a cold start each. As much evaporated, and the soil kept less of the water (run). The finer DEM is steeper, 0.072 in the mean for 0.061, which lets water run faster through the soil. Whether that is the whole reason, and how much of it is left in later years, is open. The quick start names the two numbers | a choice of the grid for a study, and a calibration that is taken from one grid to another |

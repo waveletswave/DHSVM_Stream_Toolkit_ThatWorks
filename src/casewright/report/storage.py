@@ -16,7 +16,8 @@ The states at the start and at the end have the water of each cell. Here it is
 added up once more, first as DHSVM does it and then in numbers of 8 bytes. The
 first sum has to be the one that DHSVM printed. If it is not, the files are not
 those of the balance, or DHSVM did what is not done here, and nobody can say
-how far its sum is off.
+how far its sum is off. One word mends that of the soil in DHSVM (data.h:629).
+So a sum with 8 bytes for the soil, or for all, is known here as well.
 
 What DHSVM takes for the water in a cell (source):
 
@@ -68,6 +69,7 @@ class Rounding:
     end: float | None = None
     most: float | None = None           # that both can be off together
     unknown: str = ""                   # why nobody can say, in words
+    mended: bool = False        # whether this DHSVM has more digits for them
 
     @property
     def change(self):
@@ -106,7 +108,7 @@ def rounding(folder, entries, balance, begin, end):
     except (KeyError, ValueError, IndexError):
         return Rounding(unknown="the maps and tables of its input do not go "
                         "together")
-    off, why, most = {}, [], 0.0
+    off, why, most, mended = {}, [], 0.0, False
     layers, cells = ground.thick.shape
     for name, place, moment, words in (
             (FIRST, STATE, begin, "start"), (LAST, OUTPUT, end, "end")):
@@ -115,21 +117,23 @@ def rounding(folder, entries, balance, begin, end):
         most += (layers + 1) * 500 * float(
             np.spacing(np.float32(said * cells / 1000)))
         try:
-            off[words] = _off(folder / place, ground, state_stamp(moment),
-                              said, words)
+            off[words], longer = _off(folder / place, ground,
+                                      state_stamp(moment), said, words)
+            mended |= longer
         except _Unknown as exc:
             why.append(str(exc))
     return Rounding(cells, off.get("start"), off.get("end"),
-                    most if most == most else None, " and ".join(why))
+                    most if most == most else None, " and ".join(why), mended)
 
 
 def _off(folder, ground, stamp, said, words):
-    """How far the sum of DHSVM at the ``words`` of a run is off, mm. It
-    ``said`` this sum, and the states of that time are in ``folder``."""
+    """How far the sum of DHSVM at the ``words`` of a run is off, mm, and
+    whether it has more digits than that of the published DHSVM. It ``said``
+    this sum, and the states of that time are in ``folder``."""
     if said != said:
         raise _Unknown(f"its balance does not have the sum at the {words}")
     try:
-        short, long = _water(folder, ground, stamp, words == "start")
+        sums = _water(folder, ground, stamp, words == "start")
     except OSError as exc:
         name = Path(exc.filename).name.removesuffix(f".{stamp}.bin")
         raise _Unknown(f"{name} of the {words} is not there") from None
@@ -137,11 +141,12 @@ def _off(folder, ground, stamp, said, words):
         raise _Unknown(f"the states of the {words} have other maps than this "
                        "case") from None
     moves = 0 if words == "start" else _moves(folder / STEPS)
-    if not abs(short + moves - said) <= SAME:       # or no number
-        raise _Unknown(f"by the states of the {words} the basin holds "
-                       f"{short + moves:,.3f} mm, and by the balance "
-                       f"{said:,.3f} mm")
-    return short - long
+    for longer, total in enumerate(sums):
+        if abs(total + moves - said) <= SAME:
+            return total - sums[-1], longer > 0
+    raise _Unknown(f"by the states of the {words} the basin holds "
+                   f"{sums[0] + moves:,.3f} mm, and by the balance "
+                   f"{said:,.3f} mm")
 
 
 def _ground(folder, given):
@@ -200,7 +205,7 @@ def _channels(path, depth, area):
 
 def _water(folder, ground, stamp, begins):
     """The water in the basin by the states with this date, mm: as DHSVM adds
-    it up, and in numbers of 8 bytes."""
+    it up, with 8 bytes for the sum of the soil, and with 8 bytes for all."""
     layers, cells = ground.thick.shape
     soil, snow, plants = (
         _maps(folder / f"{kind}.{stamp}.bin", "<f4", ground.inside.shape,
@@ -215,10 +220,11 @@ def _water(folder, ground, stamp, begins):
         moist * ground.thick, np.where(there, held, 0),
         snow[SNOW.index("Swq")], soil[-1])]
     # each partial sum is a number of 4 bytes, as in DHSVM
-    short = sum(float(np.add.accumulate(part.astype("f4"), dtype="f4")[-1])
-                for part in stores)
-    return tuple(1000 * total / cells for total in (
-        short, sum(part.sum() for part in stores)))
+    short = [float(np.add.accumulate(part.astype("f4"), dtype="f4")[-1])
+             for part in stores]
+    long = [float(part.sum()) for part in stores]
+    return [1000 * sum(total) / cells
+            for total in (short, [long[0], *short[1:]], long)]
 
 
 def _maps(path, kind, shape, count=1):

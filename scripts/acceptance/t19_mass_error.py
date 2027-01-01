@@ -13,10 +13,12 @@ The report adds up the water in the cells at the start and at the end once
 more, as DHSVM does it and with more digits (src/casewright/report/storage.py),
 and it knows from the case what fell (rain.py). What DHSVM's sums differ from
 that it takes out of the mass error. DHSVM itself can say whether that is
-right. This builds three copies of it and runs each case again with them:
+right. This builds four copies of it and runs each case again with them:
 
-- `stores`: the five sums of the water that is in the cells are in double
-  precision (Aggregate.c);
+- `soil`: the sum of the water in the soil is in double precision. That is one
+  word of the source (data.h:629);
+- `stores`: so are the other four of the water that is in the cells
+  (Aggregate.c);
 - `all`: so are the six of what falls, evaporates and runs off in a step, and
   those over the steps of the run (data.h);
 - `loses`: the sums are as they were, but in the last step the soil below the
@@ -28,10 +30,13 @@ right. This builds three copies of it and runs each case again with them:
 1. What the report leaves of the mass error of a run is the mass error of
    `all`, and what it takes for the precipitation is that of `all`, both within
    0.01 mm.
-2. The flow and the states at the end of `stores` and `all` are those of DHSVM
-   as it is, byte for byte: nothing but the balance has other numbers.
+2. The flow and the states at the end of `soil`, `stores` and `all` are those
+   of DHSVM as it is, byte for byte: nothing but the balance has other numbers.
 3. Of the run of `loses` the report leaves MM less than of the run as it is,
    within 0.01 mm. So it finds the water that is lost.
+4. Of the runs of `soil`, `stores` and `all` it leaves what it leaves of the
+   run as it is, within 0.01 mm. So it knows a DHSVM in which somebody mended
+   these sums.
 
 In an even storm over many cells the sum of the precipitation can lack about as
 much as `loses` takes away. Then the balance adds up with what DHSVM says came
@@ -71,6 +76,7 @@ FLOWS = ("Precip.Precip", "Evap.ETot", "Snow.VaporMassFlux",
 OF_A_RUN = ("PrecipIn", "ET", "IExcess", "ChannelInt", "RoadInt",
             "SnowVaporFlux")
 LAYERS = {"SoilWater": 2}       # where it is added up: the roots, and below
+ONE_WORD = STEPS, "  float SoilWater;", "  double SoilWater;", 1
 BEGIN = "  NPixels = 0;\n"
 BELOW = "\t\tTotal->Soil.Moist[Soil->MaxLayers] += "    # comes after the roots
 CALL = "LAST_CALL"              # of the function that adds up the cells
@@ -148,28 +154,26 @@ def asked(run):
 
 
 def row(name, copy, folder, fell):
-    """What DHSVM says of a run, and what the report finds in its output if
-    its sums are those of DHSVM as it is."""
+    """What DHSVM says of a run, and what the report finds in its output."""
     run = runs.dhsvm(folder, [])
     run.asked = fell
-    found = {"case": name, "dhsvm": copy, "cells": run.rounding.cells,
-             "steps": run.steps,
-             "precipitation_mm": run.of_balance(runs.RAIN),
-             "water_at_the_start_mm": run.of_balance("Initial Storage"),
-             "mass_error_mm": run.of_balance(runs.ERROR) + 0.0}
-    if copy in ("as it is", "loses"):
-        more = run.of_balance(runs.RAIN) - fell
-        if run.left is None or abs(more) > run.rain_most:
-            sys.exit(f"{folder}: {run.rounding.unknown or 'other weather'}")
-        told = run.rain_off is not None     # or the balance adds up without
-        found |= {key: round(value, 3) + 0.0 for key, value in (
-            ("off_at_the_start_mm", run.rounding.start),
-            ("off_at_the_end_mm", run.rounding.end),
-            ("precipitation_off_mm", more),
-            ("left_mm", run.left if told else run.left + more))}
-        found["not_passed"] = "precipitation" if not told else \
-            "mass error" if runs.lost(run) else "none"
-    return found
+    more = run.of_balance(runs.RAIN) - fell
+    if run.left is None or abs(more) > run.rain_most:
+        sys.exit(f"{folder}: {run.rounding.unknown or 'other weather'}")
+    told = run.rain_off is not None     # or the balance adds up without it
+    return {"case": name, "dhsvm": copy, "cells": run.rounding.cells,
+            "steps": run.steps, **{
+                key: round(value, 3) + 0.0 for key, value in (
+                    ("precipitation_mm", run.of_balance(runs.RAIN)),
+                    ("water_at_the_start_mm", run.of_balance(
+                        "Initial Storage")),
+                    ("mass_error_mm", run.of_balance(runs.ERROR)),
+                    ("off_at_the_start_mm", run.rounding.start),
+                    ("off_at_the_end_mm", run.rounding.end),
+                    ("precipitation_off_mm", more),
+                    ("left_mm", run.left if told else run.left + more))},
+            "not_passed": "precipitation" if not told else
+            "mass error" if runs.lost(run) else "none"}
 
 
 def main():
@@ -189,7 +193,7 @@ def main():
     with ThreadPoolExecutor(args.at_once) as pool:
         programs = {copy: pool.submit(build, args.source, work / copy, changes)
                     for copy, changes in (
-                        ("stores", exact(STORES)),
+                        ("soil", [ONE_WORD]), ("stores", exact(STORES)),
                         ("all", exact(STORES + FLOWS, OF_A_RUN)),
                         ("loses", leaking(args.loss)))}
         programs = {copy: made.result() for copy, made in programs.items()}
@@ -218,7 +222,11 @@ def main():
         if abs(left - lost - args.loss) > NEAR:
             wrong.append(f"{name}: of {args.loss} mm that are lost the report "
                          f"finds {left - lost:.3f} mm")
-        for copy in "stores", "all":
+        for copy in "soil", "stores", "all":
+            if abs(found[copy]["left_mm"] - left) > NEAR:
+                wrong.append(f"{name}: of {copy} the report leaves "
+                             f"{found[copy]['left_mm']} mm, and of DHSVM as "
+                             f"it is {left} mm")
             if files(folders[copy]) != files(run):
                 wrong.append(f"{name}: {copy} has another flow or state")
     table = pd.DataFrame(rows)

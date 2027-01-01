@@ -16,6 +16,7 @@ from casewright.report.look import (MEASURED, MODEL, MODELS,
                                     beside_the_build, names_of)
 from casewright.report.page import (NOTHING, SQUARE, count, items, join,
                                     number, para, plain, signed, table, tag)
+from casewright.report.rain import near
 from casewright.report.runs import (BALANCE, ERROR, FLOWS, INTO, LEAST,
                                     MASS_ERROR, RAIN, STREAMFLOW, lost,
                                     odd_lines)
@@ -316,20 +317,26 @@ def _what_is_left(run):
     sums and without it."""
     error, rain, off, left = (run.of_balance(ERROR), run.of_balance(RAIN),
                               run.rounding, run.left)
+    cells = (f"{off.cells:,} cells" if off.cells else "cells") \
+        + ", one after the other,"
 
     def share(part):
         return f", {number(100 * abs(part) / rain, 4)}% of the " \
             "precipitation" if rain else ""
     text = (
         f"What does not add up is {number(abs(error), 3)} mm by DHSVM's own "
-        f"balance{share(error)}. That number includes a rounding: in each "
-        "step DHSVM adds up the water in all "
-        + (f"{off.cells:,} " if off.cells else "") + "cells, one after the "
-        "other, in a number of seven digits. ")
+        f"balance{share(error)}. "
+        + (f"In each step DHSVM adds up the water in all {cells} and this "
+           "one has more digits for that than the seven of the published "
+           "DHSVM. " if off.mended else
+           "That number includes a rounding: in each step DHSVM adds up the "
+           f"water in all {cells} in a number of seven digits. "))
     more = (f"more than {MASS_ERROR:g}% of the precipitation and more than "
             f"{LEAST:g} mm")
-    loses = "this run loses water." if (
-        error if left is None else left) < 0 else "this run makes water."
+    less = (error if left is None else left) < 0
+    loses = f"this run {'loses' if less else 'makes'} water" + (
+        f", or {'less' if less else 'more'} came in than the case has."
+        if run.rain_off is not None and not near(rain, run.asked) else ".")
     if left is None:
         return text + (
             "This sum can be off at the start and at the end"
@@ -348,8 +355,12 @@ def _what_is_left(run):
            if rain and run.rain_off is not None else "")
         + f"Added up with more digits, {number(abs(left), 3)} mm are left"
         f"{share(left)}."
-    ) + (f" That is {more}. Rounding does not explain it: {loses}"
-         if lost(run) else "")
+    ) + {True: f" That is {more}. Rounding does not explain it: {loses}",
+         False: "", None:
+         " The precipitation is added up in the same way, and that sum can be "
+         f"off by up to {number(run.rain_unsure, 2)} mm. Nobody can say by "
+         "how much, because the case has another one. So water can be lost "
+         "here, or none."}[lost(run)]
 
 
 def _two_ways(found, run):
