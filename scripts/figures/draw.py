@@ -13,12 +13,12 @@
 
 The first four show Chiwawa River in Washington and the last one Cane Creek in
 North Carolina (cases.py). FOLDER keeps the two cases and what they download,
-90 MB. The first run makes it and needs the network. All numbers that a figure
-says are taken from the cases while it is drawn. It is shown 900 pixels wide
-and saved with twice as many, or with --pdf as a page whose words and lines are
-sharp at any size. Needs matplotlib, which the package itself does not
-(pip install -e ".[analysis]"), and the font of LaTeX, Latin Modern (the
-package fonts-lmodern of Debian and Ubuntu).
+180 MB. The first run makes it in about a minute and needs the network. All
+numbers that a figure says are taken from the cases while it is drawn. It is
+shown 900 pixels wide and saved with twice as many, or with --pdf as a page
+whose words and lines are sharp at any size. Needs matplotlib, which the
+package itself does not (pip install -e ".[analysis]"), and the font of LaTeX,
+Latin Modern (the package fonts-lmodern of Debian and Ubuntu).
 """
 
 import argparse
