@@ -557,6 +557,14 @@ there. So the program takes a share of the records for the same if it is right
 for a sun that is 0.1% weaker or stronger. Both programs are by the same hand;
 what they share is the reading of the models' files.
 
+Until 2027-01-01 it stopped at a case with the channel sizes that
+`forktail init` writes, `conterminous_us`: it had the curves of the two regions
+of the four cases alone (review of #103). It has all seven now, taken from the
+tables of the paper and not from the package, and it reads curves of the user.
+Tried on the first case of the quick start, with each of the seven, with curves
+of the user and without the key: the page has 1,160 to 1,178 numbers, and none
+is another (by hand).
+
 ## On another basin
 
 On 2026-12-31 both programs were run on a basin that none of the four cases

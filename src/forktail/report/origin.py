@@ -11,7 +11,7 @@ import numpy as np
 import rasterio
 import yaml
 
-from forktail import ADDRESS, dhsvm, ef5
+from forktail import ADDRESS, commit, dhsvm, ef5
 from forktail.dhsvm.input_set import OUTPUT, at_the_example
 from forktail.dhsvm.settings import (CHIWAWA, CHIWAWA_FIXED, CONSTANTS,
                                      DHSVMS_OWN)
@@ -612,9 +612,12 @@ def _short(name):
 
 
 def _made_with(found):
-    """The package with the commit of its code, and what it needs."""
+    """The package with the commit of its code, and what it needs. Code from
+    before the rename knows its repository by the address of that time alone,
+    and GitHub sends that one on."""
     programs, own = found.manifest["software"], _name_then(found)
     known = programs.get(f"{own}_commit")
+    address = commit.FORMERLY if own == FORMERLY else ADDRESS
     for name, version in programs.items():
         called = f"{name}, as Forktail was called then" \
             if name == FORMERLY else name
@@ -622,12 +625,12 @@ def _made_with(found):
             code = _short(known["id"]) + (" and changes that are in no commit"
                                           if known["changed"] else "")
             # the manifest of an older case does not say whether it is public
-            yield called, f"{ADDRESS} at {code}, {version}" \
+            yield called, f"{address} at {code}, {version}" \
                 if known.get("public", True) else (
                     f"commit {code}, {version}. It is not known to be in "
-                    f"{ADDRESS}: it can be one of a fork, or somebody's own")
+                    f"{address}: it can be one of a fork, or somebody's own")
         elif name == own:
-            yield called, (f"{ADDRESS}, {version}. {MANIFEST} does not name "
+            yield called, (f"{address}, {version}. {MANIFEST} does not name "
                            "the commit")
         elif name != f"{own}_commit":
             yield name, version
