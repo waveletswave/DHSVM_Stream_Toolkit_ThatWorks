@@ -21,9 +21,9 @@ import rasterio
 from rasterio.windows import Window
 
 from forktail import downloads
-from forktail.downloads import (DownloadError, NotThereError, about,
-                                bucket_file, bucket_list, fetched, is_kept,
-                                kept, raster, server_said)
+from forktail.downloads import (DownloadError, NotThereError, RefusedError,
+                                about, bucket_file, bucket_list, fetched,
+                                is_kept, kept, raster, server_said)
 
 REQUEST = {"address": "https://example.org/", "layers": ["a", "b"],
            "rows": [3, 9], "columns": [4, 5]}
@@ -327,6 +327,48 @@ def test_an_empty_answer_is_asked_again(tmp_path):
         with pytest.raises(DownloadError, match="/a.tif: the answer is empty"):
             fetched(server.address + "a.tif")
         assert len(server.asked) == downloads.TRIES
+
+
+class Porter(Server):
+    """Gives everybody the same answer, and keeps who asked."""
+
+    def __init__(self, *answer):
+        super().__init__("")
+        self.says, self.tokens = answer, []
+
+    def found(self, address, asked):
+        self.tokens.append(asked["Authorization"])
+        return self.says
+
+
+def test_a_token_does_not_go_on_to_another_server():
+    with Porter(200, {}, b"here") as other, Porter(
+            302, {"Location": f"{other.address}there"}, b"") as first:
+        assert fetched(first.address, token="abc.def") == b"here"
+        assert fetched(first.address) == b"here"
+    assert first.tokens == ["Bearer abc.def", None]
+    assert other.tokens == [None, None]
+
+
+@pytest.mark.parametrize("said, heard", [
+    (b'{"message":\n  "Bad token"}', ': {"message": "Bad token"}'),
+    (b"not with " + 40 * b"x" + b", sorry", ": not with ..., sorry"),
+    (b"wait " * 100, ": " + ("wait " * 100)[:200]),
+    (b"<html>a page</html>", ""), (b"\n", "")])
+@pytest.mark.parametrize("code, kind, words", [
+    (401, RefusedError, "Unauthorized"), (403, RefusedError, "Forbidden"),
+    (404, NotThereError, "Not Found"), (400, DownloadError, "Bad Request")])
+def test_what_a_server_says_to_who_has_a_token(code, kind, words, said, heard):
+    """Its words help, for one where a token has ended. They may repeat the
+    token. A server that is not given one says no more than before."""
+    with Porter(code, {}, said) as server:
+        for token, more in ((40 * "x", heard), (None, "")):
+            with pytest.raises(kind) as raised:
+                fetched(server.address, token=token)
+            assert type(raised.value) is kind
+            assert str(raised.value) == (f"{server.address}: {code} {words}"
+                                         f"{more}")
+    assert len(server.asked) == 2
 
 
 def test_a_file_in_a_bucket_is_what_the_bucket_says(tmp_path, monkeypatch):
