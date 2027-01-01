@@ -38,19 +38,30 @@ STEPS = {1: (0, 1), 2: (1, 1), 4: (1, 0), 8: (1, -1), 16: (0, -1),
          32: (-1, -1), 64: (-1, 0), 128: (-1, 1)}
 
 
-def known(*names):
-    """The first of some fonts that this computer has."""
-    have = {font.name for font in font_manager.fontManager.ttflist}
-    return next(name for name in names if name in have)
+def needed(*names):
+    """Stop where this computer lacks one of these fonts. The list of fonts
+    that matplotlib keeps can be older than a font, so the files are looked
+    through before it stops."""
+    fonts = font_manager.fontManager
+
+    def missing():
+        return set(names) - {font.name for font in fonts.ttflist}
+    if missing():
+        for path in font_manager.findSystemFonts():
+            if Path(path).name.startswith("lm"):
+                fonts.addfont(path)
+    if missing():
+        raise SystemExit(
+            f"The figures need the font {' and '.join(sorted(missing()))}. It "
+            "is free: the package fonts-lmodern of Debian and Ubuntu, or\n"
+            "https://www.gust.org.pl/projects/e-foundry/latin-modern")
+    return names
 
 
 # Latin Modern is the typeface of LaTeX, Computer Modern, with more letters and
-# signs, and this is its sans serif. It is free: the package fonts-lmodern of
-# Debian and Ubuntu, or
-# https://www.gust.org.pl/projects/e-foundry/latin-modern. With another one the
-# lines have other lengths
-SANS = known("LM Sans 10", "CMU Sans Serif", "DejaVu Sans")
-MONO = known("LM Mono Light 10", "CMU Typewriter Text", "DejaVu Sans Mono")
+# signs, and this is its sans serif. With another font the lines have other
+# lengths
+SANS, MONO = needed("LM Sans 10", "LM Mono Light 10")
 # It was cut for ink, which spreads, and looks thin on a screen. So every
 # letter that is not bold gets a line around it, this wide in pixels
 STROKE = 0.2
