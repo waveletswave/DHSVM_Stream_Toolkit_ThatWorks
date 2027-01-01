@@ -312,6 +312,6 @@ def test_other_format_versions_are_refused(tmp_path):
     folder = write_case(case(), tmp_path / "a")
     text = (folder / "manifest.json").read_text()
     (folder / "manifest.json").write_text(
-        text.replace('"format_version": 1', '"format_version": 2'))
-    with pytest.raises(CaseError, match="format version 2"):
+        text.replace('"format_version": 2', '"format_version": 1'))
+    with pytest.raises(CaseError, match="format version 1"):
         read_case(folder)

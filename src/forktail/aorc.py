@@ -492,7 +492,7 @@ def relative_humidity(specific, pressure, temperature):
     annex 4.B); above 100 in air above saturation."""
     vapor = specific * pressure / (0.62198 + 0.37802 * specific)
     return 100 * vapor / (611.2 * np.exp(17.62 * temperature
-                                          / (243.12 + temperature)))
+                                         / (243.12 + temperature)))
 
 
 class Weather:

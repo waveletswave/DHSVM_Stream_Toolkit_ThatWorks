@@ -48,7 +48,7 @@ from forktail.commit import of_the_code
 from forktail.grid import (REGULAR, SAME_RESOLUTION, RegularGrid,
                            check_discretization, check_routing_resolution)
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 MANIFEST = "manifest.json"
 # What a build writes into its folder besides the input of the models: the
 # standard case, and for the report what it said, the configuration that it

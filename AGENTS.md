@@ -99,7 +99,10 @@ What `t11_chiwawa_flows.py` and `t15_aorc.py` have left in the folder
 - A model adapter never changes terrain, soil or forcing code.
 - Forktail does not import wader, and wader does not depend on Forktail:
   the checker has to stay independent of what it checks.
-- Documents and comments in this repository are in English.
+- Documents, comments and names in this repository are in English, in American
+  spelling: neighbor, center, meter, license, vapor, gray. The words of others
+  stay as they are, such as a title, or what wader prints.
+  `tests/test_spelling.py` looks for British words.
 
 ## Rules for tests
 

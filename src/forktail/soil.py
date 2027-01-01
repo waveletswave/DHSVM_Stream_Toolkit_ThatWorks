@@ -121,7 +121,7 @@ _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 # The order in which a cell without a class looks at its neighbors, as
 # (row step, column step): north, east, south, west, then the corners.
 _NEIGHBORS = ((-1, 0), (0, 1), (1, 0), (0, -1),
-               (-1, 1), (1, 1), (1, -1), (-1, -1))
+              (-1, 1), (1, 1), (1, -1), (-1, -1))
 
 
 class SoilError(Exception):

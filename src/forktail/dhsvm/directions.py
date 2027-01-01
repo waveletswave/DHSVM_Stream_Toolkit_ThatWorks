@@ -30,7 +30,7 @@ from forktail.standard_case import Check, Parameter
 # The eight routing neighbors in DHSVM's order, as steps in row and column
 # (source: globals.c:16-17)
 NEIGHBORS = ((1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1),
-              (0, -1))
+             (0, -1))
 LISTED = 10     # places that a message names
 MAX_STRANDED_SHARE = 0.0        # of the basin, if the user allows no more
 CHECK = "dhsvm.stranded_water"  # its name in the case
