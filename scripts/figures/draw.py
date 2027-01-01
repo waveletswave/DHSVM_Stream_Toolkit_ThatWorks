@@ -109,7 +109,7 @@ def overview(folder):
     """The whole way in one figure."""
     config = built(folder, "chiwawa")
     case = read_case(config.output_dir / "standard_case")
-    sources = "AORC (NOAA), hourly, 800 m"
+    sources = "AORC (NOAA), hourly, about 800 m"
     if NLDAS2:
         sources += ",\nor NLDAS-2 (NASA), hourly, 12 km"
     if PRISM:
@@ -162,7 +162,7 @@ def overview(folder):
             ("Land cover", "Annual NLCD (USGS), 30 m", relief.plants, 94),
             ("Soil texture and depth", "texture: SOLUS100 (USDA), 100 m\n"
              "depth: PNNL formula (slope, elevation)", relief.soil, 94),
-            ("Terrain and channel network", "3DEP (USGS), 10 m",
+            ("Terrain and channel network", "3DEP (USGS), about 10 m",
              relief.terrain, 115)):
         sheet.picture(layer(), x, y, wide)
         sheet.text(x + 2, y + below, name, **BOLD)
@@ -320,8 +320,8 @@ def ground(folder):
     limits = config.soil.depth.formula
     sheet = columns("Soil and vegetation, Chiwawa River basin", (
         "Soil texture", "Soil depth", "Land cover", "Leaf area index"), (
-        "SOLUS100 (USDA-NRCS),\n100 m, 0 to 100 cm. Class:\n"
-        f"{name.replace('_', ' ')} in {most:.1%} of cells",
+        "SOLUS100 (USDA-NRCS),\n100 m, mean of the top 1 m.\n"
+        f"{name.replace('_', ' ').capitalize()} in {most:.1%} of cells",
         "PNNL formula of slope and\nelevation, with user-defined\nlimits of "
         f"{limits.least:g} and {limits.greatest:g} m",
         f"Annual NLCD (USGS), 30 m,\n{config.vegetation.year}; class at the "
@@ -417,7 +417,7 @@ def forcing(folder):
     a.edge(land.inside, 0.8)
     a.scale_bar(5)
     sheet.color_bar(COLUMNS[0], LOW + 10, WIDE, RAIN, low, high,
-                    (200, 400, 600, 800), "Precipitation (mm)")
+                    (200, 400, 600, 800), "Total precipitation (mm)")
     sheet.text(COLUMNS[0], LOW + 80, "AORC (NOAA), 800 m grid:\n"
                f"{len(total)} cells, each a DHSVM\nstation. Total of October"
                "\nand November 2012", color=SOFT, wide=WIDE + 4)
@@ -487,10 +487,13 @@ def undrained(folder):
     target = target.reshape(grid.shape)
     _, _, after, first, _, _ = lowered(land.config)
     fall = np.nan_to_num(z - after)
-    # the largest place: down to where its water stays, and on to the channel
-    way = [(233, 210), (234, 209), (235, 208), (236, 207), (236, 206),
-           (235, 205), (235, 204)]
-    stay, sill = way[2], way[3]
+    # the largest place: the way of its water once the DEM is lowered, down to
+    # where it stayed before and on along the channel
+    later = dhsvm_targets(after, inside, grid.dx).reshape(grid.shape)
+    way = [(233, 210)]
+    while len(way) < 8:
+        way.append(divmod(int(later[way[-1]]), grid.cols))
+    stay, sill = way[3], way[4]
     if place[stay] != 1 or not loop[stay] or not land.channel[sill]:
         sys.exit("the largest place of Cane Creek is not where it was")
     high = f"{z[sill] - z[stay]:.1f} m"
@@ -534,6 +537,10 @@ def undrained(folder):
         [0.97, 0.83, 0.8])
     tint[loop] = to_rgb("#e58d83")
     b.image(tint, smooth=False)
+    # the cell that (c) lowers has the same strokes there
+    b.ax.add_patch(Rectangle((sill[1] - 0.5, sill[0] - 0.5), 1, 1, fill=False,
+                             edgecolor=INK, linewidth=0.9, hatch="/////",
+                             zorder=3))
 
     def step(row, col):
         if inside[row, col]:
@@ -563,24 +570,25 @@ def undrained(folder):
     ax.plot(np.repeat(np.arange(len(way) + 1) - 0.5, 2)[1:-1],
             np.repeat(before, 2), color="#5f564d", lw=1.4, zorder=4,
             solid_joinstyle="miter")
-    ax.bar(2, before[3] - before[2], 1, before[2], color="#e58d83",
-           linewidth=0, zorder=3)
-    ax.bar(3, before[3] - now[3], 1, now[3], facecolor="white",
+    ax.bar(4, before[4] - now[4], 1, now[4], facecolor="white",
            edgecolor=INK, linewidth=0.9, hatch="/////", zorder=5)
-    for i in at[3:]:
+    ax.plot([2.5, 3.5], [now[3]] * 2, color=MARK, lw=3, zorder=6,
+            solid_capstyle="butt")
+    for i in at[4:]:
         ax.plot([i - 0.5, i + 0.5], [now[i]] * 2, color=WATER, lw=3, zorder=6,
                 solid_capstyle="butt")
     for px, py, words, ink, side in (
-            (1.62, 205.76, "ponded water", MARK, "left"),
-            (2.9, before[3] + 0.1, f"lowered by {fall[sill]:.1f} m", INK,
+            (3.45, now[3] - 0.45, "water stayed here", MARK, "right"),
+            (3.6, before[4] + 0.1, f"lowered by {fall[sill]:.1f} m", INK,
              "left"),
-            (6.45, now[-1] + 0.98, "channel", WATER, "right")):
+            (7.45, now[-1] + 0.98, "channel", WATER, "right")):
         ax.text(px, py, words, fontsize=SMALL * POINT, color=ink, ha=side,
-                va="bottom")
+                va="bottom", zorder=7)
     sheet.text(left + 11, TOP + b.height / 2, "Elevation (m)", SMALL,
                rotation=90, ha="center", va="center")
     sheet.text(left + 54 + (WIDTH - 70 - left) / 2, low + 21,
-               f"Flow path ({grid.dx:g} m cells)", SMALL, ha="center")
+               f"Flow path after correction ({grid.dx:g} m cells)", SMALL,
+               ha="center")
 
     share = first["stranded_share"]
     for px, letter, room, name, note in (
@@ -591,7 +599,7 @@ def undrained(folder):
             (x, "b", wide, "Opposing flow directions",
              f"Detail of (a), directions as in DHSVM. The\nadjacent channel "
              f"cell lies {high} higher. Water\nfrom {(place == 1).sum()} "
-             "cells stays on the surface. DHSVM\nissues no warning"),
+             "cells stays on the surface. DHSVM\ndoes not name these cells"),
             (left, "c", WIDTH - 16 - left, "DEM correction",
              f"`lower_dem.py` lowers {(fall > 0).sum()} cells by at most\n"
              f"{fall.max():.2f} m. Natural depressions (lakes,\nsinkholes) "

@@ -566,9 +566,11 @@ topographic map.
 
 **The DEM needs a repair.** In DHSVM water runs down the steepest way to a
 neighbour of its cell, and it leaves the ground in the first cell that has a
-channel. Where no neighbour is lower it stays, and DHSVM says nothing. Most
-DEMs have such places: level ground, a pond, a valley behind the embankment of
-a road, a valley narrower than a cell. To fill them is not enough, because that
+channel. Where no neighbour is lower it stays, and DHSVM does not say where. It
+may print `one grid cell has minor sink`, but it prints that for cells that
+drain too, and not for every place where water stays. Most DEMs have such
+places: level ground, a pond, a valley behind the embankment of a road, a valley
+narrower than a cell. To fill them is not enough, because that
 leaves level ground. `lower_dem.py` in `docs/examples` opens a way out of them.
 It starts at the lowest cell of each place that the build has found, follows
 the water of the case down to the first channel, and lowers those cells on the
