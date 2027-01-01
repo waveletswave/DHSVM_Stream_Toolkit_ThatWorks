@@ -21,7 +21,24 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT AND BSD-2-Clause"
 license-files = ["LICENSE", "LICENSES/DHSVM-PNNL.txt", "LICENSES/WRF.txt"]
+# TO FILL IN before the release: the same names in the same order as in
+# CITATION.cff
 authors = [{name = "Yiyun Song"}]
+keywords = ["hydrology", "distributed hydrological model", "preprocessing",
+            "DHSVM", "EF5", "CREST", "watershed", "stream network"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: GIS",
+    "Topic :: Scientific/Engineering :: Hydrology",
+]
 # rasterio before 1.4.2 brings a DEM to other cells as float64, and then no
 # case can be written; geopandas before 1.0 does not bring pyogrio along
 dependencies = [
@@ -47,6 +64,9 @@ forktail = "forktail.cli:main"
 
 [project.urls]
 Repository = "https://github.com/waveletswave/forktail"
+Documentation = "https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md"
+Changelog = "https://github.com/waveletswave/forktail/blob/main/CHANGELOG.md"
+Issues = "https://github.com/waveletswave/forktail/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,0 +1,4 @@
+# What the source archive on PyPI has besides the package. The tests stay out:
+# they need their fixtures, the documents and the scripts of the repository.
+include CHANGELOG.md CITATION.cff PROVENANCE.md
+prune tests

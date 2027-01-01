@@ -36,7 +36,7 @@ In the conterminous United States the boundary of the basin is the one file that
 | vegetation classes | Annual NLCD, the land cover of the U.S. Geological Survey, for the year you name | 30 m |
 | weather | AORC, NOAA's hourly weather since 1979; of your own, that of stations or of a grid | about 800 m |
 
-**Start with the [quick start](./docs/quick_start.md).** It goes from an empty computer to a finished run of DHSVM, first for a basin whose files are in this repository and then for one of your own. [Adding a model](./docs/adding_a_model.md) shows how to write the input of another model from the same case.
+**Start with the [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md).** It goes from an empty computer to a finished run of DHSVM, first for a basin whose files are in this repository and then for one of your own. [Adding a model](https://github.com/waveletswave/forktail/blob/main/docs/adding_a_model.md) shows how to write the input of another model from the same case.
 
 Forktail needs Python 3.11 or later. Version 0.1 is not out yet, so install it from a clone of this repository. In short:
 
@@ -75,7 +75,7 @@ wader check dhsvm INPUT --json > ../../wader.json
 
 `report` writes one page for somebody who has not seen how the case was made: where the basin is and how its channels run, its soil, vegetation and weather, how the runs ended, the flow, where every data set and every number comes from, and what the case does not show. The first page has a table of what was looked at. It keeps apart what is in order, what is not, and what nobody has looked at. The report holds the places of the weather stations, their precipitation and the flow, so look at the terms of your data before you pass it on. The page can be made at any time after `build` and holds its maps and charts in one file, `output/report.html`. For DHSVM it repeats what wader found.
 
-The section `report` of the configuration names the file with the answer of wader, the findings that are accepted and why, and flows to compare with, of another run or of a gauge. It also has a place for how the files that you give were made (`preparation`); the page tells how to make the case again, and that is the one thing that only you know. The reports of three test cases are in [`docs/reports/`](./docs/reports/).
+The section `report` of the configuration names the file with the answer of wader, the findings that are accepted and why, and flows to compare with, of another run or of a gauge. It also has a place for how the files that you give were made (`preparation`); the page tells how to make the case again, and that is the one thing that only you know. The reports of three test cases are in [`docs/reports/`](https://github.com/waveletswave/forktail/tree/main/docs/reports/).
 
 ## What to know before the first run
 
@@ -97,7 +97,7 @@ The measurements are in `docs/audit/`: `end_to_end_2026_12_28.md`, which compare
 - `src/forktail/`, `tests/`: Forktail and its tests.
 - `docs/quick_start.md`, `docs/adding_a_model.md`: how to use Forktail, and how to put another model into it. `docs/examples/` holds what the quick start needs, and `docs/figures/` the figures of these pages.
 - `docs/reports/`: what `forktail report` writes, for Camp Branch and for Chiwawa.
-- `docs/plan/`: the plan and the task list. Read [`AGENTS.md`](./AGENTS.md) before changing anything.
+- `docs/plan/`: the plan and the task list. Read [`AGENTS.md`](https://github.com/waveletswave/forktail/blob/main/AGENTS.md) before changing anything.
 - `docs/audit/`: the audit trail. What was measured for Forktail, and for the earlier toolkit the standalone rebuild inventory and the per-stage audits (slope conditioning, soil-depth sensitivity, the Tier B unit fix, the Tier E network orientation fix, the drop-analysis Strahler cache, the cross-engine comparison with WW-DHSVM). Forktail was called `casewright` until January 1, 2027, and the records from before keep that name.
 - `scripts/`: `acceptance/` holds the checks of Forktail that need data or programs from outside, `figures/` the programs that draw the figures of the pages for users, `diagnostics/` one-off analysis utilities, and `legacy/` earlier QGIS and standalone versions of the scripts. `README_legacy_v0.md` documents the older layout.
 - `standalone_CA/`: the pipeline of the earlier toolkit (CLI / HPC). See below.
@@ -111,8 +111,8 @@ The scripts that Forktail grew out of are still here. They generate the spatial 
 
 | Implementation | Location | Use |
 | --- | --- | --- |
-| **Standalone CLI** | [`standalone_CA/`](./standalone_CA/) | Validated. Runs from any terminal, including HPC compute nodes with no GUI. Of the two, take this one. |
-| **QGIS Python Console** | [`qgis_CA/`](./qgis_CA/) | The original implementation. Interactive desktop work and visual debugging. The reference the standalone was validated against. |
+| **Standalone CLI** | [`standalone_CA/`](https://github.com/waveletswave/forktail/tree/main/standalone_CA/) | Validated. Runs from any terminal, including HPC compute nodes with no GUI. Of the two, take this one. |
+| **QGIS Python Console** | [`qgis_CA/`](https://github.com/waveletswave/forktail/tree/main/qgis_CA/) | The original implementation. Interactive desktop work and visual debugging. The reference the standalone was validated against. |
 
 The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` and calls GRASS GIS for the slope and hydrology stages, instead of the QGIS Python API, so it runs headless and is scriptable into batch jobs.
 
@@ -145,7 +145,7 @@ The code under `standalone_CA/` is grouped by role.
 **`diagnostics/`** holds the figures and checks.
 
 - `quicklook.py`: six-panel diagnostic figure (DEM with network, soil depth, slope, flow, location)
-- `drop_analysis.py`: a drop analysis that does not test the streams of the method, kept for the record only ([why](docs/audit/constant_drop_2026_12_31.md)). The check report of Forktail has the constant drop test
+- `drop_analysis.py`: a drop analysis that does not test the streams of the method, kept for the record only ([why](https://github.com/waveletswave/forktail/blob/main/docs/audit/constant_drop_2026_12_31.md)). The check report of Forktail has the constant drop test
 - `check_network_orientation.py`: read-only check that the written network drains downhill to the basin mouth (the Tier E invariants)
 - `plot_drop.py`, `iso_check_*.py`, `check_slope_units.py`: the drop-sweep plot and the isolation checks
 
@@ -213,7 +213,7 @@ The stream network is no longer validated against the QGIS reference: in Septemb
 
 ### The QGIS implementation (`qgis_CA/`)
 
-The original scripts, run from the QGIS Python Console with the Processing plugin and the GRASS provider enabled. This is the implementation the standalone was validated against; see [`qgis_CA/README.md`](./qgis_CA/README.md) for its own notes. The QGIS workflow is interactive and useful for visual debugging, but it needs a desktop GUI and cannot run on a headless compute node.
+The original scripts, run from the QGIS Python Console with the Processing plugin and the GRASS provider enabled. This is the implementation the standalone was validated against; see [`qgis_CA/README.md`](https://github.com/waveletswave/forktail/blob/main/qgis_CA/README.md) for its own notes. The QGIS workflow is interactive and useful for visual debugging, but it needs a desktop GUI and cannot run on a headless compute node.
 
 ## Tests
 
@@ -221,14 +221,18 @@ The original scripts, run from the QGIS Python Console with the Processing plugi
 python -m pytest
 ```
 
-runs two suites. `tests/` has some 3,000 tests of Forktail, which need neither the network nor a model. `standalone_CA/tests/` has 31, which take a few seconds: the network stage on synthetic grids (topology, ranks, two outlets, negative direction codes, a cycle, the end-to-end file formats), the invariant check and the writers of the stream files on synthetic networks, and the CA 28 m regression, which reruns `segments_from_raster.py`, `channelclass_standalone.py` and `network_files.py` on the real GRASS-stage rasters of Camp Branch and requires `segments.csv` and `stream_cells.csv` to agree value by value and `stream.class.dat`, `stream.map.dat` and `stream.network.dat` to be byte-identical to the files the audited DHSVM reruns used (`standalone_CA/tests/fixtures/CA_28m/README.md`), and the old threshold sweep on the same DEM (`test_drop_analysis.py` holds the numbers that the script gives, which are no result of the constant drop test). GitHub Actions runs the same suite on Python 3.11, 3.12 and 3.13 for every push and pull request (`.github/workflows/tests.yml`). A deliberate change to the network stage means regenerating the expected files and recording why in the validation log.
+runs two suites. `tests/` has some 3,000 tests of Forktail, which need neither the network nor a model. `standalone_CA/tests/` has 31, which take a few seconds: the network stage on synthetic grids (topology, ranks, two outlets, negative direction codes, a cycle, the end-to-end file formats), the invariant check and the writers of the stream files on synthetic networks, and the CA 28 m regression, which reruns `segments_from_raster.py`, `channelclass_standalone.py` and `network_files.py` on the real GRASS-stage rasters of Camp Branch and requires `segments.csv` and `stream_cells.csv` to agree value by value and `stream.class.dat`, `stream.map.dat` and `stream.network.dat` to be byte-identical to the files the audited DHSVM reruns used (`standalone_CA/tests/fixtures/CA_28m/README.md`), and the old threshold sweep on the same DEM (`test_drop_analysis.py` holds the numbers that the script gives, which are no result of the constant drop test). GitHub Actions runs the same suite on Python 3.11 to 3.14 for every push and pull request (`.github/workflows/tests.yml`). A deliberate change to the network stage means regenerating the expected files and recording why in the validation log.
 
 ## Licence and sources
 
-MIT, see [`LICENSE`](./LICENSE). The soil depth formula, the channel classes and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the licence in [`LICENSES/DHSVM-PNNL.txt`](./LICENSES/DHSVM-PNNL.txt). The tables of soil and land cover classes in Forktail hold values from [WRF](https://github.com/wrf-model/WRF), which is in the public domain; its notice is in [`LICENSES/WRF.txt`](./LICENSES/WRF.txt). [`PROVENANCE.md`](./PROVENANCE.md) lists them file by file.
+MIT, see [`LICENSE`](https://github.com/waveletswave/forktail/blob/main/LICENSE). The soil depth formula, the channel classes and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the licence in [`LICENSES/DHSVM-PNNL.txt`](https://github.com/waveletswave/forktail/blob/main/LICENSES/DHSVM-PNNL.txt). The tables of soil and land cover classes in Forktail hold values from [WRF](https://github.com/wrf-model/WRF), which is in the public domain; its notice is in [`LICENSES/WRF.txt`](https://github.com/waveletswave/forktail/blob/main/LICENSES/WRF.txt). [`PROVENANCE.md`](https://github.com/waveletswave/forktail/blob/main/PROVENANCE.md) lists them file by file.
+
+## How to cite
+
+[`CITATION.cff`](https://github.com/waveletswave/forktail/blob/main/CITATION.cff) has the authors, the title and the version; "Cite this repository", at the right of the repository's page, makes a reference of it. Cite with Forktail the model that you ran and the data of your case. Part 8 of the check report names the data and their terms.
 
 ---
 
-**Author:** Y. Song
-**Organization:** Duke University
+**Author:** Yiyun Song (Duke University)
+
 **Reference physics:** Wigmosta et al. (1994), *Water Resour. Res.* 30(6), 1665-1679

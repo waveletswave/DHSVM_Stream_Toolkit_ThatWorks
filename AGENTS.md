@@ -39,6 +39,23 @@ the design and the measurements behind it are in
 
 Pushing a tag and publishing a release need the maintainer's explicit yes.
 
+## A release
+
+What a user notices gets a line in the first section of `CHANGELOG.md`, in the
+pull request that brings it. The version ends in `.dev0` between releases.
+
+1. One pull request sets the version in `pyproject.toml`, `CITATION.cff` and
+   the quick start, and the day in `CITATION.cff` and `CHANGELOG.md`.
+   `tests/test_release.py` names what is missing, also every place marked
+   `TO FILL IN`.
+2. The maintainer merges it and publishes the release on GitHub, with `v` and
+   the version as the tag, such as `v0.1.0`. Zenodo makes its copy from that,
+   with what `CITATION.cff` says, and `.github/workflows/publish.yml` builds
+   the files for PyPI and waits.
+3. The maintainer looks at both and approves the upload to PyPI.
+4. The next pull request sets the next version, with `.dev0`, in the same
+   three files and opens its section in `CHANGELOG.md`.
+
 ## Commands
 
 ```bash

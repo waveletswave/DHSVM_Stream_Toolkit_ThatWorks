@@ -1,0 +1,84 @@
+# Forktail on PyPI, two jobs.
+#
+# build: the source archive and the wheel, as PyPI gets them. It runs for a
+# release, and for a pull request that touches the packaging.
+#
+# pypi: the upload, for a release alone. It waits until the maintainer approves
+# it on the page of the run ("Review deployments"). Look at the release on
+# GitHub and at Zenodo first: a file on PyPI can be taken away but never
+# replaced, so a mistake needs a new version.
+#
+# No password is kept here. PyPI knows this workflow by the name of the
+# repository, of this file and of the environment. Two things are set up once,
+# before the first release: on pypi.org, Account settings, Publishing, a
+# pending publisher (project forktail, this repository, publish.yml, pypi);
+# and in the settings of this repository, Environments, the environment pypi
+# with the maintainer as required reviewer. Without the second the upload
+# would wait for nobody.
+name: publish
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - .github/workflows/publish.yml
+      - CHANGELOG.md
+      - CITATION.cff
+      - LICENSE
+      - LICENSES/**
+      - MANIFEST.in
+      - PROVENANCE.md
+      - README.md
+      - pyproject.toml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build the source archive, and the wheel from it
+        run: |
+          python -m pip install build twine
+          python -m build
+      - name: Look for what PyPI refuses or shows wrong
+        run: python -m twine check --strict dist/*
+      - name: Install the wheel alone and run it outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m venv clean
+          clean/bin/pip install "$GITHUB_WORKSPACE"/dist/*.whl
+          clean/bin/forktail --version | tee version.txt
+      - name: Compare its version with the tag
+        if: github.event_name == 'release'
+        working-directory: ${{ runner.temp }}
+        run: test "$(cat version.txt)" = "forktail ${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/forktail/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
