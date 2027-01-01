@@ -341,7 +341,7 @@ in `docs/audit/nldas2_2027_01_01.md`.
   time series, which sends one variable of one cell for up to ten years in one
   answer, not 2 MB for a cell and a year. An answer is kept only if it names the
   product, the variable, the unit and the cell that were asked for and has every
-  hour. The service sends nothing to who does not sign in (section 2.10).
+  hour. The service wants to know who asks (section 2.10).
 - *What an hour holds.* The rain of a record is the sum of the hour that ends at
   its stamp, and everything else is for the moment of the stamp (NASA's README of
   NLDAS-2.0, tables 3 and 8, *reported*). All but the rain comes from NARR, a
@@ -361,13 +361,13 @@ in `docs/audit/nldas2_2027_01_01.md`.
   hundreds of metres off the mean of 12 km, and with another height for the cell
   it would be too warm or too cold by 0.65 K for each 100 m. The build says how
   far the two are apart where that is more than 100 m. Beside 54 public stations
-  around the three basins, water years 2011 to 2015, the way from the cell to the
-  station by 6.5 K/km is right more often than not: the root mean square of the
-  differences falls from 1.22 to 1.02 K around Camp Branch, from 1.03 to 0.96
-  around Cane Creek and from 2.15 to 1.66 around Chiwawa. There the stations show
-  3.6 K/km and not 6.5, as others found in the Cascades (3.9 to 5.2, Minder et
-  al. 2010, doi:10.1029/2009JD013493, from the abstract). The daily highest is
-  too low and the daily lowest too high, by about 2 K in the mountains: no lapse
+  around the three basins, water years 2011 to 2015, it helps to go from the cell
+  to the station by 6.5 K/km: the root mean square of the differences falls from
+  1.22 to 1.02 K around Camp Branch, from 1.03 to 0.96 around Cane Creek and from
+  2.15 to 1.66 around Chiwawa. There the stations show 3.6 K/km and not 6.5, as
+  others found in the Cascades (3.9 to 5.2, Minder et al. 2010,
+  doi:10.1029/2009JD013493, from the abstract). In both mountain basins the daily
+  lowest is 1.9 K too high, and the daily highest 1.7 and 0.5 K too low: no lapse
   rate mends that.
 - *No height, no data.* 608 cells along the coasts and the borders have numbers
   and no height in NASA's map, and count as cells without data; 45 on capes and
@@ -384,8 +384,8 @@ in `docs/audit/nldas2_2027_01_01.md`.
   whole country lies on the wrong days. Fall et al. (2023) name the two months;
   beside 48 stations these are the only ones of the 564 from 1979 to 2025 in which
   the rain fits better on other days. The storm of December 2 and 3 in western
-  Washington is not in it on any day. The build tells a period with these weeks.
-  The numbers stay as NASA has them: in this version nobody else has others.
+  Washington is not in it on any day. The build tells a period with these weeks,
+  and the numbers stay as NASA has them.
 - *Too little in the lee of a range.* On the Chiwawa it has 1,059 mm a year in the
   water years 1992 to 2013, where AORC has 1,288. The river alone carried 1,076 mm
   away, and in 13 of the 22 years more than fell in NLDAS-2.
@@ -949,12 +949,12 @@ NLDAS-2 alone asks who the user is (`forktail.nldas2`):
   the head of the requests to that one service, and not along to another address
   that an answer may point to. What the service says of a request that it turns
   down is passed on without anything as long as a token.
-- **Only who fetches needs it.** A build that finds everything in the cache asks
-  for no token. Without one, a build that has to fetch stops before it has asked
-  for a series, and says how to make one.
-- **Where nobody signs in, there is no such series.** The files of each hour and
-  NASA's other services ask for the same account. NOAA has the newest days without
-  one, but not the years before (looked up on 2027-01-01).
+- **Only a build that fetches needs it.** One that finds everything in the cache
+  asks for no token. Without one, a build that has to fetch stops before it has
+  asked for a series, and says how to make one.
+- **Without an account there is no such series.** The files of each hour and NASA's
+  other services ask for the same one. NOAA has the newest days without an account,
+  but not the years before (looked up on 2027-01-01).
 
 What is particular to the elevations (`forktail.threedep`,
 `docs/audit/dem_2026_12_31.md`):

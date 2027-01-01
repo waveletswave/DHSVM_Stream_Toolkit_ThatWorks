@@ -654,7 +654,7 @@ which lowers cells only down to the first channel.
 that NASA and NOAA drive their land surface models with, in cells of about 12
 km. Cane Creek lies in two of them, Camp Branch in one. A year is not 2 MB for
 each cell, where AORC takes 1 GB, so a case of many years is built in minutes.
-NASA gives the data to who signs in. Make a free account at
+NASA gives the data to everybody who signs in. Make a free account at
 [NASA Earthdata](https://urs.earthdata.nasa.gov) and there, under *Generate
 Token*, a token. Give it to the terminal in which you build:
 

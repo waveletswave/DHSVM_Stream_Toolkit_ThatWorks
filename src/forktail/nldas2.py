@@ -23,11 +23,11 @@ an answer is kept in a folder of its own (downloads.py): a download that
 breaks off goes on from there, and another period or another basin fetches
 only what it does not share.
 
-Who asks. NASA gives the data to everybody, but only to who signs in. What
-signs in here is a token that the user makes on NASA's page and puts into the
-environment variable TOKEN. It is read when something has to be fetched, and
-goes into the head of the requests to that service and nowhere else: into no
-message, no record and no case. What the cache has needs no token.
+Who asks. NASA gives the data to everybody who signs in. Here a token does
+that, which the user makes on NASA's page and puts into the environment
+variable TOKEN. It is read when something has to be fetched, and goes into the
+head of the requests to that service and nowhere else: into no message, no
+record and no case. What the cache has needs no token.
 
 The hours. Rain is the sum of the hour that ends at the stamp, and all others
 are for the moment of the stamp (NASA's README of NLDAS-2.0, tables 3 and 8).
@@ -262,8 +262,8 @@ def _token():
     token = os.environ.get(TOKEN, "").strip()
     if not token:
         raise DownloadError(
-            f"{TITLE}: NASA gives these data to who signs in, and the "
-            f"environment variable {TOKEN} has no token. {how}")
+            f"{TITLE}: NASA gives these data to everybody who signs in, and "
+            f"the environment variable {TOKEN} has no token. {how}")
     # with another character in it, a line break for one, the request would
     # not go out, and the message of Python would repeat the token
     if not re.fullmatch(r"[A-Za-z0-9._~+/=-]+", token):

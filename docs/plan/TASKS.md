@@ -545,9 +545,9 @@ only.
 **T29 NLDAS-2, a second weather that is downloaded.** With `forcing.form:
 nldas2` the build takes the hourly weather of NASA and NOAA since 1979, in cells
 of 1/8 degree (`src/forktail/nldas2.py`). AORC stays the choice of `forktail
-init`. NASA gives the data to who signs in, so the user makes a token, and only
-an environment variable holds it. The maintainer asked for it on 2027-01-01;
-issue #105 has the choices and the criteria.
+init`. NASA gives the data to everybody who signs in, so the user makes a token,
+and only an environment variable holds it. The maintainer asked for it on
+2027-01-01; issue #105 has the choices and the criteria.
 - Accepted when: every number in some windows of three basins is the one that
   other code makes from NASA's hourly files; the shortwave keeps below the top of
   the atmosphere and the day is warmest in the afternoon; a second build without a
