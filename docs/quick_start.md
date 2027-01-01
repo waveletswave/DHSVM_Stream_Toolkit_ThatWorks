@@ -673,6 +673,10 @@ configuration and a case are passed on. A build that finds the weather in
   result hangs on the precipitation, which the two have from other sources since
   2002. It is no second opinion on the rest: AORC takes that from NLDAS-2 in most
   years.
+- **Hold its precipitation against a gauge before you use the flow.** On the
+  Chiwawa, just east of the crest of the Cascades, it has 1,059 mm a year, and the
+  river alone carries 1,076 mm away. The README says how to look for that, under
+  "What to know before the first run".
 - **Look at the line on the heights.** The temperature is that at the mean height
   of a cell of 12 km. DHSVM and EF5 bring it to the ground by
   `temperature_lapse_rate`. The build says how far the basin lies from there,

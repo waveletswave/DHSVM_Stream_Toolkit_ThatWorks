@@ -494,14 +494,14 @@ def again(work, given, _):
         yield {"basin": name, "what": "without a network and without a token",
                "files": count, "said": " ".join(differ) or "the same files",
                "ok": not differ}
-    # without what was kept of NLDAS-2
-    folder = work / "nothing_kept"
+    # the first basin without what was kept of NLDAS-2
+    name, folder = next(iter(t26.BASINS)), work / "nothing_kept"
     subprocess.run(["rm", "-rf", folder], check=True)
     (folder / "cache").mkdir(parents=True)
     for item in (work / "cache").iterdir():
         if not item.name.startswith("nldas2"):
             (folder / "cache" / item.name).symlink_to(item)
-    data = configuration(work, given, "camp_branch", "nldas2", folder)
+    data = configuration(work, given, name, "nldas2", folder)
     data["case"]["cache_dir"] = str(folder / "cache")
     path = folder / "case.yaml"
     path.write_text(yaml.safe_dump(data, sort_keys=False))
@@ -509,7 +509,7 @@ def again(work, given, _):
             ("nothing kept, no token", nobody, nldas2.TOKEN),
             ("nothing kept, no network", t26.NO_NETWORK, "https://")):
         status, said = build(path, environment)
-        yield {"basin": "camp_branch", "what": what, "files": 0,
+        yield {"basin": name, "what": what, "files": 0,
                "said": said.strip().splitlines()[-1],
                "ok": status == 1 and wanted in said
                and not (folder / "out").exists()}

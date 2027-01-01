@@ -127,18 +127,18 @@ MADE_OF = {
 # From when on the rain is made in another way, and what that means
 CHANGES = (
     (np.datetime64("1996-07-01T00", "h"),
-     "before July 1996 the rain of a day is split into its hours mostly by "
-     "gauges on a grid of 2 by 2.5 degrees, and later by radar. The sums of "
-     "the days are not touched by it, but do not compare the rain of single "
-     "hours, or floods, before and after"),
+     f"before July 1996 the rain of a day of {TITLE} is split into its hours "
+     "mostly by gauges on a grid of 2 by 2.5 degrees, and later by radar. The "
+     "sums of the days are not touched by it, but do not compare the rain of "
+     "single hours, or floods, before and after"),
     (np.datetime64("2012-01-01T00", "h"),
-     "from 2012 on the rain of the days comes from another analysis of the "
-     "gauges. NASA names the mountains of the West, the coasts and the land "
-     "along the border with Mexico as places where the two differ. Do not "
-     "compare the years before and after there"))
+     f"from 2012 on the rain of the days of {TITLE} comes from another "
+     "analysis of the gauges. NASA names the mountains of the West, the "
+     "coasts and the land along the border with Mexico as places where the "
+     "two differ. Do not compare the years before and after there"))
 # Weeks in which the rain is wrong, and how. Fall et al. (2023), doi:10.1111/
 # 1752-1688.13143, found the four days; that no other month since 1979 has
-# such a fault was looked up at 38 stations (docs/audit/nldas2_2027_01_01.md)
+# such a fault was looked up at 48 stations (docs/audit/nldas2_2027_01_01.md)
 FAULTS = (
     (np.datetime64("2007-11-02T00", "h"), np.datetime64("2008-01-01T12", "h"),
      f"from November 2 to December 31, 2007 the rain of {TITLE} comes four "

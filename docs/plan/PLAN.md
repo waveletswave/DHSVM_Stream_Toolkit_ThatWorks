@@ -386,12 +386,18 @@ in `docs/audit/nldas2_2027_01_01.md`.
   the rain fits better on other days. The storm of December 2 and 3 in western
   Washington is not in it on any day. The build tells a period with these weeks.
   The numbers stay as NASA has them: in this version nobody else has others.
+- *Too little in the lee of a range.* On the Chiwawa it has 1,059 mm a year in the
+  water years 1992 to 2013, where AORC has 1,288. The river alone carried 1,076 mm
+  away, and in 13 of the 22 years more than fell in NLDAS-2.
 - *It is no second opinion on AORC.* Until 2015 AORC takes its temperature,
-  humidity, pressure and longwave from NLDAS-2, its shortwave always, and the rain
-  of the days until 2001 (Fall et al. 2023, *reported*). In the water years 2010
-  and 2015 the daily means of wind, humidity and shortwave of the two are the same
-  on Chiwawa and Camp Branch, with a correlation of 1.000. What differs is the
-  rain, and the terrain that the temperature is for.
+  humidity, pressure and longwave from NLDAS-2, the wind until 2017, the shortwave
+  always, and the rain of the days until 2001 (Fall et al. 2023, *reported*). In
+  the water years 2010 and 2015 the daily means of wind, humidity and shortwave of
+  the two are the same on Chiwawa and Camp Branch, with a correlation of 1.000.
+  What differs is the rain, and the terrain that the temperature is for. In the
+  water year 2020 only the radiation is the same. On Cane Creek AORC then has 1.9
+  m/s of wind and NLDAS-2 3.9, and at four airports nearby the measured wind lies
+  between the two.
 
 **For DHSVM** both forms become stations, one entry and one file for each,
 with `Outside = TRUE`. In that mode the elevation is the one in the input
@@ -1669,6 +1675,16 @@ change before the merge, and these points for later:
 | The example lets a channel begin at 0.05 km2, chosen by eye for Camp Branch. The constant drop test refuses that in 45 of 62 basins, but what comes out of it does not follow the streams that are mapped. In hills and mountains 0.05 km2 gives 1.7 times as many km of channel as are mapped, in the median of 24 basins, and field surveys find more streams than the maps have (reported). So the default stays. In dunes, on karst and between lakes it draws channels where there is no stream, as any area does. What the area is worth for the flow is open: issue #96 has first runs, one year on two basins (`docs/audit/constant_drop_2026_12_31.md`) | a default that goes by the land; T28 |
 | The report could hold the channels of a case in the United States against the National Hydrography Dataset itself: the km for each km2, and how much of the mapped streams has no channel near. `t27_mapped_streams.py` does that for the record | T28 |
 | With GRASS the report suggests no area. GRASS spreads what a cell drains over several lower ones and begins a channel by that count, which the case does not keep. The area along the flow directions is no stand-in: on Chiwawa the channels that GRASS draws pass from 0.3 km2 on, and those by that area from 0.5. The case could keep the count, as `accumulation` beside `drainage_area` | a suggestion for a case with GRASS |
+
+**From NLDAS-2 (T29)**, of 2027-01-01, all in `docs/audit/nldas2_2027_01_01.md`:
+
+| point | needed for |
+|---|---|
+| `temperature_lapse_rate` is 6.5 K/km in the example, and not that of the place. Around the three basins the stations show 3.6 to 5.9 K/km. It matters most with NLDAS-2, where a basin can lie hundreds of metres off the height of its numbers: for 500 m and 2 K/km that is 1 K. The build says how far off the basin is. It could fetch the public stations around it, and say what they show | a snow basin with NLDAS-2 |
+| The longwave stays as it is at the height of the cell, in every form of `forcing`. In NLDAS-2 100 m are worth about 4 W/m2. The reference evapotranspiration of EF5 is made for that height too | a basin far off the height of its weather |
+| The rain of NLDAS-2 on the Chiwawa is less than the river carries away, and the build says nothing of it, as with AORC | every mountain basin without a gauge |
+| The rain of single hours. On the Chiwawa NLDAS-2 has 24.8 mm in one hour of a day on which AORC has no rain. Nothing in the build looks for such hours | the highest flows, floods |
+| NLDAS-3 has cells of 1 km from 2001 on, and can be had without an account. It is a beta version, in files of about 13 GB for a day (looked up by hand) | once NASA calls it final |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
 Results made with the earlier pipeline stay reproducible from the tag
