@@ -10,10 +10,10 @@ and `t24_mass_error.py`; tables in `quick_start_2026_12_30/`. Public data only.
 
 Brought up to date on 2026-12-31, after the two reviews of pull request #85 and
 the one of #90. What is marked with (review) was measured in them and not
-repeated here.
+repeated here. The last walk before version 0.1 was added on 2027-01-01.
 
-What stands here was made with the DEM that the page let its reader download, of
-1 arc-second for cells of 30 m. Since T26 the build takes the elevations from
+All but that walk was made with the DEM that the page let its reader download,
+of 1 arc-second for cells of 30 m. Since T26 the build takes the elevations from
 the map of 1/3 arc-second. The page, `t24_repair.py` and `t24_landscapes.py`
 changed with it, and their new numbers are in `dem_2026_12_31.md`.
 
@@ -70,6 +70,99 @@ The very first walk found four boxes that did not show what comes out: the
 number of checks in two reports, the water balance that DHSVM puts on the
 screen, and the numbers of the second basin, which had been made with a
 slightly larger DEM. No command failed.
+
+## The last walk before version 0.1
+
+On 2027-01-01 the page was typed into new systems once more, because T19, T23,
+T26 and T27 had changed it and the package had its new name. This time nothing
+was replaced: the clone came from the address that the page names,
+`https://github.com/waveletswave/forktail.git`, at `a3df55d`. Only the proxy of
+the network and its certificate are not as at a reader's. The third walk went
+the way of section 10, with Miniforge, for the first time. It needed the change
+that is described below the table, so its clone is that of the change.
+
+| section of the page | Ubuntu 24.04, s | Ubuntu 26.04, s | Ubuntu 24.04 without an administrator, s |
+|---|---|---|---|
+| 1. install | 81 | 65 | 51 |
+| 2. build DHSVM, install wader | 9 | 9 | 9 |
+| 3. a first case: build with downloads, wader, one year of DHSVM | 78 | 73 | 75 |
+| 4. the flow and the report | 2 | 1 | 1 |
+| 5. a second case from the state of the first | 30 | 30 | 30 |
+| 6. build EF5, a case for both models, one year of each | 100 | 108 | 96 |
+| 7. a basin of one's own | 34 | 31 | 32 |
+| all | 334 | 317 | 294 |
+
+The programs of the first two systems are those of the walks above. The third
+had conda 26.11.0, Python 3.12.16, GCC 16.2.0 and CMake 4.5.1, all of
+conda-forge; to fetch and install Miniforge itself is not in its 51 s. In each
+of the three every command ended with status 0, but for the two builds that have
+to stop, and all that the page shows came out. The flow of DHSVM in the first
+and in the second case and in the month of Cane Creek is the same in all three,
+byte for byte, and so is that of EF5.
+
+**A setting of conda changed a case, or stopped its build.** With `main` at
+`a3df55d` the walk with Miniforge stopped in section 6, at `forktail build
+both.yaml`, with `Reprojection failed, err = 4099`. The libraries for EF5 had
+brought the package `proj` of conda-forge into the environment. Where that is
+installed, `conda activate` sets `PROJ_NETWORK=ON`. Every PROJ, also the one in
+the wheels of rasterio and pyproj, then fetches grids from cdn.proj.org for the
+way from NAD83, the system of the maps, to WGS 84. The network of these walks
+does not reach that address. With `PROJ_NETWORK=OFF` the same command went
+through.
+
+Where the address can be reached the build did not stop, but gave a slightly
+other case. This was measured with the package `proj-data` 1.26 of conda-forge,
+which holds these grids as files (by hand):
+
+| | as on the page | with the grids |
+|---|---|---|
+| Camp Branch: shift of the maps | none | 0.05 m |
+| elevation of a cell | | 0.02 m other (root of the mean square), 0.06 m at most |
+| cells with another flow direction | | 5 of 5,760 |
+| flow of the year | | 0.004% less |
+| Cane Creek: shift of the maps | none | 0.30 m |
+| cells of the basin | 21,679 | 21,680 |
+| channel cells | 1,131 | 1,127 |
+| cells whose water stays on the ground | 304 in 9 places | 284 in 8 places |
+| cells that the repair lowers | 15 | 14 |
+
+At four more places, in Maine, Colorado, Arizona and on the Chiwawa, the shift
+is 0.17 to 0.24 m (by hand). Neither case is wrong. The elevation map itself
+lies 4.6 m off the maps of 1 m in the median of 19 places
+(`dem_2026_12_31.md`). But the same configuration gave two cases, and the
+manifest did not say why.
+
+So Forktail turns this network off for its own process
+(`src/forktail/__init__.py`, `tests/test_coordinates.py`). Every installation
+gives the case that one from pip has always given. The third walk shows it where
+the address cannot be reached. For the other case a small server on the same
+computer stood in for cdn.proj.org (by hand). `main` asks it for
+`us_noaa_nchpgn.tif`, and in Cane Creek 284 cells have no way to a channel. The
+changed package asks it for nothing, and it is 304. Two limits stay:
+
+- A DEM of the user in NAD27 lies 2.2 to 6.1 m off at the same six places (by
+  hand), where the grids would put it right. Without conda that was so before.
+- Where the grids are installed as files, with `proj-data`, PROJ still takes
+  them.
+
+**After the last box** the month of Cane Creek went on as the page says, with
+wader, DHSVM and the report (by hand). All three systems gave the same numbers:
+
+- wader had no error and no warning in its 40 rules.
+- In DHSVM's own balance 0.985 mm of 112.871 do not add up, 0.9%. The report
+  takes the rounding out, 0.002 mm are left, and the check is passed. The page
+  had 0.001 mm, which was right for the DEM from before T26.
+- Of the area at which channels begin the report says `not done`. |t| is 4.17:
+  58 streams of order 1 drop 6.8 m in the mean and 15 larger ones 13.1 m. It
+  suggests more than 0.2 km2. The case has 39.8 km of channels on 19.51 km2,
+  which are 2.04 km for each km2. All of this is as on the page.
+- The report also says that it has no answer of wader, because the configuration
+  of Cane Creek has no section `report`. The page did not ask for one. It does
+  now.
+
+EF5 gives 1,011.6 mm in the year of section 6. The page had 1,010 and has 1,012
+now. No command of the page, and no file that the package wrote, has the name
+from before.
 
 ## Compilers
 
@@ -224,6 +317,18 @@ The root was read off these counts. In no row does it put more than three
 basins more on the wrong side than the best limit for that row would. With
 cells of 30 m the repair was made with each of the four areas, and after one
 run every one of the 64 can be built each time.
+
+**Some of these basins are not whole.** The DEM of a region ends at the edge of
+its square, and 41 of the 64 basins of 30 m go on beyond it (found by T27, by
+hand). That does not change what the program does in them, but a share of such a
+basin is not that of the whole one. So 58 whole ones were drawn in the same
+squares. In them the limits put 6, 3, 3 and 5 on the wrong side, for channels
+that begin at 0.05, 0.1, 0.5 and 1 km2, and in the table it is 7, 3, 3 and 5 of
+64. With cells of 10 m and 0.1 km2 it is 6 of 57, and 6 of 64 in the table (by
+hand). The whole basins that T26 drew on the new map are in
+`dem_2026_12_31.md`. There it is 8, 9, 7 and 8 of 62, and 9 of 60 with cells of
+10 m. That is at most three more than with the best limit for each of these
+tables, so the limits stay.
 
 The root does as well on land that had no part in it. The review of #90 drew 64
 other basins in the same way, with cells of 30 m, four in each of 16 regions.
