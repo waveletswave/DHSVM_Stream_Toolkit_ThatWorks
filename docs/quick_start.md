@@ -674,9 +674,6 @@ to change. These are the common ones:
 A download that breaks off can be started again with the same command. What
 was fetched whole is kept.
 
-A build that ends with `Reprojection failed` met a setting of conda. Section 10
-says how to turn it off.
-
 ## 9. Before you use a number
 
 The [README](../README.md#what-to-know-before-the-first-run) has
@@ -776,14 +773,6 @@ the first line of section 6:
 
 ```console
 conda install -c conda-forge autoconf automake libtiff geotiff zlib
-export PROJ_NETWORK=OFF
 export CPPFLAGS="-I$CONDA_PREFIX/include"
 export LDFLAGS="-L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib"
 ```
-
-The second line has to be typed again in every new window, after
-`conda activate forktail`. With `geotiff` comes the package `proj` of
-conda-forge, and wherever that is installed, programs fetch corrections of
-coordinates from `cdn.proj.org`. They move the maps of this page by at most
-0.3 m, but some of its numbers then come out a little different. Where that
-address cannot be reached, `forktail build` stops with `Reprojection failed`.

@@ -846,6 +846,15 @@ Annual NLCD (T14) and AORC (T15). The same holds for all of them
   the server may have other data by then: the build says on which day the
   data were fetched, and deleting the folder fetches them anew. A folder that
   is not as it was when it was fetched stops a build that needs it.
+- **No corrections of coordinates from the network.** PROJ can fetch grids from
+  cdn.proj.org for the way from NAD83, the system of most maps here, to WGS 84,
+  and conda turns that on wherever its package `proj` is installed. Builds there
+  stopped where the address cannot be reached, and gave a slightly other case
+  where it can (run). So the package turns it off for its own process. NAD83 and
+  WGS 84 then count as one, as they do without conda. At six places that is 0.05
+  to 0.30 m off, and a DEM in NAD27 lies 2 to 6 m off. Where the grids are
+  installed as files (`proj-data` of conda-forge) PROJ still takes them
+  (`docs/audit/quick_start_2026_12_30.md`).
 - **No silent fallback.** A server that is busy, or sends nothing, as that of
   Annual NLCD does now and then, is asked four times. After that the build
   stops and names the address; nothing half fetched is left.
