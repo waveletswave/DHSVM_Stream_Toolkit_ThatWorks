@@ -22,14 +22,14 @@ from test_standard_case import case as small_case
 from test_standard_case import same
 from test_threedep import camp_branch_tile
 
-from casewright import aorc, downloads, threedep
-from casewright.cli import main
-from casewright.config import Period, parse_config
-from casewright.downloads import DownloadError
-from casewright.forcing import ForcingError, add_forcing
-from casewright.standard_case import FORCING_VALUES, read_case, write_case
-from casewright.sun import curve_of_the_sun, sky_radiation
-from casewright.terrain import InputError
+from forktail import aorc, downloads, threedep
+from forktail.cli import main
+from forktail.config import Period, parse_config
+from forktail.downloads import DownloadError
+from forktail.forcing import ForcingError, add_forcing
+from forktail.standard_case import FORCING_VALUES, read_case, write_case
+from forktail.sun import curve_of_the_sun, sky_radiation
+from forktail.terrain import InputError
 
 UTC = timezone.utc
 HOUR = timedelta(hours=1)
@@ -762,7 +762,7 @@ def test_a_store_that_is_laid_out_in_another_way(name, key, value, own,
               lambda said: said["metadata"][name].update({key: value}))
     with pytest.raises(DownloadError) as exc:
         weathered(tmp_path)
-    assert "is not laid out as this version of casewright knows it" in str(
+    assert "is not laid out as this version of Forktail knows it" in str(
         exc.value)
     assert name.split("/")[0] in str(exc.value)
     assert asked(server) == []

@@ -11,17 +11,17 @@ import numpy as np
 import pytest
 from test_routing import configuration
 
-from casewright.config import load_config
-from casewright.ef5.check import (EF5_STEPS, check_inputs, check_log,
-                                  forcing_names, length, moment,
-                                  read_control, run_ef5, states_in_log,
-                                  version_in_log)
-from casewright.ef5.terrain import (EF5Error, count_reaching, read_ascii,
-                                    write_terrain)
-from casewright.ef5.uniform_rain import run_uniform_rain, write_uniform_rain
-from casewright.grid import RegularGrid
-from casewright.standard_case import ESRI_STEPS
-from casewright.terrain import terrain_case
+from forktail.config import load_config
+from forktail.ef5.check import (EF5_STEPS, check_inputs, check_log,
+                                forcing_names, length, moment,
+                                read_control, run_ef5, states_in_log,
+                                version_in_log)
+from forktail.ef5.terrain import (EF5Error, count_reaching, read_ascii,
+                                  write_terrain)
+from forktail.ef5.uniform_rain import run_uniform_rain, write_uniform_rain
+from forktail.grid import RegularGrid
+from forktail.standard_case import ESRI_STEPS
+from forktail.terrain import terrain_case
 
 GOOD_LOG = "INFO: Walked 4276 (out of 4276) nodes for outlet!\n"
 

@@ -1,5 +1,5 @@
 """What the report says of the area at which channels begin
-(casewright/report/heads.py), and the chart of it (figures.drops)."""
+(forktail/report/heads.py), and the chart of it (figures.drops)."""
 
 import csv
 import math
@@ -15,13 +15,13 @@ from report_case import build
 from test_report_whole import Page
 from test_routing import both_engines, configuration, needs_grass
 
-from casewright import constant_drop
-from casewright.config import load_config
-from casewright.constant_drop import DropTest, Drops, divide
-from casewright.report import figures, heads, land
-from casewright.report.checks import OPEN, PASSED, _heads
-from casewright.report.look import look
-from casewright.terrain import terrain_case
+from forktail import constant_drop
+from forktail.config import load_config
+from forktail.constant_drop import DropTest, Drops, divide
+from forktail.report import figures, heads, land
+from forktail.report.checks import OPEN, PASSED, _heads
+from forktail.report.look import look
+from forktail.terrain import terrain_case
 
 SQUARE = "km\N{SUPERSCRIPT TWO}"
 RECORD = Path(__file__).parents[1] / "docs" / "audit" \

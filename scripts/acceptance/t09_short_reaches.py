@@ -25,9 +25,9 @@ from pathlib import Path
 
 from t08_outlets import camp_branch, chiwawa
 
-from casewright.basin import derive_basin
-from casewright.network import build_network
-from casewright.routing import ENGINES, downstream_cell, route
+from forktail.basin import derive_basin
+from forktail.network import build_network
+from forktail.routing import ENGINES, downstream_cell, route
 
 LIMITS = {"Chiwawa": (0, 180, 500, 1000, 2000),         # 90 m cells
           "Camp Branch": (0, 60, 100, 200, 400)}        # 28 m cells

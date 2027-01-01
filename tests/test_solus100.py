@@ -14,10 +14,10 @@ from rasterio.windows import Window
 from test_downloads import Server
 from test_routing import make_grid
 
-from casewright import downloads, solus100
-from casewright.downloads import DownloadError
-from casewright.solus100 import (DEPTHS, MD5, VERSION, WEIGHTS,
-                                 mean_to_100_cm, texture)
+from forktail import downloads, solus100
+from forktail.downloads import DownloadError
+from forktail.solus100 import (DEPTHS, MD5, VERSION, WEIGHTS,
+                               mean_to_100_cm, texture)
 
 LAYERS = [f"{name}_{depth}_cm_p.tif"
           for name in ("sandtotal", "silttotal", "claytotal")
@@ -294,7 +294,7 @@ def test_a_layer_that_is_not_there(server, tmp_path):
 
 
 def test_a_grid_beside_the_map(server, tmp_path):
-    from casewright.grid import RegularGrid
+    from forktail.grid import RegularGrid
     grid = RegularGrid(CRS.from_epsg(32632), 5e5, 5e6, 30.0, 30.0, 9, 9)
     with pytest.raises(DownloadError, match="does not lie on the map .* "
                                             "conterminous United States"):

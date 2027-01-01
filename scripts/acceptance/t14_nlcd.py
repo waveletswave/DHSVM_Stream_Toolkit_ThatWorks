@@ -11,7 +11,7 @@ It needs the network: the maps of Annual NLCD are on www.mrlc.gov, and those
 of SOLUS100, from which part 3 has its soil, on storage.googleapis.com.
 
 Part 1, the values that the package has for the classes, on the soil layers
-of both cases and of the example of `casewright init`. In every canopy layer
+of both cases and of the example of `forktail init`. In every canopy layer
 the roots add up to 1, no overstory is without leaves in a month, no leaf
 area index is above 8, and each value has its source.
 
@@ -26,7 +26,7 @@ Part 2, the classes of the grids that DHSVM has now, in several years.
   class at a point. Asked for the centres of 250 cells spread over the grid,
   it names the class that the case has.
 
-Part 3, both basins from the start with `casewright build`, as in
+Part 3, both basins from the start with `forktail build`, as in
 t12_solus100.py: the soil classes from SOLUS100 and the vegetation from Annual
 NLCD of 2025, both with the values of the package where the case has none of
 its own.
@@ -102,10 +102,10 @@ import t14_vegetation as t14  # noqa: E402
 import t16_input_set as t16  # noqa: E402
 import wader_rules  # noqa: E402
 
-from casewright import nlcd  # noqa: E402
-from casewright.config import template_text  # noqa: E402
-from casewright.downloads import fetched  # noqa: E402
-from casewright.standard_case import read_case  # noqa: E402
+from forktail import nlcd  # noqa: E402
+from forktail.config import template_text  # noqa: E402
+from forktail.downloads import fetched  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 LATEST = 2025
 # Percent of the basin of the present case in that year, as issue #54 has it

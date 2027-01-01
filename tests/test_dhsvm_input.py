@@ -23,20 +23,20 @@ from test_soil import SOIL
 from test_soil_depth import DEPTH
 from test_vegetation import FOREST, GRASS, PLANTATION, VEGETATION
 
-from casewright import __version__
-from casewright.cli import main
-from casewright.config import (ConfigError, Period, load_config, parse_config,
-                               template_text)
-from casewright.dhsvm import DhsvmFileError
-from casewright.dhsvm.entries import MAX_LINE, check_lines
-from casewright.dhsvm.input_set import (FORCING_FOLDER, INPUT, MAPS, OUTPUT,
-                                        REMARKS, STATE, input_lines,
-                                        write_input_set)
-from casewright.dhsvm.settings import (CONSTANTS, MAP_VARIABLES,
-                                       canopy_problems, constant_problems,
-                                       time_step_hours)
-from casewright.dhsvm.states import StateFileError, state_stamp
-from casewright.standard_case import read_case
+from forktail import __version__
+from forktail.cli import main
+from forktail.config import (ConfigError, Period, load_config, parse_config,
+                             template_text)
+from forktail.dhsvm import DhsvmFileError
+from forktail.dhsvm.entries import MAX_LINE, check_lines
+from forktail.dhsvm.input_set import (FORCING_FOLDER, INPUT, MAPS, OUTPUT,
+                                      REMARKS, STATE, input_lines,
+                                      write_input_set)
+from forktail.dhsvm.settings import (CONSTANTS, MAP_VARIABLES,
+                                     canopy_problems, constant_problems,
+                                     time_step_hours)
+from forktail.dhsvm.states import StateFileError, state_stamp
+from forktail.standard_case import read_case
 
 UTC = timezone.utc
 KEYS = Path(__file__).parent / "fixtures" / "dhsvm" / "keys.csv"
@@ -133,7 +133,7 @@ def camp_branch(folder, settings=DHSVM, **sections):
 
 @pytest.fixture(scope="module")
 def built(tmp_path_factory):
-    """What `casewright build` writes for Camp Branch."""
+    """What `forktail build` writes for Camp Branch."""
     folder = tmp_path_factory.mktemp("camp_branch")
     path = camp_branch(folder)
     assert main(["build", str(path)]) == 0
@@ -674,7 +674,7 @@ def test_another_place_and_another_period(andes):
 def test_the_head_of_the_file_says_how_to_run_it(built):
     head = (built / "dhsvm" / INPUT).read_text().split("[")[0]
     assert all(line.startswith("#") for line in head.splitlines() if line)
-    assert "camp_branch" in head and f"casewright {__version__}" in head
+    assert "camp_branch" in head and f"Forktail {__version__}" in head
     assert "DHSVM INPUT" in head and "UTC-5" in head
 
 

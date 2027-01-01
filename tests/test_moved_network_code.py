@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from casewright import segments
-from casewright.dhsvm import channel_classes, stream_files
+from forktail import segments
+from forktail.dhsvm import channel_classes, stream_files
 
 FIXTURE = (Path(__file__).resolve().parents[1] / "standalone_CA" / "tests"
            / "fixtures" / "CA_28m")
@@ -56,7 +56,7 @@ def test_import_reads_no_settings_and_writes_nothing(tmp_path):
     env = dict(os.environ, DHSVM_OUT=str(tmp_path / "made"),
                DHSVM_EPSG="not a number")
     subprocess.run(
-        [sys.executable, "-c", "import casewright.segments, "
-         "casewright.dhsvm.channel_classes, casewright.dhsvm.stream_files"],
+        [sys.executable, "-c", "import forktail.segments, "
+         "forktail.dhsvm.channel_classes, forktail.dhsvm.stream_files"],
         cwd=tmp_path, env=env, check=True)
     assert not list(tmp_path.iterdir())

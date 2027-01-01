@@ -47,7 +47,7 @@ import t20_snow  # noqa: E402
 import t20_snow_against_dhsvm as snow  # noqa: E402
 from crest_again import FAULTS, Case  # noqa: E402
 
-from casewright.standard_case import read_case  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 LEAST = 0.001               # mm/h, the least fc that the package takes
 TRIALS = {                  # name: (basin, folder of its runs, engine, faults)

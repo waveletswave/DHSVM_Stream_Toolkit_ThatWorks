@@ -15,18 +15,18 @@ from test_dhsvm_input import DHSVM, camp_branch, complete
 from test_ef5 import GOOD_LOG, program
 from test_forcing import FORCING
 
-from casewright import __version__
-from casewright.cli import main
-from casewright.config import Raster, parse_config, template_text
-from casewright.ef5.check import check_inputs, read_control, run_ef5
-from casewright.ef5.forcing import write_forcing
-from casewright.ef5.input_set import (CONTROL, DISCHARGE, OUTPUT, STATES,
-                                      write_input_set)
-from casewright.ef5.parameters import make_parameters, overfull
-from casewright.ef5.settings import DERIVED, PARAMETERS, parameters_of
-from casewright.ef5.snow import melt_factors
-from casewright.ef5.terrain import EF5Error, read_ascii
-from casewright.standard_case import read_case
+from forktail import __version__
+from forktail.cli import main
+from forktail.config import Raster, parse_config, template_text
+from forktail.ef5.check import check_inputs, read_control, run_ef5
+from forktail.ef5.forcing import write_forcing
+from forktail.ef5.input_set import (CONTROL, DISCHARGE, OUTPUT, STATES,
+                                    write_input_set)
+from forktail.ef5.parameters import make_parameters, overfull
+from forktail.ef5.settings import DERIVED, PARAMETERS, parameters_of
+from forktail.ef5.snow import melt_factors
+from forktail.ef5.terrain import EF5Error, read_ascii
+from forktail.standard_case import read_case
 
 UTC = timezone.utc
 GIVEN = {"wm": DERIVED, "b": DERIVED, "im": 0, "ke": 1, "fc": DERIVED,
@@ -66,7 +66,7 @@ def whole(settings=EF5, **sections):
 
 @pytest.fixture(scope="module")
 def built(tmp_path_factory):
-    """What `casewright build` writes for Camp Branch."""
+    """What `forktail build` writes for Camp Branch."""
     folder = tmp_path_factory.mktemp("camp_branch")
     path = camp_branch(folder, models={"ef5": EF5}, forcing=WEATHER)
     assert main(["build", str(path)]) == 0
@@ -694,7 +694,7 @@ def test_a_build_looks_at_what_it_wrote(built, tmp_path, monkeypatch):
     def all_but_one(case, period, folder, lapse_rate):
         write_forcing(case, period, folder, lapse_rate)
         (folder / RAIN).unlink()
-    monkeypatch.setattr("casewright.ef5.input_set.write_forcing",
+    monkeypatch.setattr("forktail.ef5.input_set.write_forcing",
                         all_but_one)
     with pytest.raises(EF5Error, match="could not run.*\n.*" + RAIN[7:]):
         again(built, tmp_path)

@@ -19,7 +19,7 @@ Part 1, the maps, cell by cell against the earlier pipeline's:
     chiwawa      formula   on PNNL's DEM, which goes on beyond the basin
     camp_branch  clipped   on the DEM of the earlier pipeline, which ends at
                            the basin
-    camp_branch  build     what `casewright build` writes from the DEM of
+    camp_branch  build     what `forktail build` writes from the DEM of
                            tests/fixtures/camp_branch, another cut of 3DEP
                            that goes on beyond the basin; with each engine
 
@@ -52,7 +52,7 @@ stream files change:
                            with this package's network: the earlier map and
                            0.95 x its depth
                  file      the same, the map through `map: file`
-                 build     with the map and the cut depths that `casewright
+                 build     with the map and the cut depths that `forktail
                            build` writes; all three with each engine
 
 wader checks the input of the runs. With a map of this package
@@ -108,18 +108,18 @@ from common import (CASE, CHI, KM2, WORK, map_columns,  # noqa: E402
                     set_cut_depth, streamflow)
 from t08_outlets import chiwawa  # noqa: E402
 
-from casewright.channels import CUT_FRACTION  # noqa: E402
-from casewright.cli import main as casewright  # noqa: E402
-from casewright.config import load_config, template_text  # noqa: E402
-from casewright.dhsvm.soil import write_soil_depth_map  # noqa: E402
-from casewright.dhsvm.streams import write_streams  # noqa: E402
-from casewright.routing import ENGINES  # noqa: E402
-from casewright.soil import add_soil  # noqa: E402
-from casewright.soil_depth import (Formula, add_cut_depths,  # noqa: E402
-                                   add_soil_depth, horn_slope,
-                                   terrain_depth)
-from casewright.standard_case import (Field, Source,  # noqa: E402
-                                      StandardCase, read_case)
+from forktail.channels import CUT_FRACTION  # noqa: E402
+from forktail.cli import main as forktail  # noqa: E402
+from forktail.config import load_config, template_text  # noqa: E402
+from forktail.dhsvm.soil import write_soil_depth_map  # noqa: E402
+from forktail.dhsvm.streams import write_streams  # noqa: E402
+from forktail.routing import ENGINES  # noqa: E402
+from forktail.soil import add_soil  # noqa: E402
+from forktail.soil_depth import (Formula, add_cut_depths,  # noqa: E402
+                                 add_soil_depth, horn_slope,
+                                 terrain_depth)
+from forktail.standard_case import (Field, Source,  # noqa: E402
+                                    StandardCase, read_case)
 
 LEAST, GREATEST = 2.0, 6.0      # m, standalone_CA/pipeline/soildepth.py
 DEPTH = {"map": "formula", "least_m": LEAST, "greatest_m": GREATEST}
@@ -221,7 +221,7 @@ class CampBranch(t12.CampBranch):
 # ----------------------------- the maps --------------------------------
 def formula_case(basin, name, elevation, network=None, depth=DEPTH):
     """The soil depth of the `soil.depth` section of a configuration on the
-    grid of the DHSVM case, as `casewright build` makes it, and with a
+    grid of the DHSVM case, as `forktail build` makes it, and with a
     network the cut depths of its channel cells. The map is written for
     DHSVM."""
     folder = basin.folder / name
@@ -276,7 +276,7 @@ def present_row(basin, present, elevation):
 
 
 def built_case(basin):
-    """What `casewright build` writes for Camp Branch, set on the grid of
+    """What `forktail build` writes for Camp Branch, set on the grid of
     the DHSVM case: the case as it was written, the same on that grid, and
     the cells of that grid that lacked a neighbour for their slope. The
     soil depth map and the stream files are written for DHSVM."""
@@ -287,8 +287,8 @@ def built_case(basin):
     data["soil"] = {**basin.soil, "depth": DEPTH}
     (folder / "case.yaml").write_text(yaml.safe_dump(data, sort_keys=False))
     print(f"[{basin.label}, build]")
-    if casewright(["build", str(folder / "case.yaml")]):
-        raise SystemExit(f"{basin.label}: casewright build failed")
+    if forktail(["build", str(folder / "case.yaml")]):
+        raise SystemExit(f"{basin.label}: forktail build failed")
     built = read_case(folder / "case" / "standard_case")
 
     grid, old = built.grid, basin.grid

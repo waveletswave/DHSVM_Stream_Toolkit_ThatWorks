@@ -29,8 +29,8 @@ NOT_JUDGED_BELOW = 10.0     # km, wader's `small_stream_km`
 CHI = Path(os.environ.get("CHI_WORK", "~/chiwawa_ef5")).expanduser()
 CB = Path(os.environ.get("CB_WORK", "~/camp_branch")).expanduser()
 NETWORKS = (
-    ("Chiwawa", "pyflwdir", CHI / "casewright" / "pyflwdir_soil"),
-    ("Chiwawa", "GRASS", CHI / "casewright" / "grass_soil"),
+    ("Chiwawa", "pyflwdir", CHI / "forktail" / "pyflwdir_soil"),
+    ("Chiwawa", "GRASS", CHI / "forktail" / "grass_soil"),
     ("Camp Branch", "pyflwdir", CB / "runs" / "new_soil"),
     ("Camp Branch", "GRASS", CB / "runs" / "grass_soil"),
 )

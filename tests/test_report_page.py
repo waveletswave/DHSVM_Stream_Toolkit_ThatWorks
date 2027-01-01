@@ -1,12 +1,12 @@
-"""The pieces of HTML of a report (casewright/report/page.py)."""
+"""The pieces of HTML of a report (forktail/report/page.py)."""
 
 from pathlib import Path
 
 import pytest
 
-from casewright.report.page import (NOTHING, Html, Paths, count, join,
-                                    number, page, para, plain, share, signed,
-                                    table, tag)
+from forktail.report.page import (NOTHING, Html, Paths, count, join,
+                                  number, page, para, plain, share, signed,
+                                  table, tag)
 
 
 def test_what_comes_from_a_file_is_escaped():

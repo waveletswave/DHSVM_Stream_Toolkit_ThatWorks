@@ -1,6 +1,6 @@
 # Adding a model
 
-`casewright` makes one case of a basin and writes it out for each model in the
+Forktail makes one case of a basin and writes it out for each model in the
 form that this model reads. It has two models, DHSVM and EF5/CREST. This page
 shows how to put in another one. It is for people who write Python and know
 the model. Read [`AGENTS.md`](../AGENTS.md) first; its rules hold here too.
@@ -31,7 +31,7 @@ configuration ──> terrain, channels, soil, vegetation, weather
 
 The left part knows no model. The standard case is what it makes, in memory
 and in `output/standard_case`. An *adapter* is the code for one model: a
-package in `src/casewright/` with a function that takes the case and writes a
+package in `src/forktail/` with a function that takes the case and writes a
 folder from which the model runs. A new model is a new adapter, a few lines in
 `config.py`, `cli.py` and `template.yaml`, and its tests. The rest of the
 package stays as it is.
@@ -92,7 +92,7 @@ in `standard_case.py` are the full list, with units. A case that was built can
 be opened to look around:
 
 ```console
->>> from casewright.standard_case import read_case
+>>> from forktail.standard_case import read_case
 >>> case = read_case("output/standard_case")
 >>> case.fields["elevation"].values[case.fields["basin_mask"].values == 1].mean()
 ```
@@ -107,11 +107,11 @@ with `+` come, and the others show the place. The other boxes are new files.
 The user switches a model on by its settings under `models`. The bucket has
 one, what a cell holds in mm. It is a number, or `derived` from the soil.
 
-```diff src/casewright/config.py
+```diff src/forktail/config.py
 -MODELS = ("dhsvm", "ef5")
 +MODELS = ("dhsvm", "ef5", "bucket")
 ```
-```diff src/casewright/config.py
+```diff src/forktail/config.py
  @dataclass(frozen=True)
 +class BucketOptions:
 +    """What the bucket needs besides the case."""
@@ -123,11 +123,11 @@ one, what a cell holds in mm. It is a number, or `derived` from the soil.
 +@dataclass(frozen=True)
  class Expected:
 ```
-```diff src/casewright/config.py
+```diff src/forktail/config.py
      ef5: Ef5Options | None = None
 +    bucket: BucketOptions | None = None
 ```
-```diff src/casewright/config.py
+```diff src/forktail/config.py
      values["ef5"] = check.ef5(data, values)
 +    values["bucket"] = check.bucket(data)
 ```
@@ -138,7 +138,7 @@ EF5. It collects every problem and goes on, so that one run of `validate`
 shows all of them. It refuses a key that it does not know, and it asks for the
 other sections that these settings need.
 
-```diff src/casewright/config.py
+```diff src/forktail/config.py
 +    def bucket(self, data):
 +        """The settings of the bucket; None if there are none or they are
 +        not usable."""
@@ -174,12 +174,12 @@ It writes all that the model reads and returns the notes for the user, one
 text for each line. The folder is a draft: the build moves it to its place
 when everything is written, so an exception leaves nothing behind.
 
-```python src/casewright/bucket/__init__.py
+```python src/forktail/bucket/__init__.py
 """Input files for the bucket, the example of docs/adding_a_model.md."""
 
 MADE_FOR = "bucket.py in docs/adding_a_model.md"
 ```
-```python src/casewright/bucket/input_set.py
+```python src/forktail/bucket/input_set.py
 """Everything that the bucket needs to run a case:
 
 run.txt         names the two others and the size of a cell in m
@@ -193,7 +193,7 @@ that is not -9999 for one of the basin.
 
 import numpy as np
 
-from casewright.ef5.forcing import cold_share, on_the_basin
+from forktail.ef5.forcing import cold_share, on_the_basin
 
 RUN, CAPACITY, RAIN = "run.txt", "capacity.asc", "rain.txt"
 OUTSIDE = -9999
@@ -290,22 +290,22 @@ that reads stations, as DHSVM does, gets the places as they are
 
 ### The command, `cli.py`
 
-```diff src/casewright/cli.py
- from casewright.basin import BasinError, OutletError
-+from casewright.bucket import input_set as bucket
- from casewright.checksums import lines_of
+```diff src/forktail/cli.py
+ from forktail.basin import BasinError, OutletError
++from forktail.bucket import input_set as bucket
+ from forktail.checksums import lines_of
 ```
-```diff src/casewright/cli.py
+```diff src/forktail/cli.py
 -            f"start EF5 in that folder: ef5 {ef5.CONTROL} > {LOG}")}
 +            f"start EF5 in that folder: ef5 {ef5.CONTROL} > {LOG}"),
 +    "bucket": (bucket.write_input_set, "start the bucket in that folder: "
 +               f"python bucket.py {bucket.RUN}")}
 ```
-```diff src/casewright/cli.py
+```diff src/forktail/cli.py
 -            DhsvmFileError, EF5Error, RasterioIOError,
 +            DhsvmFileError, EF5Error, bucket.BucketError, RasterioIOError,
 ```
-```diff src/casewright/cli.py
+```diff src/forktail/cli.py
      if options is None:
          return "no settings: no input files are written"
 +    if name == "bucket":
@@ -326,18 +326,18 @@ there.
 
 ### The example configuration, `template.yaml`
 
-`casewright init` writes this file, and it is where users learn what a setting
+`forktail init` writes this file, and it is where users learn what a setting
 means. Give the unit, what the number does in the model, and where it comes
 from. A model that is not switched on stands there as a comment.
 
-```diff src/casewright/template.yaml
+```diff src/forktail/template.yaml
 +  # The bucket of docs/adding_a_model.md. Take the "# " away in front of
 +  # these lines:
 +  # bucket:
 +  #   capacity_mm: derived    # mm, what a cell of the basin holds; or a
 +  #                           # number for all of them. Not calibrated
 +
- # Optional: what `casewright report <this file>` takes besides the case. It
+ # Optional: what `forktail report <this file>` takes besides the case. It
 ```
 
 ### The tests
@@ -355,8 +355,8 @@ from test_config import problems
 from test_dhsvm_input import camp_branch, complete
 from test_forcing import FORCING, table, weather
 
-from casewright.cli import main
-from casewright.standard_case import read_case
+from forktail.cli import main
+from forktail.standard_case import read_case
 
 RAINY = {"precipitation": np.where(np.arange(24) == 6, 40.0, 0.5)}
 
@@ -480,7 +480,7 @@ EF5, ESRI and PCRaster. wflow takes those of PCRaster.
   its place in `docs/plan/PLAN.md` and `TASKS.md`, a record of the runs under
   `docs/audit/`, and a line in `PROVENANCE.md` for every file that is adapted
   from elsewhere.
-- **The help text** of `casewright build` in `cli.py`.
+- **The help text** of `forktail build` in `cli.py`.
 - **Two tests that know the models.** In `tests/test_dhsvm_input.py`,
   `test_models_as_a_list_or_as_a_mapping` has a message with their names: add
   the new one. In `tests/test_docs.py`, `test_the_model_of_the_page_works` puts

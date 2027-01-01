@@ -2,7 +2,7 @@
 
 Small tables made from three published sets of measurements. They are behind
 the season that the table for Annual NLCD gives to deciduous forest, mixed
-forest and woody wetland (`SEASON` in `src/casewright/nlcd.py`).
+forest and woody wetland (`SEASON` in `src/forktail/nlcd.py`).
 [leaf_area_2026_12_29.md](../../../docs/audit/leaf_area_2026_12_29.md) says
 how. All values are m2 of one side of leaves, or of leaves and wood, on a m2
 of ground.

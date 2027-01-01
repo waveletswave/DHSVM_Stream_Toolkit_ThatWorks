@@ -28,13 +28,13 @@ import numpy as np
 from rasterio.crs import CRS
 from scipy.ndimage import binary_dilation, binary_erosion
 
-from casewright.basin import (BasinError, derive_basin, distance_problems,
-                              outlet_distance, outlet_problems,
-                              polygon_cells)
-from casewright.grid import RegularGrid
-from casewright.network import build_network
-from casewright.routing import ENGINES, flow_graph, route
-from casewright.terrain import read_dem
+from forktail.basin import (BasinError, derive_basin, distance_problems,
+                            outlet_distance, outlet_problems,
+                            polygon_cells)
+from forktail.grid import RegularGrid
+from forktail.network import build_network
+from forktail.routing import ENGINES, flow_graph, route
+from forktail.terrain import read_dem
 
 CAMP_BRANCH = (Path(__file__).resolve().parents[2] / "tests" / "fixtures"
                / "camp_branch")

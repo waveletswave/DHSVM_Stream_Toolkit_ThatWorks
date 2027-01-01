@@ -11,7 +11,7 @@
 
 Each case keeps all it has, as in t12_soil.py. Only the vegetation class map
 and the section [VEGETATION] come from this package. They are made from the
-`vegetation` section of a configuration, as `casewright build` makes them, on
+`vegetation` section of a configuration, as `forktail build` makes them, on
 the grid and with the basin mask of the DHSVM input.
 
 Part 1, one class. The configuration gives the values that the INPUT file of
@@ -90,18 +90,18 @@ import t09_camp_branch_flows as cb  # noqa: E402
 import t12_soil as t12  # noqa: E402
 from common import CHI  # noqa: E402
 
-from casewright.config import (ConfigError, load_config,  # noqa: E402
-                               template_text)
-from casewright.dhsvm.entries import MAX_LINE, check_lines  # noqa: E402
-from casewright.dhsvm.vegetation import (LAYER_KEYS,  # noqa: E402
-                                         OVERSTORY_KEYS,
-                                         VegetationFileError, notes,
-                                         vegetation_entries,
-                                         write_vegetation_map)
-from casewright.soil import add_soil  # noqa: E402
-from casewright.standard_case import (CANOPY_LAYERS, Field,  # noqa: E402
-                                      Source, StandardCase)
-from casewright.vegetation import add_vegetation  # noqa: E402
+from forktail.config import (ConfigError, load_config,  # noqa: E402
+                             template_text)
+from forktail.dhsvm.entries import MAX_LINE, check_lines  # noqa: E402
+from forktail.dhsvm.vegetation import (LAYER_KEYS,  # noqa: E402
+                                       OVERSTORY_KEYS,
+                                       VegetationFileError, notes,
+                                       vegetation_entries,
+                                       write_vegetation_map)
+from forktail.soil import add_soil  # noqa: E402
+from forktail.standard_case import (CANOPY_LAYERS, Field,  # noqa: E402
+                                    Source, StandardCase)
+from forktail.vegetation import add_vegetation  # noqa: E402
 
 STARTS = {"a": "the state of the case", "b": "its own state after a year"}
 # The canopy layers of the present class that each class of part 2 keeps.
@@ -261,7 +261,7 @@ def sections(basin):
 def build(basin, name, vegetation, cache="cache"):
     """The soil of the case and a `vegetation` section of a configuration on
     the grid of the DHSVM case: the standard case, its map for DHSVM and what
-    `casewright build` says of the vegetation. ``cache`` is the folder that
+    `forktail build` says of the vegetation. ``cache`` is the folder that
     keeps what is fetched."""
     folder = basin.folder / name
     folder.mkdir(parents=True, exist_ok=True)

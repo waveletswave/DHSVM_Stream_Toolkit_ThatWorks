@@ -119,9 +119,9 @@ import terrain_shading  # noqa: E402
 import wader_rules  # noqa: E402
 from common import BASELINE, CASE, CHI, DHSVM, grid  # noqa: E402
 
-from casewright import aorc  # noqa: E402
-from casewright.config import template_text  # noqa: E402
-from casewright.downloads import RECORD, bucket_file  # noqa: E402
+from forktail import aorc  # noqa: E402
+from forktail.config import template_text  # noqa: E402
+from forktail.downloads import RECORD, bucket_file  # noqa: E402
 
 WORK = Path(os.environ["T23_WORK"]).resolve()
 FIRST, LAST = 1992, 2013            # water years that are compared
@@ -296,7 +296,7 @@ class Chiwawa(t16.Chiwawa):
         return found
 
     def configuration_of(self, run, folder, first, last, state):
-        """The configuration of `casewright init` with the boundary and the
+        """The configuration of `forktail init` with the boundary and the
         DEM of PNNL, and what a run has otherwise."""
         start, end = period(first, last)
         data = yaml.safe_load(template_text())

@@ -11,11 +11,11 @@ import pytest
 from test_forcing import forced, gridded, period, same_forcing, weather
 from test_standard_case import case as small_case
 
-from casewright.evapotranspiration import (NAME, add_evapotranspiration,
-                                           grass_evapotranspiration,
-                                           net_radiation, wind_at_2_m)
-from casewright.forcing import ForcingError
-from casewright.standard_case import CaseError, read_case, write_case
+from forktail.evapotranspiration import (NAME, add_evapotranspiration,
+                                         grass_evapotranspiration,
+                                         net_radiation, wind_at_2_m)
+from forktail.forcing import ForcingError
+from forktail.standard_case import CaseError, read_case, write_case
 
 # ASCE-EWRI (2005), appendix C: Greeley, Colorado, 1462.4 m, from July 1,
 # 2000, 16:00 UTC on, as the documentation of shyft gives it

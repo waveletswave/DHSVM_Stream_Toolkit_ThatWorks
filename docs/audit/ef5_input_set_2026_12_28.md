@@ -6,6 +6,8 @@ EF5 `chrimerss/EF5@ac5b513`, DHSVM-PNNL `e6f333d`, pyflwdir 0.6.0, GRASS
 `ef5_input_set_2026_12_28/`. Issue #74, confirmed by the maintainer on
 2026-12-28. The design is in PLAN.md 2.11.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 T10 gave EF5 the terrain and a uniform rain. Here `casewright build` writes
 all that EF5 needs to run CREST with kinematic wave routing: a grid of
 precipitation and one of evapotranspiration for every step, the parameters and

@@ -15,7 +15,7 @@ It takes all three basins, or those that are named: chiwawa, camp_branch,
 arrowwood. Arrowwood alone needs CB_DHSVM and what begins with AR. The first
 two need the network for the maps of SOLUS100 and Annual NLCD.
 
-`casewright build` writes the whole input of DHSVM, from a boundary and a DEM
+`forktail build` writes the whole input of DHSVM, from a boundary and a DEM
 on, with each routing engine. wader checks it, DHSVM runs in the folder, in
 which nothing is changed by hand, and the flow is compared with that of the
 case as it is now. The settings, the limits and the errors of wader that are
@@ -116,10 +116,10 @@ import wader_rules  # noqa: E402
 from common import CHI, INTERIOR, map_cells, records  # noqa: E402
 from stranded_water import outline  # noqa: E402
 
-from casewright.dhsvm.directions import dhsvm_targets  # noqa: E402
-from casewright.grid import RegularGrid  # noqa: E402
-from casewright.routing import ENGINES  # noqa: E402
-from casewright.standard_case import read_case  # noqa: E402
+from forktail.dhsvm.directions import dhsvm_targets  # noqa: E402
+from forktail.grid import RegularGrid  # noqa: E402
+from forktail.routing import ENGINES  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 LEFT_OUT = timedelta(days=5)
 MASS_ERROR = 0.2            # mm, in the runs of this package with a limit

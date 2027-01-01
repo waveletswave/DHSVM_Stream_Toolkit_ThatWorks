@@ -1,10 +1,10 @@
 # Two jobs on every push and pull request.
 #
-# pytest: the tests of casewright and of the standalone pipeline (synthetic
+# pytest: the tests of Forktail and of the standalone pipeline (synthetic
 # networks and the CA 28 m regression against the audited stream files).
 # rasterio and geopandas install from wheels, so no system GDAL is needed.
-# GRASS is installed for the second routing engine of casewright; with
-# CASEWRIGHT_NEED_GRASS set its tests fail instead of skipping if it is
+# GRASS is installed for the second routing engine of Forktail; with
+# FORKTAIL_NEED_GRASS set its tests fail instead of skipping if it is
 # missing. The GRASS stages of the standalone pipeline are not exercised.
 #
 # install: what a user gets. The wheel goes into an environment without the
@@ -40,7 +40,7 @@ jobs:
         run: python -m pycodestyle src tests
       - name: Test
         env:
-          CASEWRIGHT_NEED_GRASS: "1"
+          FORKTAIL_NEED_GRASS: "1"
         run: python -m pytest
 
   install:
@@ -54,14 +54,14 @@ jobs:
         run: |
           python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/dist" .
           python -m venv "$RUNNER_TEMP/clean"
-          "$RUNNER_TEMP/clean/bin/pip" install "$RUNNER_TEMP"/dist/casewright-*.whl
+          "$RUNNER_TEMP/clean/bin/pip" install "$RUNNER_TEMP"/dist/forktail-*.whl
       - name: Run the command outside the checkout
         working-directory: ${{ runner.temp }}
         run: |
           export PATH="$RUNNER_TEMP/clean/bin:$PATH"
-          casewright --version
-          casewright init case/casewright.yaml && exit 1  # no such folder
+          forktail --version
+          forktail init case/forktail.yaml && exit 1  # no such folder
           mkdir -p case/data
-          casewright init case/casewright.yaml
+          forktail init case/forktail.yaml
           touch case/data/basin.gpkg
-          casewright validate case/casewright.yaml
+          forktail validate case/forktail.yaml

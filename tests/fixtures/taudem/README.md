@@ -2,7 +2,7 @@
 
 `camp_branch.txt`: what `dropanalysis` of TauDEM 5.3.8 wrote for Camp Branch,
 as it came out. It had the flow directions and the filled elevation of the
-standard case that casewright makes of `../camp_branch`, with cells of
+standard case that Forktail makes of `../camp_branch`, with cells of
 28.158 m and pyflwdir, and tried 60 areas from 5 to 300 cells. The columns: the
 area in cells, the drainage density in 1/m, the streams of order 1 and of
 higher orders, the mean drop of both and its standard deviation in m, and t.

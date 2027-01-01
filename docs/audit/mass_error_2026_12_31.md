@@ -7,6 +7,8 @@ maintainer on 2026-12-31. DHSVM is `e6f333d`. Scripts:
 `scripts/acceptance/t19_mass_error.py`, `t19_report.py` and `report_again.py`;
 tables in `mass_error_2026_12_31/`. Public data only.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 ## What was wrong
 
 The user guide has a case of one month on Cane Creek, 21,675 cells of 30 m.
@@ -55,7 +57,9 @@ Its check of the precipitation was not passed either, because it allows 0.1%.
 - What fell it knows from the case, spread over the cells as DHSVM does it
   (`rain.py`). What the sum of DHSVM has more or less than that is its
   rounding, if a rounding can make as much. For n like numbers that is n x
-  2^-25 of their sum: 0.07% with 21,675 cells, 2.3% with 781,043.
+  2^-25 of their sum: 0.07% with 21,675 cells, 2.3% with 781,043. Where much
+  more falls in the north than in the south it can be more, in an hour of rain
+  above all (review of #102, section 7 of PLAN.md).
 - What is left without the two is held against the limit. The page says how far
   each sum is off. Above the limit it says "Rounding does not explain it", and
   whether the run loses water or makes some.
@@ -106,6 +110,16 @@ row, and it can hide water that is lost, as in the second. The check whether
 DHSVM got the precipitation of the case is not passed in any of them. Who wants
 to try another storm gives it to the case and builds again. Then the report
 knows what came in.
+
+It is the same with the rain of the case where about as much water is lost as
+the sum of that rain is off, for then the balance adds up with what DHSVM says
+came in. With that storm as the build wrote it and 1.071 mm lost, the mass
+error is not done, and the precipitation is not passed, "but then 1.072 mm of
+water are lost" (by hand). So the page gives as the reason that the case may
+have another precipitation. At first it said that the case has another one,
+and that was not so there (review of #102). Another storm that differs from the
+case by less than its rounding, 2.33 mm here, is not told from a rounding
+(section 7 of PLAN.md).
 
 ## Whether that is right
 
@@ -219,24 +233,36 @@ fused multiply-add and with `-ffast-math`.
 
 - The report's own tests have each of the cases above, those of the page and
   those of the first page, and a balance whose number is none. 73 came with
-  the first form of the code, and 29 after the review of #100.
+  the first form of the code, 29 after the review of #100 and 2 after that of
+  #102.
 - About 100 deliberate mistakes in the new code, one at a time. The tests did
   not notice seven of them at first. One makes no difference in practice, and
   the other six have a test now (by hand). The review of #100 made 146 of its
   own and found seven more places without a test. Each has one now. Of 71
   mistakes in what changed after it, five were not noticed at first. One makes
   no difference, one was in a line that is gone, and the other three have a
-  test now (by hand).
+  test now (by hand). The review of #102 made 82 more, and four were not
+  noticed. One makes no difference, two change a number by 0.0014 mm at most,
+  and the last was about a balance without the line of the precipitation, which
+  has two tests now. Of 13 in what changed after that one was not noticed at
+  first, and it is now (by hand).
 - The report was asked about 438 finished runs before and after that change (by
   hand). No run of DHSVM as it is, with the weather of its own case, has
-  another word now.
+  another word now. The review of #102 asked it about 416 finished runs too,
+  and one has another word, that with another storm. Of 120,000 balances made
+  at random some went from passed or not passed to not done, and none the other
+  way.
 - Three more mistakes are made in the acceptance of T19: 5 mm that are lost
   while all lines add up, a last state that is not there, and one that is that
   of the start. The first page tells all three (`check_report_2026_12_29.md`).
 - `report_again.py` makes both sums again from the states, the maps and the
   weather, by code of its own, and compares the check, the sentences and the
-  first water of each page. It says the same as the report of 17 storms on 5 m
-  with other rain, another DHSVM or water that is lost (by hand).
+  first water of each page. It says the same as the report of 18 storms on 5 m
+  with other rain, another DHSVM or water that is lost (by hand). At first it
+  stopped on 5 m at wader's answer (review of #102). wader names the 20 places
+  where most water stays on the ground and only counts the others, 401 there.
+  It takes the sum of all from wader now, 248,509 cells, and that is what the
+  build says.
 
 ## What this does not show
 

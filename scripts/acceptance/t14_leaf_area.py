@@ -106,8 +106,8 @@ import t16_input_set as t16  # noqa: E402
 import t18_end_to_end as t18  # noqa: E402
 import t20_ef5 as t20  # noqa: E402
 
-from casewright import nlcd  # noqa: E402
-from casewright.standard_case import read_case  # noqa: E402
+from forktail import nlcd  # noqa: E402
+from forktail.standard_case import read_case  # noqa: E402
 
 ROOT = HERE.parents[1]
 AUDIT = ROOT / "docs" / "audit"
@@ -151,14 +151,22 @@ class PresentCase(t14.CampBranch):
 
 
 def the_package_before(folder):
-    """The environment in which Python takes the package as it was."""
+    """The environment in which Python takes the package as it was. It was
+    called casewright then, and gets the name that it has now: so the same
+    command starts it, and it writes the same first line into its files."""
     packed = subprocess.run(["git", "archive", BEFORE, "src"], cwd=ROOT,
                             check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", t16.empty(folder)], input=packed,
                    check=True)
+    package = folder / "src" / "casewright"
+    for path in (*package.rglob("*.py"), *package.rglob("*.yaml")):
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            "written by casewright", "written by Forktail").replace(
+            "casewright", "forktail"), encoding="utf-8")
+    package.rename(package.with_name("forktail"))
     environment = {"PYTHONPATH": str(folder / "src")}
     used = subprocess.run(
-        [sys.executable, "-c", "import casewright; print(casewright.__file__)"
+        [sys.executable, "-c", "import forktail; print(forktail.__file__)"
          ], env={**os.environ, **environment}, check=True,
         capture_output=True, text=True).stdout
     if not used.startswith(str(folder)):
@@ -173,7 +181,7 @@ def built(folder, data, name, environment=()):
     path.write_text(yaml.safe_dump(data))
     status, said = solus.build(path, environment)
     if status:
-        raise SystemExit(f"{path}: casewright build failed\n{said}")
+        raise SystemExit(f"{path}: forktail build failed\n{said}")
     made = folder / name
     made.parent.mkdir(exist_ok=True)
     return Path(data["case"]["output_dir"]).rename(made)

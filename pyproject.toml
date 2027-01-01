@@ -1,12 +1,12 @@
-# Two things live here. The package casewright (src/casewright) is the new
-# preprocessor: `pip install .` gives the `casewright` command. The flat
+# Two things live here. The package Forktail (src/forktail) is the new
+# preprocessor: `pip install .` gives the `forktail` command. The flat
 # modules under standalone_CA/pipeline are the earlier pipeline: they import
 # each other by name, run as scripts (run_pipeline.sh) and are not packaged,
 # but their dependencies are listed below so that one environment runs both.
 #
 # Outside pip, and needed only by the earlier pipeline: GRASS GIS (slope and
 # hydrology stages) and the GDAL Python bindings `osgeo` (slope_fill, bins,
-# soildepth and states). casewright uses rasterio alone for rasters. The
+# soildepth and states). Forktail uses rasterio alone for rasters. The
 # tests need neither.
 
 [build-system]
@@ -14,7 +14,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "casewright"
+name = "forktail"
 version = "0.1.0.dev0"
 description = "Input cases for distributed hydrological models (DHSVM, EF5/CREST) from one configuration file"
 readme = "README.md"
@@ -43,16 +43,16 @@ dev = ["pytest>=7", "pycodestyle>=2.11", "scipy>=1.10"]
 analysis = ["scipy>=1.10", "matplotlib>=3.7"]
 
 [project.scripts]
-casewright = "casewright.cli:main"
+forktail = "forktail.cli:main"
 
 [project.urls]
-Repository = "https://github.com/waveletswave/DHSVM_Stream_Toolkit_ThatWorks"
+Repository = "https://github.com/waveletswave/forktail"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-casewright = ["template.yaml"]
+forktail = ["template.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "standalone_CA/tests"]

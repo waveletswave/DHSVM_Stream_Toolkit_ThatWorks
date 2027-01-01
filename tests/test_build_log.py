@@ -13,12 +13,12 @@ from test_dhsvm_input import CHIWAWA, DHSVM, GIVEN, camp_branch, settled
 from test_ef5_input import EF5, WEATHER
 from test_routing import configuration
 
-from casewright.basin import Basin, looked_at
-from casewright.checksums import as_built
-from casewright.cli import main
-from casewright.dhsvm.settings import CHIWAWA as THEIRS
-from casewright.dhsvm.settings import CONSTANTS, of_chiwawa
-from casewright.standard_case import CaseError, new_file, read_case
+from forktail.basin import Basin, looked_at
+from forktail.checksums import as_built
+from forktail.cli import main
+from forktail.dhsvm.settings import CHIWAWA as THEIRS
+from forktail.dhsvm.settings import CONSTANTS, of_chiwawa
+from forktail.standard_case import CaseError, new_file, read_case
 
 
 # ------------------------------ what it said ---------------------------
@@ -52,7 +52,7 @@ def test_the_build_keeps_the_configuration_as_it_read_it(tmp_path, capsys,
     def changed_meanwhile(*_):
         path.write_text("schema_version: 2")
         return []
-    monkeypatch.setattr("casewright.cli.check_stranded_water",
+    monkeypatch.setattr("forktail.cli.check_stranded_water",
                         changed_meanwhile)
     assert main(["build", str(path)]) == 0
     assert (tmp_path / "out" / "build.yaml").read_bytes() == read

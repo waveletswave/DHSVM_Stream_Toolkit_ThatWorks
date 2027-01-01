@@ -38,8 +38,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from casewright.report.runs import (BALANCE, ERROR, RAIN, STREAMFLOW,
-                                    allowed, read_balance)
+from forktail.report.runs import (BALANCE, ERROR, RAIN, STREAMFLOW,
+                                  allowed, read_balance)
 
 FOR_NEW_COMPILERS = {"CMAKE_POLICY_VERSION_MINIMUM": "3.5",
                      "CFLAGS": "-std=gnu17 -fpermissive"}

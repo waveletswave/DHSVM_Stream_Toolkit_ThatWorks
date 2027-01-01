@@ -10,7 +10,7 @@ and RUN the folder `dhsvm` of a case in which DHSVM has run and left its states
 at the end; NAME is what the table calls it.
 
 The report adds up the water in the cells at the start and at the end once
-more, as DHSVM does it and with more digits (src/casewright/report/storage.py),
+more, as DHSVM does it and with more digits (src/forktail/report/storage.py),
 and it knows from the case what fell (rain.py). What DHSVM's sums differ from
 that it takes out of the mass error. DHSVM itself can say whether that is
 right. This builds four copies of it and runs each case again with them:
@@ -63,8 +63,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from casewright.report import rain, runs
-from casewright.standard_case import CASE, read_case
+from forktail.report import rain, runs
+from forktail.standard_case import CASE, read_case
 
 CELLS, STEPS = "Aggregate.c", "data.h"      # what adds them up
 FOR_NEW_COMPILERS = {"CMAKE_POLICY_VERSION_MINIMUM": "3.5",

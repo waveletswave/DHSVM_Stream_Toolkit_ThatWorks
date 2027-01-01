@@ -4,6 +4,8 @@ DHSVM-PNNL `e6f333d`, wader `ecd5ca3` (runs PNNL's Chiwawa case). Script:
 `scripts/acceptance/soil_state.py`, about 4 minutes; tables in
 `soil_state_2026_12_28/`.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 ## What was wrong
 
 PLAN.md, in sections 4 and 7, and `soil_2026_12_27.md` said that DHSVM raises

@@ -126,7 +126,7 @@ The unclipped Camp Branch DEM was rebuilt from 3DEP
 - Status: done (PR #47), `docs/audit/chiwawa_flows_2026_12_26.md`.
 - Found with the second pass of this benchmark on 2026-12-27: DHSVM leaves
   water on the ground where its own flow directions lead to no channel.
-  `casewright build` checks a case for DHSVM for it and stops (issue #58;
+  `forktail build` checks a case for DHSVM for it and stops (issue #58;
   PLAN.md 2.3, `docs/audit/stranded_water_2026_12_27.md`).
 
 ## M2
@@ -233,7 +233,7 @@ files, then AORC, fetched for the basin and cached.
   code makes from the bucket, the rain of the year agrees with it to 0.1% in
   every cell and in the mean of the basin in DHSVM, the mean day is warmest in
   the local afternoon in every cell of both basins, and the example of
-  `casewright init` with nothing changed builds and runs for the boundary and
+  `forktail init` with nothing changed builds and runs for the boundary and
   the DEM of Camp Branch.
 - Reported, without a limit: how far the terrain behind AORC is from the DEM,
   and what that and the humidity in frost are worth in DHSVM.
@@ -254,20 +254,20 @@ files, then AORC, fetched for the basin and cached.
   that the state files of the case release at the start. Judge a start by
   the days after the fifth (`docs/audit/soil_depth_2026_12_27.md`).
 - The input file sets `Routing Neighbors = 8` and `Outside Basin Value = 0`,
-  and the DEM and the mask are those of the standard case: `casewright build`
+  and the DEM and the mask are those of the standard case: `forktail build`
   checks with them, for eight neighbours, that DHSVM's own flow directions
   lead every cell to a channel (PLAN.md 2.3, issue #58).
 - The input file sets `Canopy radiation attenuation mode = FIXED`, for which
   the vegetation entries are made, and no line of it has more than 253
-  characters (`casewright.dhsvm.entries`). What
-  `casewright.dhsvm.vegetation.notes` says of the classes is printed.
-- `[METEOROLOGY]` and the station files come from `casewright.dhsvm.forcing`.
+  characters (`forktail.dhsvm.entries`). What
+  `forktail.dhsvm.vegetation.notes` says of the classes is printed.
+- `[METEOROLOGY]` and the station files come from `forktail.dhsvm.forcing`.
   They need `Gridded Met data = FALSE`, `Outside = TRUE` and `Interpolation`
   as the case says, INVDIST or NEAREST. A record has six numbers, which needs
   `Precipitation Source = STATION`, `Wind Source = STATION`, `Sensible Heat
   Flux = FALSE`, `Precipitation Separation = FALSE` and neither lapse rate
   VARIABLE. The clock of the files is that of `Time Zone Meridian`. What
-  `casewright.dhsvm.forcing.notes` says of the stations is printed.
+  `forktail.dhsvm.forcing.notes` says of the stations is printed.
 - DHSVM takes the wind of a station as that at `Reference Height`. Where the
   forcing says how high it was measured (`forcing.wind_height_m`), the build
   uses it or says that the two differ.
@@ -436,8 +436,10 @@ comparison, sources and parameters. Issue #76, confirmed by the maintainer on
   review asked for, and how to make a case again, came with the second part of
   T20 (PR #79). What the last reader and the fourth review asked for came in
   PR #86, and what the second look at that one suggests in PR #89. The mass
-  error without the rounding of DHSVM's sums came in PR #100. The pull request
-  after it has what its review suggested, and the pages made anew.
+  error without the rounding of DHSVM's sums came in PR #100. PR #102 has what
+  its review suggested, and the pages made anew. What the review of #102
+  suggested came with the new name of the package, and so did the pages, made
+  once more.
 
 ## M4
 
@@ -490,7 +492,7 @@ written before the first run on Chiwawa.
   parameters is no use on Chiwawa**: 42 to 43% less than DHSVM's, and months
   late. EF5's Snow-17 has another season of the melt than the published one,
   and its interflow stays on the hillsides too long, for its store has no upper
-  limit. `casewright build` says both, with the numbers of the case. Even with
+  limit. `forktail build` says both, with the numbers of the case. Even with
   the published season the snow melts later than DHSVM's, much of it because
   the melt factors were those of a dense forest. A calibration is open, first
   of the melt and then of the interflow (PLAN.md, section 7).
@@ -564,7 +566,7 @@ only.
 
 **T26 The DEM from USGS 3DEP.** In the conterminous United States the boundary
 of the basin is enough, and the build downloads the elevations
-(`src/casewright/threedep.py`). A DEM of the user can still be given. Issue #93
+(`src/forktail/threedep.py`). A DEM of the user can still be given. Issue #93
 has the choices and the criteria.
 - Accepted when: every kept cell is that of the whole tile, read another way;
   from the boundary alone and the example's settings the build writes the whole
@@ -606,6 +608,8 @@ The maintainer asked for it on 2026-12-31.
 - Status: `docs/audit/constant_drop_2026_12_31.md`.
 
 **T25 Release v0.1.0.**
+- The package has had its name, Forktail, since 2027-01-01. Before that it was
+  `casewright`, a working name.
 - Accepted when: authorship and acknowledgements are confirmed, and the
   maintainer says yes.
 

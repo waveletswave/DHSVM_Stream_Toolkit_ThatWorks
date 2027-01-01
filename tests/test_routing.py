@@ -1,4 +1,4 @@
-"""Routing, the derived basin, the outlet rule and `casewright build`."""
+"""Routing, the derived basin, the outlet rule and `forktail build`."""
 
 import os
 import shutil
@@ -15,27 +15,27 @@ from rasterio.crs import CRS
 from rasterio.transform import from_origin
 from shapely.geometry import box
 
-from casewright.basin import (BasinError, OutletError, derive_basin,
-                              distance_problems, outlet_distance,
-                              outlet_problems, polygon_cells)
-from casewright.cli import main
-from casewright.config import load_config
-from casewright.grid import RegularGrid
-from casewright.network import NetworkError, build_network
-from casewright.routing import (Flow, RoutingError, drainage_area, from_grass,
-                                route, to_grass)
-from casewright.standard_case import read_case
-from casewright.terrain import (InputError, check_true_to_area, read_dem,
-                                terrain_case)
+from forktail.basin import (BasinError, OutletError, derive_basin,
+                            distance_problems, outlet_distance,
+                            outlet_problems, polygon_cells)
+from forktail.cli import main
+from forktail.config import load_config
+from forktail.grid import RegularGrid
+from forktail.network import NetworkError, build_network
+from forktail.routing import (Flow, RoutingError, drainage_area, from_grass,
+                              route, to_grass)
+from forktail.standard_case import read_case
+from forktail.terrain import (InputError, check_true_to_area, read_dem,
+                              terrain_case)
 
 CAMP_BRANCH = Path(__file__).parent / "fixtures" / "camp_branch"
 CLIPPED = (Path(__file__).resolve().parents[1] / "standalone_CA" / "tests"
            / "fixtures" / "CA_28m")
 UTM = CRS.from_epsg(32617)
 
-# CI sets CASEWRIGHT_NEED_GRASS, so that a missing GRASS fails there
+# CI sets FORKTAIL_NEED_GRASS, so that a missing GRASS fails there
 needs_grass = pytest.mark.skipif(
-    not shutil.which("grass") and not os.environ.get("CASEWRIGHT_NEED_GRASS"),
+    not shutil.which("grass") and not os.environ.get("FORKTAIL_NEED_GRASS"),
     reason="GRASS GIS is not installed")
 both_engines = pytest.mark.parametrize(
     "engine", ["pyflwdir", pytest.param("grass", marks=needs_grass)])
@@ -461,16 +461,21 @@ def test_build_writes_a_case_cut_to_the_basin(engine, tmp_path, capsys):
 
 def test_a_broken_network_stops_unless_it_is_allowed(tmp_path, monkeypatch,
                                                      capsys):
-    monkeypatch.setattr("casewright.terrain.outlet_problems",
+    monkeypatch.setattr("forktail.terrain.outlet_problems",
                         lambda *a: ["the outlet is at a headwater"])
     assert main(["build", str(configuration(tmp_path))]) == 1
-    err = capsys.readouterr().err
-    assert "breaks the outlet rule" in err and "at a headwater" in err
+    said = capsys.readouterr()
+    assert "breaks the outlet rule" in said.err
+    assert "at a headwater" in said.err
+    # the outlets are named once, here by the error and below by a line
+    assert said.err.count("outlet of reach ") == 1
+    assert "outlet of reach " not in said.out
     assert not (tmp_path / "out").exists()
     path = configuration(tmp_path, on_outlet_problem="report")
     assert main(["build", str(path)]) == 0
-    assert "broken, allowed: the outlet is at a headwater" in \
-        capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "broken, allowed: the outlet is at a headwater" in said
+    assert said.count("outlet of reach ") == 1
 
 
 def test_build_explains_a_missing_or_unreadable_file(tmp_path, capsys):

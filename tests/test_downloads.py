@@ -20,10 +20,10 @@ import pytest
 import rasterio
 from rasterio.windows import Window
 
-from casewright import downloads
-from casewright.downloads import (DownloadError, NotThereError, about,
-                                  bucket_file, bucket_list, fetched, is_kept,
-                                  kept, raster)
+from forktail import downloads
+from forktail.downloads import (DownloadError, NotThereError, about,
+                                bucket_file, bucket_list, fetched, is_kept,
+                                kept, raster, server_said)
 
 REQUEST = {"address": "https://example.org/", "layers": ["a", "b"],
            "rows": [3, 9], "columns": [4, 5]}
@@ -247,6 +247,17 @@ def test_what_changed_since_is_refused(damage, said, tmp_path):
     # never fetched again without being asked to
     assert len(calls) == 1
     assert f"delete the folder {folder} to fetch it again" in str(found.value)
+
+
+def test_a_record_is_read_without_its_files(tmp_path):
+    assert server_said(tmp_path, "soil", REQUEST) == {}
+    folder = kept(tmp_path, "soil", REQUEST, writes([])).folder
+    (folder / "data.txt").unlink()
+    assert server_said(tmp_path, "soil", REQUEST) == {
+        "a.tif": {"md5": "0" * 32}}
+    for text in "{", "{}":
+        (folder / "record.json").write_text(text)
+        assert server_said(tmp_path, "soil", REQUEST) == {}
 
 
 def test_a_cache_that_cannot_be_written(tmp_path):

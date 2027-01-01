@@ -64,14 +64,14 @@ from rasterio.merge import merge
 from scipy.ndimage import distance_transform_cdt
 from shapely.geometry import box, shape
 
-from casewright.basin import polygon_cells
-from casewright.config import parse_config, template_text
-from casewright.dhsvm.directions import dhsvm_targets, stranded
-from casewright.downloads import DownloadError
-from casewright.report.runs import allowed, read_balance, read_streamflow
-from casewright.standard_case import read_case
-from casewright.terrain import (InputError, elevations, read_polygon,
-                                terrain_case)
+from forktail.basin import polygon_cells
+from forktail.config import parse_config, template_text
+from forktail.dhsvm.directions import dhsvm_targets, stranded
+from forktail.downloads import DownloadError
+from forktail.report.runs import allowed, read_balance, read_streamflow
+from forktail.standard_case import read_case
+from forktail.terrain import (InputError, elevations, read_polygon,
+                              terrain_case)
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -90,7 +90,7 @@ ENGINES = ("pyflwdir", "grass")
 FIXTURE = ROOT / "tests" / "fixtures" / "camp_branch"
 # of 1 arc-second, the tiles that `current` had on that day
 COARSE = {"n36w080": "20240611", "n37w080": "20210305"}
-# what the configuration has otherwise than the example of `casewright init`
+# what the configuration has otherwise than the example of `forktail init`
 BASINS = {
     "camp_branch": {},
     "cane_creek": {
@@ -298,7 +298,7 @@ def again(work, given, _):
             path.parent.mkdir(exist_ok=True)
             path.write_text(yaml.safe_dump(data, sort_keys=False))
             done = subprocess.run(
-                [sys.executable, "-m", "casewright", "build", path], text=True,
+                [sys.executable, "-m", "forktail", "build", path], text=True,
                 capture_output=True, env={**os.environ, **network})
             if done.returncode:
                 raise SystemExit(f"{path}:\n{done.stderr}")
@@ -382,7 +382,7 @@ def built(work, given, name, engine, dem):
     path = folder / "case.yaml"
     path.write_text(yaml.safe_dump(data, sort_keys=False))
     done = subprocess.run(
-        [sys.executable, "-m", "casewright", "build", path], text=True,
+        [sys.executable, "-m", "forktail", "build", path], text=True,
         capture_output=True)
     if done.returncode:
         raise SystemExit(f"{path}:\n{done.stderr}")

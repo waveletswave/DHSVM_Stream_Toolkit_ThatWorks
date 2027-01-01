@@ -2,11 +2,11 @@
 
     python scripts/acceptance/report_again.py CONFIG [INPUT.Chiwawa.Baseline]
 
-CONFIG is the configuration of a case for which `casewright report` was run.
+CONFIG is the configuration of a case for which `forktail report` was run.
 The other file is that of PNNL's Chiwawa example, for the one column of the
 report that speaks of it.
 
-This program has no line of casewright and other readers. It takes the page
+This program has no line of Forktail and other readers. It takes the page
 with html.parser, the standard case with netCDF4 and, because a GeoPackage is
 a database, with sqlite3, and what the models read and wrote with re, csv and
 numpy. From these files it computes what stands in each cell of each table,
@@ -108,8 +108,7 @@ DHSVMS_OWN = {      # if its input has none, InitConstants.c:127 and 600
     "Max Surface Snow Layer Depth": 0.125, "Fresh Snow Albedo": 0.85}
 HERE = Path(__file__).resolve().parent
 PROGRAMS = {        # scripts/diagnostics/chiwawa_ef5/setup.sh fetches them
-    "casewright": "https://github.com/waveletswave/"
-    "DHSVM_Stream_Toolkit_ThatWorks",
+    "forktail": "https://github.com/waveletswave/forktail",
     "dhsvm": "https://github.com/pnnl/DHSVM-PNNL at e6f333d",
     "ef5": "https://github.com/chrimerss/EF5 at ac5b513",
     "wader": "https://github.com/waveletswave/wader"}
@@ -117,8 +116,8 @@ PINS = HERE.parent / "diagnostics" / "chiwawa_ef5" / "setup.sh"
 TRIED = HERE.parents[1] / "docs" / "audit" / "constant_drop_2026_12_31"
 #                           the tables of the two programs t27_*.py
 WORDS = {           # that the page explains, and what of it has a number
-    "casewright": None, "Configuration": (
-        "The file of settings that casewright read. Part {} has all of it.",
+    "Forktail": None, "Configuration": (
+        "The file of settings that Forktail read. Part {} has all of it.",
         10), "The user": None, "DHSVM": None, "EF5": None, "wader": None,
     "PNNL": None, "Forcing": None, "State": None, "Reach": None,
     "Daily NSE": ("The efficiency of Nash and Sutcliffe, of the flow of each "
@@ -474,15 +473,19 @@ class Case:
             yield [reach, row, col, self.x[col], self.y[row], height,
                    area / 1e6]
 
+    def no_way(self):
+        """What wader, not the build, says of water that has no way out."""
+        return [result for result in self.wader["results"]
+                if result["rule"]["id"] == "DHSVM-NET-014"] \
+            if self.wader else []
+
     def lost(self):
-        """Where wader, not the build, finds water that has no way out:
-        (x, y, cells, cells in the loop)."""
-        found = [item for result in self.wader["results"]
-                 if result["rule"]["id"] == "DHSVM-NET-014"
-                 for item in result["findings"]] if self.wader else []
+        """Where that is: (x, y, cells, cells in the loop). wader names the 20
+        places with the most water, and of the others how many there are."""
         return sorted(((item["where"]["x"], item["where"]["y"],
                         item["values"]["water_of_cells"],
-                        item["values"]["cells"]) for item in found),
+                        item["values"]["cells"]) for result in self.no_way()
+                       for item in result["findings"] if item["where"]),
                       key=lambda row: (-row[2], *row[:2]))
 
     def stranded(self):
@@ -797,7 +800,7 @@ class Case:
                 part.values() if isinstance(part, dict) else [part])]
         ours = sum("not calibrated" in text for text in said)
         if ours == len(said):
-            return "defaults of casewright, not calibrated"
+            return "defaults of Forktail, not calibrated"
         others = []                     # that somebody named
         for text in said:
             if "not calibrated" not in text and text != "configuration" \
@@ -809,7 +812,7 @@ class Case:
             user += f" from {len(others)} sources: part 9"
         elif others:
             user += " from " + "; ".join(others)
-        return ("{} of {} are defaults of casewright, not calibrated; "
+        return ("{} of {} are defaults of Forktail, not calibrated; "
                 + user, ours, len(said)) if ours else user
 
     # -------------------------- the weather ----------------------------
@@ -934,7 +937,7 @@ class Case:
     def light(self):
         """The largest share, over the places, of records with more sunlight
         than reaches the top of the atmosphere, and the name of the place.
-        casewright follows the sun in another way, and the two differ by less
+        Forktail follows the sun in another way, and the two differ by less
         than 0.1%. A record that is as near to the top may count or not, so
         there are two more shares: without those records and with all of
         them."""
@@ -1607,7 +1610,7 @@ class Case:
                        "Table 3"]
                 continue
             if value is None:
-                value, origin = DEFAULTS[name], "a default of casewright"
+                value, origin = DEFAULTS[name], "a default of Forktail"
             yield [name, value, SETTING_UNITS.get(name, ""), origin]
 
     def of_class(self, section, number):
@@ -1679,7 +1682,7 @@ class Case:
             yield [name, float(value), remark, said]
 
     def fixed(self):
-        """The numbers that casewright writes in every case. That of the
+        """The numbers that Forktail writes in every case. That of the
         sealed part stands with each class."""
         if not self.dhsvm:
             return
@@ -1726,8 +1729,8 @@ class Case:
                       "models.dhsvm.variable_light_transmittance"}
         for name, (value, remark) in self.dhsvm.get("OPTIONS", {}).items():
             key = chosen.get(name)
-            yield [name, value, remark, "set by casewright" if key is None
-                   else ("a default of casewright" if self.given(key) is None
+            yield [name, value, remark, "set by Forktail" if key is None
+                   else ("a default of Forktail" if self.given(key) is None
                          else "the user") + f", {key}"]
 
     def ef5(self):
@@ -1764,7 +1767,9 @@ class Case:
                 "the user" if origin == "configuration" else origin]
 
     def software(self):
-        yield ["casewright", self.casewright()]
+        own = self.name_then()
+        yield [own if own == "forktail" else
+               f"{own}, as Forktail was called then", self.forktail(own)]
         yield ["python", platform.python_version()]
         yield ["gdal", rasterio.__gdal_version__]
         for name in ("numpy", "rasterio", "netCDF4", "geopandas"):
@@ -1791,15 +1796,21 @@ class Case:
                    "answer does not name the commit; its rules have the "
                    f"numbers of the {len(rules)} at commit {pin}"]
 
-    def casewright(self):
+    def name_then(self):
+        """What the package and its command were called when it made the case:
+        casewright until January 1, 2027."""
+        return next(name for name in ("casewright", "forktail")
+                    if name in self.manifest["software"])
+
+    def forktail(self, own):
         """The code that made the case: its version, by the first line of the
         input, and its commit, by the manifest. That has to be one of this
         repository, and one that was pushed if the manifest says so."""
-        number = re.search(r"written by casewright (\S+?)\.?\n",
+        number = re.search(rf"(?i)written by {own} (\S+?)\.?\n",
                            self.first_line())[1]
-        known = self.manifest["software"].get("casewright_commit")
+        known = self.manifest["software"].get(f"{own}_commit")
         if not known:
-            return (f"{PROGRAMS['casewright']}, {number}. manifest.json does "
+            return (f"{PROGRAMS['forktail']}, {number}. manifest.json does "
                     "not name the commit")
         there = subprocess.run(
             ["git", "-C", HERE, "branch", "--remotes", "--contains",
@@ -1810,9 +1821,9 @@ class Case:
             known["changed"])
         if not known.get("public", True):       # older ones do not say it
             return (f"commit {code}, {number}. It is not known to be in "
-                    f"{PROGRAMS['casewright']}: it can be one of a fork, or "
+                    f"{PROGRAMS['forktail']}: it can be one of a fork, or "
                     "somebody's own")
-        return f"{PROGRAMS['casewright']} at {code}, {number}" \
+        return f"{PROGRAMS['forktail']} at {code}, {number}" \
             if there.stdout else "a commit that nobody has pushed"
 
     def first_line(self):
@@ -1845,7 +1856,7 @@ class Case:
             config, folder, new = (
                 os.path.join(".", name) if name.startswith("-") else name
                 for name in (config, folder, new))
-            yield ["casewright", "build", config]
+            yield [self.name_then(), "build", config]
             if new and "dhsvm" in models:
                 yield ["mkdir", "-p", new]
             for model in models:
@@ -1859,7 +1870,7 @@ class Case:
             if name:
                 yield ["mv", folder, name]
             if answer:
-                yield ["casewright", "report", config]
+                yield [self.name_then(), "report", config]
         case, out, asked = (Path(os.path.abspath(self.path.parent / name))
                             for name in ("", self.out, self.report["wader"]))
         # nobody knows which way leads back into this folder from another one
@@ -2114,7 +2125,10 @@ class Case:
              "there is one outlet" if len(areas) == 1 else None,
              word(sum(areas[1:]) / areas[0]
                   <= limit("other_outlets_limit")), "2"]]
-        lost, basin = sum(row[2] for row in self.lost()), self.inside.sum()
+        lost, basin = sum(
+            result["metrics"]["share_of_water"]
+            * result["metrics"]["basin_cells"]
+            for result in self.no_way()), self.inside.sum()
         most = limit("max_stranded_share")
         made.append(["Water that DHSVM leads to no channel",
                      ("at most {}% of the basin", 100 * most) if most
@@ -2346,7 +2360,7 @@ class Case:
             if good is None:
                 text += (". DHSVM's sum of the precipitation can be off by up "
                          "to {} mm as well, and nobody can say by how much, "
-                         "because the case has another one")
+                         "because the case may have another one")
                 numbers.append(made.unsure)
         return (text, *numbers) if whole else None, OPEN \
             if whole and good is None else word(good and whole)
@@ -2648,14 +2662,15 @@ class Case:
         yield "runs", text + (
             "This sum is off by {} mm at the start and by {} mm at the end, "
             "and the balance takes the one from the other. "
-            + "The precipitation is added up in the same way, and that sum is "
-            "off by {} mm in the whole run. " * (more is not None and rain > 0)
+            + "The precipitation is added up cell by cell too, and that sum "
+            "is off by {} mm in the whole run. " * (more is not None
+                                                    and rain > 0)
             + f"Added up with more digits, {{}} mm are left{part}." + {
                 True: "", False: f" That is {much}. {NO_ROUNDING}: {ends}",
-                None: " The precipitation is added up in the same way, and "
+                None: " The precipitation is added up cell by cell too, and "
                 "that sum can be off by up to {} mm. Nobody can say by how "
-                "much, because the case has another one. So water can be lost "
-                "here, or none."}[good]), \
+                "much, because the case may have another one. So water can be "
+                "lost here, or none."}[good]), \
             *numbers, *((off - TWO_WAYS, off + TWO_WAYS) for off in (
                 self.off("Start"), self.off("End"),
                 *([more] if more is not None and rain > 0 else []))), \

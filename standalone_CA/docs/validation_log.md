@@ -287,3 +287,7 @@ The Tier E network was compared with the network WW-DHSVM (Zhi Li, UConn; pyflwd
 ## Constant drop test (2026-12-31)
 
 No result of a model changes. `diagnostics/drop_analysis.py` was held against the papers and against TauDEM 5.3.8. It takes each link between two confluences for a stream, where the method takes the whole way of one Strahler order; it counts a line without length at the outlet; and it counts the stream that the outlet cuts off. So its objective of 120 cells (0.0951 km2) for CA at 28 m is no result of the method, and neither is the sentence that the 60-cell default fails: with whole streams that default passes (abs t 1.4, from 20 streams of first order and 8 of higher ones, on the terrain that casewright draws). The script and its test stay as the record of what was done. The test itself is now in casewright, in the check report, which says whether the area of a case passes and changes nothing. Record: docs/audit/constant_drop_2026_12_31.md.
+
+## The new package is called Forktail (2027-01-01)
+
+No result changes. `casewright`, as the entry above calls the package in `src/`, is the name that Forktail had until this day.

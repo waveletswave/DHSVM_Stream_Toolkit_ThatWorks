@@ -14,7 +14,7 @@ from test_ef5 import GOOD_LOG
 from test_ef5_input import EF5, WEATHER
 from test_forcing import table, weather
 
-from casewright.cli import main
+from forktail.cli import main
 
 STEPS, HOUR = 24, timedelta(hours=1)
 START = datetime(2016, 5, 31, 19)       # on DHSVM's clock, UTC-5
@@ -51,7 +51,7 @@ BALANCE = """
 
 
 def build(folder, report=None, **sections):
-    """`casewright build` for both models; the folder with the case, and the
+    """`forktail build` for both models; the folder with the case, and the
     path of the configuration. The whole can be copied elsewhere."""
     path = camp_branch(folder, **{
         "models": {"dhsvm": DHSVM, "ef5": EF5}, "forcing": WEATHER,

@@ -9,10 +9,10 @@ import pytest
 from scipy.stats import ttest_ind
 from test_dhsvm_input import built  # noqa: F401  a fixture
 
-from casewright import constant_drop
-from casewright.constant_drop import DropTest, Drops, divide, streams
-from casewright.standard_case import (CASE, Field, Network, Parameter,
-                                      read_case)
+from forktail import constant_drop
+from forktail.constant_drop import DropTest, Drops, divide, streams
+from forktail.standard_case import (CASE, Field, Network, Parameter,
+                                    read_case)
 
 TAUDEM = Path(__file__).parent / "fixtures" / "taudem" / "camp_branch.txt"
 ARROWS = {">": 1, "\\": 2, "v": 4, "/": 8, "<": 16, "`": 32, "^": 64,

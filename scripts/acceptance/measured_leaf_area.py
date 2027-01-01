@@ -4,7 +4,7 @@
         [--published all_fiducial_reference_measurements.csv]
         [--before REVISION]
 
-The table for the classes of Annual NLCD (SEASON in src/casewright/nlcd.py)
+The table for the classes of Annual NLCD (SEASON in src/forktail/nlcd.py)
 has for deciduous forest, mixed forest and woody wetland the season that was
 measured in deciduous forest. Here the months are computed from the data in
 tests/fixtures/leaf_area/, whose README.md says where they come from. Neither
@@ -71,7 +71,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from casewright import nlcd
+from forktail import nlcd
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "tests" / "fixtures" / "leaf_area"
@@ -358,9 +358,15 @@ def other_rows():
 def change_rows(revision):
     """What the table has for every class that it did not have in an earlier
     revision."""
-    source = subprocess.run(
-        ["git", "show", f"{revision}:src/casewright/nlcd.py"], cwd=ROOT,
-        check=True, capture_output=True, text=True).stdout
+    def git(*arguments):
+        return subprocess.run(["git", *arguments], cwd=ROOT, check=True,
+                              capture_output=True, text=True).stdout
+    # the package and its folder were called casewright until January 1, 2027
+    path = next(name for name in git(
+        "ls-tree", "-r", "--name-only", revision, "src").split()
+        if name.endswith("/nlcd.py"))
+    source = git("show", f"{revision}:{path}").replace("casewright",
+                                                       "forktail")
     earlier = types.ModuleType("nlcd_before")
     sys.modules["nlcd_before"] = earlier        # dataclasses look there
     exec(compile(source, f"nlcd.py at {revision}", "exec"), earlier.__dict__)

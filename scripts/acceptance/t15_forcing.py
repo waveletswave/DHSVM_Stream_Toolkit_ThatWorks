@@ -11,7 +11,7 @@ Each case keeps all it has, as in t12_soil.py. Only the station files, the
 section [METEOROLOGY] and the three options that belong to them come from
 this package: `Gridded Met data = FALSE`, `Outside = TRUE` and
 `Interpolation`. They are made from the `forcing` section of a configuration,
-as `casewright build` makes them, on the grid and with the basin mask of the
+as `forktail build` makes them, on the grid and with the basin mask of the
 DHSVM input. Each case is written to disk and read again on the way.
 
 The time stamps are read as DHSVM reads them now: as the start of a step, on
@@ -114,15 +114,15 @@ import wader_rules  # noqa: E402
 from common import CHI  # noqa: E402
 from t14_vegetation import one_day  # noqa: E402
 
-from casewright.config import load_config, template_text  # noqa: E402
-from casewright.dhsvm.forcing import (MAX_STATIONS,  # noqa: E402
-                                      ForcingFileError, station_entries,
-                                      write_station_files)
-from casewright.dhsvm.forcing import notes as station_notes  # noqa: E402
-from casewright.forcing import ForcingError, add_forcing  # noqa: E402
-from casewright.standard_case import (Field, Source,  # noqa: E402
-                                      StandardCase, read_case, write_case)
-from casewright.sun import sky_radiation  # noqa: E402
+from forktail.config import load_config, template_text  # noqa: E402
+from forktail.dhsvm.forcing import (MAX_STATIONS,  # noqa: E402
+                                    ForcingFileError, station_entries,
+                                    write_station_files)
+from forktail.dhsvm.forcing import notes as station_notes  # noqa: E402
+from forktail.forcing import ForcingError, add_forcing  # noqa: E402
+from forktail.standard_case import (Field, Source,  # noqa: E402
+                                    StandardCase, read_case, write_case)
+from forktail.sun import sky_radiation  # noqa: E402
 
 # The numbers of a station file, in its order and with their units.
 UNITS = {"air_temperature": "degC", "wind_speed": "m s-1",
@@ -313,7 +313,7 @@ def flat_grid(basin, path, series, product):
 
 def build(basin, name, forcing, text):
     """The forcing of a configuration for the period of an INPUT file: the
-    standard case as it comes back from disk, what `casewright build` says,
+    standard case as it comes back from disk, what `forktail build` says,
     and the INPUT file with the forcing."""
     folder = basin.folder / name
     shutil.rmtree(folder / "standard_case", ignore_errors=True)

@@ -7,8 +7,8 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 import yaml
 
-from casewright.config import (ConfigError, load_config, parse_config,
-                               template_text)
+from forktail.config import (ConfigError, load_config, parse_config,
+                             template_text)
 
 GOOD = {
     "schema_version": 1,
@@ -57,7 +57,7 @@ def test_good_configuration(tmp_path):
 
 
 def test_template_is_a_valid_configuration(tmp_path):
-    path = tmp_path / "casewright.yaml"
+    path = tmp_path / "forktail.yaml"
     path.write_text(template_text(), encoding="utf-8")
     assert load_config(path).period.steps == 365 * 24
 

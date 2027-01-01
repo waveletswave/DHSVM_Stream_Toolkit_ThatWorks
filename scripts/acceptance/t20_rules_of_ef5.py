@@ -7,7 +7,7 @@ the script may fill.
 
 The valley has 12 rows and 11 columns. Its sides drain to the middle column,
 the channel, which drains south: 12 of the 132 cells are channels, and 24
-drain into one. casewright writes the input. What it never writes is changed
+drain into one. Forktail writes the input. What it never writes is changed
 in the files after that.
 
 Each row of rules.csv, and for the snow of snow_rules.csv, has a statement of
@@ -33,14 +33,14 @@ import pandas as pd  # noqa: E402
 import rasterio  # noqa: E402
 from rasterio.crs import CRS  # noqa: E402
 
-from casewright.config import Ef5Options, Period  # noqa: E402
-from casewright.ef5.grids import Writer  # noqa: E402
-from casewright.ef5.input_set import write_input_set  # noqa: E402
-from casewright.ef5.snow import melt_factors  # noqa: E402
-from casewright.evapotranspiration import NAME as PET  # noqa: E402
-from casewright.grid import RegularGrid  # noqa: E402
-from casewright.standard_case import (Field, Forcing, Network,  # noqa: E402
-                                      StandardCase)
+from forktail.config import Ef5Options, Period  # noqa: E402
+from forktail.ef5.grids import Writer  # noqa: E402
+from forktail.ef5.input_set import write_input_set  # noqa: E402
+from forktail.ef5.snow import melt_factors  # noqa: E402
+from forktail.evapotranspiration import NAME as PET  # noqa: E402
+from forktail.grid import RegularGrid  # noqa: E402
+from forktail.standard_case import (Field, Forcing, Network,  # noqa: E402
+                                    StandardCase)
 from t20_ef5 import discharge, table  # noqa: E402
 
 ROWS, COLS, MIDDLE = 12, 11, 5

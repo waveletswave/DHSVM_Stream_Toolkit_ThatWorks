@@ -13,7 +13,7 @@
 #   - it counts the stream that is cut off at the outlet.
 # So its objective of 120 cells (0.095 km2) for Camp Branch is no result of the
 # method. The script is kept as it was, for the record of what the earlier
-# pipeline did. The check report of casewright has the test itself, in part 3.
+# pipeline did. The check report of Forktail has the test itself, in part 3.
 #
 # Determines the stream initiation threshold on a principled basis instead of
 # by visual inspection, then expresses it as a physical support area so it

@@ -1,5 +1,5 @@
 """The flows that a report compares, from their files to the measures: their
-clocks, their steps and their places (casewright/report/look.py)."""
+clocks, their steps and their places (forktail/report/look.py)."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -11,11 +11,11 @@ import pytest
 from report_case import HOUR, set_report, streamflow
 from test_routing import configuration
 
-from casewright.cli import main
-from casewright.config import OtherFlow, Point
-from casewright.report import look as looking
-from casewright.report.flow import FlowError, Series
-from casewright.report.runs import Run
+from forktail.cli import main
+from forktail.config import OtherFlow, Point
+from forktail.report import look as looking
+from forktail.report.flow import FlowError, Series
+from forktail.report.runs import Run
 
 WEST = timedelta(hours=-5)
 

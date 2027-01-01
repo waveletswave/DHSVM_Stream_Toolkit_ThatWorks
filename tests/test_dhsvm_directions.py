@@ -13,15 +13,15 @@ from rasterio.crs import CRS
 from rasterio.transform import from_origin
 from shapely.geometry import box
 
-from casewright.cli import main
-from casewright.dhsvm.directions import (LISTED, NEIGHBOURS,
-                                         StrandedWaterError,
-                                         check_stranded_water, describe,
-                                         dhsvm_targets, enough, numbers,
-                                         stranded)
-from casewright.grid import RegularGrid
-from casewright.standard_case import (Field, Network, StandardCase,
-                                      read_case)
+from forktail.cli import main
+from forktail.dhsvm.directions import (LISTED, NEIGHBOURS,
+                                       StrandedWaterError,
+                                       check_stranded_water, describe,
+                                       dhsvm_targets, enough, numbers,
+                                       stranded)
+from forktail.grid import RegularGrid
+from forktail.standard_case import (Field, Network, StandardCase,
+                                    read_case)
 
 UTM = CRS.from_epsg(32617)
 CELL = 10.0

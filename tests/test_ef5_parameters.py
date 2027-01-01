@@ -10,15 +10,15 @@ import rasterio
 from rasterio.crs import CRS
 from rasterio.transform import from_origin
 
-from casewright.config import Ef5Options, Raster
-from casewright.ef5.parameters import (cell_slopes, ef5_slopes,
-                                       make_parameters, overfull)
-from casewright.ef5.settings import DERIVED, PARAMETERS, parameters_of
-from casewright.ef5.terrain import EF5Error
-from casewright.grid import RegularGrid
-from casewright.standard_case import (Field, Network, Soil, SoilClass,
-                                      StandardCase, Vegetation,
-                                      VegetationClass)
+from forktail.config import Ef5Options, Raster
+from forktail.ef5.parameters import (cell_slopes, ef5_slopes,
+                                     make_parameters, overfull)
+from forktail.ef5.settings import DERIVED, PARAMETERS, parameters_of
+from forktail.ef5.terrain import EF5Error
+from forktail.grid import RegularGrid
+from forktail.standard_case import (Field, Network, Soil, SoilClass,
+                                    StandardCase, Vegetation,
+                                    VegetationClass)
 
 UTM = CRS.from_epsg(32617)
 # A hollow of nine cells of 10 m that drains south in its middle column. The

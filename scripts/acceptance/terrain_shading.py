@@ -150,8 +150,8 @@ from common import (BASELINE, CASE, CELL, CHI, DHSVM,  # noqa: E402
                     INTERIOR, KM2, START_TAG, TOOLKIT, add_save, grid,
                     records, set_entries, streamflow)
 
-from casewright.dhsvm.directions import dhsvm_targets  # noqa: E402
-from casewright.sun import _course  # noqa: E402
+from forktail.dhsvm.directions import dhsvm_targets  # noqa: E402
+from forktail.sun import _course  # noqa: E402
 
 RUNS = CASE / "run"         # as deep below the case as PNNL's paths need it
 START, END = datetime(1970, 10, 1), datetime(1971, 10, 1)
@@ -355,7 +355,7 @@ def sun(month, lat, lon, meridian, turn=0):
 def own_maps(folder, dem, cell, where, steps, part=...):
     """The maps without PNNL's programs, for the 15th of each month and so
     many steps of a day, and one of the sky, on this part of the DEM. The sun
-    is that of casewright/sun.py in the middle of every ten minutes, the slope
+    is that of forktail/sun.py in the middle of every ten minutes, the slope
     that between the neighbours on either side, and a ridge is looked for in
     steps of a cell up to the edge of the DEM."""
     south, east = np.gradient(dem, cell)

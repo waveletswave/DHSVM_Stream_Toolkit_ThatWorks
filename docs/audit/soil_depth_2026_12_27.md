@@ -6,6 +6,8 @@ Soil Data Access gave it on 2026-12-27. Scripts:
 `scripts/acceptance/t13_ssurgo_depth.py`; tables in `soil_depth_2026_12_27/`.
 Issue #53; the design is in PLAN.md 2.7.
 
+`casewright` is the name that Forktail had until January 1, 2027.
+
 Two cases, each with all it has now. Chiwawa is PNNL's case: 1970-10-01 to
 1971-10-01 in 3-hour steps, 55,046 basin cells of 90 m, root zones that add
 up to 0.40 m, and a soil depth map of 0.97 to 1.52 m. Camp Branch is the

@@ -10,4 +10,4 @@ for a number, such as that of a class.
 (`dhsvm_keys`) and stops when the two differ. The licence of DHSVM-PNNL is in
 [LICENSES/DHSVM-PNNL.txt](../../../LICENSES/DHSVM-PNNL.txt).
 
-`tests/test_dhsvm_input.py` compares the keys that casewright writes with it.
+`tests/test_dhsvm_input.py` compares the keys that Forktail writes with it.

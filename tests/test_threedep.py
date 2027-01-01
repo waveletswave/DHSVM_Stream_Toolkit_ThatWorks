@@ -21,16 +21,16 @@ from test_dhsvm_input import camp_branch
 from test_downloads import Server
 from test_routing import CAMP_BRANCH, UTM
 
-from casewright import cli, downloads, terrain, threedep
-from casewright.basin import BasinError
-from casewright.cli import main
-from casewright.config import load_config
-from casewright.dhsvm.directions import StrandedWaterError
-from casewright.downloads import DownloadError
-from casewright.standard_case import read_case
-from casewright.terrain import (InputError, elevations, read_dem,
-                                terrain_case)
-from casewright.threedep import elevation
+from forktail import cli, downloads, terrain, threedep
+from forktail.basin import BasinError
+from forktail.cli import main
+from forktail.config import load_config
+from forktail.dhsvm.directions import StrandedWaterError
+from forktail.downloads import DownloadError
+from forktail.standard_case import read_case
+from forktail.terrain import (InputError, elevations, read_dem,
+                              terrain_case)
+from forktail.threedep import elevation
 
 FOLDER = "StagedProducts/Elevation/13/TIFF/historical/"
 PER = 10800                 # cells in a degree
@@ -359,6 +359,22 @@ def test_the_map_of_a_day_stays_the_one_that_was_fetched_for_it(server,
     assert again.path != newest.path
 
 
+def test_a_kept_map_that_changed_stops_only_who_needs_it(server, tmp_path):
+    publish(server.folder, CORNER, n36w081=["20210305"])
+    first = elevation(CORNER, UTM, tmp_path / "cache")
+    first.path.write_text("another")
+    for as_of in (None, "2024-06-11"):
+        with pytest.raises(DownloadError, match="elevation.tif changed since "
+                           f"it was .*{first.path.parent.name} to fetch it"):
+            elevation(CORNER, UTM, tmp_path / "cache", as_of)
+    other = elevation(CORNER, UTM, tmp_path / "cache", "2026-01-01")
+    # without its record nobody knows for which day it could serve
+    (first.path.parent / "record.json").unlink()
+    again = elevation(CORNER, UTM, tmp_path / "cache", "2024-06-11")
+    assert first.days == other.days == again.days
+    assert len({first.path, other.path, again.path}) == 3
+
+
 @pytest.mark.parametrize("other", [
     {"crs": CRS.from_epsg(4326)}, {"dtype": "float64"}, {"nodata": -9999},
     {"width": SIZE - 1},
@@ -556,7 +572,7 @@ def test_a_part_of_the_basin_without_elevations(server, tmp_path, capsys):
         terrain_case(load_config(from_3dep(tmp_path)))
     assert main(["build", str(from_3dep(tmp_path))]) == 1
     said = capsys.readouterr()
-    assert said.err.startswith("casewright: 3DEP has no elevation")
+    assert said.err.startswith("forktail: 3DEP has no elevation")
     assert said.out.startswith(NAMED) and said.out.count("\n") == 1
     # outside the polygon it is no matter
     camp_branch_tile(server.folder, "20230101", lambda values: None)
@@ -635,7 +651,7 @@ def test_a_build_that_stops_has_named_the_map(
     meet(load_config(path), 267500, STEPS)
     assert main(["build", str(path)]) == 1
     said = capsys.readouterr()
-    assert said.err.startswith(f"casewright: {why}")
+    assert said.err.startswith(f"forktail: {why}")
     first, *others = said.out.splitlines()
     assert first.startswith(NAMED)
     assert "as_of: 2022-07-25 in the section dem" in first
@@ -644,8 +660,14 @@ def test_a_build_that_stops_has_named_the_map(
     note = others[-1]
     assert f"note: two tiles of the elevation map meet in the {where}" in note
     assert "1.25 m at most" in note and note.endswith(then)
+    # no line twice, nor again in what stopped it
     assert len(set(said.out.splitlines())) == len(said.out.splitlines())
+    assert not [line for line in others if line in said.err]
     assert not (tmp_path / "out" / "standard_case").exists()
+    # a line beside the basin and the polygon is no matter here either
+    meet(load_config(path), 265500, 5.0)
+    assert main(["build", str(path)]) == 1
+    assert "two tiles" not in capsys.readouterr().out
 
 
 def test_the_basin_must_fit_the_polygon_with_any_map(server, tmp_path):
