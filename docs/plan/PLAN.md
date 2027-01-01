@@ -277,8 +277,8 @@ bucket on.
   frost (sections 4 and 7).
 - *The elevation.* AORC names none. A cell has the mean of the DEM over it,
   which is what the documentation describes, and what the pressure of AORC
-  shows for the years until 2015. From 2016 on temperature, humidity, pressure
-  and longwave radiation come from a grid of 2.5 km, whose terrain is smoother.
+  shows for the years until 2015. From 2016 on temperature, humidity and pressure
+  come from a grid of 2.5 km, whose terrain is smoother.
   The build compares the height that the mean pressure of each cell belongs to
   with its elevation, and says how far they are apart where that is more than
   100 m (standard deviation): 167 m on Camp Branch and 228 m on Chiwawa in
@@ -389,15 +389,17 @@ in `docs/audit/nldas2_2027_01_01.md`.
 - *Too little in the lee of a range.* On the Chiwawa it has 1,059 mm a year in the
   water years 1992 to 2013, where AORC has 1,288. The river alone carried 1,076 mm
   away, and in 13 of the 22 years more than fell in NLDAS-2.
-- *It is no second opinion on AORC.* Until 2015 AORC takes its temperature,
-  humidity, pressure and longwave from NLDAS-2, the wind until 2017, the shortwave
-  always, and the rain of the days until 2001 (Fall et al. 2023, *reported*). In
-  the water years 2010 and 2015 the daily means of wind, humidity and shortwave of
-  the two are the same on Chiwawa and Camp Branch, with a correlation of 1.000.
-  What differs is the rain, and the terrain that the temperature is for. In the
-  water year 2020 only the radiation is the same. On Cane Creek AORC then has 1.9
-  m/s of wind and NLDAS-2 3.9, and at four airports nearby the measured wind lies
-  between the two.
+- *It is no second opinion on AORC.* AORC takes its temperature, humidity and
+  pressure from NLDAS-2 until 2015, the wind until 2017, and the radiation in
+  all years (Fall et al. 2023, section 2.3, *reported*). The sums of the
+  months of its rain come from another map, and until 2001 NLDAS-2 spreads
+  them over the days (section 2.4.1, *reported*). In the water years 2010 and
+  2015 the daily means of wind, humidity and shortwave of the two are the same
+  on Chiwawa and Camp Branch, with a correlation of 1.000. What differs is the
+  rain, and the terrain that the temperature is for. In the water year 2020
+  only the radiation is the same. On Cane Creek AORC then has 1.9 m/s of wind
+  and NLDAS-2 3.9, and at four airports nearby the measured wind lies between
+  the two.
 
 **For DHSVM** both forms become stations, one entry and one file for each,
 with `Outside = TRUE`. In that mode the elevation is the one in the input

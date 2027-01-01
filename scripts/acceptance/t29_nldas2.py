@@ -882,7 +882,7 @@ def runs(work, given, programs):
 
 # ------------------------------ before it ------------------------------
 def before(work, given, programs):
-    """The three forms that there were, for ten days of Camp Branch."""
+    """The three forms that there were, for three weeks of Camp Branch."""
     root = programs.before
     if root is None:
         raise SystemExit("--before FOLDER is missing")
