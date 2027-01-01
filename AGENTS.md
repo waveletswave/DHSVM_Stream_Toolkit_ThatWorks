@@ -9,7 +9,8 @@ the design and the measurements behind it are in
 
 - `src/forktail/` and `tests/`: Forktail, the new preprocessor. New work goes
   here. `scripts/acceptance/` holds checks that need data or programs that are
-  not in the repository. Until January 1, 2027 the package was called
+  not in the repository, and `scripts/figures/` draws the figures of the
+  pages for users. Until January 1, 2027 the package was called
   `casewright`, and the records in `docs/audit/` from before keep that name.
 - `standalone_CA/`, `qgis_CA/`, `scripts/`: the earlier pipeline. It stays in
   place until the release and is not edited, except to fix a record. The tag

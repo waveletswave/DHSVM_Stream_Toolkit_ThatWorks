@@ -1,0 +1,5 @@
+basin,build,hours,case_mm,station_files_mm,dhsvm_mm,wader_errors,wader_warnings
+chiwawa,as_it_is,1464,351.040,350.651,350.653,10,0
+chiwawa,by_prism,1464,520.500,520.319,520.325,10,0
+camp_branch,as_it_is,1488,197.297,197.290,197.290,0,0
+camp_branch,by_prism,1488,375.248,375.192,375.192,0,0
