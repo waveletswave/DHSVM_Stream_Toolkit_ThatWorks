@@ -700,6 +700,47 @@ The case has 2.04 km of channels for each km2, and with 0.2 km2 it would have
 stays. The choice is yours. If you take another area, take it before the repair,
 which lowers cells only down to the first channel.
 
+**NLDAS-2, another weather to download.** It is the hourly weather since 1979
+that NASA and NOAA drive their land surface models with, in cells of about 12
+km. Cane Creek lies in two of them, Camp Branch in one. A year is not 2 MB for
+each cell, where AORC takes 1 GB, so a case of many years is built in minutes.
+NASA gives the data to everybody who signs in. Make a free account at
+[NASA Earthdata](https://urs.earthdata.nasa.gov) and there, under *Generate
+Token*, a token. Give it to the terminal in which you build:
+
+```console
+read -rs EARTHDATA_TOKEN && export EARTHDATA_TOKEN
+```
+
+Press the enter key, paste the token and press it again. The terminal shows
+nothing of it and keeps it out of its history. It is gone when you close the
+window, and NASA ends it after 60 days. Write it into no file, because a
+configuration and a case are passed on. A build that finds the weather in
+`cache` needs none. The computer has to reach `api.giovanni.earthdata.nasa.gov`
+and `ldas.gsfc.nasa.gov`. Then put `form: nldas2` in the place of `form: aorc`.
+
+- **When to take it.** For a first look at many years, and to see how much your
+  result hangs on the precipitation, which the two have from other sources since
+  2002. It is no second opinion on the rest: AORC takes that from NLDAS-2 in most
+  years.
+- **Hold its precipitation against a gauge before you use the flow.** On the
+  Chiwawa, just east of the crest of the Cascades, it has 1,059 mm a year, and the
+  river alone carries 1,076 mm away. The README says how to look for that, under
+  "What to know before the first run". Where snow lies, hold the snow against a
+  station too: on the Chiwawa DHSVM has about half as much of it as with AORC.
+- **Look at the line on the heights.** The temperature is that at the mean height
+  of a cell of 12 km. DHSVM and EF5 bring it to the ground by
+  `temperature_lapse_rate`. The build says how far the basin lies from there,
+  and how much each degC per km is worth.
+- **Do not trust the rain of single hours too far.** Its days are measured at
+  gauges, and its hours are shared out after radar or satellites.
+- **Do not compare days of the flow from November 2 to December 31, 2007.** The
+  rain of these weeks comes four days late in the whole country. The build says
+  so, and it also says when your period goes over July 1996 or January 2012,
+  when NASA and NOAA began to make the rain in another way.
+
+What was measured is in [the record](audit/nldas2_2027_01_01.md).
+
 ## 8. When a build stops
 
 A build writes nothing unless it can write all. It says what is wrong and what
@@ -716,7 +757,8 @@ to change. These are the common ones:
 | `DHSVM would leave water on the ground` | section 7, "The DEM needs a repair" |
 | `Set soil.missing_in_basin to nearest`, and the same for the vegetation | section 7, "The soil map has holes" |
 | `the forcing has gaps` | the weather lacks some hours. AORC has none for June 18, 2024, and in some places it lacks one variable for one to four days, as around the Chiwawa in July 1996, February and December 1998 and September 2006. `forcing.fill_gaps_up_to` fills gaps up to a length that you give, by straight lines: 25 is enough for that day in 2024, and 97 for four days. A line through a gap in the rain adds rain |
-| `is the most that can be written` | DHSVM can take 1,000 stations, and each cell of AORC is one. That is a basin of 500 to 650 km2 |
+| `is the most that can be written` | DHSVM can take 1,000 stations, and each cell of AORC is one. That is a basin of 500 to 650 km2. NLDAS-2, whose cells are larger, serves the 446 km2 of the Chiwawa with 12 |
+| `EARTHDATA_TOKEN has no token`, or `NASA's service turns the request down` | the weather of NLDAS-2 needs a token of NASA, and one ends after 60 days; section 7, "NLDAS-2, another weather to download" |
 | `cannot be metres` | the DEM is in another unit, or it has a value for missing data that the file does not declare. Only values below -500 and above 9,000 are seen, so a DEM in feet is noticed only in high mountains |
 | `the basin holds no channel cell` | `routing.channel_area_m2` is larger than the basin |
 

@@ -27,6 +27,7 @@ from test_ef5_input import SNOWY
 from test_report_wader import CLOCK, FLATS
 from test_report_whole import Page
 
+from forktail import nldas2
 from forktail.checksums import AsBuilt
 from forktail.config import Expected, GivenStates, OtherFlow, Point
 from forktail.report import figures, land, origin, outcome, whole
@@ -397,6 +398,15 @@ def test_the_weather_of_a_grid(found):
         forcing.values["precipitation"][:, 0].sum(dtype="float64"), abs=0.05)
     assert "The weather comes from 1 cell of the grid of" in text
     assert "Whether a station stood there" not in text
+    # a year of NLDAS-2 is weather, and the map of its heights is none
+    for name, title in (("nldas2_2016", "NLDAS-2 (NASA): the weather of 2016"),
+                        ("nldas2_heights", nldas2.GROUND)):
+        found.manifest["sources"][name] = {"title": title}
+    case.forcing = replace(case.forcing, sources=(
+        "nldas2_2016", "nldas2_heights"))
+    text, _ = read(land.ground(found))
+    assert ("1 cell of the grid of NLDAS-2 (NASA): the weather of 2016, with "
+            "a record for every hour") in text
 
 
 def test_the_months_of_prism(found):

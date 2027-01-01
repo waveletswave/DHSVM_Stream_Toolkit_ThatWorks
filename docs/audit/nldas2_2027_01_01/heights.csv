@@ -1,0 +1,4 @@
+basin,cells,height_m,off_the_map_m,basin_m,basin_above_its_cells_m,cells_around,their_heights_sd_m,by_the_pressure_off_sd_m,longwave_wm2_for_100_m,ok
+camp_branch,1,1132.7,0.0,1182.6,49.9,121,289.7,2.3,-4.2,True
+cane_creek,2,176.1 222.4,0.0,196.2,-11.1,121,50.1,0.5,-3.9,True
+chiwawa,12,972.8 737.8 1316.6 1209.1 1233.3 1347.6 1459.8 1720.1 1447.5 1705.1 1775.0 1846.0,0.0,1373.7,-17.5,121,357.9,2.7,-3.5,True

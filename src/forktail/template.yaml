@@ -314,7 +314,7 @@ forcing:
   # 2024: a period over that day needs fill_gaps_up_to: 25, below. In some
   # places a variable is missing for up to four days; the build stops there
   # and says which.
-  form: aorc                # or stations or grid, below
+  form: aorc                # or nldas2, stations or grid, below
   # missing_in_basin: stop  # or nearest: cells of the basin that lie where
   #                         # AORC has no data, such as at sea, take the
   #                         # weather of the nearest cell that has
@@ -329,7 +329,26 @@ forcing:
   #                         # place: rain gauges or a measured flow can show
   #                         # it. It does not take the place of a calibration
 
-  # Weather of your own, instead of AORC: a text table for each station.
+  # NLDAS-2, the hourly weather that NASA and NOAA drive their land surface
+  # models with: 25 to 53 degrees north and 125 to 67 degrees west, from
+  # January 1, 1979, 13:00 UTC to a few weeks ago, in cells of 1/8 degree,
+  # about 12 km. A small basin lies in one of them. The first build downloads
+  # it, not 2 MB for each cell and year. NASA asks who you are: make a free
+  # account and a token at https://urs.earthdata.nasa.gov (Generate Token) and
+  # set the environment variable EARTHDATA_TOKEN to it in the terminal of the
+  # build. Write the token into no file, this one included. The case keeps the
+  # mean height of each cell, which NASA gives, and the models bring the
+  # temperature from there to the basin by their lapse rate; the build says
+  # how far apart the two are. NLDAS-2 is no second opinion on AORC, which
+  # takes all but the rain from it until 2015, and the radiation in all years.
+  # Behind a mountain range its precipitation can be far too low: hold it
+  # against the flow at a gauge (README.md).
+  # form: nldas2
+  # # missing_in_basin: stop  # as for AORC
+  # # interpolation: nearest
+  # # monthly_precipitation: as_is  # or prism, as for AORC
+
+  # Weather of your own, instead of these: a text table for each station.
   # form: stations
   # # The clock of the time stamps. Neither of the two has a default. The
   # # build tests them: a record cannot hold more shortwave than reaches the
@@ -387,7 +406,7 @@ forcing:
   # #                         # to hold the months of the period whole, each
   # #                         # from 12 UTC on the last day of the one before
 
-  # Optional for all three, with their defaults:
+  # Optional for all four, with their defaults:
   # fill_gaps_up_to: 0        # records, by a straight line; the shortwave
   #                           # follows the sun. A longer gap stops the build,
   #                           # and so does a value that cannot be, such as

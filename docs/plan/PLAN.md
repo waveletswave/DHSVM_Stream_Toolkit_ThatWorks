@@ -180,7 +180,8 @@ report of a case holds what wader found against such a list (section 2.12).
 The maintainer asked on 2026-12-26 that both forms are supported, and
 confirmed the design with issue #55. Records:
 `docs/audit/forcing_2026_12_27.md` and, for AORC,
-`docs/audit/aorc_2026_12_27.md`.
+`docs/audit/aorc_2026_12_27.md`. NLDAS-2 came on the maintainer's wish of
+2027-01-01 (issue #105, `docs/audit/nldas2_2027_01_01.md`).
 
 **Where the weather comes from**, `forcing.form` in the configuration:
 
@@ -189,6 +190,7 @@ confirmed the design with issue #55. Records:
 | `stations` | a text table for each station, with its position and elevation; one list says what the columns hold, each with its unit |
 | `grid` | a NetCDF file with the variables as (time, y, x) on a regular grid of its own, and the elevation of its cells |
 | `aorc` | AORC, NOAA's hourly weather on a grid of 30 arc seconds, fetched for the basin. It needs no file |
+| `nldas2` | NLDAS-2, the hourly weather of NASA and NOAA on a grid of 1/8 degree, fetched for the basin. It needs no file, but a token of NASA that the user makes |
 
 There are six variables: air temperature, wind speed, relative humidity,
 shortwave and longwave radiation from the sky, and precipitation. The
@@ -275,8 +277,8 @@ bucket on.
   frost (sections 4 and 7).
 - *The elevation.* AORC names none. A cell has the mean of the DEM over it,
   which is what the documentation describes, and what the pressure of AORC
-  shows for the years until 2015. From 2016 on temperature, humidity, pressure
-  and longwave radiation come from a grid of 2.5 km, whose terrain is smoother.
+  shows for the years until 2015. From 2016 on temperature, humidity and pressure
+  come from a grid of 2.5 km, whose terrain is smoother.
   The build compares the height that the mean pressure of each cell belongs to
   with its elevation, and says how far they are apart where that is more than
   100 m (standard deviation): 167 m on Camp Branch and 228 m on Chiwawa in
@@ -371,6 +373,84 @@ add up to the month of PRISM.
 - *PRISM has steps too*, where a gauge begins or ends. On Chiwawa its months fit
   the measured flow from 2010 on, when the snow station Trinity had begun, and
   before that they are as low as those of AORC (section 7).
+**NLDAS-2**, the forcing of the second phase of the North American Land Data
+Assimilation System (Xia et al. 2012, doi:10.1029/2011JD016048), has every hour
+from January 1979 on between 25 and 53 degrees north and 67 and 125 degrees
+west, in cells of 1/8 degree, about 12 km. A small basin lies in one of them.
+It is fetched as AORC is, and from there on it is a grid. The measurements are
+in `docs/audit/nldas2_2027_01_01.md`.
+
+- *What is fetched* (`forktail.nldas2`). The primary forcing, File A, in version
+  2.0 (NLDAS_FORA0125_H, doi:10.5067/THUF4J1RLSYG). NASA keeps a file for each
+  hour, with the whole continent in it. So the cells come from its service for
+  time series, which sends one variable of one cell for up to ten years in one
+  answer, not 2 MB for a cell and a year. An answer is kept only if it names the
+  product, the variable, the unit and the cell that were asked for and has every
+  hour. The service wants to know who asks (section 2.10).
+- *What an hour holds.* The rain of a record is the sum of the hour that ends at
+  its stamp, and everything else is for the moment of the stamp (NASA's README of
+  NLDAS-2.0, tables 3 and 8, *reported*). All but the rain comes from NARR, a
+  reanalysis with a value for every three hours, and the way to the hours
+  between shows in the numbers. Temperature, humidity, pressure and wind go in a
+  straight line. The shortwave follows the sun. The longwave stands still for
+  three records, 00, 01 and 02 UTC, then 03, 04 and 05, and is the mean of the
+  three hours that begin at the first of them, as it is in NARR. So an hour of
+  the case has the longwave of the record at its start. The rest is made as with
+  AORC.
+- *The elevation.* NASA brought temperature, pressure, humidity and longwave from
+  the terrain of NARR to that of NLDAS-2, by 6.5 K/km and with the relative
+  humidity as it was, and it gives the map of that terrain. The case keeps the
+  numbers as they are and has the heights of this map, and not the mean of the
+  DEM as with AORC. DHSVM and the adapter of EF5 bring the temperature from there
+  to each cell of the basin by their `temperature_lapse_rate`. A basin can lie
+  hundreds of metres off the mean of 12 km, and with another height for the cell
+  it would be too warm or too cold by 0.65 K for each 100 m. The build says how
+  far the two are apart where that is more than 100 m. Beside 54 public stations
+  around the three basins, water years 2011 to 2015, it helps to go from the cell
+  to the station by 6.5 K/km: the root mean square of the differences falls from
+  1.22 to 1.02 K around Camp Branch, from 1.03 to 0.96 around Cane Creek and from
+  2.15 to 1.66 around Chiwawa. There the stations show 3.6 K/km and not 6.5, as
+  others found in the Cascades (3.9 to 5.2, Minder et al. 2010,
+  doi:10.1029/2009JD013493, from the abstract). In both mountain basins the daily
+  lowest is 1.9 K too high, and the daily highest 1.7 and 0.5 K too low: no lapse
+  rate mends that.
+- *No height, no data.* 608 cells along the coasts and the borders have numbers
+  and no height in NASA's map, and count as cells without data; 45 on capes and
+  islands have a height and no numbers.
+- *The rain* has the sums of the days of NOAA's gauges, with an adjustment for
+  the terrain after the climate of PRISM. Radar, satellites, hourly gauges or NARR
+  only share a day out among its hours (NASA's page on the forcing, *reported*).
+  Two things in this changed within the record, and the build tells a period that
+  goes over such a day: in July 1996 what shares out the days (Ferguson and Mocko
+  2017, doi:10.1175/JHM-D-16-0251.1), and in January 2012 the analysis of the
+  gauges, which NASA says differs in the mountains of the West, along the coasts
+  and at the border with Mexico.
+- *Four days late in 2007.* From November 2 to December 31, 2007 the rain of the
+  whole country lies on the wrong days. Fall et al. (2023) name the two months;
+  beside 48 stations these are the only ones of the 564 from 1979 to 2025 in which
+  the rain fits better on other days. The storm of December 2 and 3 in western
+  Washington is not in it on any day. The build tells a period with these weeks,
+  and the numbers stay as NASA has them.
+- *Too little in the lee of a range.* On the Chiwawa it has 1,059 mm a year in the
+  water years 1992 to 2013, where AORC has 1,288. The river alone carried 1,076 mm
+  away, and in 13 of the 22 years more than fell in NLDAS-2.
+- *Warmer while it snows.* On the Chiwawa NLDAS-2 is 1.6 K warmer than AORC in the
+  hours with rain or snow from November 2009 to March 2010, and DHSVM has at most 205
+  mm of snow and not 376. On the wet days of winter the stations around it show a
+  fall of 2.8 K/km at the most, so 6.5 K/km makes the valleys too warm. At the one
+  station in the basin NLDAS-2 is too warm on such days, and AORC too cold. In four of
+  six other ranges of the West 6.5 K/km is right on such days.
+- *It is no second opinion on AORC.* AORC takes its temperature, humidity and
+  pressure from NLDAS-2 until 2015, the wind until 2017, and the radiation in
+  all years (Fall et al. 2023, section 2.3, *reported*). The sums of the
+  months of its rain come from another map, and until 2001 NLDAS-2 spreads
+  them over the days (section 2.4.1, *reported*). In the water years 2010 and
+  2015 the daily means of wind, humidity and shortwave of the two are the same
+  on Chiwawa and Camp Branch, with a correlation of 1.000. What differs is the
+  rain, and the terrain that the temperature is for. In the water year 2020
+  only the radiation is the same. On Cane Creek AORC then has 1.9 m/s of wind
+  and NLDAS-2 3.9, and at four airports nearby the measured wind lies between
+  the two.
 
 **For DHSVM** both forms become stations, one entry and one file for each,
 with `Outside = TRUE`. In that mode the elevation is the one in the input
@@ -875,8 +955,8 @@ runs from such a cell to the next one until it has filled up.
 ### 2.10 Data from public servers
 
 `forktail build` downloads the elevations of 3DEP (T26), SOLUS100 (T12),
-Annual NLCD (T14), AORC (T15) and, on request, the months of PRISM (T30). The
-same holds for all of them (`forktail.downloads`):
+Annual NLCD (T14), AORC (T15), NLDAS-2 (T29) and, on request, the months of
+PRISM (T30). The same holds for all of them (`forktail.downloads`):
 
 - **Once.** What a request brings is kept in a folder of its own under
   `case.cache_dir`, by default `cache` beside the configuration. The name of
@@ -919,6 +999,24 @@ same holds for all of them (`forktail.downloads`):
   the map with a squeezed one, both without a word.
 - The tests have a server of their own on the computer that runs them, and
   use no network.
+
+NLDAS-2 alone asks who the user is (`forktail.nldas2`):
+
+- **A token and no password.** NASA gives these data to everybody who signs in.
+  The user makes a free account and, on its page, a token, which ends after 60
+  days. The package never sees the password.
+- **The token is in the environment variable `EARTHDATA_TOKEN` and nowhere
+  else.** A configuration, a case and a cache are passed on, so the configuration
+  has no key for it, and it is in no record, no case and no message. It goes into
+  the head of the requests to that one service, and not along to another address
+  that an answer may point to. What the service says of a request that it turns
+  down is passed on without anything as long as a token.
+- **Only a build that fetches needs it.** One that finds everything in the cache
+  asks for no token. Without one, a build that has to fetch stops before it has
+  asked for a series, and says how to make one.
+- **Without an account there is no such series.** The files of each hour and NASA's
+  other services ask for the same one. NOAA has the newest days without an account,
+  but not the years before (looked up on 2027-01-01).
 
 What is particular to the elevations (`forktail.threedep`,
 `docs/audit/dem_2026_12_31.md`):
@@ -1656,6 +1754,17 @@ change before the merge, and these points for later:
 | The example lets a channel begin at 0.05 km2, chosen by eye for Camp Branch. The constant drop test refuses that in 45 of 62 basins, but what comes out of it does not follow the streams that are mapped. In hills and mountains 0.05 km2 gives 1.7 times as many km of channel as are mapped, in the median of 24 basins, and field surveys find more streams than the maps have (reported). So the default stays. In dunes, on karst and between lakes it draws channels where there is no stream, as any area does. What the area is worth for the flow is open: issue #96 has first runs, one year on two basins (`docs/audit/constant_drop_2026_12_31.md`) | a default that goes by the land; T28 |
 | The report could hold the channels of a case in the United States against the National Hydrography Dataset itself: the km for each km2, and how much of the mapped streams has no channel near. `t27_mapped_streams.py` does that for the record | T28 |
 | With GRASS the report suggests no area. GRASS spreads what a cell drains over several lower ones and begins a channel by that count, which the case does not keep. The area along the flow directions is no stand-in: on Chiwawa the channels that GRASS draws pass from 0.3 km2 on, and those by that area from 0.5. The case could keep the count, as `accumulation` beside `drainage_area` | a suggestion for a case with GRASS |
+
+**From NLDAS-2 (T29)**, of 2027-01-01, all in `docs/audit/nldas2_2027_01_01.md`:
+
+| point | needed for |
+|---|---|
+| `temperature_lapse_rate` is 6.5 K/km in the example, and not that of the place. Around the three basins the stations show 3.6 to 5.9 K/km, and around the Chiwawa 2.8 K/km at the most on the wet days of winter. It matters most with NLDAS-2, where a basin can lie hundreds of metres off the height of its numbers: for 500 m and 2 K/km that is 1 K. The build says how far off the basin is. It could fetch the public stations around it, and say what they show | a snow basin with NLDAS-2 |
+| The longwave stays as it is at the height of the cell, in every form of `forcing`. In NLDAS-2 100 m are worth about 4 W/m2. The reference evapotranspiration of EF5 is made for that height too | a basin far off the height of its weather |
+| The longwave of AORC is that of NLDAS-2 and stands still for three hours too, but an hour of the case has the mean of its two ends. So every third hour has a part of the next three: 7 to 11 W/m2 off in the mean at four places in summer, and nothing in the mean of all hours. To take the start, as with NLDAS-2, changes every case with AORC | the next change of the files of AORC cases |
+| The rain of NLDAS-2 on the Chiwawa is less than the river carries away, and the build says nothing of it, as with AORC | every mountain basin without a gauge |
+| The rain of single hours. On the Chiwawa NLDAS-2 has 24.8 mm in one hour of a day on which AORC has no rain. Nothing in the build looks for such hours | the highest flows, floods |
+| NLDAS-3 has cells of 1 km from 2001 on, and can be had without an account. It is a beta version, in files of about 13 GB for a day (looked up by hand) | once NASA calls it final |
 
 T08 and T09 change the network and cut depth of Camp Branch and Arrowwood.
 Results made with the earlier pipeline stay reproducible from the tag

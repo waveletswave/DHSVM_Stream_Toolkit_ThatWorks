@@ -37,6 +37,7 @@ from forktail.config import load_config, parse_config, template_text
 from forktail.dhsvm.directions import (StrandedWaterError,
                                        check_stranded_water)
 from forktail.grid import RegularGrid
+from forktail.nldas2 import TOKEN
 from forktail.routing import flow_graph
 from forktail.terrain import terrain_case
 
@@ -171,16 +172,19 @@ def test_a_message_that_is_quoted_is_one_of_the_package():
     filled in."""
     page = PAGES[QUICK.name]
     table = page[page.index("| the message has"):page.index("## 9.")]
-    quoted = re.findall(r"^\| `([^`]+)`", table, re.MULTILINE)
-    assert len(quoted) == 12
+    left = re.findall(r"^\| (`.+?) \|", table, re.MULTILINE)
+    quoted = re.findall(r"`([^`]+)`", "\n".join(left))
+    assert len(quoted) == 14
     texts = "\n".join(
         node.value for path in (ROOT / "src" / "forktail").rglob("*.py")
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.Constant) and isinstance(node.value, str))
     for part in quoted:
-        # the names of the map and of its section are filled in
+        # the names of the map, of its section and of the variable with the
+        # token are filled in
         for piece in part.split(".missing_in_basin"):
-            assert piece.removeprefix("Set soil") in texts, part
+            assert piece.removeprefix("Set soil").removeprefix(
+                TOKEN) in texts, part
 
 
 def test_the_walk_types_what_the_page_says(script, tmp_path):

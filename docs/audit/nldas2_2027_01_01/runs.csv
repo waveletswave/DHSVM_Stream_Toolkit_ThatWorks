@@ -1,0 +1,7 @@
+basin,form,dhsvm_minutes,precipitation_mm,into_channels_mm,mass_error_mm,wader_errors,ef5_rain_mm,ef5_flow_mm,report,year_pct,nov_mar_pct,nse_of_days,ok
+camp_branch,aorc,0.5,1696.537,864.533,-0.029,,1696.3,1008.0,26 checks passed 2 checks were not done,,,,True
+camp_branch,nldas2,0.5,1516.565,638.936,-0.037,,1516.0,817.8,26 checks passed 2 checks were not done,-26.1,-32.79,0.6522,True
+cane_creek,aorc,6.3,1483.052,310.603,1.221,,1483.0,333.9,24 checks passed 3 checks were not done,,,,True
+cane_creek,nldas2,5.1,1433.908,268.652,0.873,,1433.9,300.0,24 checks passed 3 checks were not done,-13.5,-12.32,0.8186,True
+chiwawa,aorc,91.3,1255.769,505.06,0.593,DHSVM-NET-014,1249.8,466.3,25 checks passed 3 checks were not done,,,,True
+chiwawa,nldas2,17.9,1155.933,384.927,0.572,DHSVM-NET-014,1154.3,435.8,25 checks passed 3 checks were not done,-23.79,54.48,0.5607,True

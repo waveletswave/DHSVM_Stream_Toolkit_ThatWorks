@@ -43,11 +43,12 @@ In the conterminous United States, the basin boundary is the only data file you 
 | Soil texture | USDA-NRCS SOLUS100 | 100 m |
 | Land cover | USGS Annual NLCD, for the year you choose | 30 m |
 | Meteorological forcing | NOAA AORC, hourly since 1979 | about 800 m |
+| Meteorological forcing (alternative) | NASA/NOAA NLDAS-2, hourly since 1979; requires a free NASA Earthdata account | about 12 km |
 | Monthly precipitation (optional) | PRISM, Oregon State University | about 800 m |
 
-Instead of AORC, you can use station records or your own gridded forcing, such as NLDAS-2 in a NetCDF file. Hourly precipitation from AORC or your own grid can be [scaled to PRISM monthly totals](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md). Scaling is off by default.
+AORC is the default. You can also select NLDAS-2 (`forcing.form: nldas2`), or supply station records or your own gridded forcing. Hourly precipitation from AORC, NLDAS-2, or your own grid can be [scaled to PRISM monthly totals](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md). Scaling is off by default.
 
-**Basin size.** DHSVM keeps one file open for each forcing station, so Forktail writes at most 1,000 stations. With AORC, each grid cell becomes a station, which limits a DHSVM basin to about 500 to 650 km². For a larger basin, use coarser gridded forcing or station records.
+**Basin size.** DHSVM keeps one file open for each forcing station, so Forktail writes at most 1,000 stations. With AORC, each grid cell becomes a station, which limits a DHSVM basin to about 500 to 650 km². For a larger basin, use NLDAS-2, your own coarser gridded forcing, or station records.
 
 ### Install and run
 
@@ -68,7 +69,7 @@ forktail validate my_basin.yaml   # check the configuration and the files it nam
 forktail build my_basin.yaml      # write output/standard_case and output/dhsvm
 ```
 
-The first build downloads about 1 GB of AORC data per simulated year, and up to 4 GB for some basins. Later builds read the local cache.
+The first build downloads about 1 GB of AORC data per simulated year, and up to 4 GB for some basins. NLDAS-2 needs less than 2 MB per grid cell and year. Later builds read the local cache.
 
 **DHSVM** runs from the folder that contains its `INPUT` file:
 
@@ -175,6 +176,16 @@ Over many years, precipitation minus runoff approximates evapotranspiration, pro
 
 If observations show a bias, [scale AORC precipitation to PRISM monthly totals](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md) (`forcing.monthly_precipitation`), or supply station records or your own gridded forcing with all six variables (`forcing.form`). PRISM can be biased too, and scaling does not replace calibration.
 
+### NLDAS-2 forcing
+
+NLDAS-2 has a grid spacing of about 12 km, so a small basin gets forcing from only one or two grid cells. Its air temperature refers to the mean elevation of a grid cell. DHSVM and EF5 adjust it to the model terrain with `temperature_lapse_rate`, and the build reports the elevation difference.
+
+Compare NLDAS-2 precipitation with a gauge before you use it, as described above for AORC. At Chiwawa, mean NLDAS-2 precipitation for water years 1992 to 2013 is 1,059 mm/yr, less than the measured runoff of 1,076 mm/yr. Where there is snow, check snow water equivalent too: in water year 2010, peak basin-mean snow water equivalent in DHSVM was 205 mm with NLDAS-2 and 376 mm with AORC, because NLDAS-2 is 1.6 °C warmer during winter precipitation.
+
+NLDAS-2 is not an independent check on AORC. AORC takes all variables except precipitation from NLDAS-2 through 2015, and radiation in all years.
+
+Do not compare daily streamflow from November 2 to December 31, 2007 when you use NLDAS-2. Its precipitation is four days late in this period throughout the country. The build warns you about it ([record](https://github.com/waveletswave/forktail/blob/main/docs/audit/nldas2_2027_01_01.md)).
+
 ### Terrain shading is not included
 
 Forktail does not adjust solar radiation for slope, aspect, or shadows. Every cell receives the radiation of flat, open ground. For a whole basin the effect on streamflow is small, because sunny and shaded slopes largely compensate. It is larger in small basins and headwater streams:
@@ -223,6 +234,7 @@ The records in [`docs/audit/`](https://github.com/waveletswave/forktail/tree/mai
 | DHSVM input files | [`input_set_2026_12_27.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/input_set_2026_12_27.md) |
 | Simulated and observed streamflow at Chiwawa | [`chiwawa_gauge_2026_12_30.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/chiwawa_gauge_2026_12_30.md) |
 | AORC forcing | [`aorc_2026_12_27.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/aorc_2026_12_27.md) |
+| NLDAS-2 forcing | [`nldas2_2027_01_01.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/nldas2_2027_01_01.md) |
 | Precipitation scaled to PRISM | [`prism_2027_01_01.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/prism_2027_01_01.md) |
 | Terrain shading | [`terrain_shading_2026_12_30.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/terrain_shading_2026_12_30.md) |
 | Land cover parameters and burned areas | [`nlcd_2026_12_27.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/nlcd_2026_12_27.md) |

@@ -141,6 +141,16 @@ example (BSD 2-clause, `LICENSES/DHSVM-PNNL.txt`), and that of Camp Branch is
   taken from NOAA's GHCN-Daily; public domain.
 - The bird in the figure is `docs/figures/black_bird.svg`, drawn by hand for
   Forktail.
+`docs/audit/nldas2_2027_01_01/`: small tables of differences, means, sums and
+flows.
+- From NLDAS-2, NASA/GSFC/HSL (2021), NLDAS Primary Forcing Data L4 Hourly 0.125 x
+  0.125 degree V2.0, edited by David M. Mocko, NASA GES DISC,
+  doi:10.5067/THUF4J1RLSYG, accessed 2027-01-01; open for any use, and NASA asks
+  to be named.
+- From the temperature and the rain of stations in NOAA's GHCN-Daily, which are
+  in the public domain, and from AORC, NOAA, free for any use.
+- The flows are those of runs with these two weathers, 3DEP, SOLUS100 and Annual
+  NLCD.
 
 `tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
 any part of the map.

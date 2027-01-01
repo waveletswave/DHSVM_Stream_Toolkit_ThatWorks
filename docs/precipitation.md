@@ -39,9 +39,9 @@ forcing:
   monthly_precipitation: prism    # without this line: as_is
 ```
 
-Scaling works with AORC and with your own gridded forcing (`form: grid`), such as
-NLDAS-2 in a NetCDF file. It is not available for station records, because
-Forktail does not alter gauge measurements. Only precipitation changes. DHSVM has
+Scaling works with AORC, with NLDAS-2 (`form: nldas2`), and with your own gridded
+forcing (`form: grid`). It is not available for station records, because Forktail
+does not alter gauge measurements. Only precipitation changes. DHSVM has
 its own option named PRISM, which stays `FALSE` in `INPUT`: the precipitation is
 already scaled when DHSVM reads it.
 
