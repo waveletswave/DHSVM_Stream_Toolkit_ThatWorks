@@ -474,15 +474,19 @@ class Case:
             yield [reach, row, col, self.x[col], self.y[row], height,
                    area / 1e6]
 
+    def no_way(self):
+        """What wader, not the build, says of water that has no way out."""
+        return [result for result in self.wader["results"]
+                if result["rule"]["id"] == "DHSVM-NET-014"] \
+            if self.wader else []
+
     def lost(self):
-        """Where wader, not the build, finds water that has no way out:
-        (x, y, cells, cells in the loop)."""
-        found = [item for result in self.wader["results"]
-                 if result["rule"]["id"] == "DHSVM-NET-014"
-                 for item in result["findings"]] if self.wader else []
+        """Where that is: (x, y, cells, cells in the loop). wader names the 20
+        places with the most water, and of the others how many there are."""
         return sorted(((item["where"]["x"], item["where"]["y"],
                         item["values"]["water_of_cells"],
-                        item["values"]["cells"]) for item in found),
+                        item["values"]["cells"]) for result in self.no_way()
+                       for item in result["findings"] if item["where"]),
                       key=lambda row: (-row[2], *row[:2]))
 
     def stranded(self):
@@ -2114,7 +2118,10 @@ class Case:
              "there is one outlet" if len(areas) == 1 else None,
              word(sum(areas[1:]) / areas[0]
                   <= limit("other_outlets_limit")), "2"]]
-        lost, basin = sum(row[2] for row in self.lost()), self.inside.sum()
+        lost, basin = sum(
+            result["metrics"]["share_of_water"]
+            * result["metrics"]["basin_cells"]
+            for result in self.no_way()), self.inside.sum()
         most = limit("max_stranded_share")
         made.append(["Water that DHSVM leads to no channel",
                      ("at most {}% of the basin", 100 * most) if most
@@ -2346,7 +2353,7 @@ class Case:
             if good is None:
                 text += (". DHSVM's sum of the precipitation can be off by up "
                          "to {} mm as well, and nobody can say by how much, "
-                         "because the case has another one")
+                         "because the case may have another one")
                 numbers.append(made.unsure)
         return (text, *numbers) if whole else None, OPEN \
             if whole and good is None else word(good and whole)
@@ -2648,14 +2655,15 @@ class Case:
         yield "runs", text + (
             "This sum is off by {} mm at the start and by {} mm at the end, "
             "and the balance takes the one from the other. "
-            + "The precipitation is added up in the same way, and that sum is "
-            "off by {} mm in the whole run. " * (more is not None and rain > 0)
+            + "The precipitation is added up cell by cell too, and that sum "
+            "is off by {} mm in the whole run. " * (more is not None
+                                                    and rain > 0)
             + f"Added up with more digits, {{}} mm are left{part}." + {
                 True: "", False: f" That is {much}. {NO_ROUNDING}: {ends}",
-                None: " The precipitation is added up in the same way, and "
+                None: " The precipitation is added up cell by cell too, and "
                 "that sum can be off by up to {} mm. Nobody can say by how "
-                "much, because the case has another one. So water can be lost "
-                "here, or none."}[good]), \
+                "much, because the case may have another one. So water can be "
+                "lost here, or none."}[good]), \
             *numbers, *((off - TWO_WAYS, off + TWO_WAYS) for off in (
                 self.off("Start"), self.off("End"),
                 *([more] if more is not None and rain > 0 else []))), \

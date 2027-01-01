@@ -370,7 +370,7 @@ def _balance(run):
         text += f"; with the rounding {abs(error):.3f} mm" + (
             ". DHSVM's sum of the precipitation can be off by up to "
             f"{number(run.rain_unsure, 2)} mm as well, and nobody can say by "
-            "how much, because the case has another one"
+            "how much, because the case may have another one"
             if wrong is None else "")
     else:
         text += (". It has the rounding in it, " + (

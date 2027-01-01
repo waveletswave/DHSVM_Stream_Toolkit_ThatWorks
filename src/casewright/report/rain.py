@@ -47,7 +47,9 @@ def near(got, asked):
 
 def most(asked, cells, steps):
     """How far the sum of DHSVM can be off for its rounding, mm, if so much
-    came in."""
+    came in, and as much in each cell. Where the cells that come first, those
+    of the north, get more than the others, it can be up to twice as far
+    (docs/plan/PLAN.md, section 7)."""
     return asked * (cells + steps) * OF_EACH + WRITTEN
 
 

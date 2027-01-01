@@ -668,13 +668,13 @@ package's own values (`chiwawa_gauge_2026_12_30.md`).
 
 ## The tests
 
-3,065 tests pass with Python 3.12 and with 3.11, and none is skipped. 1,118 of
+3,074 tests pass with Python 3.12 and with 3.11, and none is skipped. 1,120 of
 them came with this task, 44 of these after the test with the third reader, 46
 after the third review, 18 after the test with the fourth reader, 46 after the
 fourth review, 54 after the fifth, 122 after the second look at #86, 92 after
 the review of #89, 73 with the rounding of DHSVM's sums, 20 after the runs on
-another basin and 29 after the review of #100; 98 are those of the second part
-of T20.
+another basin, 29 after the review of #100 and 2 after that of #102; 98 are
+those of the second part of T20.
 
 To see whether the tests would notice a fault, 385 small changes were made in
 the new code, one at a time: a limit moved, a sign turned, a line left out, a
@@ -712,7 +712,9 @@ these at first. One makes no difference, and the other six have a test now. Of
 The review of #100 made 146 of its own in both and found seven places without a
 test. Each has one now. Of 71 in what changed after it, five were not noticed
 at first. One makes no difference, one was in a line that is gone, and the
-other three have a test now.
+other three have a test now. The review of #102 made 82 more. Four were not
+noticed: one has a test now, one makes no difference, and two change a number
+by 0.0014 mm at most.
 
 Three cases were found in which the command stopped with an error of Python and
 wrote no page. A model that has just begun has files that are there and still
