@@ -1,6 +1,7 @@
 """Draw the figures that show a user how Forktail works, from two real cases.
 
     python scripts/figures/draw.py FOLDER [FIGURE ...] [--to docs/figures]
+                                   [--pdf]
 
     overview        the whole way, from a boundary to the check report
     terrain         how the basin and its channels are found,
@@ -14,8 +15,9 @@ The first four show Chiwawa River in Washington and the last one Cane Creek in
 North Carolina (cases.py). FOLDER keeps the two cases and what they download,
 90 MB. The first run makes it and needs the network. All numbers that a figure
 says are taken from the cases while it is drawn. It is shown 900 pixels wide
-and saved with twice as many. Needs matplotlib, which the package itself does
-not: pip install -e ".[analysis]".
+and saved with twice as many, or with --pdf as a page whose words and lines are
+sharp at any size. Needs matplotlib, which the package itself does not:
+pip install -e ".[analysis]".
 """
 
 import argparse
@@ -33,8 +35,9 @@ from matplotlib.colors import to_rgb
 from matplotlib.patches import Rectangle
 from pyproj import Transformer
 from relief import LAND, PLANTS, RAIN, SOIL, Relief, class_colors
-from sheet import (ARROW, AXIS, GAP, GIVEN, INK, MARK, POINT, SMALL, SOFT,
-                   STEPS, WATER, Map, Sheet, flow_arrow, ramp, shade)
+from sheet import (ARROW, AXIS, BOLD, GAP, GIVEN, INK, MARK, PAPER, POINT,
+                   SMALL, SOFT, STEPS, THEIRS, WATER, Map, Sheet, flow_arrow,
+                   ramp, shade)
 
 from forktail.dhsvm.directions import dhsvm_targets, stranded
 from forktail.standard_case import read_case
@@ -48,9 +51,11 @@ from lower_dem import lowered  # noqa: E402
 NLDAS2 = PRISM = False
 
 WIDTH = 900
-# the four columns of the figures of a step: left edges, width, top, and the
-# part of Chiwawa's map that is shown
-COLUMNS, WIDE, TOP = (12, 236, 460, 684), 204, 92
+# the upper edge of the frames, and the maps of a figure of one step: the left
+# edges of its four columns, their width and their upper edge. PART is what is
+# shown of Chiwawa's map
+START = 52
+COLUMNS, WIDE, TOP = (16, 239, 462, 685), 199, 90
 PART = (17, 465, 13, 362)
 TALL = WIDE * (PART[1] - PART[0]) / (PART[3] - PART[2])
 LOW = TOP + TALL                                # the lower edge of the maps
@@ -107,22 +112,27 @@ def overview(folder):
         sources += ",\nor NLDAS-2 (NASA), hourly, 12 km"
     if PRISM:
         sources += ";\noptional PRISM adjustment of precipitation"
-    sheet = Sheet(WIDTH, 709 + GAP * sources.count("\n"))
+    more = GAP * sources.count("\n")
+    top, end = START, 682 + more
+    sheet = Sheet(WIDTH, end + 10)
     sheet.title("Workflow for the Chiwawa River basin, Washington")
 
     # what a user gives
-    x, top = 12, 122
-    sheet.panel(x, 80, "a", "Input", NAME)
-    sheet.text(x, 103, "`forktail init`")
+    sheet.frame(8, top, 228, end - top, "a", "Input", NAME)
+    x = 18
+    sheet.command(x, 92, "forktail init")
     ring = np.array(read_polygon(config.basin_polygon, config.crs)[0]
                     .exterior.coords)
-    scale = 176 / np.ptp(ring[:, 1])
+    tall = 222 + 0.6 * more
+    scale = tall / np.ptp(ring[:, 1])
     sheet.shape(np.c_[x + 2 + (ring[:, 0] - ring[:, 0].min()) * scale,
-                      top + (ring[:, 1].max() - ring[:, 1]) * scale],
+                      130 + (ring[:, 1].max() - ring[:, 1]) * scale],
                 "#eceef1", GIVEN, 1.8)
-    sheet.text(x + 104, 152, "Basin\nboundary")
-    sheet.text(x + 104, 190, "vector\npolygon", color=SOFT)
-    sheet.text(x, 338, "Configuration file")
+    at = x + 0.57 * tall
+    sheet.text(at, 164, "Basin\nboundary", **BOLD)
+    sheet.text(at, 202, "vector\npolygon", color=SOFT)
+    y = 164 + tall
+    sheet.text(x, y, "Configuration file", **BOLD)
     # the lines are those of the case
     given = yaml.safe_load((folder / "chiwawa/forktail.yaml").read_text())
     lines = []
@@ -131,77 +141,80 @@ def overview(folder):
         lines += [f"{name}:", *(f"  {key}: {given[name][key]}"
                                 for key in keys)]
     lines.append("  ...")
-    sheet.box(x, 350, 208, 17 * len(lines) + 15)
+    high = 17 * len(lines) + 15
+    sheet.box(x, y + 10, 208, high, facecolor=PAPER)
     for i, line in enumerate(lines):
-        sheet.text(x + 9, 371 + i * 17, f"`{line}`", wide=194)
-    sheet.text(x, 563, "All other data are downloaded\n(conterminous US) or "
-               "supplied\nby the user", color=SOFT, wide=216)
+        sheet.text(x + 9, y + 31 + i * 17, f"`{line}`", wide=194)
+    sheet.text(x, y + high + 34, "All other data are\ndownloaded (conterminous"
+               "\nUS) or supplied by the user", color=SOFT, wide=208)
 
     # what Forktail makes of it
-    x, wide = 252, 402
-    sheet.panel(x, 80, "b", "Data retrieval and preprocessing", NAME)
-    sheet.text(x, 103, "`forktail build`")
+    sheet.frame(262, top, 396, end - top, "b",
+                "Data retrieval and preprocessing", NAME)
+    x, wide = 274, 372
+    sheet.command(x, 92, "forktail build")
     relief = Relief(case, right=148, tilt=38, width=2 * wide, raise_=1.6)
-    y = top
+    y = 126
     for name, said, layer, below in (
-            ("Meteorological forcing", sources, relief.weather, 96),
-            ("Land cover", "Annual NLCD (USGS), 30 m", relief.plants, 96),
+            ("Meteorological forcing", sources, relief.weather, 94),
+            ("Land cover", "Annual NLCD (USGS), 30 m", relief.plants, 94),
             ("Soil texture and depth", "texture: SOLUS100 (USDA), 100 m\n"
-             "depth: PNNL formula (slope, elevation)", relief.soil, 96),
+             "depth: PNNL formula (slope, elevation)", relief.soil, 94),
             ("Terrain and channel network", "3DEP (USGS), 10 m",
-             relief.terrain, 119)):
+             relief.terrain, 115)):
         sheet.picture(layer(), x, y, wide)
-        sheet.text(x + 2, y + below, name)
+        sheet.text(x + 2, y + below, name, **BOLD)
         sheet.text(x + 2, y + below + 18, said, color=SOFT)
-        y += 135 + GAP * said.count("\n")
-    end = y + 2
+        y += 130 + GAP * said.count("\n")
 
     # the run is the user's
-    x, wide = 700, 188
-    sheet.panel(x, 80, "c", "Model simulation", NAME)
-    sheet.text(x, 103, "Run by the user", color=SOFT)
-    for y, name, words, commands in (
-            (118, "DHSVM", "input file, maps,\nchannels, forcing",
-             "`cd output/dhsvm`\n`DHSVM INPUT`"),
-            (250, "EF5/CREST", "control file, maps,\nforcing, parameters",
-             "`cd output/ef5`\n`ef5 control.txt`")):
-        sheet.box(x, y, wide, 122)
-        sheet.text(x + 12, y + 24, name)
-        sheet.text(x + 12, y + 43, words, color=SOFT, wide=wide - 20)
-        sheet.text(x + 12, y + 88, commands, wide=wide - 20)
-    dashed = {"linestyle": (0, (4, 3))}
-    sheet.box(x, 382, wide, 32, **dashed)
-    sheet.text(x + 12, 403, "Other models (adapter)", color=SOFT,
-               wide=wide - 20)
+    x, wide = 694, 188
+    y, gap = end - 213, 14 + more / 8
+    sheet.frame(x - 10, top, wide + 20, y - 26 - top, "c", "Model simulation",
+                NAME)
+    sheet.text(x, 104, "Run by the user", color=SOFT)
+    at = 114
+    high = (y - 70 - at) / 2 - gap
+    for name, words, commands in (
+            ("DHSVM", "input file, maps,\nchannels, forcing",
+             "cd output/dhsvm\nDHSVM INPUT"),
+            ("EF5/CREST", "control file, maps,\nforcing, parameters",
+             "cd output/ef5\nef5 control.txt")):
+        sheet.box(x, at, wide, high)
+        sheet.text(x + 10, at + 23, name, **BOLD)
+        sheet.text(x + 10, at + 42, words, color=SOFT, wide=wide - 18)
+        sheet.command(x + 10, at + high - 52, commands, THEIRS)
+        at += high + gap
+    sheet.box(x, at, wide, 34, linestyle=(0, (4, 3)))
+    sheet.text(x + 10, at + 22, "Other models (adapter)", color=SOFT,
+               wide=wide - 18)
 
     # what Forktail says of the case and the run
-    y = 472
-    sheet.panel(x, y, "d", "Verification", NAME)
-    sheet.text(x, y + 23, "`forktail report`")
-    sheet.box(x, y + 38, wide, 138)
-    sheet.text(x + 12, y + 62, "Check report")
-    sheet.text(x + 12, y + 84, "basin and outlet\ndrainage to channels\n"
+    sheet.frame(x - 10, y, wide + 20, end - y, "d", "Verification", NAME)
+    sheet.command(x, y + 40, "forktail report")
+    sheet.box(x, y + 75, wide, 128)
+    sheet.text(x + 10, y + 97, "Check report", **BOLD)
+    sheet.text(x + 10, y + 117, "basin and outlet\ndrainage to channels\n"
                "forcing time stamps\nwater balance\nstreamflow at outlet",
-               color=SOFT, wide=wide - 20)
+               color=SOFT, wide=wide - 18)
 
     # from one to the next
-    sheet.arrow((224, 442), (247, 442))
-    grey = {"color": ARROW, "lw": 1.5 * POINT}
-    sheet.ax.plot([660, 668, 668, 660], [top + 6, top + 6, end, end], **grey,
-                  solid_joinstyle="miter")
-    sheet.arrow((668, 179), (697, 179))
-    sheet.arrow((668, 311), (697, 311))
-    sheet.ax.plot([668, 699], [398, 398], **grey | {"lw": 1.1 * POINT},
-                  **dashed)
-    sheet.arrow((x + wide / 2, 418), (x + wide / 2, 449))
+    for left in (236, 658):
+        sheet.arrow((left + 2, 330), (left + 24, 330))
+    sheet.arrow((x + wide / 2, y - 24), (x + wide / 2, y - 2))
     return sheet
 
 
-def panels(sheet, names, notes, y):
-    """The names of the four columns, and what there is to say of them."""
+def columns(title, names, notes):
+    """A sheet with a frame for each of the four columns, and under the maps
+    what there is to say of them."""
+    end = LOW + 91 + GAP * max(note.count("\n") for note in notes)
+    sheet = Sheet(WIDTH, end + 10)
+    sheet.title(title)
     for x, letter, name, note in zip(COLUMNS, "abcd", names, notes):
-        sheet.panel(x, TOP - 14, letter, name, wide=WIDE + 10)
-        sheet.text(x, y, note, color=SOFT, wide=WIDE + 11)
+        sheet.frame(x - 8, START, WIDE + 16, end - START, letter, name)
+        sheet.text(x, LOW + 80, note, color=SOFT, wide=WIDE + 4)
+    return sheet
 
 
 def terrain(folder):
@@ -212,19 +225,17 @@ def terrain(folder):
     outlet = case.network.outlets.iloc[0]
     overlap = case.checks["basin.outline"].found["overlap"]
     begin = config.routing.channel_area
-    sheet = Sheet(WIDTH, 498)
-    sheet.title("Terrain and channel network, Chiwawa River basin")
-    panels(sheet, (
+    sheet = columns("Terrain and channel network, Chiwawa River basin", (
         "DEM and basin boundary", "D8 flow direction", "Delineated basin",
         "Channel network"), (
-        f"3DEP (USGS), 1/3 arc-second\n(about 10 m), averaged to\n"
+        f"USGS 3DEP, 1/3 arc-second\n(about 10 m), averaged to\n"
         f"{grid.dx:g} m. Purple: given boundary",
         f"Detail of (a), {grid.dx:g} m cells.\nBlue: channel cells",
         f"{outlet.drainage_area / 1e6:.0f} km² upstream of the\noutlet. "
         f"Overlap with the given\nboundary: {overlap:.1%}",
         f"Initiation threshold\n{begin / 1e6:g} km²; "
         f"{len(case.network.reaches)} reaches with\nslope, width and bank "
-        "height"), LOW + 80)
+        "height"))
 
     # the elevations, the boundary, and where the next picture lies
     color = LAND(land.height)[..., :3] * land.light
@@ -271,7 +282,7 @@ def terrain(folder):
         np.log(area / cell) / np.log(most / cell), 0, 1)))[..., :3]))
     c.edge(land.inside, 0.9)
     sheet.color_bar(COLUMNS[2], LOW + 10, WIDE, AREA, cell / 1e6, most / 1e6,
-                    (0.01, 0.1, 1, 10, 100), KM2, by=math.log)
+                    (0.1, 1, 10, 100), KM2, by=math.log)
     d = Map(sheet, grid, COLUMNS[3], TOP, WIDE, PART)
     d.image(land.only(color * 0.72 + 0.28))
     thin, thick = 0.5, 1.9
@@ -305,9 +316,7 @@ def ground(folder):
                        for i, kind in enumerate(classes, 1)), reverse=True)
     most, name = share("soil")[0]
     limits = config.soil.depth.formula
-    sheet = Sheet(WIDTH, 498)
-    sheet.title("Soil and vegetation, Chiwawa River basin")
-    panels(sheet, (
+    sheet = columns("Soil and vegetation, Chiwawa River basin", (
         "Soil texture", "Soil depth", "Land cover", "Leaf area index"), (
         "SOLUS100 (USDA-NRCS),\n100 m, 0 to 100 cm. Class:\n"
         f"{name.replace('_', ' ')} in {most:.1%} of cells",
@@ -316,7 +325,7 @@ def ground(folder):
         f"Annual NLCD (USGS), 30 m,\n{config.vegetation.year}; class at the "
         "cell centre",
         "Uppermost canopy, its height\nin parentheses. Tabulated\nvalues, "
-        "not calibrated"), LOW + 80)
+        "not calibrated"))
 
     # the clay, the depth and the vegetation classes
     for x, field, colors, low, high, ticks, words in (
@@ -337,14 +346,14 @@ def ground(folder):
                          * (1 + 0.5 * (land.light - 1))))
     map_.edge(land.inside, 0.7)
     # the six largest classes, the long names in the first column
-    for i, name in enumerate(sorted(
-            (name for _, name in share("vegetation")[:6]), key=len,
-            reverse=True)):
+    said = {name.replace("_", " ").replace("ice snow", "ice and snow"): name
+            for _, name in share("vegetation")[:6]}
+    for i, name in enumerate(sorted(said, key=len, reverse=True)):
         x, y = COLUMNS[2] + 126 * (i // 3), LOW + 9 + 18 * (i % 3)
-        sheet.ax.add_patch(Rectangle((x, y), 11, 10, facecolor=PLANTS[name],
-                                     edgecolor=AXIS, linewidth=0.5))
-        sheet.text(x + 16, y + 10, name.replace("_", " ").replace(
-            "ice snow", "ice and snow"), SMALL, SOFT)
+        sheet.ax.add_patch(Rectangle(
+            (x, y), 11, 10, facecolor=PLANTS[said[name]], edgecolor=AXIS,
+            linewidth=0.5))
+        sheet.text(x + 16, y + 10, name, SMALL, SOFT)
 
     # what a class brings
     ax = sheet.chart(COLUMNS[3] + 38, TOP, WIDE - 38, TALL + 14)
@@ -384,8 +393,13 @@ def forcing(folder):
     to_map = Transformer.from_crs(f.crs, grid.crs, always_xy=True)
     rows, cols = np.nonzero(f.needed)
     total = np.nansum(f.values["precipitation"], axis=0)[rows, cols]
-    sheet = Sheet(WIDTH, 517)
+    end = LOW + 91 + GAP * 3
+    sheet = Sheet(WIDTH, end + 10)
     sheet.title("Meteorological forcing, Chiwawa River basin")
+    left = COLUMNS[1] - 8
+    sheet.frame(8, START, WIDE + 16, end - START, "a", "Forcing grid")
+    sheet.frame(left, START, WIDTH - 8 - left, end - START, "b",
+                "Hourly forcing at one cell")
 
     # the cells that serve the basin, with their precipitation
     low, high = 100, 950
@@ -400,12 +414,11 @@ def forcing(folder):
         edgecolors="white", linewidths=0.45, zorder=2))
     a.edge(land.inside, 0.8)
     a.scale_bar(5)
-    sheet.panel(COLUMNS[0], TOP - 14, "a", "Forcing grid", wide=WIDE)
     sheet.color_bar(COLUMNS[0], LOW + 10, WIDE, RAIN, low, high,
                     (200, 400, 600, 800), "Precipitation (mm)")
     sheet.text(COLUMNS[0], LOW + 80, "AORC (NOAA), 800 m grid:\n"
                f"{len(total)} cells, each a DHSVM\nstation. Total of October"
-               "\nand November 2012", color=SOFT, wide=WIDE + 8)
+               "\nand November 2012", color=SOFT, wide=WIDE + 4)
 
     # one of them, in the middle, as DHSVM gets it
     x, y = to_map.transform(f.x[cols], f.y[rows])
@@ -421,7 +434,6 @@ def forcing(folder):
         timedelta(hours=zone))), 8
     begin = int((first - f.start) / f.step)
     hours = np.arange(24 * days + 1) / 24
-    sheet.panel(COLUMNS[1], TOP - 14, "b", "Hourly forcing at one cell")
     for i, (name, words, lowest, highest, step) in enumerate((
             ("air_temperature", "Air temperature (°C)", 0, 16, 8),
             ("relative_humidity", "Relative humidity (%)", 0, 100, 50),
@@ -435,7 +447,7 @@ def forcing(folder):
                      f"{values.max():.3g}")
         x, y = COLUMNS[1 + i % 3], TOP + 24 + (TALL - 106) * (i // 3)
         sheet.text(x, y - 12, words, SMALL)
-        ax = sheet.chart(x + 26, y, WIDE - 26, 96)
+        ax = sheet.chart(x + 26, y, WIDE - 33, 96)
         ax.set_xlim(0, days)
         ax.set_ylim(lowest, highest)
         ax.set_yticks(np.arange(lowest, highest + 1, step))
@@ -448,7 +460,7 @@ def forcing(folder):
         else:
             ax.step(hours, np.r_[values, values[-1]], where="post",
                     color="#3c669e", lw=1.3)
-    sheet.text(COLUMNS[2] + 13 + WIDE / 2, LOW + 54, "Day of October 2012 "
+    sheet.text(COLUMNS[2] + 10 + WIDE / 2, LOW + 54, "Day of October 2012 "
                f"(UTC{zone:+g})".replace("-", "\N{MINUS SIGN}"), SMALL,
                ha="center")
     sheet.text(COLUMNS[1], LOW + 80, "\n".join([
@@ -459,7 +471,7 @@ def forcing(folder):
         "Alternatives to AORC: " + "NLDAS-2 (NASA), 12 km; " * NLDAS2
         + "station records; NetCDF grids.",
         *["Optional: hourly precipitation scaled to PRISM monthly totals."]
-        * PRISM]), color=SOFT, wide=WIDTH - 8 - COLUMNS[1])
+        * PRISM]), color=SOFT, wide=WIDTH - 12 - COLUMNS[1])
     return sheet
 
 
@@ -480,7 +492,7 @@ def undrained(folder):
     if place[stay] != 1 or not loop[stay] or not land.channel[sill]:
         sys.exit("the largest place of Cane Creek is not where it was")
     high = f"{z[sill] - z[stay]:.1f} m"
-    sheet = Sheet(WIDTH, 508)
+    sheet = Sheet(WIDTH, 500)
     sheet.title("Cells without drainage to a channel, Cane Creek, North "
                 "Carolina")
 
@@ -490,7 +502,7 @@ def undrained(folder):
     color = land.only(LAND(land.height * 0.8)[..., :3] * land.light * 0.5
                       + 0.5)
     color[place > 0] = to_rgb(MARK)
-    a = Map(sheet, grid, 12, TOP, WIDE, part)
+    a = Map(sheet, grid, 16, TOP, 200, part)
     a.image(color)
     a.edge(inside, 0.8)
     a.channels(land.case, 0.5, 1.5)
@@ -504,14 +516,14 @@ def undrained(folder):
     a.frame(window, 1, z=7)
     a.scale_bar(0.5)
     low = TOP + a.height
-    sheet.ax.add_patch(Rectangle((12, low + 11), 11, 10, facecolor=MARK,
+    sheet.ax.add_patch(Rectangle((16, low + 11), 11, 10, facecolor=MARK,
                                  linewidth=0))
-    sheet.text(28, low + 21, "undrained", SMALL, SOFT)
-    sheet.ax.plot([112, 132], [low + 16] * 2, color=WATER, lw=1.6)
-    sheet.text(138, low + 21, "channel", SMALL, SOFT)
+    sheet.text(32, low + 21, "undrained", SMALL, SOFT)
+    sheet.ax.plot([116, 136], [low + 16] * 2, color=WATER, lw=1.6)
+    sheet.text(142, low + 21, "channel", SMALL, SOFT)
 
     # the largest of these places, cell by cell
-    x, wide = 242, 312
+    x, wide = 240, 312
     b = Map(sheet, grid, x, TOP, wide, window)
     piece = z[top:end, left:right]
     tint = LAND(np.clip((np.nan_to_num(z) - piece.min()) / np.ptp(piece), 0, 1)
@@ -535,11 +547,11 @@ def undrained(folder):
         sheet.text(at + 30, low + 21, words, SMALL, SOFT)
 
     # the way from the side, before and after
-    left = x + wide + 26
+    left = x + wide + 24
     before, now = (np.array([height[cell] for cell in way])
                    for height in (z, after))
     floor = 203
-    ax = sheet.chart(left + 52, TOP, WIDTH - 64 - left, b.height)
+    ax = sheet.chart(left + 54, TOP + 4, WIDTH - 70 - left, b.height - 4)
     ax.set_xlim(-0.5, len(way) - 0.5)
     ax.set_ylim(floor, 208)
     ax.set_xticks([])
@@ -563,27 +575,27 @@ def undrained(folder):
             (6.45, now[-1] + 0.98, "channel", WATER, "right")):
         ax.text(px, py, words, fontsize=SMALL * POINT, color=ink, ha=side,
                 va="bottom")
-    sheet.text(left + 14, TOP + b.height / 2, "Elevation (m)", SMALL,
+    sheet.text(left + 11, TOP + b.height / 2, "Elevation (m)", SMALL,
                rotation=90, ha="center", va="center")
-    sheet.text(left + 52 + (WIDTH - 64 - left) / 2, low + 21,
+    sheet.text(left + 54 + (WIDTH - 70 - left) / 2, low + 21,
                f"Flow path ({grid.dx:g} m cells)", SMALL, ha="center")
 
     share = first["stranded_share"]
     for px, letter, room, name, note in (
-            (12, "a", 218, "Location",
+            (16, "a", 200, "Location",
              f"{first['stranded_cells']} of {first['basin_cells']:,} cells "
              f"({share:.1%}) at\n{len(first['places'])} locations. `forktail "
              "build`\nstops and lists them"),
-            (x, "b", wide + 12, "Opposing flow directions",
+            (x, "b", wide, "Opposing flow directions",
              f"Detail of (a), directions as in DHSVM. The\nadjacent channel "
              f"cell lies {high} higher. Water\nfrom {(place == 1).sum()} "
-             "cells stays on the surface.\nDHSVM issues no warning"),
-            (left, "c", WIDTH - 8 - left, "DEM correction",
+             "cells stays on the surface. DHSVM\nissues no warning"),
+            (left, "c", WIDTH - 16 - left, "DEM correction",
              f"`lower_dem.py` lowers {(fall > 0).sum()} cells by at most\n"
              f"{fall.max():.2f} m. Natural depressions (lakes,\nsinkholes) "
              "should not be corrected")):
-        sheet.panel(px, TOP - 14, letter, name)
-        sheet.text(px, low + 48, note, color=SOFT, wide=room)
+        sheet.frame(px - 8, START, room + 16, 490 - START, letter, name)
+        sheet.text(px, low + 48, note, color=SOFT, wide=room + 4)
     return sheet
 
 
@@ -596,14 +608,17 @@ def main():
     parser.add_argument("folder", type=Path)
     parser.add_argument("figure", nargs="*", help=", ".join(FIGURES))
     parser.add_argument("--to", type=Path, default=ROOT / "docs" / "figures")
+    parser.add_argument("--pdf", action="store_true", help="write PDF and not "
+                        "PNG, for slides and for print")
     args = parser.parse_args()
     for name in args.figure:
         if name not in FIGURES:
             parser.error(f"no figure {name}; there are {', '.join(FIGURES)}")
     args.to.mkdir(parents=True, exist_ok=True)
     for name in args.figure or FIGURES:
-        FIGURES[name](args.folder).save(args.to / f"{name}.png")
-        print(f"wrote {args.to / name}.png")
+        path = args.to / f"{name}{'.pdf' if args.pdf else '.png'}"
+        FIGURES[name](args.folder).save(path)
+        print(f"wrote {path}")
 
 
 if __name__ == "__main__":

@@ -23,12 +23,16 @@ from PIL import Image  # noqa: E402
 
 INK, SOFT = "#1f2328", "#4b535d"
 AXIS, GRID, ARROW = "#8c959f", "#e6e8eb", "#3c4043"
+LINE, STRIP, PAPER = "#aab2bc", "#e9ecf1", "#f7f8fa"
 GIVEN, WATER, MARK = "#5b3fc8", "#1b64be", "#b3261e"
-HEAD, TEXT, CODE, SMALL = 19, 16, 14.5, 14.5    # size of letters, pixels
+# the commands of Forktail and those of a model: ground, line and letters
+OURS, THEIRS = ("#f1edfb", "#ab9be6", "#3f2b92"), ("#f1f3f5", LINE, INK)
+HEAD, TEXT, CODE, SMALL = 20, 16, 14.5, 14.5    # size of letters, pixels
 GAP = 19                                        # from one line to the next
+HIGH = 30                                       # the strip on top of a frame
 POINT = 0.72                                    # points in a pixel
 BOLD = {"weight": 700}
-BIRD = Path(__file__).resolve().parents[2] / "docs/figures/forktail.svg"
+BIRD = Path(__file__).resolve().parents[2] / "docs/figures/black_bird.svg"
 # the steps of ESRI's flow directions, rows and columns
 STEPS = {1: (0, 1), 2: (1, 1), 4: (1, 0), 8: (1, -1), 16: (0, -1),
          32: (-1, -1), 64: (-1, 0), 128: (-1, 1)}
@@ -41,15 +45,15 @@ def known(*names):
 
 
 # Latin Modern is the typeface of LaTeX, Computer Modern, with more letters and
-# signs. It is free: the package fonts-lmodern of Debian and Ubuntu, or
+# signs, and this is its sans serif. It is free: the package fonts-lmodern of
+# Debian and Ubuntu, or
 # https://www.gust.org.pl/projects/e-foundry/latin-modern. With another one the
 # lines have other lengths
-ROMAN = known("LM Roman 10", "CMU Serif", "DejaVu Serif")
-LARGE = known("LM Roman 12", "CMU Serif", "DejaVu Serif")
+SANS = known("LM Sans 10", "CMU Sans Serif", "DejaVu Sans")
 MONO = known("LM Mono Light 10", "CMU Typewriter Text", "DejaVu Sans Mono")
-# It was cut for ink, which spreads. On a screen its thin strokes are too thin,
-# so every letter that is not bold gets a line around it, this wide in pixels
-STROKE = 0.3
+# It was cut for ink, which spreads, and looks thin on a screen. So every
+# letter that is not bold gets a line around it, this wide in pixels
+STROKE = 0.2
 
 
 def ramp(*colors):
@@ -61,7 +65,7 @@ class Sheet:
 
     def __init__(self, width, height, times=2):
         self.width, self.height, self.times = width, height, times
-        plt.rcParams.update({"font.family": ROMAN,
+        plt.rcParams.update({"font.family": SANS,
                              "axes.unicode_minus": False})
         self.fig = plt.figure(figsize=(width / 100, height / 100),
                               dpi=100 * times, facecolor="white")
@@ -101,45 +105,57 @@ class Sheet:
 
     def box(self, x, y, width, height, **more):
         self.ax.add_patch(Rectangle(
-            (x, y), width, height, zorder=1, **{
-                "facecolor": "white", "edgecolor": AXIS,
+            (x, y), width, height, **{
+                "facecolor": "white", "edgecolor": AXIS, "zorder": 1,
                 "linewidth": 1.1 * POINT} | more))
 
-    def panel(self, x, y, letter, words, size=TEXT, wide=None):
-        """The name of a part of the figure, after its letter."""
-        space = self.text(x, y, f"({letter})", size, **BOLD) + 6
-        self.text(x + space, y, words, size, wide=wide and wide - space)
+    def frame(self, x, y, width, height, letter, words, size=TEXT):
+        """A part of the figure in its frame, with its name after its letter
+        in a strip at the top."""
+        self.box(x, y, width, height, zorder=0, edgecolor=LINE)
+        self.box(x, y, width, HIGH, zorder=0, edgecolor=LINE, facecolor=STRIP)
+        base = y + HIGH / 2 + size * 0.35
+        space = 9 + self.text(x + 9, base, f"({letter})", size, **BOLD) + 6
+        self.text(x + space, base, words, size, wide=width - 6 - space)
 
-    def title(self, words, width=96):
-        """What the figure shows, and in the other corner the forktail."""
-        self.text(12, 34, words, HEAD, family=LARGE, **BOLD)
+    def command(self, x, y, words, look=OURS):
+        """Commands as they are typed, in a box whose upper left corner is
+        given. Gives back its lower edge."""
+        ground, line, ink = look
+        lines = words.split("\n")
+        long = max(self.text(x + 8, y + 17 + 17 * i, f"`{line_}`", color=ink)
+                   for i, line_ in enumerate(lines))
+        high = 17 * len(lines) + 8
+        self.box(x, y, long + 16, high, facecolor=ground, edgecolor=line)
+        return y + high
+
+    def title(self, words, width=36):
+        """What the figure shows, and in the other corner the name of the
+        package with its bird."""
+        self.text(12, 34, words, HEAD, **BOLD)
         drawing = ElementTree.parse(BIRD).getroot()
-        left, top, wide, _ = map(float, drawing.get("viewBox").split())
-        scale, x, y = width / wide, self.width - 10 - width, 5
-        codes = {"M": Line.MOVETO, "L": Line.LINETO, "Q": Line.CURVE3,
-                 "C": Line.CURVE4}
+        scale = width / float(drawing.get("viewBox").split()[2])
+        x, y = self.width - 8 - width, 7
+        codes = {"M": Line.MOVETO, "L": Line.LINETO, "C": Line.CURVE4}
         for part in drawing.iter("{http://www.w3.org/2000/svg}path"):
             points, kinds = [], []
-            for kind, numbers in re.findall(r"([MLQCZ])([^MLQCZ]*)",
+            for kind, numbers in re.findall(r"([MLCZ])([^MLCZ]*)",
                                             part.get("d")):
                 if kind == "Z":
                     points.append(points[-1])
                     kinds.append(Line.CLOSEPOLY)
                     continue
                 pairs = np.array(numbers.split(), float).reshape(-1, 2)
-                points += list((pairs - (left, top)) * scale + (x, y))
+                points += list(pairs * scale + (x, y))
                 kinds += [codes[kind]] * len(pairs)
-            self.ax.add_patch(PathPatch(
-                Line(points, kinds), facecolor=part.get("fill"),
-                edgecolor=part.get("stroke", "none"), linewidth=float(
-                    part.get("stroke-width", 0)) * scale * POINT,
-                capstyle="round", joinstyle="round", zorder=3))
-        self.text(x - 6, 34, "Forktail", HEAD, family=LARGE, ha="right")
+            self.ax.add_patch(PathPatch(Line(points, kinds), linewidth=0,
+                                        facecolor=part.get("fill"), zorder=3))
+        self.text(x - 4, 34, "Forktail", HEAD, ha="right", **BOLD)
 
     def arrow(self, a, b):
         self.ax.add_patch(FancyArrowPatch(
-            a, b, arrowstyle="-|>,head_length=0.6,head_width=0.28",
-            mutation_scale=10, linewidth=1.5 * POINT, color=ARROW, shrinkA=0,
+            a, b, arrowstyle="-|>,head_length=0.6,head_width=0.34",
+            mutation_scale=14, linewidth=2.2 * POINT, color=ARROW, shrinkA=0,
             shrinkB=0, zorder=4, joinstyle="miter", capstyle="butt"))
 
     def picture(self, rgba, x, y, width):
@@ -191,16 +207,21 @@ class Sheet:
 
     def save(self, path):
         """Write a PNG, without the transparency that matplotlib adds to it:
-        nothing of a sheet is transparent, and the file is a tenth smaller."""
+        nothing of a sheet is transparent, and the file is a tenth smaller. Or
+        a PDF, whose words and lines stay sharp however large they are shown,
+        with the maps as they are in the PNG."""
         self.fig.canvas.draw()          # now every number of an axis is there
         for words in self.fig.findobj(Text):
             if words.get_weight() != BOLD["weight"] and \
                     not words.get_path_effects():
                 words.set_path_effects([withStroke(
                     linewidth=STROKE * POINT, foreground=words.get_color())])
-        self.fig.canvas.draw()
-        Image.fromarray(np.asarray(self.fig.canvas.buffer_rgba())[..., :3]
-                        ).save(path, optimize=True)
+        if path.suffix == ".pdf":
+            self.fig.savefig(path, metadata={"CreationDate": None})
+        else:
+            self.fig.canvas.draw()
+            Image.fromarray(np.asarray(self.fig.canvas.buffer_rgba())[..., :3]
+                            ).save(path, optimize=True)
         plt.close(self.fig)
 
 

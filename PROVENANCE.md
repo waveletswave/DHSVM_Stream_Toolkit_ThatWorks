@@ -101,8 +101,10 @@ data with their terms.
 the same four sources. The boundary of the Chiwawa in them is the outline of the
 basin mask of PNNL's example, which is under BSD 2-clause
 (`LICENSES/DHSVM-PNNL.txt`), and that of Cane Creek is
-`docs/examples/cane_creek.geojson`. The bird in them, `forktail.svg`, was drawn
-for this repository.
+`docs/examples/cane_creek.geojson`. The bird in them, `black_bird.svg`, is the
+black bird of Noto Emoji, copyright Google Inc., under the Apache License 2.0
+(`LICENSES/Apache-2.0.txt`). Its paths were written in another way, and the
+picture is the same.
 `tests/fixtures/taudem/camp_branch.txt`: a table that TauDEM 5.3.8 wrote for
 Camp Branch, from the directions and the elevation of this package.
 `docs/audit/chiwawa_gauge_2026_12_30/`: small tables and three figures. The

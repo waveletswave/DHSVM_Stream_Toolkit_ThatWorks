@@ -48,7 +48,7 @@ def test_a_value_that_is_changed_has_its_place_in_the_example(cases):
 
 
 def test_the_commands_in_the_figures_exist(capsys):
-    said = set(re.findall(r"`forktail (\w+)`", (FIGURES / "draw.py")
+    said = set(re.findall(r'"forktail (\w+)"', (FIGURES / "draw.py")
                           .read_text(encoding="utf-8")))
     assert said == {"init", "build", "report"}
     for command in said:
