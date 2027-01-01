@@ -28,7 +28,7 @@ from forktail.ef5.check import LOG
 from forktail.ef5.settings import DERIVED
 from forktail.ef5.terrain import EF5Error
 from forktail.evapotranspiration import add_evapotranspiration
-from forktail.forcing import (AORC, ForcingError, add_forcing,
+from forktail.forcing import (FETCHED, ForcingError, add_forcing,
                               clock_name)
 from forktail.network import NetworkError
 from forktail.report.runs import ResultError
@@ -230,7 +230,7 @@ def _validate(args):
         ) + f"kept in {config.cache_dir}"
     if config.forcing is not None:
         weather = config.forcing.form + ", " + (
-            f"kept in {config.cache_dir}" if config.forcing.form == AORC
+            f"kept in {config.cache_dir}" if config.forcing.form in FETCHED
             else str(config.forcing.path) if config.forcing.path
             else ", ".join(s.name for s in config.forcing.stations))
     if vegetation is not None:

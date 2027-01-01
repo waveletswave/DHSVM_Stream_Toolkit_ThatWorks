@@ -21,7 +21,7 @@ import yaml
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
-from forktail import aorc, nlcd, threedep
+from forktail import aorc, nlcd, nldas2, threedep
 from forktail.basin import (MAX_OUTLET_DISTANCE, MIN_OVERLAP,
                             OTHER_OUTLETS_LIMIT)
 from forktail.channels import CUT_FRACTION, REGIONS, HydraulicGeometry
@@ -34,7 +34,7 @@ from forktail.ef5 import states as ef5_states
 from forktail.ef5.settings import (DERIVED, PAIRS, PARAMETERS,
                                    parameters_of)
 from forktail.downloads import DownloadError
-from forktail.forcing import AORC, clock_name
+from forktail.forcing import AORC, FETCHED, NLDAS2, clock_name
 from forktail.grid import (check_discretization, check_routing_resolution,
                            crs_problem)
 from forktail.routing import ENGINES
@@ -194,7 +194,7 @@ class ForcingOptions:
     """Where the forcing comes from, and how its files are read; see
     forcing.py."""
 
-    form: str                   # one of FORCING_FORMS, or AORC
+    form: str                   # one of FORCING_FORMS, or of FETCHED
     utc_offset: timedelta       # of the clock of the time stamps
     stamp: str                  # one of STAMPS: which end of an interval
     interpolation: str          # one of INTERPOLATIONS
@@ -209,7 +209,7 @@ class ForcingOptions:
     crs: CRS | None = None      # None: the file names it,
     variables: dict | None = None   # {name: (name in the file, unit or None
     #                                 for the one in the file)}
-    missing_in_basin: str = "stop"  # or "nearest"; for "grid" and AORC
+    missing_in_basin: str = "stop"  # or "nearest"; not for "stations"
 
 
 @dataclass(frozen=True)
@@ -940,7 +940,7 @@ class _Checker:
         keys = {stations: ("stations", "columns", "header_lines", *of_files),
                 grid: ("path", "crs", "variables", "elevation",
                        "missing_in_basin", *of_files),
-                AORC: ("missing_in_basin",)}
+                **dict.fromkeys(FETCHED, ("missing_in_basin",))}
         every = dict.fromkeys(key for names in keys.values() for key in names)
         section = self.section(data, "forcing", (
             "form", *every, "fill_gaps_up_to", "interpolation",
@@ -966,12 +966,13 @@ class _Checker:
             longest_gap=self.count(section, "forcing.fill_gaps_up_to"),
             on_clock_problem=self.choice(
                 section, "forcing.on_clock_problem", ("stop", "report")))
-        if form == AORC:
+        if form in FETCHED:
+            product = {AORC: aorc, NLDAS2: nldas2}[form]
             options.update(utc_offset=timedelta(0), stamp="end",
-                           wind_height=aorc.WIND_HEIGHT)
+                           wind_height=product.WIND_HEIGHT)
             try:
                 if period is not None:
-                    aorc.moments(period)
+                    product.moments(period)
             except DownloadError as exc:
                 self.problem("period.start", str(exc))
         else:

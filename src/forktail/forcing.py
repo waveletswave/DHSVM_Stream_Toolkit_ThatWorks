@@ -9,6 +9,8 @@ Where it comes from, ``forcing.form`` in the configuration:
                grid of its own, and the elevation of its cells
     aorc       AORC, hourly on a grid of 30 arc seconds, fetched for the cells
                that the basin needs (aorc.py). From there on it is a grid
+    nldas2     NLDAS-2, hourly on a grid of 1/8 degree, in the same way
+               (nldas2.py)
 
 All give the six variables of standard_case.FORCING_VALUES for intervals of
 equal length. The case keeps the time step of the source; an adapter makes
@@ -53,13 +55,13 @@ from pyproj.exceptions import CRSError as ProjError
 from rasterio.crs import CRS
 from rasterio.errors import CRSError
 
-from forktail import aorc
+from forktail import aorc, nldas2
 from forktail.standard_case import (FORCING_FORMS, FORCING_VALUES, GROUND,
                                     Forcing, file_source, forcing_limits)
 from forktail.sun import sky_radiation
 from forktail.units import converted, known_unit, unit_problem
 
-AORC = "aorc"           # the form that is fetched and then is a grid
+AORC, NLDAS2 = FETCHED = "aorc", "nldas2"    # are fetched and then are a grid
 # The share of the records with shortwave that may lie above the top of the
 # atmosphere. Read rightly, the clear-sky series of tests/test_forcing.py has
 # none of them, and one hour off it has 9% (docs/plan/PLAN.md 2.5).
@@ -618,6 +620,57 @@ def _aorc(case, options, period, most, dem, cache, say):
                   period)
 
 
+def _nldas2(case, options, period, most, cache, say):
+    """Fetch the cells of NLDAS-2 that the basin needs, and read them as a
+    grid. Their number is looked at before anything is fetched. Which of them
+    have data says the map of their heights, and at last what comes."""
+    whole, moments = nldas2.cells(), nldas2.moments(period)
+    cut = _cut(aorc.stamps(moments), options, period, whole.path)
+    *own, _ = _cells_of_basin(whole, case, options, lambda window: np.ones(
+        [part.stop - part.start for part in window], dtype=bool))
+    _check_number(whole, own[0], most)
+    ground = nldas2.heights(cache)
+    has = np.isfinite(ground[0])
+
+    def has_data(window):
+        if any(at.min() - part.start > nldas2.FAR
+               or part.stop - 1 - at.max() > nldas2.FAR
+               for at, part in zip(own, window)):
+            _stop(whole, "a part of the basin is more than one and a half "
+                  "cells, about 15 km, away from the next cell that has "
+                  "data. Is the basin in the conterminous United States, or "
+                  "close to it?")
+        return has[window]
+    while True:
+        rows, cols, filled = _cells_of_basin(whole, case, options, has_data)
+        weather = nldas2.Weather(moments, rows, cols, ground, cache, say)
+        empty = weather.empty(rows, cols)
+        if not empty.any():
+            break
+        has[rows[empty], cols[empty]] = False
+    return _cells(weather, rows, cols,
+                  _height_notes(case, weather, rows, cols) + filled, cut,
+                  options, period)
+
+
+def _height_notes(case, file, rows, cols):
+    """A note where the basin is far from the heights that the numbers of a
+    coarse grid are for: its temperature then hangs on the lapse rate."""
+    inside = case.fields["basin_mask"].values == 1
+    nearest, _ = needed_cells(
+        np.stack(case.grid.centres(*np.nonzero(inside)), axis=1),
+        np.stack(_moved(file.crs, case.grid.crs, file.x[cols], file.y[rows]),
+                 axis=1), np.ones(len(rows), dtype=bool))
+    land = case.fields["elevation"].values[inside].mean(dtype="float64")
+    off = land - file.heights[rows, cols][nearest].mean()
+    return [] if abs(off) <= ELEVATION_NOTE else [
+        f"note: the basin lies at {land:,.0f} m in the mean, {abs(off):,.0f} "
+        f"m {'above' if off > 0 else 'below'} the heights that the numbers of "
+        f"{file.title} are for. A model brings the temperature there by its "
+        f"lapse rate: each degC/km of that is {abs(off) / 1000:.1f} degC in "
+        "the basin"]
+
+
 def _check_number(source, rows, most):
     if most is not None and len(rows) > most:
         _stop(source, f"the basin needs {_count(rows, 'cell')} of the grid, "
@@ -626,8 +679,8 @@ def _check_number(source, rows, most):
 
 
 def _cells(file, rows, cols, filled, cut, options, period):
-    """Read these cells of a grid, a _File or an aorc.Weather. ``filled`` are
-    the notes of _cells_of_basin."""
+    """Read these cells of a grid, a _File or the Weather of aorc.py or
+    nldas2.py. ``filled`` are notes on the cells."""
     many = _count(rows, "cell")
     top, left = int(rows.min()), int(cols.min())
     shape = int(rows.max()) - top + 1, int(cols.max()) - left + 1
@@ -1049,15 +1102,18 @@ def add_forcing(case, options, period, most=None, dem=None, cache=None,
     model of the case can take; more of them stop the build, before any
     series is read.
 
-    AORC alone needs the last three: the file with the DEM of the case, the
-    folder in which downloads are kept, and what is called with a line on how
-    far a download is."""
+    Only AORC needs ``dem``, the file with the DEM of the case. What is
+    fetched needs the last two: the folder in which downloads are kept, and
+    what is called with a line on how far a download is."""
     form = options.form
     if form == FORCING_FORMS[0]:
         found = _stations(case, options, period, most)
     elif form == AORC:
         form = FORCING_FORMS[1]
         found = _aorc(case, options, period, most, dem, cache, say)
+    elif form == NLDAS2:
+        form = FORCING_FORMS[1]
+        found = _nldas2(case, options, period, most, cache, say)
     else:
         found = _grid(case, options, period, most)
     parts, cut, sources, settings, record, notes = found

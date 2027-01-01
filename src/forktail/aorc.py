@@ -149,15 +149,15 @@ def cells():
                  WEST + np.arange(SHAPE[1]) / PER_DEGREE)
 
 
-def moments(period):
+def moments(period, first=FIRST, title=TITLE):
     """The moments whose records a period needs: whole hours, from the one at
     or before its start to the one at or after its end. AORC has them from
-    FIRST on."""
+    FIRST on, another product ``title`` from ``first`` on."""
     start = np.datetime64(period.start.replace(tzinfo=None), "h")
     end = np.datetime64(period.end.replace(tzinfo=None), "s")
     end = -((-end.astype(int)) // 3600) * _HOUR + np.datetime64(0, "h")
-    if start < FIRST:
-        raise DownloadError(f"{TITLE} begins at {_say(FIRST)}, after the "
+    if start < first:
+        raise DownloadError(f"{title} begins at {_say(first)}, after the "
                             f"period does, at {_say(start)}")
     return np.arange(start, end + _HOUR, _HOUR)
 
@@ -621,13 +621,14 @@ class Weather:
                 "valley, the temperature is too low, and on a ridge it is too "
                 "high, by 0.3 to 0.7 degC for each 100 m. No number is "
                 "changed for it")
+        return notes + self._wet_notes("AORC")
+
+    def _wet_notes(self, name):
         above, count, highest = self.wet
-        if above:
-            notes.append(
-                f"note: {_percent(above / count)} of the humidity of AORC "
-                "lies above saturation at the temperature and the pressure "
-                f"that AORC gives, up to {highest:.0f}%; it counts as 100%")
-        return notes
+        return [] if not above else [
+            f"note: {_percent(above / count)} of the humidity of {name} lies "
+            f"above saturation at the temperature and the pressure that {name}"
+            f" gives, up to {highest:.0f}%; it counts as 100%"]
 
 
 def _percent(share):

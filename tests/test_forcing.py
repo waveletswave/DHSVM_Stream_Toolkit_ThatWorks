@@ -1358,7 +1358,7 @@ def without(section, key):
 @pytest.mark.parametrize("section, said", [
     (without(FORCING, "form"), "forcing.form: is missing"),
     ({**FORCING, "form": "radar"}, "forcing.form: must be one of stations, "
-     "grid, aorc"),
+     "grid, aorc, nldas2"),
     (without(FORCING, "utc_offset_hours"),
      "forcing.utc_offset_hours: is missing"),
     ({**FORCING, "utc_offset_hours": 30}, "forcing.utc_offset_hours: must be"),
@@ -1444,12 +1444,12 @@ def test_a_missing_file_is_reported_by_validate(tmp_path):
 
 
 def test_the_forcings_of_the_template(tmp_path):
-    """AORC is the active one. The two for files of the user are comments,
-    and each can take its place."""
+    """AORC is the active one. NLDAS-2 and the two for files of the user are
+    comments, and each can take its place."""
     text = template_text()
     assert yaml.safe_load(text)["forcing"] == {"form": "aorc"}
     path = tmp_path / "case.yaml"
-    for form in ("aorc", "stations", "grid"):
+    for form in ("aorc", "nldas2", "stations", "grid"):
         lines = text.splitlines()
         if form != "aorc":
             first = lines.index(f"  # form: {form}")

@@ -19,6 +19,7 @@ import base64
 import functools
 import hashlib
 import json
+import re
 import ssl
 import time
 from dataclasses import dataclass
@@ -53,6 +54,11 @@ class DownloadError(Exception):
 
 class NotThereError(DownloadError):
     """A file that a server does not have."""
+
+
+class RefusedError(DownloadError):
+    """A request that a server turns down, as it does where it does not know
+    who asks."""
 
 
 @dataclass(frozen=True)
@@ -152,9 +158,12 @@ def about(address):
         "changed": changed and parsedate_to_datetime(changed).isoformat()}
 
 
-def fetched(address):
-    """What a server sends for an address, as bytes."""
-    return _ask(address, "GET")[1]
+def fetched(address, whole=None, token=None):
+    """What a server sends for an address, as bytes; what is not
+    ``whole(headers, content)`` is asked for again. ``token`` tells the server
+    who asks. It is in no message, and it does not go along to another server
+    that this one may point to."""
+    return _ask(address, "GET", whole, token)[1]
 
 
 def bucket_file(address):
@@ -244,7 +253,28 @@ def _authorities():
     return context
 
 
-def _ask(address, method, whole=None):
+def _words(answer):
+    """What a server says for itself of a request that it does not serve. It
+    may repeat what it was sent, so nothing as long as a token goes on."""
+    try:
+        text = answer.read().decode("utf-8", "replace")
+    except (OSError, HTTPException):
+        return ""
+    text = " ".join(re.sub(r"[\w.~+/=-]{40,}", "...", text).split())
+    return f": {text[:200]}" if text and not text.startswith("<") else ""
+
+
+def _request(address, method, token):
+    """A new request; where there is a proxy, urllib changes the one it gets.
+    The token is in a header that urllib does not take along to the address
+    that an answer points to."""
+    request = Request(address, method=method)
+    if token is not None:
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    return request
+
+
+def _ask(address, method, whole=None, token=None):
     """The headers and the content of a server's answer. One that is busy,
     cannot be reached, breaks off or sends nothing is asked again, and so is
     one that is not ``whole(headers, content)``; what it does not have is not
@@ -253,7 +283,7 @@ def _ask(address, method, whole=None):
         if number:
             time.sleep(WAIT * 2 ** (number - 1))
         try:
-            with urlopen(Request(address, method=method), timeout=TIMEOUT,
+            with urlopen(_request(address, method, token), timeout=TIMEOUT,
                          context=_authorities()) as answer:
                 said, content = answer.headers, answer.read()
             if method == "GET" and not content:
@@ -263,10 +293,13 @@ def _ask(address, method, whole=None):
             else:
                 return said, content
         except HTTPError as exc:
+            words = "" if token is None else _words(exc)
             exc.close()
-            reason = f"{exc.code} {exc.reason}"
+            reason = f"{exc.code} {exc.reason}{words}"
             if exc.code == 404:
                 raise NotThereError(f"{address}: {reason}") from exc
+            if exc.code in (401, 403):
+                raise RefusedError(f"{address}: {reason}") from exc
             if exc.code not in BUSY:
                 break
         except (OSError, HTTPException) as exc:     # URLError is an OSError
