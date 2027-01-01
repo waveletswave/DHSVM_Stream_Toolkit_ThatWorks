@@ -57,7 +57,9 @@ basin would be warmer or colder by 0.65 degC for each 100 m.
 The rain is made from the gauges of each day with an adjustment for the
 terrain after the climate of PRISM, and it is not changed for the height of
 the basin in its cell. Two things in how it is made changed within the
-record, and the build tells a period that goes over such a day (CHANGES).
+record, and the build tells a period that goes over such a day (CHANGES). In
+two months of 2007 it lies on the wrong days, and the build tells that too
+(FAULTS).
 """
 
 import hashlib
@@ -133,6 +135,15 @@ CHANGES = (
      "gauges. NASA names the mountains of the West, the coasts and the land "
      "along the border with Mexico as places where the two differ. Do not "
      "compare the years before and after there"))
+# Weeks in which the rain is wrong, and how. Fall et al. (2023), doi:10.1111/
+# 1752-1688.13143, found the four days; that no other month since 1979 has
+# such a fault was looked up at 38 stations (docs/audit/nldas2_2027_01_01.md)
+FAULTS = (
+    (np.datetime64("2007-11-02T00", "h"), np.datetime64("2008-01-01T12", "h"),
+     f"from November 2 to December 31, 2007 the rain of {TITLE} comes four "
+     "days late in the whole country, and some of it is missing, such as the "
+     "storm that flooded western Washington on December 3. Do not compare "
+     "days of the flow in these weeks. AORC has this rain on its days"),)
 _HEADER = "Timestamp (UTC),Data"
 _HOUR = np.timedelta64(1, "h")
 
@@ -504,8 +515,11 @@ class Weather(aorc.Weather):
             + f" and kept in {Path(found[0].folder).parent}; its numbers are "
             "for the mean height of a cell, which NASA gives, "
             + (low if low == high else f"{low} to {high}") + " m"]
+        first, last = self.moments[0], self.moments[-1]
         notes += [f"note: {text}" for when, text in CHANGES
-                  if self.moments[0] < when < self.moments[-1]]
+                  if first < when < last]
+        notes += [f"note: {text}" for begins, ends, text in FAULTS
+                  if first < ends and begins < last]
         return notes + self._wet_notes(TITLE)
 
 

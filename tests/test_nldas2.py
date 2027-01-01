@@ -620,6 +620,18 @@ def test_a_change_in_how_the_rain_is_made_is_told(start, said, service,
         assert (f"note: {text} the rain of" in notes) == (text in said)
 
 
+@pytest.mark.parametrize("start, told", [
+    ("2007-11-01T00", False), ("2007-11-01T01", True),
+    ("2007-11-20T00", True), ("2008-01-01T11", True),
+    ("2008-01-01T12", False)])
+def test_rain_on_the_wrong_days_is_told(start, told, service, tmp_path):
+    """Two months of 2007, whatever part of them a period has."""
+    start = datetime.fromisoformat(start).replace(tzinfo=UTC)
+    _, notes = weathered(tmp_path, Period(start, start + 24 * HOUR, HOUR))
+    assert ("note: from November 2 to December 31, 2007 the rain of NLDAS-2 "
+            "comes four days late" in notes) == told
+
+
 # ----------------------------- who asks --------------------------------
 def everywhere(folder):
     """All that the files of a folder hold, and their names."""
