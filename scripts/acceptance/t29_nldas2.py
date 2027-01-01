@@ -50,6 +50,9 @@ storm     The days of the flood in western Washington of December 2007 at two
           stations, in both.
 beside    The six variables beside those of AORC in the same water year, as
           means of the basin. No limit applies.
+years     The rain of the Chiwawa in 22 water years beside that of AORC and the
+          flow at its gauge, which docs/audit/chiwawa_gauge_2026_12_30 has. No
+          limit applies.
 runs      DHSVM and EF5 run the water year with both. wader finds no error
           with NLDAS-2 that it does not find with AORC, and the balance is one
           that the check report passes. It needs both programs and wader, and
@@ -796,6 +799,30 @@ def beside(work, given, _):
                 "ok": None}
 
 
+def years(work, given, _):
+    if "chiwawa" not in t26.BASINS:
+        return
+    case = read_case(built(work, given, "chiwawa") / "out" / "standard_case")
+    _, lats, lons = t15.cells_of(case)
+    first, last = (np.datetime64(f"{year}-10-01T08", "h")   # 0 h of UTC-8
+                   for year in (1991, 2013))
+    rain = series(work, ["Rainf"], lats, lons, first, last)["Rainf"][1:]
+    there = HERE.parents[1] / "docs/audit/chiwawa_gauge_2026_12_30"
+    gauge = pd.read_csv(there / "years.csv").query("run == 'A'").set_index(
+        "water_year").gauge_mm
+    own, aorc = (table.groupby(table.index.year + (table.index.month > 9)
+                               ).sum() for table in (
+        pd.Series(rain @ shares(case)[0], pd.date_range(
+            "1991-10-01", periods=len(rain), freq="h")),
+        pd.read_csv(there / "days_A.csv", index_col="day",
+                    parse_dates=True).precipitation_mm))
+    for year, flow in gauge.items():
+        yield {"basin": "chiwawa", "water_year": year,
+               "nldas2_mm": round(float(own[year]), 1),
+               "aorc_mm": round(float(aorc[year]), 1), "gauge_mm": flow,
+               "ok": None}
+
+
 # ------------------------------ the models -----------------------------
 def runs(work, given, programs):
     jobs = [(name, form) for name in t26.BASINS for form in ("aorc",
@@ -933,7 +960,7 @@ def other_form(work, given, form):
 def main():
     parts = {part.__name__: part for part in (
         values, heights, steps, clock, again, stations, months, late, storm,
-        beside, runs, before)}
+        beside, years, runs, before)}
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("work", type=Path)
     parser.add_argument("chiwawa", type=Path)

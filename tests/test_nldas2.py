@@ -268,6 +268,16 @@ def test_an_hour_of_rain_is_the_one_before_its_stamp(service, tmp_path):
     assert rain[6] == pytest.approx(12.5) and rain.sum() == rain[6].sum()
 
 
+def test_a_period_from_the_first_record_on(service, tmp_path):
+    """The first hour of all begins at 13 UTC."""
+    start = datetime(1979, 1, 1, 13, tzinfo=UTC)
+    case, _ = weathered(tmp_path, Period(start, start + 24 * HOUR, HOUR))
+    rain = case.forcing.points(case.grid.crs).values["precipitation"][:, 0]
+    hour = int(start.timestamp()) // 3600
+    assert rain == pytest.approx([
+        expected("precipitation", hour + i, *CELL) for i in range(24)])
+
+
 def test_the_longwave_is_that_at_the_start_of_an_hour(service, tmp_path):
     """It stands still for the three hours from 00, 03, ... on. The mean of
     two ends would bring that of the next three hours into the last one."""
@@ -290,17 +300,24 @@ def test_air_above_saturation_counts_as_saturated(service, tmp_path):
 
 
 # ----------------------------- the cells -------------------------------
+def nearest_cells(case, without=()):
+    """The cell of NLDAS-2, as a row and a column, that is the nearest to each
+    cell of the basin, apart from those ``without`` data."""
+    x, y = case.grid.centres(*np.nonzero(
+        case.fields["basin_mask"].values == 1))
+    cells = [tuple(cell) for cell in np.stack(np.mgrid[
+        70:95, 320:345]).reshape(2, -1).T.tolist() if tuple(cell)
+        not in without]
+    lat, lon = place(*np.array(cells).T)
+    cx, cy = Transformer.from_crs(4326, case.grid.crs, always_xy=True
+                                  ).transform(lon, lat)
+    return [cells[np.hypot(cx - a, cy - b).argmin()] for a, b in zip(x, y)]
+
+
 def test_each_cell_of_the_basin_has_the_nearest_cell(service, tmp_path):
     case, said = weathered(tmp_path, case=wide_case())
-    forcing, grid = case.forcing, case.grid
+    forcing, wanted = case.forcing, set(nearest_cells(case))
     assert forcing.crs.to_epsg() == 4326
-    x, y = grid.centres(*np.nonzero(case.fields["basin_mask"].values == 1))
-    rows, cols = (v.ravel() for v in np.mgrid[70:95, 320:345])
-    lat, lon = place(rows, cols)
-    cx, cy = Transformer.from_crs(4326, grid.crs, always_xy=True).transform(
-        lon, lat)
-    wanted = {(rows[n], cols[n]) for n in (
-        np.hypot(cx - a, cy - b).argmin() for a, b in zip(x, y))}
     cells = served(forcing)
     assert {(row, col) for *_, row, col in cells} == wanted
     assert f"{len(wanted)} cells of NLDAS-2 serve the basin" in said
@@ -333,6 +350,22 @@ def test_a_basin_far_from_the_heights_of_the_weather_is_told(service,
         abs=2e-3)
 
 
+def test_the_heights_count_by_their_shares_of_the_basin(service, tmp_path):
+    def steep(values):
+        values[:] += 250 * (np.arange(SHAPE[0])[:, None] - 70)
+    service.folder = write_map(tmp_path / "map", steep)
+    case, said = weathered(tmp_path, case=wide_case())
+    land = case.fields["elevation"].values[
+        case.fields["basin_mask"].values == 1].mean()
+    each = [height(row, col) + 250 * (row - 70)
+            for row, col in nearest_cells(case)]
+    below = np.mean(each) - land
+    assert f"{below:,.0f} m below the heights that the numbers of" in said
+    alike = [height(row, col) + 250 * (row - 70)        # each cell once
+             for *_, row, col in served(case.forcing)]
+    assert abs(np.mean(alike) - np.mean(each)) > 10
+
+
 def without_height(rows, cols):
     """A change of the map: no height in these cells."""
     def change(values):
@@ -353,31 +386,43 @@ def test_cells_without_a_height(service, tmp_path):
     assert (row, col) != CELL and abs(row - 81) + abs(col - 331) == 1
 
 
-def test_cells_with_a_height_and_no_weather(service, tmp_path):
-    """There are some at capes and on islands."""
+def without_weather(service, monkeypatch, row, col):
+    """No number of the service in a cell, which the map has a height for."""
     def empty(hours, values):
         values[:] = -9999
-    found, wanted = service.found, "%5B35.1875%2C-83.5625%5D"
+    found, wanted = service.found, "%5B{}%2C{}%5D".format(*place(row, col))
 
     def answer(address, headers):
         service.change = dict.fromkeys(
             NAMES, empty) if wanted in address.query else {}
         return found(address, headers)
     service.found = answer
-    monkey = pytest.MonkeyPatch()
-    monkey.setattr(nldas2, "AT_ONCE", 1)    # the change is for one at a time
-    try:
-        with pytest.raises(ForcingError, match="missing_in_basin"):
-            weathered(tmp_path)
-        case, said = weathered(tmp_path, missing_in_basin="nearest")
-    finally:
-        monkey.undo()
+    monkeypatch.setattr(nldas2, "AT_ONCE", 1)   # the change is for one
+
+
+def test_cells_with_a_height_and_no_weather(service, tmp_path, monkeypatch):
+    """There are some at capes and on islands."""
+    without_weather(service, monkeypatch, *CELL)
+    with pytest.raises(ForcingError, match="missing_in_basin"):
+        weathered(tmp_path)
+    case, said = weathered(tmp_path, missing_in_basin="nearest")
     assert "take the series of the nearest cell that has" in said
     (*_, row, col), = served(case.forcing)
     assert (row, col) != CELL
     for name in FORCING_VALUES:
         assert np.isfinite(case.forcing.points(case.grid.crs).values[
             name]).all()
+
+
+def test_only_the_cell_without_weather_is_left_out(service, tmp_path,
+                                                   monkeypatch):
+    case = wide_case()
+    cells = nearest_cells(case)
+    without_weather(service, monkeypatch, *cells[0])
+    case, _ = weathered(tmp_path, missing_in_basin="nearest", case=case)
+    found = {(row, col) for *_, row, col in served(case.forcing)}
+    assert found == set(nearest_cells(case, [cells[0]]))
+    assert len(found & set(cells)) >= len(set(cells)) - 1 > 1
 
 
 def test_a_basin_far_out_at_sea(service, tmp_path):
@@ -668,6 +713,8 @@ def test_where_the_weather_came_from(service, tmp_path):
     assert len(source.sha256) == 64 and source.retrieved
     assert source.sha256 != case.sources["nldas2_2015"].sha256
     assert case.sources["nldas2_heights"].url == nldas2.HEIGHTS
+    assert case.sources["nldas2_heights"].title == (
+        "NLDAS-2 (NASA): the mean height of the cells")
     settings = case.forcing.settings
     assert settings["wind_height_m"] == 10
     assert (settings["utc_offset_hours"], settings["stamp"]) == (0, "end")

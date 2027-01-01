@@ -85,6 +85,7 @@ HEIGHTS = ("https://ldas.gsfc.nasa.gov/sites/default/files/ldas/nldas/"
 SIGN_IN = "https://urs.earthdata.nasa.gov"
 TOKEN = "EARTHDATA_TOKEN"       # the environment variable
 TITLE = "NLDAS-2"
+GROUND = f"{TITLE} (NASA): the mean height of the cells"    # of a source
 VERSION = "2.0"
 PRODUCT = f"NLDAS_FORA0125_H.{VERSION}"
 LICENCE = ("open to the public for any use; NASA asks to be named, with "
@@ -488,12 +489,12 @@ class Weather(aorc.Weather):
             sums = "".join(f"{item.record['files'][KEPT]}\n"
                            for item in found)
             sources[f"nldas2_{year}"] = Source(
-                f"NLDAS-2 (NASA): the weather of {year}", VERSION, LICENCE,
+                f"{TITLE} (NASA): the weather of {year}", VERSION, LICENCE,
                 ADDRESS, max(item.day for item in found),
                 hashlib.sha256(sums.encode()).hexdigest())
         sources["nldas2_heights"] = Source(
-            "NLDAS-2 (NASA): the mean height of the cells", "", LICENCE,
-            HEIGHTS, self.map.day, self.map.record["files"]["heights.nc4"])
+            GROUND, "", LICENCE, HEIGHTS, self.map.day,
+            self.map.record["files"]["heights.nc4"])
         return sources
 
     def settings(self):

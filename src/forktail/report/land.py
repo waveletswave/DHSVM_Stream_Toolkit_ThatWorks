@@ -9,6 +9,7 @@ import pandas as pd
 from forktail.channels import REGIONS
 from forktail.ef5.forcing import on_the_basin
 from forktail.forcing import CLOCK_LIMIT, clock_name
+from forktail.nldas2 import GROUND
 from forktail.report import figures, heads
 from forktail.report.checks import CLOCK, FLATS, STRANDED, reason
 from forktail.report.look import at_the_edge, leaves, without_report
@@ -438,8 +439,8 @@ def _weather(found):
                            for name in forcing.sources)
     grid = forcing.form != "stations"
     where = (f"{count(len(points.names), 'cell')} of the grid of "
-             f"{_and([found.clean(title) for title in titles])}" if grid else
-             f"{count(len(points.names), 'place')}, "
+             f"{_and([found.clean(v) for v in titles if v != GROUND])}"
+             if grid else f"{count(len(points.names), 'place')}, "
              + ("a file for each" if len(points.names) > 1 else "in one "
                 "file"))
     how = ("the nearest of them" if forcing.interpolation == "nearest" else
