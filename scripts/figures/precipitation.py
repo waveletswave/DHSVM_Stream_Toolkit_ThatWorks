@@ -97,8 +97,8 @@ def storm(sheet, x, y, high, hours, name, times, last):
     first = pd.Timestamp(STORM).day
     ax.set_xticks(range(DAYS + 1), [first + day for day in range(DAYS + 1)]
                   if last else [])
-    ax.text(0.02, 0.97, f"{title}, factor {times:.2f}", color=INK, va="top",
-            transform=ax.transAxes, fontsize=SMALL * POINT)
+    ax.text(0.02, 0.97, f"{title}, basin-mean factor {times:.2f}", color=INK,
+            va="top", transform=ax.transAxes, fontsize=SMALL * POINT)
 
 
 def gauges(sheet, x, y, high, table):
@@ -143,8 +143,8 @@ def precipitation():
     this = sums.set_index("month").loc[str(STORM)[:7]]
 
     sheet = Sheet(WIDTH, 788)
-    sheet.title(f"Precipitation of the Chiwawa River basin, {years.index[0]} "
-                f"to {years.index[-1]}")
+    sheet.title(f"Precipitation in the Chiwawa River basin, {years.index[0]}"
+                f"\N{EN DASH}{years.index[-1]}")
     key(sheet, 74)
     top, high = 92, 186                     # of the frames, of the charts
     chart = top + HIGH + 18
@@ -170,23 +170,23 @@ def precipitation():
                below, "Day of November 2021 (UTC\N{MINUS SIGN}8)", SMALL,
                ha="center")
     sheet.text(LEFT + EDGE, below + 26, "\n".join((
-        "Filled: original; line: scaled. Month (mm): AORC "
-        f"{this.aorc:.0f},", f"NLDAS-2 {this.nldas2:.0f}, PRISM "
+        "Filled: original; line: scaled. November totals (mm):",
+        f"AORC {this.aorc:.0f}, NLDAS-2 {this.nldas2:.0f}, PRISM "
         f"{this.prism:.0f}")), color=SOFT, wide=WIDE - 2 * EDGE)
     sheet.frame(RIGHT, top, WIDE, tall, "d", "Ratio to rain gauges")
     middle = gauges(sheet, RIGHT, chart, high, around)
-    sheet.text(middle, below, "Precipitation of the grid cell / rain gauge",
+    sheet.text(middle, below, "Grid-cell precipitation / gauge precipitation",
                SMALL, ha="center")
     sheet.text(RIGHT + EDGE, below + 26, "\n".join((
-        "Trinity in the basin, the others within 7 km of it.",
-        "All four used by PRISM: no independent test of PRISM")), color=SOFT,
+        "Trinity is in the basin, the others are within 7 km of it.",
+        "PRISM uses all four: no independent test of PRISM")), color=SOFT,
         wide=WIDE - 2 * EDGE)
     sheet.text(LEFT + 4, top + tall + 26, "\n".join((
-        "(a) to (c) Mean of the basin (447 km²). AORC v1.1 (NOAA), 800 m; "
+        "(a)\N{EN DASH}(c) Basin means (447 km²). AORC v1.1 (NOAA), 800 m; "
         "NLDAS-2 (NASA), 12 km; PRISM (Oregon State",
-        "University), 800 m, monthly. Scaled: each hour of a month times one "
-        "factor for each grid cell, the monthly total",
-        "of PRISM over that of the source")),
+        "University), 800 m, monthly. Scaled: each hourly value is multiplied "
+        "by the ratio of the PRISM monthly total to the",
+        "source monthly total in its grid cell")),
         color=SOFT, wide=WIDTH - 2 * LEFT - 8)
     return sheet
 

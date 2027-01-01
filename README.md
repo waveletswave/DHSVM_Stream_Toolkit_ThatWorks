@@ -6,9 +6,11 @@ Forktail prepares terrain, stream networks, soils, vegetation, and
 meteorological forcing from a single watershed configuration.
 It currently supports DHSVM and EF5/CREST.
 
-Forktail grew out of the *DHSVM Stream Toolkit (That Works)*. It still works.
+Forktail grew out of the [DHSVM Stream Toolkit (That Works)](https://github.com/waveletswave/forktail/blob/main/README.md#the-dhsvm-stream-toolkit-that-works). It still works.
 
-## Why Forktail?
+[Quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md) · [Example reports](https://github.com/waveletswave/forktail/tree/main/docs/reports/) · [Before your first run](https://github.com/waveletswave/forktail/blob/main/README.md#what-to-know-before-the-first-run)
+
+## Why the name Forktail?
 
 Forktails are small birds that live along mountain streams in Asia.
 They seem to know exactly where the water goes.
@@ -16,133 +18,244 @@ They seem to know exactly where the water goes.
 I spent months trying to figure out why the streams in my model
 were flowing uphill.
 
-## A preprocessor for people who hate preprocessing
+So this is a preprocessor for people who hate preprocessing.
 
-![Workflow in four parts. (a) Input: the basin boundary and one configuration file, which forktail init writes. (b) Data retrieval and preprocessing with forktail build: meteorological forcing, land cover, soil texture and depth, terrain and channel network. (c) Model simulation, run by the user: DHSVM, EF5/CREST or another model. (d) Verification with forktail report.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/overview.png)
+## How Forktail works
 
-*Workflow for the Chiwawa River basin in Washington.* Part (b) shows, from top to bottom, the precipitation of October and November 2012, the land cover of 2012, the clay content of the soil, and the elevation with the channel network, all from the default downloads. The resolutions are those of the source data. The cells of a case have the size that is set with `grid.resolution`, here 90 m. The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#what-the-build-did) shows part (b) in detail.
+![Workflow in four parts. (a) Input: the basin boundary and one configuration file, which forktail init writes. (b) Data retrieval and preprocessing with forktail build: meteorological forcing, land cover, soil texture and depth, terrain and channel network. (c) Model simulation, run by the user: DHSVM, EF5/CREST, or another model. (d) Verification with forktail report.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/overview.png)
 
-One configuration file goes in, and the whole input of a model comes out. Forktail first builds a case that belongs to no model: terrain, channel network with its cut depths, soil classes and depth, vegetation classes, weather. From that case it writes
+*Workflow for the Chiwawa River basin, Washington.* Panel (b) shows, from top to bottom, precipitation for October and November 2012, land cover for 2012, soil clay content, and elevation with the channel network, all from the default data sources. The labels give the native resolution of each dataset; `grid.resolution` sets the model grid spacing, here 90 m. The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#what-the-build-did) describes each step.
 
-- the whole input of DHSVM: the input file, the maps, the stream files, the station files and the state at the start;
-- the whole input of EF5/CREST, without snow or with EF5's own snow model: the control file, the terrain, a grid of precipitation, of evapotranspiration and with snow of the temperature for every step, and the parameters.
+From one configuration file, Forktail first builds a **standard case**, a model-independent description of the basin: terrain, channel network and channel cut depths, soil classes and depths, vegetation classes, and meteorological forcing. It then converts the standard case into the complete input for each model you select:
 
-In the conterminous United States the boundary of the basin is the one file that you need. `build` downloads the rest for the basin, and local files will do as well:
+- **DHSVM**, the Distributed Hydrology Soil Vegetation Model: the `INPUT` file, gridded maps, stream network files, station files, and initial states.
+- **EF5/CREST**, the Ensemble Framework For Flash Flood Forecasting with the CREST model: the control file, terrain grids, parameters, and gridded precipitation and reference evapotranspiration for each time step. With EF5's Snow-17 model it also writes air temperature grids.
 
-| | from | cells |
+You run the models yourself. To support another model, [write an adapter](https://github.com/waveletswave/forktail/blob/main/docs/adding_a_model.md) that reads the same standard case.
+
+### Data sources
+
+In the conterminous United States, the basin boundary is the only data file you need to provide. `forktail build` downloads the other datasets for your basin. You can also supply local files.
+
+| Input | Default source | Native resolution |
 | --- | --- | --- |
-| elevations | 3DEP, the map of the U.S. Geological Survey | about 10 m |
-| soil classes | SOLUS100, the soil map of USDA-NRCS | 100 m |
-| vegetation classes | Annual NLCD, the land cover of the U.S. Geological Survey, for the year you name | 30 m |
-| weather | AORC, NOAA's hourly weather since 1979; of your own, that of stations or of a grid | about 800 m |
-| precipitation of each month, on request | PRISM, of Oregon State University, to which the hours are scaled | about 800 m |
+| Elevation | USGS 3D Elevation Program (3DEP) | about 10 m |
+| Soil texture | USDA-NRCS SOLUS100 | 100 m |
+| Land cover | USGS Annual NLCD, for the year you choose | 30 m |
+| Meteorological forcing | NOAA AORC, hourly since 1979 | about 800 m |
+| Monthly precipitation (optional) | PRISM, Oregon State University | about 800 m |
 
-**Start with the [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md).** It goes from an empty computer to a finished run of DHSVM, first for a basin whose files are in this repository and then for one of your own. [Adding a model](https://github.com/waveletswave/forktail/blob/main/docs/adding_a_model.md) shows how to write the input of another model from the same case.
+Instead of AORC, you can use station records or your own gridded forcing, such as NLDAS-2 in a NetCDF file. Hourly precipitation from AORC or your own grid can be [scaled to PRISM monthly totals](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md). Scaling is off by default.
 
-Forktail needs Python 3.11 or later. Version 0.1 is not out yet, so install it from a clone of this repository. In short:
+**Basin size.** DHSVM keeps one file open for each forcing station, so Forktail writes at most 1,000 stations. With AORC, each grid cell becomes a station, which limits a DHSVM basin to about 500 to 650 km². For a larger basin, use coarser gridded forcing or station records.
+
+### Install and run
+
+The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md) goes from installation to a completed DHSVM simulation, first for an example basin in this repository and then for a basin of your own. The short version follows.
+
+Forktail requires Python 3.11 or later and has been tested only on Linux. Version 0.1 is not out yet, so install it from a clone of this repository:
 
 ```bash
-pip install .
+git clone https://github.com/waveletswave/forktail.git
+python -m pip install ./forktail
 forktail init my_basin.yaml       # write a commented example configuration
-forktail validate my_basin.yaml   # check it, and the files it names
-forktail build my_basin.yaml      # write output/standard_case and output/dhsvm
-cd output/dhsvm                   # DHSVM is started in the folder of its input file
-/path/to/DHSVM INPUT
-cd -
-forktail report my_basin.yaml     # write output/report.html, one page on the case
 ```
 
-Set the coordinate system (`grid.crs`), the clock (`time_zone_meridian`) and the period to those of your basin. The first build downloads about 1 GB of weather for each year of the period. Without the settings of a model `build` writes no input for it, and says so.
+Edit `my_basin.yaml` for your basin: the boundary file, coordinate system, grid resolution, channel initiation threshold, regional hydraulic geometry, land cover year, simulation period, and time zone meridian. The quick start [explains each setting](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#7-a-basin-of-your-own). Then build the case:
 
-The settings of EF5 stand in the example as comments under `models.ef5`. With them `build` writes `output/ef5` as well:
+```bash
+forktail validate my_basin.yaml   # check the configuration and the files it names
+forktail build my_basin.yaml      # write output/standard_case and output/dhsvm
+```
+
+The first build downloads about 1 GB of AORC data per simulated year, and up to 4 GB for some basins. Later builds read the local cache.
+
+**DHSVM** runs from the folder that contains its `INPUT` file:
+
+```bash
+cd output/dhsvm
+/path/to/DHSVM INPUT
+cd -
+forktail report my_basin.yaml     # write output/report.html
+```
+
+**EF5/CREST** is turned off in the example configuration. Uncomment the settings under `models.ef5` before the build, and `forktail build` also writes `output/ef5`:
 
 ```bash
 cd output/ef5
-/path/to/ef5 control.txt > ef5.log  # EF5 built from github.com/chrimerss/EF5 at ac5b513
+/path/to/ef5 control.txt > ef5.log
+cd -
 ```
 
-Take that version: the one of HyDROSLab loses or makes water on its way through the channels.
+Use [chrimerss/EF5](https://github.com/chrimerss/EF5) at commit `ac5b513`. In [four mass balance tests](https://github.com/waveletswave/forktail/blob/main/docs/audit/chiwawa_ef5_2026_12_25.md#ef5), the outlet volume was 99.97% to 100% of the rainfall with this version, and 4% to 122% with HyDROSLab/EF5 at `d71621b`.
 
 ### Forktail's partner: wader
 
-Forktail writes the input of a model, and [wader](https://github.com/waveletswave/wader) looks for mistakes in it before the model runs. wader is a program of its own, and neither of the two needs the other: what checks an input should not be what made it. For DHSVM ask it after the build and before the run:
+[wader](https://github.com/waveletswave/wader) checks model input files for errors before you run the model. It is a separate program. Neither tool depends on the other, so the checks stay independent of the code that wrote the files. For DHSVM, run wader after the build and before the simulation:
 
 ```bash
 cd output/dhsvm
 wader check dhsvm INPUT --json > ../../wader.json
+cd -
 ```
 
 ### The check report
 
-`report` writes one page for somebody who has not seen how the case was made: where the basin is and how its channels run, its soil, vegetation and weather, how the runs ended, the flow, where every data set and every number comes from, and what the case does not show. The first page has a table of what was looked at. It keeps apart what is in order, what is not, and what nobody has looked at. The report holds the places of the weather stations, their precipitation and the flow, so look at the terms of your data before you pass it on. The page can be made at any time after `build` and holds its maps and charts in one file, `output/report.html`. For DHSVM it repeats what wader found.
+`forktail report` writes a single HTML file, `output/report.html`, for readers who did not build the case. It covers the basin and channel network, soils, vegetation, forcing, run status, streamflow, data sources, parameter values, and limitations. The first page marks each applicable check as *passed*, *not passed*, or *not done*. You can write the report at any time after the build.
 
-The section `report` of the configuration names the file with the answer of wader, the findings that are accepted and why, and flows to compare with, of another run or of a gauge. It also has a place for how the files that you give were made (`preparation`); the page tells how to make the case again, and that is the one thing that only you know. The reports of three test cases are in [`docs/reports/`](https://github.com/waveletswave/forktail/tree/main/docs/reports/).
+In the `report` section of the configuration, you can add the wader results (`wader`), known findings and the reasons for accepting them (`expected_findings`), and streamflow from a gauge or another simulation for comparison (`flows`). Use `preparation` to describe how you prepared your own input files, because Forktail cannot infer that from the files.
 
-## The main steps in figures
+The report contains station locations, precipitation, and streamflow. Check the terms of use of your data before you share it. See [three example reports](https://github.com/waveletswave/forktail/tree/main/docs/reports/) for Camp Branch and the Chiwawa basin.
 
-The first four figures show the Chiwawa River basin in Washington, and the last one the Cane Creek basin in North Carolina. The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#what-the-build-did) explains the steps.
+## Main processing steps
 
-![Terrain and channel network of the Chiwawa River basin. (a) DEM and basin boundary. (b) D8 flow direction in 63 cells. (c) Delineated basin with the drainage area of every cell. (d) Channel network.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/terrain.png)
+The first four figures show the Chiwawa River basin in Washington. The last one shows the Cane Creek basin in North Carolina. The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#what-the-build-did) explains the steps in more detail.
 
-**Terrain and channel network.** The DEM is resampled to the cell size of the case, flow follows the steepest descent to one of the eight neighbours, and a channel begins where the drainage area reaches the threshold that you set.
+![Terrain and channel network of the Chiwawa River basin. (a) DEM and basin boundary. (b) D8 flow directions in 63 cells. (c) Delineated basin and drainage area. (d) Channel network.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/terrain.png)
 
-![Soil and vegetation of the Chiwawa River basin. (a) Soil texture as clay content. (b) Soil depth. (c) Land cover in six classes. (d) Leaf area index of evergreen forest, woody wetland and shrub in every month.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/ground.png)
+**Terrain and channel network.** Forktail resamples the DEM to the model grid and computes D8 flow directions on a copy with filled depressions. A channel begins where the drainage area reaches a threshold that you set. Here, a threshold of 0.405 km² gives 538 reaches. The models receive the unfilled DEM.
 
-**Soil and vegetation.** Every cell has a soil texture class, a soil depth and a land cover class, and the classes give the model its parameters, such as the leaf area index of each month.
+![Soil and vegetation in the Chiwawa River basin. (a) Soil texture as clay content. (b) Soil depth. (c) Land cover, with the six largest classes named. (d) Monthly leaf area index for evergreen forest, woody wetland, and shrub.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/ground.png)
 
-![Meteorological forcing of the Chiwawa River basin. (a) Forcing grid with the precipitation of two months. (b) Hourly forcing at one cell for eight days: air temperature, relative humidity, wind speed, shortwave and longwave radiation, and precipitation.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/forcing.png)
+**Soil and vegetation.** Each grid cell gets a soil texture class, a soil depth, and a land cover class. Soil depth is estimated from slope and elevation within limits that you set, here 2 to 6 m. The soil and land cover classes determine the model parameters, such as monthly leaf area index (LAI).
 
-**Meteorological forcing.** Every AORC cell that serves the basin becomes a weather station of DHSVM, with six variables for each hour.
+![Meteorological forcing for the Chiwawa River basin. (a) Forcing grid with two-month total precipitation. (b) Hourly forcing at one grid cell for eight days: air temperature, relative humidity, wind speed, shortwave and longwave radiation, and precipitation.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/forcing.png)
 
-![Precipitation of the Chiwawa River basin, 2011 to 2024. (a) Annual precipitation of AORC, NLDAS-2 and PRISM, and of AORC and NLDAS-2 scaled to PRISM. (b) The same for the mean of every month. (c) Hourly precipitation of AORC and NLDAS-2 in a storm of November 2021, original and scaled. (d) Ratio of AORC, NLDAS-2 and PRISM to four rain gauges in and around the basin.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/precipitation.png)
+**Meteorological forcing.** Each AORC grid cell over the basin, 867 in this case, becomes a DHSVM forcing station with six hourly variables. EF5 reads gridded precipitation and reference evapotranspiration instead.
 
-**Precipitation by the monthly totals of PRISM.** On request, the hourly precipitation of AORC, or of a grid of your own such as a file of NLDAS-2, is scaled to the monthly totals of PRISM, which [helps in some regions and years and not in others](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md#where-it-helps).
+![Precipitation in the Chiwawa River basin, 2011 to 2024. (a) Annual precipitation from AORC, NLDAS-2, and PRISM, and from AORC and NLDAS-2 scaled to PRISM. (b) Mean monthly precipitation from the same sources. (c) Hourly precipitation from AORC and NLDAS-2 during a storm in November 2021, original and scaled. (d) Ratio of AORC, NLDAS-2, and PRISM to four rain gauges in and around the basin.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/precipitation.png)
 
-![Cells without drainage to a channel in the Cane Creek basin. (a) Their nine locations. (b) Opposing flow directions: two cells that drain to each other. (c) DEM correction: the elevation along the flow path, where one cell lowered by 0.3 m connects them to the channel.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/undrained.png)
+**Precipitation scaled to PRISM (optional).** Forktail can scale hourly precipitation so that its monthly totals match PRISM. Each forcing cell gets one factor per month, and storm timing does not change. Scaling brings precipitation closer to rain gauges [in some regions and periods, but not in others](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md#where-it-helps).
 
-**Cells without drainage to a channel.** In DHSVM water stays on the ground in a cell without a lower neighbour, so the build names such places and stops; lowering a few cells of the DEM connects them to a channel.
+![Undrained cells in the Cane Creek basin. (a) Their nine locations. (b) Opposing flow directions: two cells that drain to each other. (c) DEM correction: elevation along the flow path, where lowering one channel cell by 0.3 m restores the drainage.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/undrained.png)
+
+**Undrained cells.** DHSVM computes its own flow directions from the unfilled DEM, so surface water can be trapped where no flow path leads to a channel. `forktail build` stops and lists these locations. In Cane Creek, 304 of 21,679 cells (1.4%) were undrained, at nine locations. Lowering 15 cells by at most 0.42 m [restored the drainage](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#7-a-basin-of-your-own). Leave natural depressions, such as sinkholes and lakes without an outlet, unchanged.
 
 ## What to know before the first run
 
-- **Warm-up.** A cold start (soil at field capacity, no snow) is a guess, and the flow shows it for a long time: 7 months on Chiwawa and 13 on Camp Branch, until every later month was within 5% of a run that did not start cold. Let the period begin a year or more before the time that you want to look at, or start from the state at the end of an earlier run (`models.dhsvm.start`). Two years are safer: on Chiwawa up to 0.9% of the flow of the next year was still missing after one, and less than 0.1% after two (issue #83).
-- **Water that reaches no channel.** DHSVM takes its flow directions from the DEM by itself. A case is built only where they lead every cell to a channel; otherwise the build stops, says from how much of the basin they do not, and names the places. `routing.max_stranded_share` lets a share of the basin pass; the case keeps the count and each place in its `manifest.json`.
-- **Downloads are kept.** The first build needs the network. What it fetches stays in the folder `cache` beside the configuration (`case.cache_dir`), and a later build reads it there: it gives the same case, and needs no network. Where the computer that runs DHSVM has none, build the case on one that has. USGS puts new surveys into its elevation map all the time. Write the day that the build names, and not today's, into `dem.as_of`, and another computer takes the same map. Only a file that USGS adds later with an older day can change that.
-- **The weather of AORC changed in 2016.** Until 2015 its temperature is fitted to the land at 800 m. From 2016 on it comes from a grid of 2.5 km: in steep land it is then too low in valleys and too high on ridges, and the build says how far the two terrains differ in your basin. Do not take a difference between the years before and after for one of the climate. In a snow basin it moves the melt: on Chiwawa the choice between the two terrains is worth 26% of the highest flows of a year.
-- **AORC can have too little precipitation behind a mountain range.** On Chiwawa, just east of the crest of the Cascades, it has 110 mm a year less than the newest mean map of PRISM and 315 mm less than the oldest, in the mean of 1992 to 2013, and with every default the flow is a third below that of the gauge (`docs/audit/chiwawa_gauge_2026_12_30.md`). The build does not see that. Where there is a gauge, begin with it: take its mean flow of many years from the precipitation of the same years. In mm a year that flow is 31,557.6 times the m3/s over the area in km2. What is left has to be what such land evaporates. On Chiwawa it is 212 mm, where models of the USGS have 424 and 485 mm for two basins south of it. Then set the precipitation of your case, also over many years, beside the newest mean of PRISM, that of 1991 to 2020: a single year of AORC has between 735 and 1,751 mm on Chiwawa. Without a gauge that map alone would hardly warn you, for on Chiwawa AORC has 92% of it: ask a station in the basin too. The mean of 1981 to 2010 is no test: until 2015 AORC is made with it, and on Chiwawa the two are 1% apart. Where a station says that AORC is wrong, scale its precipitation to the monthly totals of PRISM (`forcing.monthly_precipitation`), or give the case the weather of stations, each with all six variables, or a grid of your own (`forcing.form`). [Precipitation by the monthly totals of PRISM](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md) shows what the first does on Chiwawa, and where it helps and where it does not. It brings the totals of PRISM and no proof that they are right, and it is no calibration.
-- **Terrain shading is left out.** Slope, aspect and shadows do not change the sunlight: every cell gets that of flat, open ground. For the flow of a whole basin that matters less than for a slope, because the light that one slope lacks falls on another. On Chiwawa, a steep basin of 446 km2, to leave it out changes the flow of a year by at most 1.4% with the default values, in the mean of 6 or 22 years, and takes 4 to 7% off the flow of May (`docs/audit/chiwawa_gauge_2026_12_30.md`). A small basin can face one way as a whole: Camp Branch, 3.4 km2 that face southeast, has 2% more flow in a year without it, and with the light turned as if it faced north 3 to 5% less. In small streams with snow the season moves: more than a quarter of those on Chiwawa that drain 1 to 10 km2 have over 20% more or less flow in May of the water year 1971, but at most 4% in the year (with the values of PNNL's example, `docs/audit/terrain_shading_2026_12_30.md`). DHSVM can read maps for it, but do not make them with PNNL's programs as they are: such maps lose a tenth of the sunlight, and the snow then stays too long (the same record).
-- **The package's values for a class are a start, not a result.** They come from tables of other models and from papers, and are calibrated for no basin. The season of the leaves in deciduous forest was measured, at 14 places from 32 to 46 degrees north (`docs/audit/leaf_area_2026_12_29.md`), and mixed forest and woody wetland follow it; it is the same for every latitude and every height, and the largest leaf area is still that of another model's table, not a measured one. In mountains the leaves come and go at other times: give a basin there a leaf area of its own (`vegetation.classes`). On Camp Branch the seasons measured at four places in the Appalachians give between 5% less and 6% more flow than that of the table. What another land cover map does to the flow rests on a few values: with the map of 2017 in place of that of 2015, which has grassland on 30% of Camp Branch where forest was, the flow falls by 0.1%, and with other published values it changes by -5% to +2%. Give grassland and the forests a resistance and a moisture threshold of your own (`vegetation.classes`) before you compare years.
-- **The parameters of EF5 are calibrated for no basin.** `derived` ones come from the soil, the slopes and the channels that DHSVM gets. On Camp Branch EF5 has 16% more flow than DHSVM from the same case in the water year 2017, and with the station file and the soil of the present case 17% more in 2016 to 2018. Where it rains or thaws for long they will not do. In EF5 the ground can hold any amount of water, where in DHSVM what no longer fits comes to the surface. On Chiwawa about half of the runoff of a first year is still in it at the end: the flow of the melt comes months late, and day by day it has nothing in common with that of DHSVM. The build says in how many cells of your basin the ground would hold more than it has room for. Calibrate `fc`, `under` and `leaki` there before you use the flow. Where snow lies, set the melt factors before these, or one error makes up for the other. On flat land a cell that falls by a few millimetres lets almost no interflow go, and the build does not say so (PLAN.md, section 7).
-- **The snow of EF5.** With `snow: none` all precipitation is rain for it, and the build says what share falls at 1 degC or below. `snow: snow17` is EF5's Snow-17. Its eight parameters are yours to give; the example has published ones for a forest of mostly deciduous trees. Take the melt factors that fit how much of the ground your trees cover: on Chiwawa those of open land leave less than half of the snow at the end of May that those of a dense forest of conifers leave. A parenthesis in the wrong place gives EF5 another season of the melt than the published model has: `mfmin` melts the snow, and `mfmax` does little. The build says so with your numbers. What helped on Chiwawa was to give both the mean that the published factor has over the months of the melt, and `nmf` times 6 h / step: the snow was then within 30 mm of the published model's at the end of every month.
-- **A land cover map does not show a fire.** Annual NLCD has no class for burned ground: what it calls grassland after a fire can be bare soil, trees that live on, or sprouts. For a fire use a burn severity map and values of your own (`vegetation.burn`).
+The numbers in this section come from two test basins: the snow-dominated Chiwawa River basin in Washington (about 450 km²) and Camp Branch, a forested basin in North Carolina (3.4 km²). The [records](https://github.com/waveletswave/forktail/blob/main/README.md#records) list the full results.
 
-The measurements are in `docs/audit/`: `end_to_end_2026_12_28.md`, which compares the runs of whole cases with those of the present ones on three basins, `input_set_2026_12_27.md`, `aorc_2026_12_27.md` for the weather, `ef5_input_set_2026_12_28.md` for EF5 and `ef5_snow_2026_12_29.md` for its snow, `nlcd_2026_12_27.md` for the values of a class and for fires, `chiwawa_gauge_2026_12_30.md`, which sets the flow of Chiwawa beside a measured one, and `prism_2027_01_01.md` for the precipitation by the months of PRISM.
+### What is not included
+
+Version 0.1 does not include roads, impervious surfaces in DHSVM, stream temperature, or parameter calibration. Automatic downloads cover only the conterminous United States. Elsewhere, supply local files.
+
+### Warm-up period
+
+A cold start assumes soil moisture at field capacity and no snow, and it affects streamflow for months. Monthly streamflow came within 5% of a warm-start simulation, and stayed there, after 7 months at Chiwawa and 13 months at Camp Branch.
+
+Start the simulation at least one year before the period you want to analyze. Two years are safer: at Chiwawa, annual streamflow was still up to 0.9% too low after one year of warm-up, and less than 0.1% after two ([issue #83](https://github.com/waveletswave/forktail/issues/83)). You can also start from the final state of an earlier run (`models.dhsvm.start`).
+
+### Undrained cells
+
+By default, Forktail builds a DHSVM case only if the flow directions that DHSVM derives from the DEM lead from every cell to a channel. Otherwise the build stops and reports the undrained fraction of the basin and the locations. Inspect these locations before you change the DEM. To accept a small undrained fraction, set `routing.max_stranded_share`. For example, the Chiwawa case in the figures above accepts 1.2% undrained cells. The setting changes only this limit; the water stays where it is. The case records the number and locations of undrained cells in `manifest.json`.
+
+### Downloads and reproducibility
+
+The first build needs internet access. Forktail keeps the downloaded data in `cache/` next to the configuration file (`case.cache_dir`), and later builds of the same case run offline. If DHSVM runs on a computer without internet access, build the case elsewhere and copy it.
+
+USGS updates the 3DEP elevation data continually. To reproduce a case on another computer, set `dem.as_of` to the date that the original build reports, not to the current date. The result can then differ only if USGS later adds a survey with an earlier date.
+
+### AORC changed in 2016
+
+Through 2015, AORC air temperature was adjusted to 800 m climatologies. Since 2016 it comes from a 2.5 km grid, so in steep terrain it is too low in valleys and too high on ridges. The build warns you when the AORC terrain differs strongly from the DEM in your basin. In snow-dominated basins, this affects snowmelt timing: at Chiwawa in water year 2017, assigning stations the AORC terrain elevation instead of the DEM elevation raised the highest 1% of flows by 26%, while total streamflow changed by less than 1% ([record](https://github.com/waveletswave/forktail/blob/main/docs/audit/aorc_2026_12_27.md)).
+
+AORC precipitation also shifted in the two mountain test basins, in 2016 and again around 2020 ([quick start, section 9](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#9-before-you-use-a-number)). Do not interpret a difference between the periods before and after 2016 as a climate signal.
+
+### AORC precipitation in the lee of mountains
+
+AORC can underestimate precipitation on the leeward side of a mountain range, and the build cannot detect this. At Chiwawa, just east of the Cascade crest, mean annual AORC precipitation for water years 1992 to 2013 is 110 mm lower than the 1991–2020 PRISM normal and 315 mm lower than the 1971–2000 normal. With all default settings, simulated streamflow is one-third lower than observed ([record](https://github.com/waveletswave/forktail/blob/main/docs/audit/chiwawa_gauge_2026_12_30.md)).
+
+**With a stream gauge,** check the long-term water balance first. Convert mean discharge to runoff depth:
+
+`runoff (mm/yr) = 31,557.6 × mean discharge (m³/s) / drainage area (km²)`
+
+Over many years, precipitation minus runoff approximates evapotranspiration, provided that changes in storage, groundwater exchange, and diversions are small. At Chiwawa, for the same 22 years, AORC precipitation is 1,288 mm/yr and runoff is 1,076 mm/yr. The difference, 212 mm/yr, is about half the evapotranspiration that USGS models give for two basins to the south, 424 and 485 mm/yr. This suggests that AORC underestimates precipitation there.
+
+**Without a stream gauge,** compare multiyear mean precipitation with nearby weather stations as well as with the 1991–2020 PRISM normal. The normal alone would hardly reveal the problem at Chiwawa, where AORC reaches 92% of it. A single year is not enough: annual AORC precipitation there ranges from 735 to 1,751 mm. The 1981–2010 normal is not an independent check, because AORC precipitation through 2015 was derived with it.
+
+If observations show a bias, [scale AORC precipitation to PRISM monthly totals](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md) (`forcing.monthly_precipitation`), or supply station records or your own gridded forcing with all six variables (`forcing.form`). PRISM can be biased too, and scaling does not replace calibration.
+
+### Terrain shading is not included
+
+Forktail does not adjust solar radiation for slope, aspect, or shadows. Every cell receives the radiation of flat, open ground. For a whole basin the effect on streamflow is small, because sunny and shaded slopes largely compensate. It is larger in small basins and headwater streams:
+
+- **Chiwawa outlet.** With the default parameters, omitting terrain shading changes mean annual streamflow by at most 1.4% and lowers May streamflow by 4% to 7% ([record](https://github.com/waveletswave/forktail/blob/main/docs/audit/chiwawa_gauge_2026_12_30.md)).
+- **Chiwawa headwaters.** In the PNNL example case for water year 1971, May streamflow changes by more than 20% in over a quarter of the reaches that drain 1 to 10 km². Annual streamflow changes by at most 4% ([record](https://github.com/waveletswave/forktail/blob/main/docs/audit/terrain_shading_2026_12_30.md)).
+- **Camp Branch.** Omitting terrain shading raises annual streamflow by 2% in this southeast-facing basin. It would lower annual streamflow by 3% to 5% if the basin faced north.
+
+DHSVM can read shading maps. Do not create them with the unmodified PNNL programs: those maps lose about 10% of the solar radiation, which delays snowmelt ([same record](https://github.com/waveletswave/forktail/blob/main/docs/audit/terrain_shading_2026_12_30.md)).
+
+### Soil and vegetation parameters
+
+The default parameters for each class come from published studies and the lookup tables of other models. They are a starting point and are not calibrated.
+
+**Leaf area index.** The seasonal cycle for deciduous forest is based on measurements at 14 sites between 32° and 46° N ([record](https://github.com/waveletswave/forktail/blob/main/docs/audit/leaf_area_2026_12_29.md)). Mixed forest and woody wetland follow the same cycle. Peak LAI comes from a lookup table. The defaults use the same leaf-out and leaf-fall timing at every latitude and elevation. This fits mountain basins poorly, so provide local values there (`vegetation.classes`). At Camp Branch, the seasonal cycles from four Appalachian sites change annual streamflow by −5.2% to +6.5%.
+
+**Land cover.** The effect of a different land cover map depends on a few parameters. At Camp Branch, 30% of the basin changed from forest in the 2015 map to grassland in the 2017 map, after a fire in 2016. Using the 2017 map instead of the 2015 map lowers streamflow by 0.1% with the default parameters, and changes it by −5% to +2% with other published values. Before you compare years, set the minimum stomatal resistance and the soil moisture threshold for grassland and forest (`vegetation.classes`).
+
+### EF5 parameters and interflow
+
+The EF5 parameters are not calibrated either. The `derived` option estimates them from the soils, slopes, and channels of the same case. At Camp Branch, EF5 simulates 16% more streamflow than DHSVM in water year 2017, and 17% more in 2016 to 2018 with the station record and soils of the original study.
+
+EF5 places no upper limit on interflow storage. In DHSVM, water that exceeds the soil storage capacity returns to the surface. Water from prolonged rain or snowmelt therefore drains too slowly in EF5. At Chiwawa, about half of the first year's runoff was still stored at the end of the year, snowmelt runoff arrived months late, and daily streamflow did not resemble that of DHSVM. The build reports how many cells may exceed their storage capacity. Calibrate `fc`, `under`, and `leaki` for such basins. Where there is snow, calibrate the melt factors first so that one error does not compensate for another.
+
+On nearly flat land, interflow almost stops in cells that drop by only a few millimeters. The build does not report this ([project plan](https://github.com/waveletswave/forktail/blob/main/docs/plan/PLAN.md), section 7).
+
+### Snow in EF5
+
+With `snow: none`, EF5 treats all precipitation as rain. The build reports the fraction that falls at 1 °C or below.
+
+With `snow: snow17`, EF5 runs its Snow-17 model, and you set eight parameters. The example values are published values for a mostly deciduous forest. Choose melt factors for the forest cover of your basin: at Chiwawa, the open-land values leave less than half as much snow at the end of May as the values for dense conifer forest.
+
+A misplaced parenthesis in EF5 changes the seasonal cycle of the melt factor, so `mfmin` controls the melt and `mfmax` has little effect. The build reports the effect for your parameters. At Chiwawa, a workaround brought month-end snow water equivalent within 30 mm of the published Snow-17 model: set `mfmin` and `mfmax` to the published model's mean melt factor for the melt season, and multiply `nmf` by 6 h / time step ([record](https://github.com/waveletswave/forktail/blob/main/docs/audit/ef5_snow_2026_12_29.md)).
+
+### Burned areas
+
+Annual NLCD has no class for burned ground. Land mapped as grassland after a fire can be bare soil, surviving trees, or resprouting vegetation. For a post-fire simulation, supply a burn severity map and your own parameter values (`vegetation.burn`).
+
+### Records
+
+The records in [`docs/audit/`](https://github.com/waveletswave/forktail/tree/main/docs/audit/) document the methods and results behind these numbers.
+
+| Topic | Record |
+| --- | --- |
+| Complete cases compared with existing DHSVM cases in three basins | [`end_to_end_2026_12_28.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/end_to_end_2026_12_28.md) |
+| DHSVM input files | [`input_set_2026_12_27.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/input_set_2026_12_27.md) |
+| Simulated and observed streamflow at Chiwawa | [`chiwawa_gauge_2026_12_30.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/chiwawa_gauge_2026_12_30.md) |
+| AORC forcing | [`aorc_2026_12_27.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/aorc_2026_12_27.md) |
+| Precipitation scaled to PRISM | [`prism_2027_01_01.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/prism_2027_01_01.md) |
+| Terrain shading | [`terrain_shading_2026_12_30.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/terrain_shading_2026_12_30.md) |
+| Land cover parameters and burned areas | [`nlcd_2026_12_27.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/nlcd_2026_12_27.md) |
+| Leaf area index | [`leaf_area_2026_12_29.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/leaf_area_2026_12_29.md) |
+| EF5 input files and comparison with DHSVM | [`ef5_input_set_2026_12_28.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/ef5_input_set_2026_12_28.md) |
+| Snow and interflow in EF5 | [`ef5_snow_2026_12_29.md`](https://github.com/waveletswave/forktail/blob/main/docs/audit/ef5_snow_2026_12_29.md) |
 
 ## Repository layout
 
-- `src/forktail/`, `tests/`: Forktail and its tests.
-- `docs/quick_start.md`, `docs/adding_a_model.md`: how to use Forktail, and how to put another model into it. `docs/examples/` holds what the quick start needs, and `docs/figures/` the figures of these pages.
-- `docs/precipitation.md`: AORC, NLDAS-2 and the monthly totals of PRISM, on Chiwawa and beside rain gauges.
-- `docs/reports/`: what `forktail report` writes, for Camp Branch and for Chiwawa.
-- `docs/plan/`: the plan and the task list. Read [`AGENTS.md`](https://github.com/waveletswave/forktail/blob/main/AGENTS.md) before changing anything.
-- `docs/audit/`: the audit trail. What was measured for Forktail, and for the earlier toolkit the standalone rebuild inventory and the per-stage audits (slope conditioning, soil-depth sensitivity, the Tier B unit fix, the Tier E network orientation fix, the drop-analysis Strahler cache, the cross-engine comparison with WW-DHSVM). Forktail was called `casewright` until January 1, 2027, and the records from before keep that name.
-- `scripts/`: `acceptance/` holds the checks of Forktail that need data or programs from outside, `figures/` the programs that draw the figures of the pages for users, `diagnostics/` one-off analysis utilities, and `legacy/` earlier QGIS and standalone versions of the scripts. `README_legacy_v0.md` documents the older layout.
-- `standalone_CA/`: the pipeline of the earlier toolkit (CLI / HPC). See below.
-- `qgis_CA/`: the original QGIS Python Console scripts and its own `README.md`.
+- `src/forktail/`, `tests/`: the Forktail package and its tests.
+- `docs/quick_start.md`, `docs/adding_a_model.md`: the tutorial, and a guide to writing an adapter for another model. `docs/examples/` contains the tutorial files and `docs/figures/` the figures.
+- `docs/precipitation.md`: AORC, NLDAS-2, and PRISM precipitation compared for the Chiwawa basin and at rain gauges.
+- `docs/reports/`: example check reports for Camp Branch and the Chiwawa basin.
+- `docs/plan/`: the project plan and task list. Read [`AGENTS.md`](https://github.com/waveletswave/forktail/blob/main/AGENTS.md) before you contribute.
+- `docs/audit/`: validation records for Forktail, and for the earlier toolkit the standalone rebuild inventory and the per-stage audits (slope conditioning, soil-depth sensitivity, the Tier B unit fix, the Tier E network orientation fix, the drop-analysis Strahler cache, the cross-engine comparison with WW-DHSVM). Forktail was called `casewright` until January 1, 2027, and earlier records keep that name.
+- `scripts/`: `acceptance/` contains the Forktail checks that need external data or programs, `figures/` the figure scripts, `diagnostics/` one-off analysis utilities, and `legacy/` earlier QGIS and standalone versions of the scripts. `README_legacy_v0.md` documents the older layout.
+- `standalone_CA/`: the command-line pipeline of the earlier toolkit. See below.
+- `qgis_CA/`: the original QGIS Python Console scripts and their own `README.md`.
 - `example_outputs/`: a sample stream-profile figure and its data.
-- `DHSVM_Workflow_merged.tex` and `Workflow_for_Preparing_DHSVM_Input_Files_...pdf`: the written narrative of the full workflow.
+- `DHSVM_Workflow_merged.tex` and `Workflow_for_Preparing_DHSVM_Input_Files_...pdf`: a written description of the full workflow.
 
 ## The DHSVM Stream Toolkit (That Works)
 
-The scripts that Forktail grew out of are still here. They generate the spatial inputs, stream networks, and initial model states that the Distributed Hydrology Soil Vegetation Model (DHSVM) requires, starting from a watershed polygon and a DEM: the gridded terrain and soil binaries, the topological stream-routing files, and the initial state files, plus the diagnostic GeoTIFFs for inspection. There are two implementations of the same preprocessing logic:
+Until January 2027 this repository was called `DHSVM_Stream_Toolkit_ThatWorks`. The scripts that Forktail grew out of are still here. They generate the spatial inputs, stream networks, and initial model states that the Distributed Hydrology Soil Vegetation Model (DHSVM) requires, starting from a watershed polygon and a DEM: the gridded terrain and soil binaries, the topological stream-routing files, and the initial state files, plus the diagnostic GeoTIFFs for inspection. There are two implementations of the same preprocessing logic:
 
 | Implementation | Location | Use |
 | --- | --- | --- |
-| **Standalone CLI** | [`standalone_CA/`](https://github.com/waveletswave/forktail/tree/main/standalone_CA/) | Validated. Runs from any terminal, including HPC compute nodes with no GUI. Of the two, take this one. |
+| **Standalone CLI** | [`standalone_CA/`](https://github.com/waveletswave/forktail/tree/main/standalone_CA/) | Recommended and validated. Runs from any terminal, including HPC compute nodes with no GUI. |
 | **QGIS Python Console** | [`qgis_CA/`](https://github.com/waveletswave/forktail/tree/main/qgis_CA/) | The original implementation. Interactive desktop work and visual debugging. The reference the standalone was validated against. |
 
 The standalone version uses `rasterio` + `geopandas` + `shapely` + `pyflwdir` and calls GRASS GIS for the slope and hydrology stages, instead of the QGIS Python API, so it runs headless and is scriptable into batch jobs.
 
-Both stay where they are and keep working until Forktail replaces them. Their state before the work on Forktail is the tag `toolkit-2026.9.0`.
+Both implementations stay in place and keep working until Forktail replaces them. The tag `toolkit-2026.9.0` preserves the repository as it was before work on Forktail began.
 
 ### The standalone pipeline (`standalone_CA/`)
 
@@ -171,7 +284,7 @@ The code under `standalone_CA/` is grouped by role.
 **`diagnostics/`** holds the figures and checks.
 
 - `quicklook.py`: six-panel diagnostic figure (DEM with network, soil depth, slope, flow, location)
-- `drop_analysis.py`: a drop analysis that does not test the streams of the method, kept for the record only ([why](https://github.com/waveletswave/forktail/blob/main/docs/audit/constant_drop_2026_12_31.md)). The check report of Forktail has the constant drop test
+- `drop_analysis.py`: superseded threshold analysis, kept for reference ([why](https://github.com/waveletswave/forktail/blob/main/docs/audit/constant_drop_2026_12_31.md)). Use the constant drop test in Forktail's check report instead
 - `check_network_orientation.py`: read-only check that the written network drains downhill to the basin mouth (the Tier E invariants)
 - `plot_drop.py`, `iso_check_*.py`, `check_slope_units.py`: the drop-sweep plot and the isolation checks
 
@@ -185,7 +298,7 @@ The code under `standalone_CA/` is grouped by role.
 
 #### Installing it
 
-`pyproject.toml` carries the Python dependencies (numpy, rasterio, geopandas, shapely, pandas) and the test tooling; the pipeline itself stays a set of scripts under `standalone_CA/pipeline/`, run through `run_pipeline.sh`, not an importable package. GRASS GIS is needed on the machine for the slope and hydrology stages (see `standalone_CA/docs/DCC_SETUP.md`).
+`pyproject.toml` carries the Python dependencies (numpy, rasterio, geopandas, shapely, pandas) and the test tooling; the pipeline itself stays a set of scripts under `standalone_CA/pipeline/`, run through `run_pipeline.sh`, not an importable package. GRASS GIS is needed on the machine for the slope and hydrology stages, and the GDAL Python bindings (`osgeo`) for `slope_fill.py`, `bins.py`, `soildepth.py`, and `states.py` (see `standalone_CA/docs/DCC_SETUP.md`).
 
 ```bash
 python -m pip install -e ".[dev]"        # dependencies plus pytest and pycodestyle
@@ -206,18 +319,20 @@ export DHSVM_DEM_RES=10
 
 python3 standalone_CA/prep/fetch_dem.py "$DHSVM_DEM_SOURCE" --res 10 --watershed "$DHSVM_WATERSHED"
 python3 standalone_CA/prep/prep_dem.py "$DHSVM_DEM_SOURCE"
-export DHSVM_STREAM_SOURCE_AREA_M2=47571.5  # m2, where a channel begins: your choice, here that of CA
+export DHSVM_STREAM_SOURCE_AREA_M2=47571.5  # channel initiation threshold, m2; this is the CA value, choose your own
 bash standalone_CA/pipeline/run_pipeline.sh
 python3 standalone_CA/diagnostics/quicklook.py --run-dir "$DHSVM_OUT" --boundary "$DHSVM_WATERSHED" --out "$DHSVM_OUT/quicklook.png" --title "yourbasin"
 ```
 
-To reproduce the development basin's calibrated 28 m grid for the regression test, use `clip.py` as the entry instead of `prep_dem.py`, then run the pipeline.
+With `DHSVM_DEM_SOURCE` set, `run_pipeline.sh` prepares the DEM again before the other stages. To reproduce the development basin's calibrated 28 m grid for the regression test, use `clip.py` as the entry instead of `prep_dem.py`, then run the pipeline.
 
 ### Validation
 
-The standalone pipeline was validated against the audited QGIS reference on the CA (Camp Branch) test case, stage by stage and end to end. Grid binaries are byte-identical to the reference; rasters are checked for data equivalence, since GRASS and rasterio write different TIFF containers. End to end, hourly streamflow over 2016 to 2018 is numerically equivalent to the QGIS pipeline (NSE 0.99999510, PBIAS -0.000059 percent), the two input sets differing only in a 1-ULP float difference in soil depth and in the stream network. Portability was confirmed by building a full input set on a second basin, AR (Arrowwood), at 10 m and 30 m from its polygon alone.
+**Against the QGIS version.** The standalone pipeline was validated against the audited QGIS reference on the CA (Camp Branch) test case, stage by stage and end to end. Grid binaries are byte-identical to the reference; rasters are checked for data equivalence, since GRASS and rasterio write different TIFF containers. End to end, hourly streamflow over 2016 to 2018 is numerically equivalent to the QGIS pipeline (NSE 0.99999510, PBIAS -0.000059 percent), the two input sets differing only in a 1-ULP float difference in soil depth and in the stream network. Portability was confirmed by building a full input set on a second basin, AR (Arrowwood), at 10 m and 30 m from its polygon alone.
 
-The stream network is no longer validated against the QGIS reference: in September 2026 the network stage shared by both implementations was found to write every segment upstream, with a headwater as the outlet, and was rebuilt from the stream raster and its flow-direction raster (Tier E). The corrected network is verified by invariants (every segment drains downhill to a basin mouth, dense stream order, one map record per stream cell) and by DHSVM reruns of the manuscript configurations, in which the network moves three-year streamflow by about 0.005 percent at most and the evaluation metrics by 0.001 to 0.002 over the full period (at most 0.003 in any single year). The full record is in `standalone_CA/docs/validation_log.md` and `docs/audit/tier_e_network_orientation_2026_09_22.md`. The corrected network was then compared with the one WW-DHSVM (an independent engine: pyflwdir D8, its own segment builder) draws on the same grid, DEM and support area: the two agree on the trunk and differ in the headwaters, and DHSVM run on the manuscript inputs with either network gives three-year streamflow within 0.08 percent and metrics within 0.007 NSE (`docs/audit/cross_engine_comparison_2026_09_23.md`, `scripts/diagnostics/cross_engine/`).
+**Network orientation.** That comparison could not reveal an error that both implementations shared. In September 2026 the network stage was found to write every segment upstream, with a headwater as the outlet, and was rebuilt from the stream raster and its flow-direction raster (Tier E). The corrected network is verified by invariants (every segment drains downhill to a basin mouth, dense stream order, one map record per stream cell) and by DHSVM reruns of the manuscript configurations. There the correction changes three-year channel inflow, the streamflow used in the manuscript, by about 0.005 percent at most and the evaluation metrics by 0.001 to 0.002 over the full period (at most 0.003 in any single year). The full record is in `standalone_CA/docs/validation_log.md` and `docs/audit/tier_e_network_orientation_2026_09_22.md`.
+
+**Against WW-DHSVM.** The corrected network was also compared with the one that WW-DHSVM, an independent engine (pyflwdir D8, its own segment builder), draws on the same grid, DEM, and support area. The two agree on the trunk and differ in the headwaters. DHSVM run on the manuscript inputs with either network gives three-year streamflow within 0.08 percent and metrics within 0.007 NSE (`docs/audit/cross_engine_comparison_2026_09_23.md`, `scripts/diagnostics/cross_engine/`).
 
 ### Output directory structure
 
@@ -230,7 +345,7 @@ The stream network is no longer validated against the QGIS reference: in Septemb
 
 - **Direct binary serialization.** Float32 and Int8 flat binaries are written natively from Python, with no ESRI ASCII export and no legacy `myconvert` C utility.
 - **Physically consistent initial states.** Endianness is handled and channel widths are parsed to produce physically accurate initial channel water volumes, avoiding numerical shock at spin-up.
-- **Physical-area stream threshold.** The channel-initiation threshold is set as a support area A_c rather than a fixed cell count, so drainage density is held fixed as resolution changes.
+- **Physical-area stream threshold.** The channel-initiation threshold is set as a support area A_c rather than a fixed cell count, so the same physical threshold applies at any resolution. Drainage density still rises slightly on a finer grid.
 - **Tight clip by default.** `prep_dem` clips the grid to the basin with a zero-cell margin, matching the calibrated CA grid; `--pad-cells` adds a buffer if wanted.
 - **Single source of truth for paths.** Every stage reads `paths.py`, with env-overridable roots, so a case or machine change needs only the `DHSVM_*` variables. Both the Python and the GRASS shell layers are parameterized.
 - **One-command orchestration.** `run_pipeline.sh` runs the full pipeline fail-fast and was verified to match a step-by-step run byte for byte.
@@ -244,21 +359,27 @@ The original scripts, run from the QGIS Python Console with the Processing plugi
 ## Tests
 
 ```bash
+python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-runs two suites. `tests/` has some 3,000 tests of Forktail, which need neither the network nor a model. `standalone_CA/tests/` has 31, which take a few seconds: the network stage on synthetic grids (topology, ranks, two outlets, negative direction codes, a cycle, the end-to-end file formats), the invariant check and the writers of the stream files on synthetic networks, and the CA 28 m regression, which reruns `segments_from_raster.py`, `channelclass_standalone.py` and `network_files.py` on the real GRASS-stage rasters of Camp Branch and requires `segments.csv` and `stream_cells.csv` to agree value by value and `stream.class.dat`, `stream.map.dat` and `stream.network.dat` to be byte-identical to the files the audited DHSVM reruns used (`standalone_CA/tests/fixtures/CA_28m/README.md`), and the old threshold sweep on the same DEM (`test_drop_analysis.py` holds the numbers that the script gives, which are no result of the constant drop test). GitHub Actions runs the same suite on Python 3.11 to 3.14 for every push and pull request (`.github/workflows/tests.yml`). A deliberate change to the network stage means regenerating the expected files and recording why in the validation log.
+This runs two test suites. Neither needs internet access or a hydrologic model. GitHub Actions runs the same tests on Python 3.11 to 3.14 for every push and pull request.
 
-## Licence and sources
+- `tests/` contains about 3,000 tests for Forktail.
+- `standalone_CA/tests/` contains 31 tests for the earlier toolkit and takes a few seconds. Tests on synthetic grids cover network topology, segment ranks, multiple outlets, negative direction codes, cycles, and file formats. The CA 28 m regression reruns `segments_from_raster.py`, `channelclass_standalone.py`, and `network_files.py` on the Camp Branch GRASS rasters. The segment and cell tables must match value by value, and the three `stream.*.dat` files must be byte-identical to those from the audited DHSVM reruns ([details](https://github.com/waveletswave/forktail/blob/main/standalone_CA/tests/fixtures/CA_28m/README.md)). `test_drop_analysis.py` only preserves the output of the superseded threshold analysis.
 
-MIT, see [`LICENSE`](https://github.com/waveletswave/forktail/blob/main/LICENSE). The soil depth formula, the channel classes and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the licence in [`LICENSES/DHSVM-PNNL.txt`](https://github.com/waveletswave/forktail/blob/main/LICENSES/DHSVM-PNNL.txt). The tables of soil and land cover classes in Forktail hold values from [WRF](https://github.com/wrf-model/WRF), which is in the public domain; its notice is in [`LICENSES/WRF.txt`](https://github.com/waveletswave/forktail/blob/main/LICENSES/WRF.txt). [`PROVENANCE.md`](https://github.com/waveletswave/forktail/blob/main/PROVENANCE.md) lists them file by file.
+After a deliberate change to the network stage, regenerate the expected files and record the reason in the validation log.
+
+## License and sources
+
+Forktail is released under the MIT License, see [`LICENSE`](https://github.com/waveletswave/forktail/blob/main/LICENSE). The soil depth formula, the channel classes, and some other scripts are adapted from [DHSVM-PNNL](https://github.com/pnnl/DHSVM-PNNL), copyright Battelle Memorial Institute, under the license in [`LICENSES/DHSVM-PNNL.txt`](https://github.com/waveletswave/forktail/blob/main/LICENSES/DHSVM-PNNL.txt). The soil and land cover parameter tables contain values from [WRF](https://github.com/wrf-model/WRF), which is in the public domain. Its notice is in [`LICENSES/WRF.txt`](https://github.com/waveletswave/forktail/blob/main/LICENSES/WRF.txt). [`PROVENANCE.md`](https://github.com/waveletswave/forktail/blob/main/PROVENANCE.md) lists the source of each adapted file.
 
 ## How to cite
 
-[`CITATION.cff`](https://github.com/waveletswave/forktail/blob/main/CITATION.cff) has the authors, the title and the version; "Cite this repository", at the right of the repository's page, makes a reference of it. Cite with Forktail the model that you ran and the data of your case. Part 8 of the check report names the data and their terms.
+Please cite Forktail, the model you ran, and the datasets you used. [`CITATION.cff`](https://github.com/waveletswave/forktail/blob/main/CITATION.cff) gives the authors, title, and version, and **Cite this repository** on the GitHub page turns them into a reference. Part 8 of the check report lists the datasets and their terms of use.
 
 ---
 
 **Author:** Yiyun Song (Duke University)
 
-**Reference physics:** Wigmosta et al. (1994), *Water Resour. Res.* 30(6), 1665-1679
+**DHSVM reference:** Wigmosta et al. (1994), *Water Resour. Res.* 30(6), 1665-1679
