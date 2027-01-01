@@ -326,7 +326,7 @@ class Totals:
         wanted, weight = self.mm @ share.T / cells, cells / cells.sum()
         month = month_of(self.start + np.arange(len(rain)) * step + step // 2)
         was = weight @ rain.sum(axis=0)
-        done, left, lacks = {}, {}, {}
+        done, left, lacks, change = {}, {}, {}, {}
         for number, this in enumerate(self.months):
             low, high = (int(np.searchsorted(month, this, side))
                          for side in ("left", "right"))
@@ -358,7 +358,9 @@ class Totals:
                 times = np.where(wet, wanted[number] / have, 1)
                 times = np.minimum(times, np.minimum(
                     MOST, most / part.max(axis=0)))
+            had = weight @ part.sum(axis=0)
             part *= times
+            change[str(this)] = abs(weight @ part.sum(axis=0) - had)
             done[str(this)] = {
                 "source_mm": float(weight @ have),
                 "prism_mm": float(weight @ wanted[number]),
@@ -368,7 +370,7 @@ class Totals:
         record = {"months": done, "left_as_they_are": left,
                   "hours_that_the_source_lacks": lacks}
         return record, self._said(record, was, weight @ rain.sum(axis=0),
-                                  title)
+                                  change, title)
 
     def _around(self, month, step, first, last):
         """The intervals of a month before and after the period, where it has
@@ -385,16 +387,21 @@ class Totals:
                 found.append((self.end + step, self.end + many * step))
         return [tuple(map(_whole, ends)) for ends in found]
 
-    def _said(self, record, was, now, title):
+    def _said(self, record, was, now, change, title):
         """What the user is told: the sum over the period before and after,
-        and everything that is not as one number for a month makes it."""
+        the month with the largest ``change`` in the period, and everything
+        that is not as one number for a month makes it."""
         done = record["months"]
         days = sorted({found.day for found in self.found.values()})
+        most = max(change, default=None, key=change.get)
         notes = [
             f"forcing: the precipitation of {title} is brought to the "
             f"monthly sums of {TITLE}: {was:,.1f} mm over the period become "
             f"{now:,.1f} in the mean of the basin"
             + (f" ({now / was - 1:+.1%})" if was else "")
+            + (f", and the month that changes most is {most}, from "
+               f"{done[most]['source_mm']:,.1f} to "
+               f"{done[most]['case_mm']:,.1f} mm" if len(done) > 1 else "")
             + f"; {_many(len(self.found), 'map')} of {TITLE}, fetched on "
             + " to ".join(dict.fromkeys((days[0], days[-1])))
             + f" and kept in {self.folder}"] if days else []

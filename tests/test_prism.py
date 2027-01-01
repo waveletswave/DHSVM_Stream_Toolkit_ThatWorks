@@ -172,6 +172,27 @@ def test_the_hours_add_up_to_the_month(server, tmp_path):
     assert case.forcing.settings["monthly_precipitation"] == "prism"
 
 
+def test_the_month_that_changes_most(server, tmp_path):
+    """Is named where there is more than one: a single gauge can make the
+    month of PRISM in a small basin, and there it is seen first. What counts
+    is the change in the period: 12 hours of July are in JUNE."""
+    rain = showers()["precipitation"]
+    june, july = rain[:30 * 24].sum(), rain[30 * 24:].sum()
+    write_map(tmp_path / "prism", "201607", 200)
+    assert 200 - july > 90 - june > 0
+    _, said = forced(tmp_path)
+    assert ("the month that changes most is 2016-06, from "
+            f"{june:.1f} to 90.0 mm") in said
+    _, said = forced(tmp_path, when=Period(
+        JUNE.start, JUNE.end + 30 * 24 * HOUR, HOUR))
+    assert ("the month that changes most is 2016-07, from "
+            f"{july:.1f} to 200.0 mm") in said
+    _, said = forced(tmp_path, when=Period(
+        JUNE.start, JUNE.start + 20 * 24 * HOUR, HOUR))
+    assert "brought to the monthly sums of PRISM" in said
+    assert "changes most" not in said
+
+
 def test_nothing_but_the_precipitation_changes(server, tmp_path):
     with_, _ = forced(tmp_path)
     without, _ = forced(tmp_path, asked=None)
