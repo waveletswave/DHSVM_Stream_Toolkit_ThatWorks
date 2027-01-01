@@ -1010,3 +1010,41 @@ def test_build_from_nldas2(service, tmp_path, capsys, monkeypatch):
     for name in ("terrain.nc", "forcing.nc"):
         assert (folder / name).read_bytes() == (again / name).read_bytes()
     same_forcing(read_case(folder).forcing, read_case(again).forcing)
+
+
+@pytest.mark.parametrize("token", [TOKEN, "short.one"])
+@pytest.mark.parametrize("code, says, heard", [
+    (200, '{{"message": "no data for {0}"}}', "Generate Token"),
+    (200, "<!DOCTYPE html>\n<title>Earthdata Login</title>",
+     "Generate Token"),
+    (200, "prod_name,{0}\nTimestamp (UTC),Data\n", "is not laid out as"),
+    (403, "not taken: {0}", "Generate Token")])
+def test_an_answer_that_repeats_the_token(code, says, heard, token, service,
+                                          tmp_path, monkeypatch):
+    """Whatever comes back, the token is in no message."""
+    monkeypatch.setenv("EARTHDATA_TOKEN", token)
+    found = service.found
+
+    def answer(address, headers):
+        if address.path != "/timeseries":
+            return found(address, headers)
+        return code, {}, says.format(headers["Authorization"]).encode()
+    service.found = answer
+    with pytest.raises(DownloadError) as raised:
+        weathered(tmp_path)
+    assert heard in str(raised.value)
+    assert token not in str(raised.value)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_checksum_of_a_year_covers_every_variable(name, service,
+                                                      tmp_path):
+    first, _ = weathered(tmp_path / "first")
+
+    def more(hours, values):
+        values[-1] *= 1.01
+        values[-1] += 0.01
+    service.change[name] = more
+    second, _ = weathered(tmp_path / "second")
+    assert (first.sources["nldas2_2016"].sha256
+            != second.sources["nldas2_2016"].sha256)

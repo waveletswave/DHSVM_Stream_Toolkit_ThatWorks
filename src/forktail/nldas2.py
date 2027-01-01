@@ -312,6 +312,13 @@ def _fetch(job, token, folder):
             f"{_say(last)}. {exc}. It gets the newest weeks late and bit by "
             "bit. End the period earlier, or build again in some weeks"
             ) from exc
+    if content.lstrip()[:1] in (b"<", b"{"):    # a page or a message
+        raise DownloadError(
+            f"{TITLE}: NASA's service sends no data but a page or a message, "
+            "as it may for a token that it does not know. The one in the "
+            f"environment variable {TOKEN} ends after 60 days, and a new one "
+            f"is made at {SIGN_IN} (Generate Token). The answer begins with "
+            f"{content.decode('utf-8', 'replace').split(chr(10))[0][:200]!r}")
     lines = _records(content, request, first, last)
     for request in job:
         low, high = (int((np.datetime64(request[key], "h") - first) / _HOUR)

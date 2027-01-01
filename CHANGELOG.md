@@ -21,6 +21,9 @@ The first release.
   soil of USDA-NRCS (SOLUS100), land cover of USGS (Annual NLCD) and hourly
   weather of NOAA since 1979 (AORC). What was fetched is kept, and a later
   build needs no network. Files of your own will do as well, and everywhere.
+- **NLDAS-2, a second hourly weather to download** (`forcing.form: nldas2`),
+  since 1979 in cells of about 12 km. It needs a free account of NASA
+  Earthdata. AORC stays the default. The README says what to look at first.
 - **The monthly precipitation of PRISM**, on request
   (`forcing.monthly_precipitation: prism`): the hours of AORC or of a grid of
   your own are scaled to it. `docs/precipitation.md` says where that helps and

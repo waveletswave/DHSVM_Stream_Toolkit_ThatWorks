@@ -346,6 +346,7 @@ forcing:
   # form: nldas2
   # # missing_in_basin: stop  # as for AORC
   # # interpolation: nearest
+  # # monthly_precipitation: as_is  # or prism, as for AORC
 
   # Weather of your own, instead of these: a text table for each station.
   # form: stations
