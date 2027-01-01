@@ -8,4 +8,5 @@ package will build a model-neutral standard case, and an adapter per model
 from importlib.metadata import metadata, version
 
 __version__ = version("forktail")
-ADDRESS = metadata("forktail")["Project-URL"].partition(", ")[2]
+ADDRESS = dict(line.split(", ", 1) for line in metadata("forktail").get_all(
+    "Project-URL"))["Repository"]

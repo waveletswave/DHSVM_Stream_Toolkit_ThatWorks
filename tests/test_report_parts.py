@@ -2141,6 +2141,9 @@ report:
      "{} at 0123456 and changes that are in no commit, 0.1"),
     # a case from before the manifest had the last one
     ({"changed": False}, "{} at 0123456, 0.1"),
+    # the package is that of PyPI
+    ({"id": "v0.10.12", "changed": False, "public": True},
+     "{} at v0.10.12, 0.1"),
     ({"changed": False, "public": False},
      "commit 0123456, 0.1. It is not known to be in {}: it can be one of a "
      "fork, or somebody's own"),

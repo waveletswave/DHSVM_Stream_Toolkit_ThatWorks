@@ -30,7 +30,7 @@ from scipy.ndimage import binary_erosion
 from test_dhsvm_input import camp_branch
 from test_routing import CAMP_BRANCH
 
-from forktail import threedep
+from forktail import ADDRESS, threedep
 from forktail.basin import BasinError
 from forktail.cli import main
 from forktail.config import load_config, parse_config, template_text
@@ -42,6 +42,7 @@ from forktail.terrain import terrain_case
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
+README = ROOT / "README.md"
 QUICK, MODEL = DOCS / "quick_start.md", DOCS / "adding_a_model.md"
 PAGES = {path.name: path.read_text(encoding="utf-8")
          for path in (QUICK, MODEL)}
@@ -70,18 +71,23 @@ def commands(boxes):
 
 
 # ------------------------------- the pages -----------------------------
-@pytest.mark.parametrize("path", (ROOT / "README.md", QUICK, MODEL),
+@pytest.mark.parametrize("path", (README, QUICK, MODEL),
                          ids=lambda path: path.name)
 def test_a_link_leads_somewhere(path):
-    """To a file that is there and, if it names one, to a heading in it."""
+    """To a file that is there and, if it names one, to a heading in it. The
+    links of README.md have the address of the repository in front, because
+    PyPI shows that page too and has no files beside it."""
     links = re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8"))
     assert links
     for link in links:
-        if link.startswith("http"):
+        ours = re.match(re.escape(ADDRESS) + "/(blob|tree)/main/", link)
+        if link.startswith("http") and not ours:
             continue
-        name, _, wanted = link.partition("#")
-        there = path.parent / name if name else path
+        assert ours or path != README, link
+        name, _, wanted = link[ours.end() if ours else 0:].partition("#")
+        there = (ROOT if ours else path.parent) / name if name else path
         assert there.exists(), link
+        assert not ours or there.is_dir() == (ours[1] == "tree"), link
         if wanted:
             heads = re.findall(r"^#+ (.+)$", there.read_text(
                 encoding="utf-8"), re.MULTILINE)

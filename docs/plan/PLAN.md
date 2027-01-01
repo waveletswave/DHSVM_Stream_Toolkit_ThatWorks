@@ -2,7 +2,7 @@
 
 A preprocessor for distributed hydrological models: from a basin boundary, a
 grid and a period to a case the model runs, for more than one model. Release
-target 2027-01-05. Tasks and acceptance: [TASKS.md](TASKS.md). Working rules:
+target 2027-01-07. Tasks and acceptance: [TASKS.md](TASKS.md). Working rules:
 [AGENTS.md](../../AGENTS.md).
 
 This file and TASKS.md are the current plan. Change them by pull request when
