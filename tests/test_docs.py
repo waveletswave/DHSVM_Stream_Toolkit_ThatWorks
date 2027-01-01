@@ -30,13 +30,14 @@ from scipy.ndimage import binary_erosion
 from test_dhsvm_input import camp_branch
 from test_routing import CAMP_BRANCH
 
-from forktail import nldas2, threedep
+from forktail import threedep
 from forktail.basin import BasinError
 from forktail.cli import main
 from forktail.config import load_config, parse_config, template_text
 from forktail.dhsvm.directions import (StrandedWaterError,
                                        check_stranded_water)
 from forktail.grid import RegularGrid
+from forktail.nldas2 import TOKEN
 from forktail.routing import flow_graph
 from forktail.terrain import terrain_case
 
@@ -177,7 +178,7 @@ def test_a_message_that_is_quoted_is_one_of_the_package():
         # token are filled in
         for piece in part.split(".missing_in_basin"):
             assert piece.removeprefix("Set soil").removeprefix(
-                nldas2.TOKEN) in texts, part
+                TOKEN) in texts, part
 
 
 def test_the_walk_types_what_the_page_says(script, tmp_path):
