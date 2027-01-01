@@ -1,0 +1,7 @@
+basin,what,files,said,ok
+camp_branch,without a network and without a token,26314,the same files,True
+cane_creek,without a network and without a token,26387,the same files,True
+chiwawa,without a network and without a token,26325,the same files,True
+camp_branch,"nothing kept, no token",0,"forktail: NLDAS-2: NASA gives these data to everybody who signs in, and the environment variable EARTHDATA_TOKEN has no token. Sign in at https://urs.earthdata.nasa.gov, make a token there (Generate Token) and set the variable EARTHDATA_TOKEN to it in the terminal of the build; write it into no file. What the cache has needs none, and neither does forcing.form: aorc",True
+camp_branch,"nothing kept, no network",0,forktail: https://api.giovanni.earthdata.nasa.gov/timeseries?data=NLDAS_FORA0125_H_2_0_Wind_E&location=%5B35.1875%2C-83.5625%5D&time=2014-01-01T00%3A00%3A00%2F2015-10-01T00%3A00%3A00: [Errno 111] Connection refused,True
+all,files that hold the token,193057,none,True

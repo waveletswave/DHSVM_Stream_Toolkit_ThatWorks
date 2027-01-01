@@ -831,13 +831,16 @@ def runs(work, given, programs):
         built(work, given, *job)
 
     def dhsvm(job):
-        folder = work / "cases" / "_".join(job)
-        begins = time.monotonic()
-        done = t26.one_run(folder, programs.dhsvm)
-        taken = folder / "minutes.txt"      # of the run, not of reading it
-        if not taken.exists():
-            taken.write_text(f"{(time.monotonic() - begins) / 60:.1f}")
-        return done, float(taken.read_text())
+        folder, begins = work / "cases" / "_".join(job), time.monotonic()
+        run = folder / "out" / "dhsvm"
+        balance = run / "output" / "Mass.Final.Balance"
+        # DHSVM opens this file when it starts, and fills it when it ends
+        if not balance.exists() or not balance.stat().st_size:
+            with open(run / "dhsvm.log", "w") as log:
+                subprocess.run([programs.dhsvm, "INPUT"], cwd=run, stdout=log,
+                               stderr=subprocess.STDOUT, check=True)
+            (folder / "minutes.txt").write_text(
+                f"{(time.monotonic() - begins) / 60:.1f}")
 
     def ef5(job):
         folder = work / "cases" / "_".join(job) / "out" / "ef5"
@@ -847,14 +850,15 @@ def runs(work, given, programs):
     os.environ["OMP_NUM_THREADS"] = "1"
     jobs.reverse()                          # the longest first
     with ThreadPoolExecutor(4) as pool:
-        found = {job: pool.submit(dhsvm, job) for job in jobs}
-        for done in [pool.submit(ef5, job) for job in jobs]:
+        for done in [pool.submit(model, job) for model in (dhsvm, ef5)
+                     for job in jobs]:
             done.result()
     for name in t26.BASINS:
         outlet = {}
         for form in ("aorc", "nldas2"):
             folder = work / "cases" / f"{name}_{form}"
-            outlet[form], minutes = found[name, form].result()
+            # one after the other: NetCDF takes one thread at a time
+            outlet[form] = t26.one_run(folder, programs.dhsvm)
             said, _, case = outlet[form]
             hours = t20.table(folder / "out/ef5")
             last = case.network.outlets.sort_values("drainage_area").iloc[-1]
@@ -864,7 +868,8 @@ def runs(work, given, programs):
                 [sys.executable, "-m", "forktail", "report",
                  folder / "case.yaml"], text=True, capture_output=True)
             checks = re.findall(r"\d+ checks? [a-z ]+", done.stdout)
-            row = {"basin": name, "form": form, "dhsvm_minutes": minutes}
+            row = {"basin": name, "form": form, "dhsvm_minutes": float(
+                (folder / "minutes.txt").read_text())}
             for key in ("precipitation_mm", "into_channels_mm",
                         "mass_error_mm", "wader_errors"):
                 row[key] = said[key]

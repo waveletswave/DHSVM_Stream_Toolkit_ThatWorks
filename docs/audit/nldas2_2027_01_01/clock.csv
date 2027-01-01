@@ -1,0 +1,4 @@
+basin,cells,records,above_the_sky_pct,stamp_is_the_end_pct,stamp_is_the_start_pct,warmest_h,ok
+camp_branch,1,8760,0.0,8.594,7.089,12.9,True
+cane_creek,2,8784,0.0,7.943,7.464,15.2,True
+chiwawa,12,8760,0.0,9.366,8.733,13.4 to 13.5,True

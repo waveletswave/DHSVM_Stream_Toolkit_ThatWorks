@@ -389,6 +389,12 @@ in `docs/audit/nldas2_2027_01_01.md`.
 - *Too little in the lee of a range.* On the Chiwawa it has 1,059 mm a year in the
   water years 1992 to 2013, where AORC has 1,288. The river alone carried 1,076 mm
   away, and in 13 of the 22 years more than fell in NLDAS-2.
+- *Warmer while it snows.* On the Chiwawa NLDAS-2 is 1.6 K warmer than AORC in the
+  hours with rain or snow from November 2009 to March 2010, and DHSVM has at most 205
+  mm of snow and not 376. On the wet days of winter the stations around it show a
+  fall of 2.8 K/km at the most, so 6.5 K/km makes the valleys too warm. At the one
+  station in the basin NLDAS-2 is too warm on such days, and AORC too cold. In four of
+  six other ranges of the West 6.5 K/km is right on such days.
 - *It is no second opinion on AORC.* AORC takes its temperature, humidity and
   pressure from NLDAS-2 until 2015, the wind until 2017, and the radiation in
   all years (Fall et al. 2023, section 2.3, *reported*). The sums of the
@@ -1682,7 +1688,7 @@ change before the merge, and these points for later:
 
 | point | needed for |
 |---|---|
-| `temperature_lapse_rate` is 6.5 K/km in the example, and not that of the place. Around the three basins the stations show 3.6 to 5.9 K/km. It matters most with NLDAS-2, where a basin can lie hundreds of metres off the height of its numbers: for 500 m and 2 K/km that is 1 K. The build says how far off the basin is. It could fetch the public stations around it, and say what they show | a snow basin with NLDAS-2 |
+| `temperature_lapse_rate` is 6.5 K/km in the example, and not that of the place. Around the three basins the stations show 3.6 to 5.9 K/km, and around the Chiwawa 2.8 K/km at the most on the wet days of winter. It matters most with NLDAS-2, where a basin can lie hundreds of metres off the height of its numbers: for 500 m and 2 K/km that is 1 K. The build says how far off the basin is. It could fetch the public stations around it, and say what they show | a snow basin with NLDAS-2 |
 | The longwave stays as it is at the height of the cell, in every form of `forcing`. In NLDAS-2 100 m are worth about 4 W/m2. The reference evapotranspiration of EF5 is made for that height too | a basin far off the height of its weather |
 | The rain of NLDAS-2 on the Chiwawa is less than the river carries away, and the build says nothing of it, as with AORC | every mountain basin without a gauge |
 | The rain of single hours. On the Chiwawa NLDAS-2 has 24.8 mm in one hour of a day on which AORC has no rain. Nothing in the build looks for such hours | the highest flows, floods |

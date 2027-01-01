@@ -1,0 +1,4 @@
+basin,stations,above_their_cell_m,mean_as_it_is_k,rms_as_it_is_k,mean_lapsed_k,rms_lapsed_k,stations_show_k_per_km,lapsed_dec_feb_k,lapsed_jun_aug_k,lapsed_daily_max_k,lapsed_daily_min_k,ok
+camp_branch,27,-414 to 270,-0.12,1.22,0.09,1.02,-4.5,0.18,0.09,-1.72,1.91,
+cane_creek,16,-22 to 40,0.9,1.03,0.83,0.96,-5.9,0.17,1.65,0.24,1.42,
+chiwawa,11,-865 to 149,-1.39,2.15,0.73,1.66,-3.6,1.88,-0.42,-0.45,1.92,

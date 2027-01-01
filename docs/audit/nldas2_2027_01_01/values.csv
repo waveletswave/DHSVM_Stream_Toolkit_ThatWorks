@@ -1,0 +1,109 @@
+basin,when,first,variable,cells,records,largest,largest_difference,limit,ok
+camp_branch,wet days in autumn,2014-10-12T00,air_temperature,1,72,20.17,3.4e-05,0.001,True
+camp_branch,wet days in autumn,2014-10-12T00,wind_speed,1,72,14.32,1e-06,0.001,True
+camp_branch,wet days in autumn,2014-10-12T00,relative_humidity,1,72,96.86,0.24,0.5,True
+camp_branch,wet days in autumn,2014-10-12T00,shortwave,1,72,539.1,0.046,1.0,True
+camp_branch,wet days in autumn,2014-10-12T00,longwave,1,72,370.6,3.1e-05,0.01,True
+camp_branch,wet days in autumn,2014-10-12T00,precipitation,1,72,15.17,7.2e-07,0.0001,True
+camp_branch,wet days in winter,2015-01-02T00,air_temperature,1,72,12.25,1.9e-05,0.001,True
+camp_branch,wet days in winter,2015-01-02T00,wind_speed,1,72,12.57,8.4e-07,0.001,True
+camp_branch,wet days in winter,2015-01-02T00,relative_humidity,1,72,97.56,0.21,0.5,True
+camp_branch,wet days in winter,2015-01-02T00,shortwave,1,72,345.5,0.0023,1.0,True
+camp_branch,wet days in winter,2015-01-02T00,longwave,1,72,359.2,3.1e-05,0.01,True
+camp_branch,wet days in winter,2015-01-02T00,precipitation,1,72,5.918,3.2e-07,0.0001,True
+camp_branch,wet days in summer,2015-07-03T00,air_temperature,1,72,21.25,3.8e-05,0.001,True
+camp_branch,wet days in summer,2015-07-03T00,wind_speed,1,72,8.641,7.5e-07,0.001,True
+camp_branch,wet days in summer,2015-07-03T00,relative_humidity,1,72,92.12,0.26,0.5,True
+camp_branch,wet days in summer,2015-07-03T00,shortwave,1,72,693.5,0.01,1.0,True
+camp_branch,wet days in summer,2015-07-03T00,longwave,1,72,391.9,3.1e-05,0.01,True
+camp_branch,wet days in summer,2015-07-03T00,precipitation,1,72,10.1,5.6e-07,0.0001,True
+camp_branch,the first hours,1979-01-01T13,air_temperature,1,48,17.71,2e-05,0.001,True
+camp_branch,the first hours,1979-01-01T13,wind_speed,1,48,13.2,2.1e-06,0.001,True
+camp_branch,the first hours,1979-01-01T13,relative_humidity,1,48,100.0,0.2,0.5,True
+camp_branch,the first hours,1979-01-01T13,shortwave,1,48,458.3,0.0026,1.0,True
+camp_branch,the first hours,1979-01-01T13,longwave,1,48,361.7,3.1e-05,0.01,True
+camp_branch,the first hours,1979-01-01T13,precipitation,1,48,2.925,8.5e-08,0.0001,True
+camp_branch,the turn to 2012,2011-12-30T12,air_temperature,1,72,10.91,1.8e-05,0.001,True
+camp_branch,the turn to 2012,2011-12-30T12,wind_speed,1,72,12.71,2e-06,0.001,True
+camp_branch,the turn to 2012,2011-12-30T12,relative_humidity,1,72,94.85,0.17,0.5,True
+camp_branch,the turn to 2012,2011-12-30T12,shortwave,1,72,494.6,0.0028,1.0,True
+camp_branch,the turn to 2012,2011-12-30T12,longwave,1,72,329.8,3.1e-05,0.01,True
+camp_branch,the turn to 2012,2011-12-30T12,precipitation,1,72,1.377,9.2e-08,0.0001,True
+camp_branch,December 2026,2026-12-12T00,air_temperature,1,72,13.74,1.3e-05,0.001,True
+camp_branch,December 2026,2026-12-12T00,wind_speed,1,72,12.56,5.2e-07,0.001,True
+camp_branch,December 2026,2026-12-12T00,relative_humidity,1,72,98.08,0.2,0.5,True
+camp_branch,December 2026,2026-12-12T00,shortwave,1,72,446.2,0.0048,1.0,True
+camp_branch,December 2026,2026-12-12T00,longwave,1,72,354.6,0.0,0.01,True
+camp_branch,December 2026,2026-12-12T00,precipitation,1,72,6.236,1.4e-07,0.0001,True
+cane_creek,wet days in autumn,2019-10-18T05,air_temperature,2,72,19.45,3.7e-05,0.001,True
+cane_creek,wet days in autumn,2019-10-18T05,wind_speed,2,72,6.762,4.8e-07,0.001,True
+cane_creek,wet days in autumn,2019-10-18T05,relative_humidity,2,72,97.99,0.26,0.5,True
+cane_creek,wet days in autumn,2019-10-18T05,shortwave,2,72,702.9,0.015,1.0,True
+cane_creek,wet days in autumn,2019-10-18T05,longwave,2,72,386.5,3.1e-05,0.01,True
+cane_creek,wet days in autumn,2019-10-18T05,precipitation,2,72,10.37,7e-07,0.0001,True
+cane_creek,wet days in winter,2020-02-05T05,air_temperature,2,72,20.29,1.9e-05,0.001,True
+cane_creek,wet days in winter,2020-02-05T05,wind_speed,2,72,14.23,9.7e-07,0.001,True
+cane_creek,wet days in winter,2020-02-05T05,relative_humidity,2,72,96.94,0.27,0.5,True
+cane_creek,wet days in winter,2020-02-05T05,shortwave,2,72,345.8,0.0036,1.0,True
+cane_creek,wet days in winter,2020-02-05T05,longwave,2,72,394.5,3.1e-05,0.01,True
+cane_creek,wet days in winter,2020-02-05T05,precipitation,2,72,12.52,5.1e-07,0.0001,True
+cane_creek,wet days in summer,2020-08-02T05,air_temperature,2,72,33.6,3.6e-05,0.001,True
+cane_creek,wet days in summer,2020-08-02T05,wind_speed,2,72,7.151,4.7e-07,0.001,True
+cane_creek,wet days in summer,2020-08-02T05,relative_humidity,2,72,94.02,0.29,0.5,True
+cane_creek,wet days in summer,2020-08-02T05,shortwave,2,72,956.9,0.0066,1.0,True
+cane_creek,wet days in summer,2020-08-02T05,longwave,2,72,441.1,3.1e-05,0.01,True
+cane_creek,wet days in summer,2020-08-02T05,precipitation,2,72,10.75,5.5e-07,0.0001,True
+cane_creek,the first hours,1979-01-01T13,air_temperature,2,48,18.74,2e-05,0.001,True
+cane_creek,the first hours,1979-01-01T13,wind_speed,2,48,10.55,2.8e-06,0.001,True
+cane_creek,the first hours,1979-01-01T13,relative_humidity,2,48,98.12,0.27,0.5,True
+cane_creek,the first hours,1979-01-01T13,shortwave,2,48,269.1,0.0027,1.0,True
+cane_creek,the first hours,1979-01-01T13,longwave,2,48,384.4,3.1e-05,0.01,True
+cane_creek,the first hours,1979-01-01T13,precipitation,2,48,3.724,1.2e-07,0.0001,True
+cane_creek,the turn to 2012,2011-12-30T12,air_temperature,2,72,15.95,1.9e-05,0.001,True
+cane_creek,the turn to 2012,2011-12-30T12,wind_speed,2,72,8.008,1.3e-06,0.001,True
+cane_creek,the turn to 2012,2011-12-30T12,relative_humidity,2,72,95.28,0.18,0.5,True
+cane_creek,the turn to 2012,2011-12-30T12,shortwave,2,72,482.7,0.0051,1.0,True
+cane_creek,the turn to 2012,2011-12-30T12,longwave,2,72,364.9,3.1e-05,0.01,True
+cane_creek,the turn to 2012,2011-12-30T12,precipitation,2,72,0.0904,4.6e-09,0.0001,True
+cane_creek,December 2026,2026-12-12T00,air_temperature,2,72,17.54,1.4e-05,0.001,True
+cane_creek,December 2026,2026-12-12T00,wind_speed,2,72,8.318,3.9e-07,0.001,True
+cane_creek,December 2026,2026-12-12T00,relative_humidity,2,72,96.28,0.25,0.5,True
+cane_creek,December 2026,2026-12-12T00,shortwave,2,72,489.4,0.0043,1.0,True
+cane_creek,December 2026,2026-12-12T00,longwave,2,72,389.1,0.0,0.01,True
+cane_creek,December 2026,2026-12-12T00,precipitation,2,72,3.581,1.1e-07,0.0001,True
+chiwawa,wet days in autumn,2009-10-14T08,air_temperature,12,72,17.1,4.2e-05,0.001,True
+chiwawa,wet days in autumn,2009-10-14T08,wind_speed,12,72,10.02,7.3e-07,0.001,True
+chiwawa,wet days in autumn,2009-10-14T08,relative_humidity,12,72,98.24,0.21,0.5,True
+chiwawa,wet days in autumn,2009-10-14T08,shortwave,12,72,502.5,0.0063,1.0,True
+chiwawa,wet days in autumn,2009-10-14T08,longwave,12,72,387.3,3.1e-05,0.01,True
+chiwawa,wet days in autumn,2009-10-14T08,precipitation,12,72,6.911,4.1e-07,0.0001,True
+chiwawa,wet days in winter,2010-01-04T08,air_temperature,12,72,13.55,2.1e-05,0.001,True
+chiwawa,wet days in winter,2010-01-04T08,wind_speed,12,72,9.345,8e-07,0.001,True
+chiwawa,wet days in winter,2010-01-04T08,relative_humidity,12,72,98.94,0.2,0.5,True
+chiwawa,wet days in winter,2010-01-04T08,shortwave,12,72,337.9,0.0032,1.0,True
+chiwawa,wet days in winter,2010-01-04T08,longwave,12,72,341.6,3.1e-05,0.01,True
+chiwawa,wet days in winter,2010-01-04T08,precipitation,12,72,5.566,2e-07,0.0001,True
+chiwawa,wet days in summer,2010-07-29T08,air_temperature,12,72,28.13,2.8e-05,0.001,True
+chiwawa,wet days in summer,2010-07-29T08,wind_speed,12,72,5.156,5.1e-07,0.001,True
+chiwawa,wet days in summer,2010-07-29T08,relative_humidity,12,72,93.8,0.2,0.5,True
+chiwawa,wet days in summer,2010-07-29T08,shortwave,12,72,927.0,0.0085,1.0,True
+chiwawa,wet days in summer,2010-07-29T08,longwave,12,72,363.5,3.1e-05,0.01,True
+chiwawa,wet days in summer,2010-07-29T08,precipitation,12,72,35.02,1.5e-06,0.0001,True
+chiwawa,the first hours,1979-01-01T13,air_temperature,12,48,21.8,2e-05,0.001,True
+chiwawa,the first hours,1979-01-01T13,wind_speed,12,48,8.06,2.3e-06,0.001,True
+chiwawa,the first hours,1979-01-01T13,relative_humidity,12,48,87.78,0.27,0.5,True
+chiwawa,the first hours,1979-01-01T13,shortwave,12,48,300.5,0.0082,1.0,True
+chiwawa,the first hours,1979-01-01T13,longwave,12,48,292.6,3.1e-05,0.01,True
+chiwawa,the first hours,1979-01-01T13,precipitation,12,48,0.2232,6.6e-09,0.0001,True
+chiwawa,the turn to 2012,2011-12-30T12,air_temperature,12,72,11.65,2.1e-05,0.001,True
+chiwawa,the turn to 2012,2011-12-30T12,wind_speed,12,72,10.68,2.1e-06,0.001,True
+chiwawa,the turn to 2012,2011-12-30T12,relative_humidity,12,72,93.46,0.2,0.5,True
+chiwawa,the turn to 2012,2011-12-30T12,shortwave,12,72,274.0,0.01,1.0,True
+chiwawa,the turn to 2012,2011-12-30T12,longwave,12,72,321.9,3.1e-05,0.01,True
+chiwawa,the turn to 2012,2011-12-30T12,precipitation,12,72,10.13,5e-07,0.0001,True
+chiwawa,December 2026,2026-12-12T00,air_temperature,12,72,12.93,1.5e-05,0.001,True
+chiwawa,December 2026,2026-12-12T00,wind_speed,12,72,9.297,6.1e-07,0.001,True
+chiwawa,December 2026,2026-12-12T00,relative_humidity,12,72,96.69,0.23,0.5,True
+chiwawa,December 2026,2026-12-12T00,shortwave,12,72,322.9,0.0053,1.0,True
+chiwawa,December 2026,2026-12-12T00,longwave,12,72,338.0,0.0,0.01,True
+chiwawa,December 2026,2026-12-12T00,precipitation,12,72,4.159,1.5e-07,0.0001,True

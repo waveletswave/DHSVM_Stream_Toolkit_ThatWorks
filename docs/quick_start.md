@@ -676,7 +676,8 @@ and `ldas.gsfc.nasa.gov`. Then put `form: nldas2` in the place of `form: aorc`.
 - **Hold its precipitation against a gauge before you use the flow.** On the
   Chiwawa, just east of the crest of the Cascades, it has 1,059 mm a year, and the
   river alone carries 1,076 mm away. The README says how to look for that, under
-  "What to know before the first run".
+  "What to know before the first run". Where snow lies, hold the snow against a
+  station too: on the Chiwawa DHSVM has about half as much of it as with AORC.
 - **Look at the line on the heights.** The temperature is that at the mean height
   of a cell of 12 km. DHSVM and EF5 bring it to the ground by
   `temperature_lapse_rate`. The build says how far the basin lies from there,
