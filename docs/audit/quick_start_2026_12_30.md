@@ -60,6 +60,12 @@ first form of `lower_dem.py`, went through on 2026-12-30, twice on Ubuntu 24.04
 and once on 26.04. The review typed that form in two new systems of its own,
 and all 15 boxes that show what comes out agreed there too (review).
 
+On 2027-01-01, when the repository had its new name, the page went through once
+more as it stands, with the clone from `github.com/waveletswave/forktail` and
+`main` at `a3df55d`: 276 s on Ubuntu 24.04 with Python 3.13.18, where the
+compilers were there already. `report_again.py` finds every number of its
+three reports again, 1,169, 1,183 and 1,356.
+
 The very first walk found four boxes that did not show what comes out: the
 number of checks in two reports, the water balance that DHSVM puts on the
 screen, and the numbers of the second basin, which had been made with a

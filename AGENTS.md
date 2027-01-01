@@ -48,6 +48,19 @@ python -m pycodestyle src tests       # style of the new package
 
 Python 3.11 is the lowest supported version.
 
+An environment from before January 1, 2027 has the package under its earlier
+name, and `git pull` leaves a part of that in the clone. These lines set both
+right:
+
+```bash
+python -m pip uninstall casewright
+rm -r src/casewright*
+python -m pip install -e ".[dev]"
+```
+
+What `t11_chiwawa_flows.py` and `t15_aorc.py` have left in the folder
+`casewright` of `~/chiwawa_ef5` they look for in its folder `forktail` now.
+
 ## Rules for code
 
 - **Statements about a model carry their evidence**: file and line, and one of
