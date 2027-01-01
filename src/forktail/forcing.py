@@ -650,6 +650,7 @@ def _cells(file, rows, cols, filled, cut, options, period, months):
     """Read these cells of a grid, a _File or an aorc.Weather. ``filled`` are
     the notes of _cells_of_basin, and ``months`` the sums that the
     precipitation is brought to, or None."""
+    months = months and months()
     many = _count(rows, "cell")
     top, left = int(rows.min()), int(cols.min())
     shape = int(rows.max()) - top + 1, int(cols.max()) - left + 1
@@ -1111,12 +1112,14 @@ def add_forcing(case, options, period, most=None, dem=None, cache=None,
     download is. PRISM needs the last two."""
     form, months = options.form, None
     if options.monthly_precipitation == prism.NAME:
-        months = prism.Totals(
-            *(np.datetime64(v.replace(tzinfo=None), "s")
-              for v in (period.start, period.end)),
-            *case.grid.centres(*np.nonzero(
-                case.fields["basin_mask"].values == 1)), case.grid.crs,
-            options.missing_in_basin == "nearest", cache, say)
+        # called once the source of the hours is known to have the period
+        def months():
+            return prism.Totals(
+                *(np.datetime64(v.replace(tzinfo=None), "s")
+                  for v in (period.start, period.end)),
+                *case.grid.centres(*np.nonzero(
+                    case.fields["basin_mask"].values == 1)), case.grid.crs,
+                options.missing_in_basin == "nearest", cache, say)
     if form == FORCING_FORMS[0]:
         found = _stations(case, options, period, most)
     elif form == AORC:

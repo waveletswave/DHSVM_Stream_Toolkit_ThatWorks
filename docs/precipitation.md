@@ -2,9 +2,10 @@
 
 A model needs the precipitation of every hour. By default Forktail takes it
 from AORC. On request it also brings that precipitation to the monthly totals of
-PRISM, a map that is made from many more rain gauges. This page says what that
-does, shows it for the Chiwawa River basin in Washington, and says where it
-helps and where it does not.
+PRISM, a map that is made from many more rain gauges and, east of the Rocky
+Mountains, from radar too. This page says what that does, shows it for the
+Chiwawa River basin in Washington, and says where it helps and where it does
+not.
 
 **The scaled totals are those of PRISM. Which precipitation is closer to the
 truth has to be seen at rain gauges, or from a measured flow.** The option is off
@@ -40,7 +41,9 @@ forcing:
 
 It works for AORC and for a grid of your own (`form: grid`), such as a file of
 NLDAS-2. It does not for stations: what a gauge has measured is not changed.
-Nothing but the precipitation changes.
+Nothing but the precipitation changes. DHSVM has an option of its own with the
+name PRISM: it stays `FALSE` in `INPUT`, because the precipitation is scaled
+before DHSVM reads it.
 
 The first build downloads a map of the conterminous United States for every
 month, 60 MB each and 0.7 GB for a year. The maps stay in `case.cache_dir`, and
@@ -65,10 +68,10 @@ every month.
 precipitation of AORC, NLDAS-2 and PRISM, and of AORC and NLDAS-2 scaled to
 PRISM. (b) The same for the mean of every month. (c) Hourly precipitation of
 AORC and NLDAS-2 in a storm of November 2021, original and scaled. (d) Ratio of
-the three to four rain gauges in and around the
+AORC, NLDAS-2 and PRISM to four rain gauges in and around the
 basin.](./figures/precipitation.png)
 
-| hourly precipitation | mm a year, 2011 to 2024 | share of PRISM | mm a year left after the measured flow |
+| hourly precipitation | mm a year, 2011 to 2024 | share of PRISM | mm a year left after the measured flow, water years 2012 to 2024 |
 |---|---|---|---|
 | AORC | 1,308 | 85% | 269 |
 | NLDAS-2 | 1,094 | 71% | 59 |
@@ -110,10 +113,20 @@ says nothing of snow.
 
 - **Until 2015** the scaled months are closer at four of five gauges, but not in
   the West.
-- **From 2016 on** AORC is made from hourly maps of radar and gauges, and is
-  better by itself. In the West, and since 2020 in the North, the scaled months
-  are closer at most gauges. In the South they are not. There, leave the option
-  off unless a gauge near your basin says otherwise.
+- **From 2016 on** AORC is made from hourly maps of radar and gauges. In the
+  South and the North it is closer to the gauges than before, in the West it is
+  not. In the West, and since 2020 in the North, the scaled months are closer
+  at most gauges.
+- **In the South it depends on the place.** 17 of its 42 gauges stand within 60
+  km of Atlanta. There AORC by itself is closer at 16 of 17 in 2016 to 2019 and
+  at 11 of 15 since 2020, so leave the option off. At the others the two are
+  about even: the scaled months are closer at 12 of 25 and at 13 of 22. Ask a
+  gauge near your basin.
+- **Since 2016 this may speak for AORC more than it should.** The gauges are not
+  in PRISM's lists, but AORC may use them: it is made from maps of the National
+  Weather Service, which gets the rain of most of these gauges as it falls.
+- **None of the gauges of the West stands in Washington or Oregon.** What is
+  known there is what the flow of the Chiwawa says above.
 - **The step of AORC in 2016** gets smaller. From 2011 to 2015 to 2016 to 2019
   its ratio to a gauge changes by 5.8%, and that of the scaled months by 2.7%
   (50 gauges, the one in the middle). About 2020 AORC has no such step at these
@@ -153,9 +166,15 @@ says nothing of snow.
   in wind, and PRISM does not correct that.
 - **AORC and NLDAS-2 are no witnesses for PRISM, or against it.** Both are made
   with it: AORC until 2015 with its mean of 1981 to 2010, and NLDAS-2 with daily
-  rain gauges that are spread by PRISM's mean.
+  rain gauges that are spread by PRISM's mean. Since 2016 AORC and PRISM share
+  the radar of the National Weather Service, from which PRISM takes a part of
+  its pattern
+  [east of the Rocky Mountains](https://prism.oregonstate.edu/documents/PRISM_datasets.pdf).
 - **The newest months can still change.** PRISM makes the map of a month anew
-  for six months. The build says so where that is the case.
+  for six months. The build says so where that is the case. Now and then it
+  corrects older ones too, such as
+  [13 months of 2016 to 2019 in November 2025](https://prism.oregonstate.edu/notices/notice_20251107.php).
+  The manifest has a checksum of the maps of each year.
 
 PRISM's data are free. Whoever uses them is asked to name "PRISM Group, Oregon
 State University, https://prism.oregonstate.edu" and the day of the download,

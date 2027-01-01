@@ -4,7 +4,8 @@ are brought to it.
 PRISM, of the PRISM Group at Oregon State University, has the precipitation
 of every month since 1895 for the conterminous United States, in cells of 30
 arc seconds. It is made from gauges, and between them from the mean of thirty
-years, which follows the shape of the land:
+years, which follows the shape of the land, and since 2002 east of the Rocky
+Mountains from radar too:
 
     Daly, C., Halbleib, M., Smith, J. I., Gibson, W. P., Doggett, M. K.,
     Taylor, G. H., Curtis, J., Pasteris, P. P. (2008): Physiographically
@@ -320,10 +321,10 @@ class Totals:
         Returns what was done in each month, for the record of the case, and
         notes."""
         step = np.timedelta64(step, "s")
-        share = np.zeros((rain.shape[1], self.mm.shape[1]))
-        np.add.at(share, (index, self.of), 1)
-        cells = share.sum(axis=1)
-        wanted, weight = self.mm @ share.T / cells, cells / cells.sum()
+        cells = np.bincount(index, minlength=rain.shape[1])
+        wanted = np.stack([np.bincount(index, mm[self.of], len(cells))
+                           for mm in self.mm]) / cells
+        weight = cells / cells.sum()
         month = month_of(self.start + np.arange(len(rain)) * step + step // 2)
         was = weight @ rain.sum(axis=0)
         done, left, lacks, change = {}, {}, {}, {}
@@ -347,7 +348,8 @@ class Totals:
                         f", from {_say(begins(this))} to "
                         f"{_say(begins(this + _MONTH))}. To be brought to the "
                         "sum of a month a source needs the whole month, also "
-                        "where the period has only a part of it")
+                        "where the period has only a part of it. Gaps in it "
+                        "can be filled: forcing.fill_gaps_up_to")
                 left[str(this)] = hours
                 continue
             if gone:

@@ -78,6 +78,30 @@ wader check dhsvm INPUT --json > ../../wader.json
 
 The section `report` of the configuration names the file with the answer of wader, the findings that are accepted and why, and flows to compare with, of another run or of a gauge. It also has a place for how the files that you give were made (`preparation`); the page tells how to make the case again, and that is the one thing that only you know. The reports of three test cases are in [`docs/reports/`](https://github.com/waveletswave/forktail/tree/main/docs/reports/).
 
+## The main steps in figures
+
+The first four figures show the Chiwawa River basin in Washington, and the last one the Cane Creek basin in North Carolina. The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#what-the-build-did) explains the steps.
+
+![Terrain and channel network of the Chiwawa River basin. (a) DEM and basin boundary. (b) D8 flow direction in 63 cells. (c) Delineated basin with the drainage area of every cell. (d) Channel network.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/terrain.png)
+
+**Terrain and channel network.** The DEM is resampled to the cell size of the case, flow follows the steepest descent to one of the eight neighbours, and a channel begins where the drainage area reaches the threshold that you set.
+
+![Soil and vegetation of the Chiwawa River basin. (a) Soil texture as clay content. (b) Soil depth. (c) Land cover in six classes. (d) Leaf area index of evergreen forest, woody wetland and shrub in every month.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/ground.png)
+
+**Soil and vegetation.** Every cell has a soil texture class, a soil depth and a land cover class, and the classes give the model its parameters, such as the leaf area index of each month.
+
+![Meteorological forcing of the Chiwawa River basin. (a) Forcing grid with the precipitation of two months. (b) Hourly forcing at one cell for eight days: air temperature, relative humidity, wind speed, shortwave and longwave radiation, and precipitation.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/forcing.png)
+
+**Meteorological forcing.** Every AORC cell that serves the basin becomes a weather station of DHSVM, with six variables for each hour.
+
+![Precipitation of the Chiwawa River basin, 2011 to 2024. (a) Annual precipitation of AORC, NLDAS-2 and PRISM, and of AORC and NLDAS-2 scaled to PRISM. (b) The same for the mean of every month. (c) Hourly precipitation of AORC and NLDAS-2 in a storm of November 2021, original and scaled. (d) Ratio of AORC, NLDAS-2 and PRISM to four rain gauges in and around the basin.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/precipitation.png)
+
+**Precipitation by the monthly totals of PRISM.** On request, the hourly precipitation of AORC, or of a grid of your own such as a file of NLDAS-2, is scaled to the monthly totals of PRISM, which [helps in some regions and years and not in others](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md#where-it-helps).
+
+![Cells without drainage to a channel in the Cane Creek basin. (a) Their nine locations. (b) Opposing flow directions: two cells that drain to each other. (c) DEM correction: the elevation along the flow path, where one cell lowered by 0.3 m connects them to the channel.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/undrained.png)
+
+**Cells without drainage to a channel.** In DHSVM water stays on the ground in a cell without a lower neighbour, so the build names such places and stops; lowering a few cells of the DEM connects them to a channel.
+
 ## What to know before the first run
 
 - **Warm-up.** A cold start (soil at field capacity, no snow) is a guess, and the flow shows it for a long time: 7 months on Chiwawa and 13 on Camp Branch, until every later month was within 5% of a run that did not start cold. Let the period begin a year or more before the time that you want to look at, or start from the state at the end of an earlier run (`models.dhsvm.start`). Two years are safer: on Chiwawa up to 0.9% of the flow of the next year was still missing after one, and less than 0.1% after two (issue #83).
@@ -97,6 +121,7 @@ The measurements are in `docs/audit/`: `end_to_end_2026_12_28.md`, which compare
 
 - `src/forktail/`, `tests/`: Forktail and its tests.
 - `docs/quick_start.md`, `docs/adding_a_model.md`: how to use Forktail, and how to put another model into it. `docs/examples/` holds what the quick start needs, and `docs/figures/` the figures of these pages.
+- `docs/precipitation.md`: AORC, NLDAS-2 and the monthly totals of PRISM, on Chiwawa and beside rain gauges.
 - `docs/reports/`: what `forktail report` writes, for Camp Branch and for Chiwawa.
 - `docs/plan/`: the plan and the task list. Read [`AGENTS.md`](https://github.com/waveletswave/forktail/blob/main/AGENTS.md) before changing anything.
 - `docs/audit/`: the audit trail. What was measured for Forktail, and for the earlier toolkit the standalone rebuild inventory and the per-stage audits (slope conditioning, soil-depth sensitivity, the Tier B unit fix, the Tier E network orientation fix, the drop-analysis Strahler cache, the cross-engine comparison with WW-DHSVM). Forktail was called `casewright` until January 1, 2027, and the records from before keep that name.

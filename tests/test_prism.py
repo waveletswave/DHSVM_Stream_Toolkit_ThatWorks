@@ -15,7 +15,8 @@ from pyproj import Transformer
 from rasterio.transform import from_origin
 from test_config import changed, problems
 from test_downloads import Server
-from test_forcing import FORCING, GRID, X, Y, raster, weather
+from test_forcing import (FORCING, GRID, UNITS_IN_FILE, X, Y, raster,
+                          weather)
 from test_standard_case import case as small_case
 from test_standard_case import same
 
@@ -574,3 +575,30 @@ def test_the_template_names_the_key(tmp_path):
     with_ = text.replace(line, "  monthly_precipitation: prism ")
     assert yaml.safe_load(with_)["forcing"] == {
         "form": "aorc", "monthly_precipitation": "prism"}
+
+
+def test_many_cells_of_the_basin_in_one_of_prism(server, tmp_path):
+    """The common case: a cell of PRISM counts as often as the basin has
+    cells in it, and not once."""
+    case = small_case()
+    grid = case.grid = replace(case.grid, dx=300.0, dy=300.0)
+    values = 60 + 7 * np.arange(SHAPE[1]) + 3 * np.arange(SHAPE[0])[:, None]
+    write_map(server.folder, "201606", values)
+    forced(tmp_path, case=case)
+    x, y = grid.centres(*np.nonzero(case.fields["basin_mask"].values == 1))
+    wanted = [values[around(*place)] for place in zip(x, y)]
+    assert len(set(wanted)) < len(wanted)
+    assert np.mean(wanted) != pytest.approx(np.mean(list(set(wanted))))
+    june = case.forcing.record["monthly_precipitation"]["months"]["2016-06"]
+    assert june["prism_mm"] == pytest.approx(np.mean(wanted), rel=1e-6)
+
+
+def test_a_file_with_the_rate_of_the_rain(server, tmp_path):
+    """The hours outside of the period are in the unit of the file too."""
+    when = Period(JUNE.start, JUNE.start + 240 * HOUR, HOUR)
+    one = rain_of(forced(tmp_path, when=when)[0])
+    values = showers()
+    values["precipitation"] = values["precipitation"] / 3600
+    two = rain_of(forced(tmp_path, values, when, place={"units": {
+        **UNITS_IN_FILE, "P": "kg m-2 s-1"}})[0])
+    assert two == pytest.approx(one, rel=1e-9)

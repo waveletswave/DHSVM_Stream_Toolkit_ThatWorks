@@ -602,13 +602,14 @@ and both scaled to PRISM.
   scaled months are nearer, and what becomes of the steps of AORC in 2016 and
   about 2020.
 - `scripts/acceptance/t30_prism.py` does all of it, and
-  `scripts/figures/precipitation.py` draws the figure of `docs/precipitation.md`.
+  `scripts/figures/precipitation.py` draws the figure of `docs/precipitation.md`
+  and `README.md`.
 - Result: all criteria are met. On Chiwawa the total of PRISM goes with the
   measured flow since 2010, and those of AORC and NLDAS-2 are 15% and 29%
   lower. Beside 79 gauges the scaled months of AORC are nearer at most of them
-  until 2015, in the West since 2016 and in the North since 2020, and not in the
-  South since 2016. The step of AORC in 2016 is half as large. PRISM has steps of
-  its own. So it stays off, and the page for users asks for a gauge first.
+  until 2015, in the West since 2016 and in the North since 2020, and not around
+  Atlanta since 2016. The step of AORC in 2016 is half as large. PRISM has steps
+  of its own. So it stays off, and the page for users asks for a gauge first.
 - Not done: the figure for a basin of the user; a word of the build where the
   gauges of PRISM near the basin change (PLAN.md, section 7).
 - Status: `docs/audit/prism_2027_01_01.md`.

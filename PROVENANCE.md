@@ -139,10 +139,8 @@ example (BSD 2-clause, `LICENSES/DHSVM-PNNL.txt`), and that of Camp Branch is
   public domain.
 - The precipitation of eight more stations: USDA NRCS and the observers of NOAA,
   taken from NOAA's GHCN-Daily; public domain.
-- The bird in the figure is `docs/figures/black_bird.svg`, the black bird of Noto
-  Emoji, copyright Google Inc., under the Apache License 2.0
-  (`LICENSES/Apache-2.0.txt`). Its paths were written in another way, and the
-  picture is the same.
+- The bird in the figure is `docs/figures/black_bird.svg`, drawn by hand for
+  Forktail.
 
 `tests/fixtures/mrlc/`: two answers of the map server of Annual NLCD, without
 any part of the map.

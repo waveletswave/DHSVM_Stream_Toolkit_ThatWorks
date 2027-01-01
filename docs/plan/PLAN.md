@@ -337,7 +337,8 @@ add up to the month of PRISM.
   is not always nearer to a gauge. Beside 79 gauges of the USGS that it does not
   use, the scaled months of AORC are closer at 79% of them in 2011 to 2015, 43%
   in 2016 to 2019 and 59% in 2020 to 2024, and in the South at less than half
-  from 2016 on (run). It gives the totals of PRISM and is no calibration.
+  from 2016 on (run). Without the 17 gauges around Atlanta it is 74%, 55% and
+  68%. It gives the totals of PRISM and is no calibration.
 - *Months, not days.* PRISM has days too. But a year of them is 365 maps of 60
   MB, its day ends with the morning hour at which observers read, which the
   source does not know, and the more a time is cut up, the more often one of
