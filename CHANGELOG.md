@@ -3,7 +3,7 @@
 Changes in each version of Forktail, newest first. A change that alters the files
 of a case says so.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2027-01-07)
 
 First release.
 

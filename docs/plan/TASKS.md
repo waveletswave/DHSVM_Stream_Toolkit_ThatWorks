@@ -660,7 +660,8 @@ tools of CSDMS. How a release runs is in [AGENTS.md](../../AGENTS.md).
 - The package has had its name, Forktail, since 2027-01-01. Before that it was
   `casewright`, a working name.
 - `CITATION.cff`, `CHANGELOG.md`, what PyPI shows and the workflow that uploads
-  there are written. Open are the authors and the day.
+  there are written. The authors are in `CITATION.cff`, and the day is in
+  `CHANGELOG.md`.
 - Accepted when: authorship and acknowledgments are confirmed, and the
   maintainer says yes; `tests/test_release.py` finds nothing open; the record
   at Zenodo has the title, the authors and the license of `CITATION.cff`; and

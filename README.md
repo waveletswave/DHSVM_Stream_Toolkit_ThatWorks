@@ -22,7 +22,7 @@ So this is a preprocessor for people who hate preprocessing.
 
 ## How Forktail works
 
-![Workflow in four parts. (a) Input: the basin boundary and one configuration file, which forktail init writes. (b) Data retrieval and preprocessing with forktail build: meteorological forcing, land cover, soil texture and depth, terrain and channel network. (c) Model simulation, run by the user: DHSVM, EF5/CREST, or another model. (d) Verification with forktail report.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/overview.png)
+![Workflow in four parts. (a) Input: the basin boundary and one configuration file, which forktail init writes. (b) Data retrieval and preprocessing with forktail build: meteorological forcing, land cover, soil texture and depth, terrain and channel network. (c) Model simulation, run by the user: DHSVM, EF5/CREST, or another model. (d) Verification with forktail report.](https://raw.githubusercontent.com/waveletswave/forktail/v0.1.0/docs/figures/overview.png)
 
 *Workflow for the Chiwawa River basin, Washington.* Panel (b) shows, from top to bottom, precipitation for October and November 2012, land cover for 2012, soil clay content, and elevation with the channel network, all from the default data sources. The labels give the native resolution of each dataset; `grid.resolution` sets the model grid spacing, here 90 m. The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#what-the-build-did) describes each step.
 
@@ -54,11 +54,10 @@ AORC is the default. You can also select NLDAS-2 (`forcing.form: nldas2`), or su
 
 The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md) goes from installation to a completed DHSVM simulation, first for an example basin in this repository and then for a basin of your own. The short version follows.
 
-Forktail requires Python 3.11 or later and has been tested only on Linux. Version 0.1 is not out yet, so install it from a clone of this repository:
+Forktail requires Python 3.11 or later and has been tested only on Linux:
 
 ```bash
-git clone https://github.com/waveletswave/forktail.git
-python -m pip install ./forktail
+python -m pip install forktail
 forktail init my_basin.yaml       # write a commented example configuration
 ```
 
@@ -112,23 +111,23 @@ The report contains station locations, precipitation, and streamflow. Check the 
 
 The first four figures show the Chiwawa River basin in Washington. The last one shows the Cane Creek basin in North Carolina. The [quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#what-the-build-did) explains the steps in more detail.
 
-![Terrain and channel network of the Chiwawa River basin. (a) DEM and basin boundary. (b) D8 flow directions in 63 cells. (c) Delineated basin and drainage area. (d) Channel network.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/terrain.png)
+![Terrain and channel network of the Chiwawa River basin. (a) DEM and basin boundary. (b) D8 flow directions in 63 cells. (c) Delineated basin and drainage area. (d) Channel network.](https://raw.githubusercontent.com/waveletswave/forktail/v0.1.0/docs/figures/terrain.png)
 
 **Terrain and channel network.** Forktail resamples the DEM to the model grid and computes D8 flow directions on a copy with filled depressions. A channel begins where the drainage area reaches a threshold that you set. Here, a threshold of 0.405 km² gives 538 reaches. The models receive the unfilled DEM.
 
-![Soil and vegetation in the Chiwawa River basin. (a) Soil texture as clay content. (b) Soil depth. (c) Land cover, with the six largest classes named. (d) Monthly leaf area index for evergreen forest, woody wetland, and shrub.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/ground.png)
+![Soil and vegetation in the Chiwawa River basin. (a) Soil texture as clay content. (b) Soil depth. (c) Land cover, with the six largest classes named. (d) Monthly leaf area index for evergreen forest, woody wetland, and shrub.](https://raw.githubusercontent.com/waveletswave/forktail/v0.1.0/docs/figures/ground.png)
 
 **Soil and vegetation.** Each grid cell gets a soil texture class, a soil depth, and a land cover class. Soil depth is estimated from slope and elevation within limits that you set, here 2 to 6 m. The soil and land cover classes determine the model parameters, such as monthly leaf area index (LAI).
 
-![Meteorological forcing for the Chiwawa River basin. (a) Forcing grid with two-month total precipitation. (b) Hourly forcing at one grid cell for eight days: air temperature, relative humidity, wind speed, shortwave and longwave radiation, and precipitation.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/forcing.png)
+![Meteorological forcing for the Chiwawa River basin. (a) Forcing grid with two-month total precipitation. (b) Hourly forcing at one grid cell for eight days: air temperature, relative humidity, wind speed, shortwave and longwave radiation, and precipitation.](https://raw.githubusercontent.com/waveletswave/forktail/v0.1.0/docs/figures/forcing.png)
 
 **Meteorological forcing.** Each AORC grid cell over the basin, 867 in this case, becomes a DHSVM forcing station with six hourly variables. EF5 reads gridded precipitation and reference evapotranspiration instead.
 
-![Precipitation in the Chiwawa River basin, 2011 to 2024. (a) Annual precipitation from AORC, NLDAS-2, and PRISM, and from AORC and NLDAS-2 scaled to PRISM. (b) Mean monthly precipitation from the same sources. (c) Hourly precipitation from AORC and NLDAS-2 during a storm in November 2021, original and scaled. (d) Ratio of AORC, NLDAS-2, and PRISM to four rain gauges in and around the basin.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/precipitation.png)
+![Precipitation in the Chiwawa River basin, 2011 to 2024. (a) Annual precipitation from AORC, NLDAS-2, and PRISM, and from AORC and NLDAS-2 scaled to PRISM. (b) Mean monthly precipitation from the same sources. (c) Hourly precipitation from AORC and NLDAS-2 during a storm in November 2021, original and scaled. (d) Ratio of AORC, NLDAS-2, and PRISM to four rain gauges in and around the basin.](https://raw.githubusercontent.com/waveletswave/forktail/v0.1.0/docs/figures/precipitation.png)
 
 **Precipitation scaled to PRISM (optional).** Forktail can scale hourly precipitation so that its monthly totals match PRISM. Each forcing cell gets one factor per month, and storm timing does not change. Scaling brings precipitation closer to rain gauges [in some regions and periods, but not in others](https://github.com/waveletswave/forktail/blob/main/docs/precipitation.md#where-it-helps).
 
-![Undrained cells in the Cane Creek basin. (a) Their nine locations. (b) Opposing flow directions: two cells that drain to each other. (c) DEM correction: elevation along the flow path, where lowering one channel cell by 0.3 m restores the drainage.](https://raw.githubusercontent.com/waveletswave/forktail/main/docs/figures/undrained.png)
+![Undrained cells in the Cane Creek basin. (a) Their nine locations. (b) Opposing flow directions: two cells that drain to each other. (c) DEM correction: elevation along the flow path, where lowering one channel cell by 0.3 m restores the drainage.](https://raw.githubusercontent.com/waveletswave/forktail/v0.1.0/docs/figures/undrained.png)
 
 **Undrained cells.** DHSVM computes its own flow directions from the unfilled DEM, so surface water can be trapped where no flow path leads to a channel. `forktail build` stops and lists these locations. In Cane Creek, 304 of 21,679 cells (1.4%) were undrained, at nine locations. Lowering 15 cells by at most 0.42 m [restored the drainage](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md#7-a-basin-of-your-own). Leave natural depressions, such as sinkholes and lakes without an outlet, unchanged.
 
@@ -388,7 +387,7 @@ Forktail is released under the MIT License, see [`LICENSE`](https://github.com/w
 
 ## How to cite
 
-Please cite Forktail, the model you ran, and the datasets you used. [`CITATION.cff`](https://github.com/waveletswave/forktail/blob/main/CITATION.cff) gives the authors, title, and version, and **Cite this repository** on the GitHub page turns them into a reference. Part 8 of the check report lists the datasets and their terms of use.
+Please cite Forktail, the model you ran, and the datasets you used. [`CITATION.cff`](https://github.com/waveletswave/forktail/blob/main/CITATION.cff) gives the authors, title, and version, and **Cite this repository** on the GitHub page turns them into a reference. Zenodo archives each release with its own DOI, given on the [release page](https://github.com/waveletswave/forktail/releases). Part 8 of the check report lists the datasets and their terms of use.
 
 ---
 

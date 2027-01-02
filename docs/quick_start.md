@@ -52,12 +52,13 @@ forktail --version
 ```
 ```text
 ...
-forktail 0.1.0.dev0
+forktail 0.1.0
 ```
 
-It needs Python 3.11 or later. The first two lines are for Ubuntu and need the
-rights of an administrator; section 10 has a way without them. On Debian the
-two lines should be the same, but that was not tried.
+It needs Python 3.11 or later. `pip install forktail` installs it as well; the
+clone is here for the files of the first case. The first two lines are for
+Ubuntu and need the rights of an administrator; section 10 has a way without
+them. On Debian the two lines should be the same, but that was not tried.
 
 The environment holds for this window. In a new one, or after a break, go to
 the same folder and activate it again with `. forktail-env/bin/activate`.
