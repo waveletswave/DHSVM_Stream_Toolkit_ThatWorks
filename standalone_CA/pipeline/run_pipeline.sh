@@ -42,6 +42,9 @@
 # Do not take it from diagnostics/drop_analysis.py, which does not test the
 # streams of the method (docs/audit/constant_drop_2026_12_31.md).
 #
+# Set the folders first, also DHSVM_GRASS_SHIM and DHSVM_REF: their defaults in
+# paths.py are placeholders.
+#
 # Usage:
 #   bash run_pipeline.sh
 #   DHSVM_OUT=/path/to/out bash run_pipeline.sh                       # retarget run

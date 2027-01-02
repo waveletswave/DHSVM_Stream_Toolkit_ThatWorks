@@ -5,7 +5,9 @@ OUT) plus the GRASS shim and EPSG are env-overridable, so the same code runs on
 a different case or machine by setting environment variables -- no code edits:
 
     export DHSVM_INPUTS=/path/to/inputs
-    export DHSVM_REF=/path/to/qgis_reference     # optional, validation only
+    export DHSVM_REF=/path/to/qgis_reference     # only compared with, but slope.py
+                                                 # stops without the file
+                                                 # stream_slope_filled.tif in it
     export DHSVM_OUT=/path/to/outputs
     export DHSVM_GRASS_SHIM=/path/to/grass76_py3.py
     export DHSVM_EPSG=32617
