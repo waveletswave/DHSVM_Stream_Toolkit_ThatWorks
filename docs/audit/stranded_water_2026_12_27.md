@@ -30,15 +30,15 @@ water would reach no channel the build stops, and the user repairs the DEM.
 configuration, after the basin and the network are made and before anything
 is written (`src/casewright/cli.py`, `src/casewright/dhsvm/directions.py`).
 
-- For every cell of the basin mask it finds the neighbour that takes the
-  cell's water in DHSVM with eight routing neighbours: the one with the
+- For every cell of the basin mask it finds the neighbor that takes the
+  cell's water in DHSVM with eight routing neighbors: the one with the
   largest drop per distance, the first of equals in DHSVM's order. A rise of
-  less than 0.001 counts as level, a pit gives to its lowest neighbour, and
-  neighbours outside the mask do not count. Elevations and drops are 4-byte
+  less than 0.001 counts as level, a pit gives to its lowest neighbor, and
+  neighbors outside the mask do not count. Elevations and drops are 4-byte
   numbers, as in DHSVM (source: `SlopeAspect.c:178-227`, `282-308`,
   `globals.c:16-17`).
-- A neighbour at exactly 0 m is passed over, except by a pit. DHSVM gives the
-  neighbours outside the basin the value that the mask has there, 0, and knows
+- A neighbor at exactly 0 m is passed over, except by a pit. DHSVM gives the
+  neighbors outside the basin the value that the mask has there, 0, and knows
   them by that elevation (source: `SlopeAspect.c:187`, `264`). So a cell of
   the basin at 0 m, which a coastal DEM can have, is taken for one outside.
 - It follows these directions from every cell. A path ends at a channel cell
@@ -122,7 +122,7 @@ instead. That is why GRASS has 997 cells here and 1,000 there; pyflwdir has
 - **Against the source, cell by cell.** The tests hold a second version of
   the rule, written one cell at a time as `SlopeAspect.c` does it. On twelve
   random DEMs with ties, flats, pits and rises below 0.001, half of them
-  around the elevation 0, on masks with holes, both give the same neighbour
+  around the elevation 0, on masks with holes, both give the same neighbor
   for every cell (`tests/test_dhsvm_directions.py`). The cases worked out by
   hand are there too: a level bench on a slope, where 14 cells lose their
   water to a loop of 3, none once a cell of the loop has a channel, and 12
@@ -144,7 +144,7 @@ instead. That is why GRASS has 997 cells here and 1,000 there; pyflwdir has
   with status 0, with a mass error below 0.04 mm on Chiwawa and below 0.08 mm
   on Camp Branch. The rule about 0 m was added after these runs. Neither DEM
   has a cell at 0 m (the lowest of the two basins are at 643 and 827 m), and
-  every cell has the same neighbour with that rule as without it.
+  every cell has the same neighbor with that rule as without it.
 
 ## What the review changed
 
@@ -163,14 +163,14 @@ both are there in its code (commit `3ba8534`):
   been stopped by the 1.81% of the other.
 
 The switch is gone; it was in no release. A configuration that has it gets an
-error for an unknown key. The tests that hold the new behaviour fail on
+error for an unknown key. The tests that hold the new behavior fail on
 `3ba8534`.
 
 ## What this does not show
 
 - The check holds for `Routing Neighbors = 8`, which both present input
   files set. With 4, DHSVM's default (source: `InitConstants.c:102`), a cell
-  splits its water between at most two neighbours (source:
+  splits its water between at most two neighbors (source:
   `SlopeAspect.c:135-177`); that was not looked at (open). The input that T16
   writes has to set 8.
 - A vegetation class with an impervious fraction sends that part of a cell's

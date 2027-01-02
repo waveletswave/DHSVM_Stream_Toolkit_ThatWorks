@@ -85,10 +85,10 @@ from forktail.terrain import HIGHEST, LOWEST, InputError
 ADDRESS = "https://noaa-nws-aorc-v1-1-1km.s3.amazonaws.com"
 VERSION = "v1.1"
 TITLE = f"AORC {VERSION}"
-LICENCE = ("open to the public for any use; NOAA asks to be named (NOAA Open "
+LICENSE = ("open to the public for any use; NOAA asks to be named (NOAA Open "
            "Data Dissemination)")
 FIRST = np.datetime64("1979-02-01T00", "h")     # its first record
-SOUTH, WEST, PER_DEGREE = 20, -130, 120         # centre of the first cell
+SOUTH, WEST, PER_DEGREE = 20, -130, 120         # center of the first cell
 SHAPE = (4201, 8401)
 PIECE = (144, 128, 256)         # hours, rows, columns
 NO_VALUE = -32767
@@ -272,10 +272,10 @@ def _look_at(of, window):
         if name in _AXES:
             sizes[name], = array["chunks"]
     whole = cells()
-    for name, axis, centres in zip(("latitude", "longitude"), window,
+    for name, axis, centers in zip(("latitude", "longitude"), window,
                                    (whole.y, whole.x)):
         _check_axis(of, name, sizes[name], axis.start,
-                    centres[axis.start:axis.stop], OFF)
+                    centers[axis.start:axis.stop], OFF)
     return sizes["time"]
 
 
@@ -490,9 +490,9 @@ def rain(first, last, window, rows, cols, folder, say):
 def relative_humidity(specific, pressure, temperature):
     """Over liquid water, in %, from kg/kg, Pa and degC (WMO-No. 8, 2018,
     annex 4.B); above 100 in air above saturation."""
-    vapour = specific * pressure / (0.62198 + 0.37802 * specific)
-    return 100 * vapour / (611.2 * np.exp(17.62 * temperature
-                                          / (243.12 + temperature)))
+    vapor = specific * pressure / (0.62198 + 0.37802 * specific)
+    return 100 * vapor / (611.2 * np.exp(17.62 * temperature
+                                         / (243.12 + temperature)))
 
 
 class Weather:
@@ -615,7 +615,7 @@ class Weather:
             sums = "".join(f"{item.record['files'][KEPT]}\n"
                            for item in found)
             sources[f"aorc_{of.year}"] = Source(
-                f"AORC (NOAA): the weather of {of.year}", VERSION, LICENCE,
+                f"AORC (NOAA): the weather of {of.year}", VERSION, LICENSE,
                 of.address, max(item.day for item in found),
                 hashlib.sha256(sums.encode()).hexdigest())
         return sources
@@ -701,13 +701,13 @@ def check_dem(path, rows, cols):
         raise InputError(
             f"{path}: beside the basin, in {found.size} of the {len(rows)} "
             "cells of AORC that serve it, this DEM has elevations such as "
-            f"{found[np.abs(found).argmax()]:g}, which cannot be metres. "
+            f"{found[np.abs(found).argmax()]:g}, which cannot be meters. "
             "Does the file declare its value for missing data, and is its "
-            "unit the metre?")
+            "unit the meter?")
 
 
 def mean_elevation(path, y, x):
-    """What a DEM has over the cells of AORC with these centres, each as
+    """What a DEM has over the cells of AORC with these centers, each as
     (row, column): the mean elevation; the share of the cell that counts in
     it; the share that is exactly 0 m amid land above HIGH and does not count;
     and the number farthest off that cannot be an elevation, 0 where there is

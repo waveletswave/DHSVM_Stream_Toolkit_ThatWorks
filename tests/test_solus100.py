@@ -40,9 +40,9 @@ def write_layer(path, values, row, col, **other):
 
 
 def place_of(grid):
-    """Row and column of the map, with fractions, of each cell centre."""
+    """Row and column of the map, with fractions, of each cell center."""
     x, y = Transformer.from_crs(grid.crs, 5070, always_xy=True).transform(
-        *grid.centres(*np.indices(grid.shape)))
+        *grid.centers(*np.indices(grid.shape)))
     return (NORTH - y) / CELL, (x - WEST) / CELL
 
 
@@ -202,7 +202,7 @@ def test_the_source_of_the_values(server, tmp_path, monkeypatch):
     found = texture(grid, tmp_path / "b")
     assert found.source.version == VERSION == "v100.2024.1"
     assert "SOLUS100" in found.source.title
-    assert "public domain" in found.source.licence
+    assert "public domain" in found.source.license
     assert found.source.url == server.address
     kept, = (tmp_path / "b").iterdir()
     record = json.loads((kept / "record.json").read_text())

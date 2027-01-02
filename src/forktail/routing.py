@@ -140,11 +140,11 @@ def _fill(elevation):
 
 
 def steepest_descent(filled, direction, grid):
-    """Turn each direction to the neighbour with the largest drop per
+    """Turn each direction to the neighbor with the largest drop per
     distance; where nothing is lower, on filled flats, keep ``direction``.
 
-    pyflwdir points a cell to its lowest neighbour and not to the steepest
-    one, which favours diagonals: on Camp Branch the main stem and the last
+    pyflwdir points a cell to its lowest neighbor and not to the steepest
+    one, which favors diagonals: on Camp Branch the main stem and the last
     tributary then run side by side past the mouth. No circle can arise. A
     new direction always goes down, and the kept ones follow the order in
     which the depressions were filled.
@@ -154,8 +154,8 @@ def steepest_descent(filled, direction, grid):
     rows, cols = filled.shape
     padded = np.pad(filled, 1, constant_values=np.nan)
     for code, (dr, dc) in ESRI_STEPS.items():
-        neighbour = padded[1 + dr:1 + dr + rows, 1 + dc:1 + dc + cols]
-        drop = (filled - neighbour) / np.hypot(dr * grid.dy, dc * grid.dx)
+        neighbor = padded[1 + dr:1 + dr + rows, 1 + dc:1 + dc + cols]
+        drop = (filled - neighbor) / np.hypot(dr * grid.dy, dc * grid.dx)
         with np.errstate(invalid="ignore"):
             better = drop > best
         out[better] = code

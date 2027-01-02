@@ -79,12 +79,12 @@ class Writer:
             dst.write(whole, 1)
 
 
-def basin_values(path, cells, lost, nought=None, geotiff=True,
+def basin_values(path, cells, lost, naught=None, geotiff=True,
                  span=NOT_NEGATIVE):
     """The numbers of a grid in the cells of the basin, each of which has to
     be there and in ``span``; else a Fault is raised.
 
-    ``lost`` says what EF5 does in a cell without a value, and ``nought`` what
+    ``lost`` says what EF5 does in a cell without a value, and ``naught`` what
     it does with a 0 where that is not a 0 for it.
     """
     if not path.is_file():
@@ -102,7 +102,7 @@ def basin_values(path, cells, lost, nought=None, geotiff=True,
         _check_form(path, count, kind)
     _check_place(place, values.shape, cells)
     values = values[cells.inside]
-    _check_values(values, nodata, lost, nought, span)
+    _check_values(values, nodata, lost, naught, span)
     return values
 
 
@@ -141,7 +141,7 @@ def _check_place(place, shape, cells):
                     "and columns alone")
 
 
-def _check_values(values, nodata, lost, nought, span):
+def _check_values(values, nodata, lost, naught, span):
     empty = ~np.isfinite(values) | (values == nodata)
     low, high = (f"{limit:g}" for limit in span)
     for there, word, one, many, what in (
@@ -150,8 +150,8 @@ def _check_values(values, nodata, lost, nought, span):
              ""),
             (values > span[1], "high", f"is above {high}",
              f"are above {high}", ""),
-            ((values == 0) & (nought is not None), "nought", "is 0", "are 0",
-             f", {nought}")):
+            ((values == 0) & (naught is not None), "naught", "is 0", "are 0",
+             f", {naught}")):
         count = int(there.sum())
         if count:
             raise Fault(word, f"{count} cell{'s' * (count > 1)} of the basin "

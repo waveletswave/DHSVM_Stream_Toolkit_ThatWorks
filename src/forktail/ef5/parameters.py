@@ -41,11 +41,11 @@ than with them, and which is better was not tested.
 It needs no number, but it makes a jump. A cell that falls by 1 mm has 1 mm
 for its drop, and a level one that of the way down to the next lower cell or
 to the bed of a channel, which can be a thousand times as much. That is little
-where few cells fall by less than some centimetres. In a flat basin it is not,
+where few cells fall by less than some centimeters. In a flat basin it is not,
 and there ``under``, ``leaki`` and ``alpha0`` want rasters of the user or a
 calibration.
 
-EF5 has a slope of its own. It cuts the elevations to whole metres and takes
+EF5 has a slope of its own. It cuts the elevations to whole meters and takes
 1 m for each drop that is less (BasicGrids.cpp:940-1076 at ac5b513). That
 would make the interflow of a gentle hillside too fast. But EF5 only multiplies
 ``under`` with the root of it (KinematicRoute.cpp:518-526), and ``under`` is
@@ -73,7 +73,7 @@ The others do not: their grids belong to cells of 1 km and steps of 5 minutes.
 These come from the channels, slopes and conductivities that DHSVM gets too.
 
 EF5 takes a parameter as a number times a grid (CRESTModel.cpp:313-327), and
-reads 0 in a grid as 0.01. A 0 in a raster of the user is written as NOUGHT.
+reads 0 in a grid as 0.01. A 0 in a raster of the user is written as NAUGHT.
 """
 
 from dataclasses import dataclass
@@ -85,7 +85,7 @@ from forktail.ef5.terrain import EF5Error
 from forktail.soil import read_numbers
 from forktail.standard_case import ESRI_STEPS
 
-NOUGHT = 1e-9
+NAUGHT = 1e-9
 LEAST_DROP = 1.0                # m, of EF5 between two cells
 # So many steps the interflow takes to the next cell. With less than one, EF5
 # goes on from there for the rest of the step and, where the cell after that
@@ -417,5 +417,5 @@ def _from_raster(case, name, raster):
     return Made(
         # EF5 divides IM by 100 where it is a number, and not a grid of it
         raster.factor / (100 if name == "im" else 1),
-        np.where(values == 0, NOUGHT, values),
+        np.where(values == 0, NAUGHT, values),
         raster.path.name + (f", {title}" if title else ""))

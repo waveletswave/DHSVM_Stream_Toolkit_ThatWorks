@@ -195,7 +195,7 @@ Branch has one class of soil and ten cells of weather.
 `outlet`). The elevations of 3DEP have cells of 1/3 arc-second, about 10 m. The
 cells of the case have the size of `grid.resolution`, and a larger cell gets
 the weighted mean. Flow follows the steepest descent to one of the eight
-neighbours (D8), on a DEM whose depressions are filled for this step alone; the
+neighbors (D8), on a DEM whose depressions are filled for this step alone; the
 model gets the DEM as it is. The basin is every cell upstream of the outlet,
 and a channel begins where the drainage area reaches `routing.channel_area_m2`.
 
@@ -482,7 +482,7 @@ come months after the day in their name.
 **A DEM of your own** does as well, with `map: file`; the comments under `dem`
 show how. You need one outside the United States. It has to reach
 beyond the basin on every side, by 1 km or more, so that it covers the cells of
-the weather whole. Its elevations have to be in metres. Some states publish
+the weather whole. Its elevations have to be in meters. Some states publish
 theirs in feet, North Carolina
 [for one](https://www.fisheries.noaa.gov/inport/item/66487). The build cannot
 tell the two apart: it stops only at values below -500 and above 9,000. With
@@ -494,7 +494,7 @@ feet every slope comes out 3.28 times too steep.
 |---|---|
 | `case.name` | a name for the case |
 | `basin.polygon` | your file |
-| `grid.crs` | a system in metres that is true to area at the basin, such as its UTM zone. The zone is (longitude + 180) / 6, rounded up, and in the north its number is EPSG:32600 plus the zone. Here (-79.2 + 180) / 6 = 16.8 gives zone 17, `EPSG:32617` |
+| `grid.crs` | a system in meters that is true to area at the basin, such as its UTM zone. The zone is (longitude + 180) / 6, rounded up, and in the north its number is EPSG:32600 plus the zone. Here (-79.2 + 180) / 6 = 16.8 gives zone 17, `EPSG:32617` |
 | `grid.resolution` | the size of a cell in m. DHSVM took half a minute for a year of Camp Branch, 3,806 cells of 30 m, and three minutes for one of Cane Creek, 21,679 cells. With cells of 10 m Cane Creek has nine times as many, and a year took half an hour. The flow is not the same either: 392 mm in that first year in place of 311 |
 | `routing.channel_area_m2` | a channel begins where this area drains, so it says how many channels there are. The example has 0.05 km2, for a steep and wet basin. Compare the map in the report with the streams of a topographic map. Where that has many streams without a channel, the area is too large. The report also tests the area on the DEM, in part 3. That test knows the heights alone, so the map counts for more |
 | `channels.hydraulic_geometry` | the region that the width and the depth of the channels are taken from; the file lists the seven |
@@ -558,15 +558,15 @@ repair the DEM at these places, so that the water finds a way down to a channel,
 
 **Two tiles that do not fit.** Cane Creek lies on both sides of 36 degrees
 north, where two tiles of the map meet, and these are of two surveys. Most
-neighbours agree to the millimetre, and these do not. The build says how far
+neighbors agree to the millimeter, and these do not. The build says how far
 they are apart and changes nothing. Here 0.16 m is little beside the 1.8 m by
 which the ground falls from one cell to the next, in the mean. Where it is
 more, a channel can follow the step: compare those near that line with a
 topographic map.
 
 **The DEM needs a repair.** In DHSVM water runs down the steepest way to a
-neighbour of its cell, and it leaves the ground in the first cell that has a
-channel. Where no neighbour is lower it stays, and DHSVM does not say where. It
+neighbor of its cell, and it leaves the ground in the first cell that has a
+channel. Where no neighbor is lower it stays, and DHSVM does not say where. It
 may print `one grid cell has minor sink`, but it prints that for cells that
 drain too, and not for every place where water stays. Most DEMs have such
 places: level ground, a pond, a valley behind the embankment of a road, a valley
@@ -601,7 +601,7 @@ with many cells. The x and y are those that the build gives, and
 `data/dem_lowered_by.tif` has every cell that was lowered; lay it over an
 aerial photograph. Here they are valleys narrower than a cell: a DEM with cells
 of 10 m has ground as low as that in 12 of the 15 cells, and less than half a
-metre higher in the other 3. An embankment can be 10 m high, and to cut through
+meter higher in the other 3. An embankment can be 10 m high, and to cut through
 it is right as well, because the water passes below the road.
 
 **Where water does stay, leave the DEM as it is.** For a sinkhole, a quarry or
@@ -638,7 +638,7 @@ printed at its end:
 +  path: data/dem_lowered.tif
 +  source: '3DEP of USGS, 1/3 arc-second: elevation, in cells of 30 m, 15 of them lowered by up to 0.421 m with docs/examples/lower_dem.py of Forktail'
 +  version: n37w080 of 2021-03-05, n36w080 of 2024-06-11
-+  licence: public domain; USGS asks to be named as the source of what is made from it
++  license: public domain; USGS asks to be named as the source of what is made from it
 ```
 ```bash
 forktail build cane_creek.yaml
@@ -759,7 +759,7 @@ to change. These are the common ones:
 | `the forcing has gaps` | the weather lacks some hours. AORC has none for June 18, 2024, and in some places it lacks one variable for one to four days, as around the Chiwawa in July 1996, February and December 1998 and September 2006. `forcing.fill_gaps_up_to` fills gaps up to a length that you give, by straight lines: 25 is enough for that day in 2024, and 97 for four days. A line through a gap in the rain adds rain |
 | `is the most that can be written` | DHSVM can take 1,000 stations, and each cell of AORC is one. That is a basin of 500 to 650 km2. NLDAS-2, whose cells are larger, serves the 446 km2 of the Chiwawa with 12 |
 | `EARTHDATA_TOKEN has no token`, or `NASA's service turns the request down` | the weather of NLDAS-2 needs a token of NASA, and one ends after 60 days; section 7, "NLDAS-2, another weather to download" |
-| `cannot be metres` | the DEM is in another unit, or it has a value for missing data that the file does not declare. Only values below -500 and above 9,000 are seen, so a DEM in feet is noticed only in high mountains |
+| `cannot be meters` | the DEM is in another unit, or it has a value for missing data that the file does not declare. Only values below -500 and above 9,000 are seen, so a DEM in feet is noticed only in high mountains |
 | `the basin holds no channel cell` | `routing.channel_area_m2` is larger than the basin |
 
 A download that breaks off can be started again with the same command. What

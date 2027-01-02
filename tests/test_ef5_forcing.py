@@ -137,7 +137,7 @@ def stations(tmp_path, interpolation, *places, heights=None):
     grid = small_case().grid
     entries = []
     for number, (row, col) in enumerate(places, start=1):
-        x, y = grid.centres(row, col)
+        x, y = grid.centers(row, col)
         table(tmp_path / f"s{number}.txt", weather(
             24, precipitation=np.full(24, float(number))))
         entries.append({**STATION, "name": f"s{number}", "x": float(x),

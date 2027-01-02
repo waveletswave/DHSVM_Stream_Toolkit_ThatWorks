@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from report_case import (AHEAD, BALANCE, HOUR, START, STEPS, WAVE, build,
-                         run_dhsvm, run_ef5, square_metres, streamflow)
+                         run_dhsvm, run_ef5, square_meters, streamflow)
 from test_ef5 import GOOD_LOG
 
 from forktail.report import runs
@@ -104,7 +104,7 @@ def test_the_water_in_the_channels_of_dhsvm(folder):
                       "outlet_2": 2 * WAVE})
     run = of_dhsvm(folder)
     assert run.first == pytest.approx(300)
-    into = 0.000835 * square_metres(dhsvm)
+    into = 0.000835 * square_meters(dhsvm)
     assert run.more == pytest.approx(into - 3 * WAVE.sum(), abs=1e-2)
     start, end = (sum(float(line.split()[1]) for line in next(
         (dhsvm / place).glob("Channel.State.*")).read_text().splitlines())

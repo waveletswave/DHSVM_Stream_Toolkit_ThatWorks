@@ -314,7 +314,7 @@ def test_a_rounding_that_nobody_knows(looked, rain, error, most, word, text):
 
 
 def test_a_run_without_its_state_at_the_end(case):
-    """`state_at_end: false` is such a run. 4,276 cells with half a metre of
+    """`state_at_end: false` is such a run. 4,276 cells with half a meter of
     water are at most 0.6 mm off at each end."""
     output = case / "out" / "dhsvm" / "output"
     path, = output.glob("Soil.State.*")

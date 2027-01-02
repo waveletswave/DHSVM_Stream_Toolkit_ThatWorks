@@ -16,9 +16,9 @@ DHSVM gets the original one, and the user repairs it. The case keeps what was
 counted and where, also when nothing was found.
 
 `dhsvm_targets` follows DHSVM/sourcecode/SlopeAspect.c of pnnl/DHSVM-PNNL at
-e6f333d (BSD 2-clause, see PROVENANCE.md), for eight routing neighbours. With
+e6f333d (BSD 2-clause, see PROVENANCE.md), for eight routing neighbors. With
 four, DHSVM's default (source: InitConstants.c:102), a cell splits its water
-between at most two neighbours (source: SlopeAspect.c:135-177). That was not
+between at most two neighbors (source: SlopeAspect.c:135-177). That was not
 looked at (open), so the input written for DHSVM has to set Routing
 Neighbors = 8.
 """
@@ -27,16 +27,16 @@ import numpy as np
 
 from forktail.standard_case import Check, Parameter
 
-# The eight routing neighbours in DHSVM's order, as steps in row and column
+# The eight routing neighbors in DHSVM's order, as steps in row and column
 # (source: globals.c:16-17)
-NEIGHBOURS = ((1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1),
-              (0, -1))
+NEIGHBORS = ((1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1),
+             (0, -1))
 LISTED = 10     # places that a message names
 MAX_STRANDED_SHARE = 0.0        # of the basin, if the user allows no more
 CHECK = "dhsvm.stranded_water"  # its name in the case
 FOUND = ("the basin cells from which DHSVM's own flow directions, which it "
          "takes from the elevation, lead to no channel cell, and every place "
-         "where their water would stay on the ground: the centre of one of "
+         "where their water would stay on the ground: the center of one of "
          "the cells in which it goes round, the cells whose water ends "
          "there, and those of them in which it goes round")
 UNITS = {"basin_cells": "1", "stranded_cells": "1", "stranded_share": "1",
@@ -52,16 +52,16 @@ def dhsvm_targets(dem, mask, cell):
     flattened grid; a cell outside the mask points at itself. ``cell`` is
     the grid spacing in m.
 
-    A cell gives all it has to the neighbour inside the mask with the
+    A cell gives all it has to the neighbor inside the mask with the
     largest drop per distance, the first of equals in the order of
-    NEIGHBOURS. A rise of less than 0.001 counts as a drop of zero, so on a
-    flat, and in a pit that is shallow enough, that neighbour is not lower
+    NEIGHBORS. A rise of less than 0.001 counts as a drop of zero, so on a
+    flat, and in a pit that is shallow enough, that neighbor is not lower
     (source: SlopeAspect.c:178-227). A deeper pit gives to its lowest
-    neighbour (source: SlopeAspect.c:282-308). Elevations are the 4-byte
+    neighbor (source: SlopeAspect.c:282-308). Elevations are the 4-byte
     numbers that DHSVM reads.
 
-    A neighbour at exactly 0 m is passed over, except by a pit. DHSVM gives
-    the neighbours outside the mask the value that the mask has there, and
+    A neighbor at exactly 0 m is passed over, except by a pit. DHSVM gives
+    the neighbors outside the mask the value that the mask has there, and
     knows them by that elevation (source: SlopeAspect.c:187, 264). The value
     is 0, which the input written for DHSVM has to keep: Outside Basin
     Value = 0.
@@ -78,7 +78,7 @@ def dhsvm_targets(dem, mask, cell):
     lowest = np.full(dem.shape, -1)
     lowest_height = np.full(dem.shape, np.inf)
     side = np.float32(cell)
-    for n, (dr, dc) in enumerate(NEIGHBOURS):
+    for n, (dr, dc) in enumerate(NEIGHBORS):
         part = np.s_[1 + dr:1 + dr + rows, 1 + dc:1 + dc + cols]
         fall = height - around[part]            # single precision, as in C
         if dr and dc:
@@ -93,7 +93,7 @@ def dhsvm_targets(dem, mask, cell):
         lower = inside[part] & (around[part] < lowest_height)
         lowest[lower], lowest_height[lower] = n, around[part][lower]
     best = np.where(best < 0, lowest, best)
-    step = np.array(NEIGHBOURS)[np.maximum(best, 0)]
+    step = np.array(NEIGHBORS)[np.maximum(best, 0)]
     row, col = np.indices(dem.shape)
     target = (row + step[..., 0]) * cols + col + step[..., 1]
     return np.where(mask & (best >= 0), target, row * cols + col).ravel()
@@ -139,13 +139,13 @@ def stranded(targets, channels, mask):
 def numbers(place, loop, mask, grid):
     """What ``stranded`` found, in the numbers that UNITS names. The places
     are in their order, each with the first of the cells in which its water
-    goes round, by the centre of the cell in the coordinate system of
+    goes round, by the center of the cell in the coordinate system of
     ``grid``."""
     lost, total = int((place > 0).sum()), int(mask.sum())
     row, col = np.nonzero(loop)
     _, first, round_in = np.unique(place[row, col], return_index=True,
                                    return_counts=True)
-    x, y = grid.centres(row[first], col[first])
+    x, y = grid.centers(row[first], col[first])
     return {
         "basin_cells": total, "stranded_cells": lost,
         "stranded_share": lost / total,

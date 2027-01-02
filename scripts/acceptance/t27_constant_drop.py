@@ -237,7 +237,7 @@ def written(case, folder):
                            width=grid.shape[1], crs=grid.crs,
                            transform=grid.transform, nodata=nodata) as file:
             file.write(values.astype(kind), 1)
-    x, y = grid.centres(*np.unravel_index(np.argmax(drains), grid.shape))
+    x, y = grid.centers(*np.unravel_index(np.argmax(drains), grid.shape))
     gpd.GeoDataFrame({"id": [1]}, geometry=[Point(float(x), float(y))],
                      crs=grid.crs).to_file(folder / "outlet.shp")
 

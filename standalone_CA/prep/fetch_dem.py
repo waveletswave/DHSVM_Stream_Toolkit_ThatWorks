@@ -82,7 +82,7 @@ def main():
     ap.add_argument("--watershed", default=str(WATERSHED),
                     help="watershed polygon (default paths.WATERSHED, env DHSVM_WATERSHED)")
     ap.add_argument("--margin", type=float, default=MARGIN_M,
-                    help="pad beyond the polygon in metres (default %.0f)" % MARGIN_M)
+                    help="pad beyond the polygon in meters (default %.0f)" % MARGIN_M)
     args = ap.parse_args()
     fetch_dem(args.watershed, args.out_dem, args.res, args.margin)
 

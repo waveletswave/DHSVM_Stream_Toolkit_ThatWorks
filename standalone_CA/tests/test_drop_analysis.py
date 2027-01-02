@@ -7,7 +7,7 @@
 # Strahler map on the object and ignores the mask on later calls, which
 # silently gave every threshold of the sweep the orders of the first one
 # (docs/audit/drop_analysis_strahler_cache_2026_09_23.md). These tests
-# pin the corrected behaviour on the CA 28 m fixture: the maximum order
+# pin the corrected behavior on the CA 28 m fixture: the maximum order
 # falls as the threshold rises, and the objective is 120 cells.
 # Needs pyflwdir and scipy (the [dev] extras).
 # =====================================================================

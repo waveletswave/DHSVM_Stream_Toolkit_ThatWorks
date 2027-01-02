@@ -64,12 +64,12 @@ def sun(moments, lat, lon):
     length = np.radians(280.46646 + t * (36000.76983 + 0.0003032 * t))
     anomaly = np.radians(357.52911 + t * (35999.05029 - 0.0001537 * t))
     flat = 0.016708634 - t * (0.000042037 + 0.0000001267 * t)
-    centre = np.radians(
+    center = np.radians(
         (1.914602 - t * (0.004817 + 0.000014 * t)) * np.sin(anomaly)
         + (0.019993 - 0.000101 * t) * np.sin(2 * anomaly)
         + 0.000289 * np.sin(3 * anomaly))
     node = np.radians(125.04 - 1934.136 * t)
-    seen = length + centre - np.radians(0.00569 + 0.00478 * np.sin(node))
+    seen = length + center - np.radians(0.00569 + 0.00478 * np.sin(node))
     tilt = np.radians(23.4392911 - 0.0130042 * t + 0.00256 * np.cos(node))
     declination = np.arcsin(np.sin(tilt) * np.sin(seen))
     y = np.tan(tilt / 2) ** 2
@@ -78,7 +78,7 @@ def sun(moments, lat, lon):
                 - y ** 2 / 2 * np.sin(4 * length)
                 - 1.25 * flat ** 2 * np.sin(2 * anomaly))
     distance = 1.000001018 * (1 - flat ** 2) / (
-        1 + flat * np.cos(anomaly + centre))
+        1 + flat * np.cos(anomaly + center))
     hour = 2 * np.pi * (days % 1) + np.radians(lon) + equation
     phi = np.radians(lat)
     height = (np.sin(phi) * np.sin(declination)
@@ -150,7 +150,7 @@ def raster(path, values, west, north, dx, dy, shape=(2, 2), start=START,
            axes=("time", "y", "x"), units=UNITS_IN_FILE, no_data=(),
            far=False, **attributes):
     """Write a NetCDF file with the same series in every cell. ``west`` and
-    ``north`` are the centre of the first cell; ``no_data`` names cells that
+    ``north`` are the center of the first cell; ``no_data`` names cells that
     the file leaves empty."""
     count = len(values["air_temperature"])
     with netCDF4.Dataset(path, "w") as nc:
@@ -841,7 +841,7 @@ def test_shortwave_that_is_never_there_is_no_proof_of_the_clock(tmp_path):
 
 # ----------------------------- a grid ----------------------------------
 def test_a_basin_inside_one_cell_of_a_coarse_grid(tmp_path):
-    """No cell centre lies in the basin."""
+    """No cell center lies in the basin."""
     case, said = gridded(tmp_path)
     forcing = case.forcing
     assert forcing.form == "grid" and forcing.interpolation == "nearest"

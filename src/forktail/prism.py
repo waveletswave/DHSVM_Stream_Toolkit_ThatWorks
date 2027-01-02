@@ -61,7 +61,7 @@ from forktail.standard_case import Source
 AS_IS, NAME = CHOICES = ("as_is", "prism")      # in the configuration
 TITLE = "PRISM"
 ADDRESS = "https://services.nacse.org/prism/data/get/us/800m/ppt"
-LICENCE = ("free to use and to pass on; the PRISM Group at Oregon State "
+LICENSE = ("free to use and to pass on; the PRISM Group at Oregon State "
            "University asks to be named with its address and the day of "
            "access (prism.oregonstate.edu/terms)")
 DEGREES = CRS.from_epsg(4269)
@@ -183,7 +183,7 @@ def _words(said):
 def _map(found, rows, cols):
     """The precipitation of a month in mm, from a folder of the cache: the
     part of the map from the last of ``rows`` to the first and from the first
-    of ``cols`` to the last. The centres of the cells lie at whole multiples
+    of ``cols`` to the last. The centers of the cells lie at whole multiples
     of 1 / 120 degree, and ``rows`` and ``cols`` count these, to the north and
     to the east. NaN where PRISM has no number."""
     name, = found.record["files"]
@@ -241,7 +241,7 @@ class Totals:
     touches, fetched where the cache does not have it.
 
     ``start`` and ``end`` of the period are in UTC, ``x`` and ``y`` the
-    centres of the cells of the basin in ``crs``. Where PRISM has no number
+    centers of the cells of the basin in ``crs``. Where PRISM has no number
     for one of them the build stops or, with ``nearest``, that cell takes the
     next one that has."""
 
@@ -474,7 +474,7 @@ class Totals:
                 for said in item.record["server"].values())
             sources[f"{NAME}_{year}"] = Source(
                 f"{TITLE}: the precipitation of the months of {year}",
-                ", ".join(kinds), LICENCE, ADDRESS,
+                ", ".join(kinds), LICENSE, ADDRESS,
                 max(item.day for item in found),
                 hashlib.sha256(sums.encode()).hexdigest())
         return sources

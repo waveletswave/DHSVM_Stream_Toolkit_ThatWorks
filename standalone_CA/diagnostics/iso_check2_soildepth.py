@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import paths
 
 # Reference (QGIS) and standalone output roots, from paths.py. Subpaths are
-# joined below; both roots honour DHSVM_REF / DHSVM_OUT.
+# joined below; both roots honor DHSVM_REF / DHSVM_OUT.
 REF = str(paths.REF)
 STD = str(paths.OUT)
 
@@ -87,7 +87,7 @@ diffmask = d > 0
 print("\n=== B) soildepth recompute (REF inputs) vs ref bin ===")
 print(f"  cells_differ={int(diffmask.sum())}  max={d.max():.3e}")
 
-# boundary vs interior: a cell is boundary if any of its 4-neighbours is nodata/off-grid
+# boundary vs interior: a cell is boundary if any of its 4-neighbors is nodata/off-grid
 valid2d = vm
 nb = np.zeros_like(valid2d)
 nb[1:, :]  |= ~valid2d[:-1, :]

@@ -15,7 +15,7 @@ basin:                      # the polygon picks the outlet; the basin is
   polygon: data/basin.gpkg  # basin boundary, any vector format GDAL reads
 
 grid:
-  crs: EPSG:32617           # projected, in metres
+  crs: EPSG:32617           # projected, in meters
   resolution: 30            # cell size, in the units of the crs
 
 dem:
@@ -34,8 +34,8 @@ dem:
   # have to be in m, and to reach beyond the basin on every side.
   # map: file
   # path: data/dem.tif
-  # source: the survey of 2025  # source, version and licence are optional
-  # licence: public domain      # here and in basin; they are copied into the
+  # source: the survey of 2025  # source, version and license are optional
+  # license: public domain      # here and in basin; they are copied into the
   #                             # case
 
 routing:
@@ -88,7 +88,7 @@ soil:
   #                         # a class of your own under classes
 
   # A raster of class numbers on any grid, instead of that map. A cell takes
-  # the class at its centre.
+  # the class at its center.
   # map: file
   # path: data/soil_classes.tif
   # numbers: {1: sandy_loam, 2: loam}  # what the numbers of the raster mean
@@ -151,7 +151,7 @@ soil:
     # The build prints their share of the basin.
     #
     # A raster of depths in m on any grid, instead of the formula. A cell
-    # takes the value at its centre.
+    # takes the value at its center.
     # map: file
     # path: data/soil_depth.tif
     # missing_in_basin: stop    # or nearest, as for the soil classes
@@ -167,7 +167,7 @@ soil:
 vegetation:
   # Annual NLCD, the 30 m land cover maps of the U.S. Geological Survey for
   # the conterminous United States, one for each year from 1985 on. A cell
-  # takes the class at its centre. The first build downloads the part of the
+  # takes the class at its center. The first build downloads the part of the
   # map under the grid.
   map: nlcd                 # or uniform or file, below
   year: 2014                # it has no default: a forest that burned or was
@@ -209,7 +209,7 @@ vegetation:
   #                           # the day the period starts
 
   # A raster of class numbers on any grid, instead of that map. A cell takes
-  # the class at its centre.
+  # the class at its center.
   # map: file
   # path: data/land_cover.tif
   # numbers: {41: forest, 43: forest}   # what the numbers of the raster mean
@@ -263,13 +263,13 @@ vegetation:
   #     snow_interception_efficiency: 0.6
   #     maximum_resistance: 5000          # s/m
   #     moisture_threshold: 0.3           # m3/m3: drier soil closes stomata
-  #     vapour_pressure_deficit: 4000     # Pa, at which they are closed
+  #     vapor_pressure_deficit: 4000      # Pa, at which they are closed
   #     rpc: 10                           # W/m2 of visible light at which
   #                                       # the resistance is twice the least
   #   understory:
   #     maximum_resistance: 3000
   #     moisture_threshold: 0.1
-  #     vapour_pressure_deficit: 4000
+  #     vapor_pressure_deficit: 4000
   #     rpc: 10
 
   # A case after a fire: a raster of a burn severity index on any grid, such
@@ -504,7 +504,7 @@ models:
   #   # derived, made from the soil, the channels and the slopes of the case;
   #   # or a raster on any grid, {path: data/wm.tif, factor: 1}, whose numbers
   #   # times the factor are in the units given here. A raster takes source,
-  #   # version and licence too.
+  #   # version and license too.
   #   parameters:
   #     wm: derived           # mm, the most water that plants can take from
   #                           # the soil
@@ -617,6 +617,6 @@ models:
 #       path: data/gauge.csv
 #       utc_offset_hours: -5  # one clock for all of it, without summer time
 #       stamp: start          # or end: where in its step a time lies
-#       source: the agency    # optional, as in dem; and version, licence
+#       source: the agency    # optional, as in dem; and version, license
 #       points:
 #         - {reach: outlet, column: flow}

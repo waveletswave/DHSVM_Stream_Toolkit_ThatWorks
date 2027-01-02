@@ -141,7 +141,7 @@ In all other cells the interflow is within 0.01%.
 
 **The slope in that speed was changed too, after the review of the first
 part** (pull request #75). It was the slope that EF5 has for itself: from
-elevations cut to whole metres, and with 1 m for every drop that is less
+elevations cut to whole meters, and with 1 m for every drop that is less
 (source: `BasicGrids.cpp:940-1076`). Darcy's law has no such limit, and EF5's
 own slope does not matter here, for `under` is divided by the root of it and
 EF5 multiplies with the same (source: `KinematicRoute.cpp:518-526`). So a

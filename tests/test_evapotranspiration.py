@@ -19,7 +19,7 @@ from forktail.standard_case import CaseError, read_case, write_case
 
 # ASCE-EWRI (2005), appendix C: Greeley, Colorado, 1462.4 m, from July 1,
 # 2000, 16:00 UTC on, as the documentation of shyft gives it
-# (docs/audit/ef5_input_set_2026_12_28.md). Air temperature in degC, vapour
+# (docs/audit/ef5_input_set_2026_12_28.md). Air temperature in degC, vapor
 # pressure in kPa, wind at 3 m in m/s, net radiation in MJ m-2 h-1 and the
 # reference evapotranspiration of short grass in mm.
 GREELEY = np.array([
@@ -71,10 +71,10 @@ def steady(count, light=200.0):
 
 # ----------------------------- the equation ----------------------------
 def test_the_hours_of_the_report():
-    temperature, vapour, wind, radiation, expected = GREELEY.T
+    temperature, vapor, wind, radiation, expected = GREELEY.T
     full = 0.6108 * np.exp(17.27 * temperature / (temperature + 237.3))
     found = grass_evapotranspiration(
-        temperature, 100 * vapour / full, radiation, wind_at_2_m(wind, 3.0),
+        temperature, 100 * vapor / full, radiation, wind_at_2_m(wind, 3.0),
         1462.4)
     assert abs(found - expected).max() < 0.0055     # it has two decimals
     assert (radiation < 0).sum() == 9               # and nights are in it

@@ -20,10 +20,10 @@ Part 2, the classes of the grids that DHSVM has now, in several years.
 - Every cell of the grid has a class.
 - In 2025 the shares of the basin are, to 0.1 percentage points, those that
   were measured for issue #54 on 2026-12-26 with other code.
-- Every cell has the class that the map has at the centre of the cell, whose
+- Every cell has the class that the map has at the center of the cell, whose
   place is computed here point by point.
 - The server has a second service, for looking at the map, which gives the
-  class at a point. Asked for the centres of 250 cells spread over the grid,
+  class at a point. Asked for the centers of 250 cells spread over the grid,
   it names the class that the case has.
 
 Part 3, both basins from the start with `forktail build`, as in
@@ -209,7 +209,7 @@ def share_rows(name, grid, year, case):
 
 def class_at(x, y, year):
     """The number of the class at a point of the map, as the server shows it.
-    The view is a metre wide: the server may take the corner of the cell of
+    The view is a meter wide: the server may take the corner of the cell of
     the view for the point."""
     half = SEEN / 200
     address = f"{VIEW}?" + urlencode({
@@ -229,14 +229,14 @@ def class_at(x, y, year):
 
 
 def point_row(basin, year, case, cache):
-    """The class of every cell against the one of the map at the centre of
+    """The class of every cell against the one of the map at the center of
     the cell, and that of some cells against what the server shows there;
     and how many of these would differ, at least, if the map that was fetched
     lay one cell off."""
     grid = basin.grid
     x, y = Transformer.from_crs(
         grid.crs, nlcd.MAP_CRS, always_xy=True).transform(
-        *(place.ravel() for place in grid.centres(*np.indices(grid.shape))))
+        *(place.ravel() for place in grid.centers(*np.indices(grid.shape))))
     with rasterio.open(nlcd.land_cover(grid, year, cache).path) as src:
         values = src.read(1)
         row, col = map(np.array, rowcol(src.transform, x, y))
@@ -248,7 +248,7 @@ def point_row(basin, year, case, cache):
     ours = names[case.fields["vegetation_class"].values.ravel() - 1]
     named = np.vectorize(nlcd.CLASSES.get)
     return {"basin": basin.name, "year": year, "cells": x.size,
-            "not_the_class_at_the_centre": int(
+            "not_the_class_at_the_center": int(
                 (ours != named(values[row, col])).sum()),
             "points": POINTS,
             "that_differ": int((ours[some] != named(shown)).sum()),
@@ -453,10 +453,10 @@ def failures(tables, stopped):
                        in MEASURED[basin].items()
                        if round(abs(found.get(name, 0) - share), 2) > MARGIN]
     failed += [f"{row['basin']}, {row['year']}: "
-               f"{row['not_the_class_at_the_centre']} cells do not have the "
-               f"class at their centre, {row['that_differ']} not the one "
+               f"{row['not_the_class_at_the_center']} cells do not have the "
+               f"class at their center, {row['that_differ']} not the one "
                "that the server shows" for row in tables["points"]
-               if row["not_the_class_at_the_centre"] or row["that_differ"]]
+               if row["not_the_class_at_the_center"] or row["that_differ"]]
     failed += [f"{row['basin']}, second build: {row['file']} is not the same"
                for row in tables["second_build"] if row["same"] != "yes"]
     failed += [f"{row['basin']}: with neither a network nor the land cover "

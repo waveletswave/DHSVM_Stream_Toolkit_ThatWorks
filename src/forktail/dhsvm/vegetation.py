@@ -110,7 +110,7 @@ LAYER_KEYS = (
     ("Maximum Resistance", "maximum_resistance"),
     ("Minimum Resistance", "minimum_resistance"),
     ("Moisture Threshold", "moisture_threshold"),
-    ("Vapor Pressure Deficit", "vapour_pressure_deficit"),
+    ("Vapor Pressure Deficit", "vapor_pressure_deficit"),
     ("Rpc", "rpc"),
 )
 # Roughness length and displacement height as shares of the height of a

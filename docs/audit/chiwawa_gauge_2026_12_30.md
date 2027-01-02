@@ -202,7 +202,7 @@ Two of them are not met.
 
 **3, the precipitation of F in 1998.** In every year the runs with AORC have
 0.04 to 0.11% less precipitation than AORC has over the basin. That is how
-DHSVM finds the station of a cell. It moves each station to the centre of one
+DHSVM finds the station of a cell. It moves each station to the center of one
 of its own cells of 90 m, and where two stations are then equally near, it
 takes the first one in the list (`InitMetSources.c`, `CalcWeights.c`,
 *source*). The list begins in the south, where it is drier. Done in this way,
@@ -354,8 +354,8 @@ the other, each time for all years:
   as at the gauge, for a wrong reason. With the right clock the NSE is 0.61 in
   place of 0.77. Without the maps the clock matters little: 0.51 with the late
   one and 0.48 with the right one.
-- *The maps come next.* PNNL's program gives the light on a square metre of the
-  slope, and DHSVM counts light, snow and water by the square metre of the map.
+- *The maps come next.* PNNL's program gives the light on a square meter of the
+  slope, and DHSVM counts light, snow and water by the square meter of the map.
   The program also turns each slope that faces west by 43 degrees, looks for a
   ridge not far enough, and cuts off the decimals
   (`terrain_shading_2026_12_30.md`, for the water year 1971). So the basin as a
@@ -501,7 +501,7 @@ of central Oregon transpired 100 to 112 mm in a growing season (Irvine et al.
 stands have a leaf area of 0.9 to 2.8, and the trees of A one of 4, so that
 says little.
 
-**What evaporates in such a basin** is known from its neighbours only:
+**What evaporates in such a basin** is known from its neighbors only:
 
 - 424 and 485 mm a year in the watershed models of the USGS for the Naches and
   the upper Yakima, further south on the same slope of the Cascades
@@ -593,7 +593,7 @@ too, and the rest (by hand).
   the station has (by hand, in the catchment that the station lies in).
 - *So AORC lacks 110 mm a year by the newest map and 315 mm by the oldest.*
   These are the differences to two maps, and no bounds of the truth. By the
-  newest map 322 mm are left to evaporate, less than any of the neighbours has,
+  newest map 322 mm are left to evaporate, less than any of the neighbors has,
   and by the oldest 526. With the 529 to 602 mm of the Entiat forest, rather an
   upper limit, AORC would lack 317 to 390 mm. The maps can be too low, too: in
   wind a gauge catches less snow than falls, often by 20 to 50% (Rasmussen et
@@ -706,7 +706,7 @@ evaporates, and in C 15 mm (by hand, a straight line through the years of
 
 - *The default values of vegetation and soil.* They evaporate more than the
   gauge leaves, with both weathers, and with PNNL's more than any of the
-  neighbours. It is the conifers that do so: they cover 95% of a cell, and
+  neighbors. It is the conifers that do so: they cover 95% of a cell, and
   their least resistance is low. The gauge does not tell which of the two is
   wrong, nor by how much, because the precipitation is known less well than
   that. PNNL's values are no way out. They put trees on 15% of a basin that is

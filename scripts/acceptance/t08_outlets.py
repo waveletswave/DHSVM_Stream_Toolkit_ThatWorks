@@ -9,7 +9,7 @@ Camp Branch they are those of the clipped 74 x 82 grid.
 
 outlets.csv     both basins, both engines, with the polygon as it is, moved
                 by one or two cells, and one cell larger and smaller
-neighbours.csv  tributaries of the Chiwawa: the polygon is the tributary's
+neighbors.csv   tributaries of the Chiwawa: the polygon is the tributary's
                 true basin plus one cell of another river next to its mouth,
                 one line for each such cell, so a reach can have several.
                 Compared: the largest drainage area in the polygon (the
@@ -106,7 +106,7 @@ def basin_of(graph, cell, shape):
     return graph.basins(idxs=index, ids=np.array([1], dtype="uint32")) == 1
 
 
-def neighbour_lines(dem, grid, threshold, smallest=2e6):
+def neighbor_lines(dem, grid, threshold, smallest=2e6):
     """Every reach of 2 km2 and more just above a confluence, with each
     foreign cell of 2 km2 and more that touches its mouth."""
     cell_area = grid.dx * grid.dy
@@ -174,20 +174,20 @@ def main():
              *outlet_lines("Camp Branch", *camp_branch(), MARGIN)]
     for line in lines:
         print(", ".join(f"{k} {v}" for k, v in line.items()))
-    neighbours = list(neighbour_lines(dem, grid, threshold))
-    for engine in sorted({n["engine"] for n in neighbours}):
-        part = [n for n in neighbours if n["engine"] == engine]
+    neighbors = list(neighbor_lines(dem, grid, threshold))
+    for engine in sorted({n["engine"] for n in neighbors}):
+        part = [n for n in neighbors if n["engine"] == engine]
         mouths = {(n["mouth_row"], n["mouth_col"]) for n in part}
-        print(f"neighbours, {engine}: {len(part)} polygons at {len(mouths)} "
+        print(f"neighbors, {engine}: {len(part)} polygons at {len(mouths)} "
               "reaches")
         for rule in ("largest_area", "with_5pct_limit", "best_overlap"):
             counts = {k: sum(n[rule] == k for n in part)
                       for k in ("right", "stopped", "wrong")}
-            print(f"neighbours, {engine}, {rule}: {counts}")
+            print(f"neighbors, {engine}, {rule}: {counts}")
     if args.write:
         args.write.mkdir(parents=True, exist_ok=True)
         write(args.write, "outlets.csv", lines)
-        write(args.write, "neighbours.csv", neighbours)
+        write(args.write, "neighbors.csv", neighbors)
 
     expected = {("Chiwawa", "moved +0 +0"): (418, 262),
                 ("Chiwawa", "moved -1 +0"): (418, 262),
@@ -197,7 +197,7 @@ def main():
         or (n["outlet_row"], n["outlet_col"])
         != expected[n["basin"], n["polygon"]])]
     failed += [n for n in lines if n["result"] == "outlet rule broken"]
-    failed += [n for n in neighbours if n["best_overlap"] == "wrong"]
+    failed += [n for n in neighbors if n["best_overlap"] == "wrong"]
     for line in failed:
         print("NOT ACCEPTED:", line)
     raise SystemExit(bool(failed))

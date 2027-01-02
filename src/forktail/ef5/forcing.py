@@ -115,7 +115,7 @@ def on_the_basin(case, series):
     points = forcing.points(case.grid.crs)
     if forcing.needed is not None:
         series = series[:, forcing.needed]
-    cells = np.stack(case.grid.centres(*np.nonzero(
+    cells = np.stack(case.grid.centers(*np.nonzero(
         case.fields["basin_mask"].values == 1)), axis=1)
     places = np.stack([points.x, points.y], axis=1)
     if forcing.interpolation == "nearest":

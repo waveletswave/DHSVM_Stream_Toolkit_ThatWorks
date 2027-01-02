@@ -12,7 +12,7 @@ from test_config import GOOD
 
 FLOWS = {"name": "gauge at the bridge", "kind": "gauge", "form": "table",
          "path": "gauge.csv", "utc_offset_hours": -8, "stamp": "end",
-         "source": "USGS", "version": "2026-12-29", "licence": "public",
+         "source": "USGS", "version": "2026-12-29", "license": "public",
          "points": [{"reach": "outlet", "column": "flow",
                      "drainage_area_km2": 440, "limit_pct": 5},
                     {"reach": 12, "column": "upper"}]}

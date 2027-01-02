@@ -346,7 +346,7 @@ def test_models_as_a_list_or_as_a_mapping(tmp_path):
      "must be a number, got '36 m'"),
     ("constants.precipitation_multiplier", 1,
      "constants.precipitation_multiplier", "unknown key"),
-    # a rate for a kilometre, and a share as a percentage
+    # a rate for a kilometer, and a share as a percentage
     ("constants.temperature_lapse_rate", -6.5,
      "constants.temperature_lapse_rate",
      "must be from -0.02 to 0.02 degC/m, got -6.5"),
@@ -638,7 +638,7 @@ def test_another_place_and_another_period(andes):
     area = dict(written["AREA"])
     latitude, longitude = (float(area.pop(key)) for key in (
         "CENTER LATITUDE", "CENTER LONGITUDE"))
-    # the centre of the grid, 350225 E and 6299700 N in UTM zone 19 south, by
+    # the center of the grid, 350225 E and 6299700 N in UTM zone 19 south, by
     # Krueger's series and not by the library that the package uses
     assert (latitude, longitude) == pytest.approx((-33.431635, -70.611122),
                                                   abs=2e-6)
@@ -823,7 +823,7 @@ def test_the_same_configuration_gives_the_same_files(built, tmp_path):
 def test_pixels_maps_and_every_reach(built, tmp_path):
     case = read_case(built / "standard_case")
     row, col = np.argwhere(case.fields["basin_mask"].values == 1)[100]
-    x, y = case.grid.centres(row, col)
+    x, y = case.grid.centers(row, col)
     folder, _ = again(built, tmp_path, settled("output", {
         "streamflow": "all", "state_at_end": False,
         "pixels": [{"name": "ridge", "x": float(x) + 5,
@@ -838,7 +838,7 @@ def test_pixels_maps_and_every_reach(built, tmp_path):
     assert "STATE DATE 1" not in written
     assert (written["NUMBER OF OUTPUT PIXELS"], written["NAME 1"]) == (
         "1", "ridge")
-    # the centre of the cell that holds the point
+    # the center of the cell that holds the point
     assert (float(written["EAST COORDINATE 1"]),
             float(written["NORTH COORDINATE 1"])) == pytest.approx(
         (float(x), float(y)), abs=1e-6)
@@ -1297,7 +1297,7 @@ def test_more_open_files_than_a_process_may_have(built, tmp_path):
     """A pixel has a file of its own that stays open, as a station has."""
     case = read_case(built / "standard_case")
     row, col = np.argwhere(case.fields["basin_mask"].values == 1)[0]
-    x, y = (float(v) for v in case.grid.centres(row, col))
+    x, y = (float(v) for v in case.grid.centers(row, col))
     config = parse_config(complete(settled("output", {"pixels": [
         {"name": f"p{i}", "x": x, "y": y} for i in range(1000)]})), tmp_path)
     with pytest.raises(DhsvmFileError, match="1,001"):

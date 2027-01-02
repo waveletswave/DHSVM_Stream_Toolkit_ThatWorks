@@ -110,7 +110,7 @@ def made(tmp_path_factory):
     streamflow(folder / "before.txt", {"outlet_1": 0.98 * WAVE})
     ask(folder, DHSVM_NET_014=(0, 2))
     report(folder, flow(source="the case of <Smith & Sons>", version="v2",
-                        licence="public domain"),
+                        license="public domain"),
            expected_findings=[{"rule": FLATS, "warnings": 2,
                                "says": says(FLATS),
                                "reason": "flats of the DEM"}])
@@ -199,7 +199,7 @@ def test_the_same_files_make_the_same_report(case):
 
 def test_the_report_is_the_same_from_every_folder(case, monkeypatch):
     path, source = path_of(case), "models/first, runs/of/Smith"
-    report(case, flow(source=source, version="v2", licence="CC0"))
+    report(case, flow(source=source, version="v2", license="CC0"))
     first = written(case)
     assert source in first
     for folder in (case, case / "out" / "ef5", case.parent):
@@ -245,7 +245,7 @@ def test_nothing_that_was_not_meant_for_others(case):
         source="file:///home/janedoe/secret/x.tif and /Users/Jane Doe/My "
         "Lab/y.tif, by janedoe@hydro01:/data/z.nc",
         version="https://user:pw@example.org/v2.tif?token=SECRET123",
-        licence="public domain"))
+        license="public domain"))
     text = written(case)
     for word in ("univ.edu", "do not share", "janedoe", "Jane Doe", "My Lab",
                  "hydro01", "secret", "SECRET123", "user:pw", "file:"):
@@ -398,7 +398,7 @@ def test_what_is_not_in_order_comes_first(case):
 def test_the_basin(made, page):
     case = read_case(made / "out" / "standard_case")
     outlet, = case.network.outlets.itertuples()
-    x, y = case.grid.centres(outlet.row, outlet.col)
+    x, y = case.grid.centers(outlet.row, outlet.col)
     assert page.tables["outlets"][1:] == [[
         str(outlet.reach_id), str(outlet.row), str(outlet.col),
         f"{x:,.1f}", f"{y:,.1f}", f"{outlet.elevation:.2f}", "3.390"]]
@@ -424,7 +424,7 @@ def test_the_area_of_the_polygon_is_that_of_its_cells(tmp_path):
     assert main(["build", str(path)]) == 0
     polygon, = gpd.read_file(data["basin"]["polygon"]).geometry
     # the grid of the case, 6 km to every side of its corner
-    x, y = read_case(tmp_path / "out" / "standard_case").grid.centres(0, 0)
+    x, y = read_case(tmp_path / "out" / "standard_case").grid.centers(0, 0)
     steps = 30 * np.arange(-200, 201)
     cells = contains_xy(polygon, *np.meshgrid(x + steps, y + steps)).sum()
     own, counted = polygon.area / 1e6, cells * 900 / 1e6

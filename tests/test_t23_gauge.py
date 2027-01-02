@@ -257,7 +257,7 @@ def test_the_calendar_leaves_out_the_year_itself(t23):
     found = t23.calendar(flow)
     others = [year for year in range(1992, 2014) if year != 1995]
     assert found["1995-05-01"] == pytest.approx(np.mean(others))
-    # February 29 lies between its neighbours
+    # February 29 lies between its neighbors
     assert found["1996-02-29"] == pytest.approx(
         (found["1996-02-28"] + found["1996-03-01"]) / 2)
 

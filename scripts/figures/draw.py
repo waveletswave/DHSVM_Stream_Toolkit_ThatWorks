@@ -325,7 +325,7 @@ def ground(folder):
         "PNNL formula of slope and\nelevation, with user-defined\nlimits of "
         f"{limits.least:g} and {limits.greatest:g} m",
         f"Annual NLCD (USGS), 30 m,\n{config.vegetation.year}; class at the "
-        "cell centre",
+        "cell center",
         "Uppermost canopy, its height\nin parentheses. Tabulated\nvalues, "
         "not calibrated"))
 

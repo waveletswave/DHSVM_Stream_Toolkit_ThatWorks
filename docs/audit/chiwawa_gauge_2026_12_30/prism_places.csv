@@ -1,4 +1,4 @@
-place,catchment,metres_away,prism_1971_2000_mm,prism_1991_2020_mm,prism_1971_2000_degc,prism_1991_2020_degc,aorc_mm,aorc_of_1971_2000_pct,aorc_of_1991_2020_pct
+place,catchment,meters_away,prism_1971_2000_mm,prism_1991_2020_mm,prism_1971_2000_degc,prism_1991_2020_degc,aorc_mm,aorc_of_1971_2000_pct,aorc_of_1991_2020_pct
 basin,,,1602.6,1398.1,4.3,4.7,1288.4,80.4,92.2
 above_the_gauge,23080732,,1600.4,1395.8,4.3,4.7,,,
 trinity,23081706,0.0,1781.7,1482.8,4.1,4.6,952.0,53.4,64.2

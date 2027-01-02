@@ -877,7 +877,7 @@ def test_a_file_that_is_no_raster(folder):
     broken(folder, RAIN, "cannot be read")
 
 
-def test_a_nought_in_a_parameter(folder):
+def test_a_naught_in_a_parameter(folder):
     """EF5 reads it as 0.01."""
     rewrite(folder / "parameters" / "b.tif",
             lambda v: np.where(v > 0, 0, v))

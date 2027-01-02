@@ -23,17 +23,17 @@ Part 1, the maps, cell by cell against the earlier pipeline's:
                            tests/fixtures/camp_branch, another cut of 3DEP
                            that goes on beyond the basin; with each engine
 
-A cell inside the basin has all eight neighbours in it. With the DEM of the
+A cell inside the basin has all eight neighbors in it. With the DEM of the
 earlier pipeline it must have the earlier depth within 0.01 m. The cells at
 the edge of the basin are counted and their differences reported: the
 earlier pipeline had no slope there and took the mean slope of the
-neighbours.
+neighbors.
 
 The map that each case has now is also given to the package as a raster
 (`map: file`), with its -9999 outside the basin declared as missing. Every
 basin cell must come back with the number it had.
 
-Part 2, the slope where a neighbour is missing. The terrain outside each
+Part 2, the slope where a neighbor is missing. The terrain outside each
 basin is hidden, the slope of the cells at the edge is estimated in four
 ways, and each is compared with the slope from the whole DEM.
 
@@ -278,7 +278,7 @@ def present_row(basin, present, elevation):
 def built_case(basin):
     """What `forktail build` writes for Camp Branch, set on the grid of
     the DHSVM case: the case as it was written, the same on that grid, and
-    the cells of that grid that lacked a neighbour for their slope. The
+    the cells of that grid that lacked a neighbor for their slope. The
     soil depth map and the stream files are written for DHSVM."""
     folder = basin.folder / "build"
     shutil.rmtree(folder, ignore_errors=True)
@@ -342,7 +342,7 @@ def same_network(new, old):
 
 
 def inside_and_edge(mask):
-    """The cells of a basin with all eight neighbours in it, and the
+    """The cells of a basin with all eight neighbors in it, and the
     others."""
     around = np.pad(mask, 1)
     inside = mask.copy()
@@ -368,8 +368,8 @@ def map_row(basin, name, mask, depth, described=None):
            if term in shares else ""
            for term, most in (("slope", "30_degrees"),
                               ("elevation", "1500_m"))},
-        "a_neighbour_without_elevation": counted.get(
-            "cells_with_a_neighbour_without_elevation", ""),
+        "a_neighbor_without_elevation": counted.get(
+            "cells_with_a_neighbor_without_elevation", ""),
         "cells_without_elevation": described.filled[0] if described else ""}
 
 
@@ -380,9 +380,9 @@ def agreement_rows(basin, name, new, old, mask, lacking):
     rows = []
     for cells, where in (
             ("inside the basin", inside),
-            ("at the edge, every neighbour has an elevation",
+            ("at the edge, every neighbor has an elevation",
              edge & ~lacking),
-            ("at the edge, a neighbour has no elevation", edge & lacking)):
+            ("at the edge, a neighbor has no elevation", edge & lacking)):
         if not where.any():
             continue
         change = new[where].astype("float64") - old[where]
@@ -409,8 +409,8 @@ def elevation_row(basin, name, new, old, mask):
 
 
 # ----------------------------- the slope at an edge --------------------
-def neighbours(values):
-    """Every cell and its eight neighbours, {(row step, column step): the
+def neighbors(values):
+    """Every cell and its eight neighbors, {(row step, column step): the
     values}; NaN beyond the edge."""
     around = np.pad(values, 1, constant_values=np.nan)
     rows, cols = values.shape
@@ -428,15 +428,15 @@ def horn(near, dx, dy):
     return np.degrees(np.arctan(np.hypot(east, south)))
 
 
-def mean_of_the_neighbours(elevation, dx, dy, rounds=8):
+def mean_of_the_neighbors(elevation, dx, dy, rounds=8):
     """The earlier pipeline (slope_fill.py): a cell without a slope takes
-    the mean slope of the neighbours that have one."""
-    slope = horn(neighbours(elevation), dx, dy)
+    the mean slope of the neighbors that have one."""
+    slope = horn(neighbors(elevation), dx, dy)
     left = np.isfinite(elevation) & np.isnan(slope)
     for _ in range(rounds):
         if not left.any():
             break
-        near = neighbours(slope)
+        near = neighbors(slope)
         around = np.stack([near[step] for step in AROUND if step != (0, 0)])
         count = np.isfinite(around).sum(axis=0)
         fill = left & (count > 0)
@@ -446,10 +446,10 @@ def mean_of_the_neighbours(elevation, dx, dy, rounds=8):
     return slope
 
 
-def opposite_neighbour(elevation, dx, dy):
-    """A missing neighbour lies on the line from the opposite neighbour
+def opposite_neighbor(elevation, dx, dy):
+    """A missing neighbor lies on the line from the opposite neighbor
     through the cell; where that one is missing too, as high as the cell."""
-    near = neighbours(elevation)
+    near = neighbors(elevation)
     cell = near[0, 0]
     filled = {}
     for (row, col), values in near.items():
@@ -462,7 +462,7 @@ def opposite_neighbour(elevation, dx, dy):
 def plane(elevation, dx, dy):
     """The plane that fits the cells that are there best, with the weights
     of Horn's formula, which is that plane where all nine are there."""
-    near = neighbours(elevation)
+    near = neighbors(elevation)
     slope = horn(near, dx, dy)
     rows, cols = np.nonzero(np.isfinite(elevation) & np.isnan(slope))
     normal = np.zeros((rows.size, 3, 3))
@@ -484,9 +484,9 @@ def plane(elevation, dx, dy):
 RULES = {
     "as high as the cell (this package)":
         lambda *given: horn_slope(*given)[0],
-    "the mean slope of the neighbours (the earlier pipeline)":
-        mean_of_the_neighbours,
-    "on the line from the opposite neighbour": opposite_neighbour,
+    "the mean slope of the neighbors (the earlier pipeline)":
+        mean_of_the_neighbors,
+    "on the line from the opposite neighbor": opposite_neighbor,
     "the plane through the cells that are there": plane}
 
 
@@ -495,10 +495,10 @@ def edge_rows(basin, elevation, mask, dx, dy):
     the basin is hidden, by each rule, against the slope from the whole
     DEM; and what the difference does to the soil depth."""
     elevation = elevation.astype("float64")
-    truth = horn(neighbours(elevation), dx, dy)
+    truth = horn(neighbors(elevation), dx, dy)
     hidden = np.where(mask, elevation, np.nan)
     cells = mask & np.isfinite(truth) & np.isnan(
-        horn(neighbours(hidden), dx, dy))
+        horn(neighbors(hidden), dx, dy))
     depth = terrain_depth(FORMULA, truth, elevation)[0]
     rows = []
     for rule, estimate in RULES.items():

@@ -81,7 +81,7 @@ to understand, easy to misread, or do not agree.
 
 | what could be answered in part | what was missing | what the page said then |
 |---|---|---|
-| 5. Which DEM is it, and may it be used and passed on? | which elevation product it is; what the name of the licence allows | part 8: PNNL does not say which product. The licence lets the file be used and passed on, also changed, as long as its notice goes with it |
+| 5. Which DEM is it, and may it be used and passed on? | which elevation product it is; what the name of the license allows | part 8: PNNL does not say which product. The license lets the file be used and passed on, also changed, as long as its notice goes with it |
 | 7. For which year does the vegetation hold? | the year; "it stands for 1970-10-01" sounded like one | part 4: nobody said for which year the class holds, so the case takes it for that of 1970-10-01, where the period starts |
 | 16. Which constants of DHSVM are taken from another basin? | where the two come from that PNNL's example does not have | part 9: the basin lies on the map of that example, so none is from another basin. For those two DHSVM has a number of its own, and the table shows it |
 | 18. How would you make it again? | the files, the way they were converted, the version of DHSVM | part 8 names the files with their place in PNNL's example, the scripts that converted them, and the checksums, those of the flows to compare with too. Part 10 has the programs with their addresses and versions |

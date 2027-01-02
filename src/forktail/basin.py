@@ -42,13 +42,13 @@ class Basin:
     mask: np.ndarray            # bool
     outlet: tuple               # row, col
     area: float                 # m2
-    polygon_area: float         # m2, of the cells whose centre is inside
+    polygon_area: float         # m2, of the cells whose center is inside
     overlap: float              # with the polygon, see derive_basin
     touches_edge: bool          # no terrain beyond the basin on some side
 
 
 def polygon_cells(geometries, grid):
-    """Cells whose centre lies in the polygon (geometries in the grid's
+    """Cells whose center lies in the polygon (geometries in the grid's
     coordinate system)."""
     return geometry_mask(geometries, out_shape=grid.shape,
                          transform=grid.transform, invert=True)
@@ -59,7 +59,7 @@ def derive_basin(flow, inside, grid, min_overlap=MIN_OVERLAP):
 
     The outlet is the cell in the polygon whose upstream area overlaps the
     polygon best, as intersection over union. A polygon that is off by a
-    cell may touch a larger river below the mouth, or a neighbouring one;
+    cell may touch a larger river below the mouth, or a neighboring one;
     what they drain does not overlap it.
     The best overlap must reach ``min_overlap``.
     """
@@ -74,7 +74,7 @@ def derive_basin(flow, inside, grid, min_overlap=MIN_OVERLAP):
     row, col = np.unravel_index(np.nanargmax(overlap), grid.shape)
     area, best = float(flow.drainage_area[row, col]), float(overlap[row, col])
     if best < min_overlap:
-        x, y = grid.centres(row, col)
+        x, y = grid.centers(row, col)
         largest = float(np.nanmax(flow.drainage_area[inside]))
         raise BasinError(
             f"no river drains the polygon's {polygon_area / 1e6:.2f} km2. "
@@ -197,7 +197,7 @@ def describe_outlets(outlets, grid):
     """One line per outlet with its cell, map position and area."""
     lines = []
     for item in outlets.itertuples():
-        x, y = grid.centres(item.row, item.col)
+        x, y = grid.centers(item.row, item.col)
         lines.append(f"outlet of reach {item.reach_id}: row {item.row} "
                      f"column {item.col}, x {x:.1f} y {y:.1f}, "
                      f"{item.elevation:.2f} m, "

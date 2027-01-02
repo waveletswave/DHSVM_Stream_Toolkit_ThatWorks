@@ -144,7 +144,7 @@ def test_every_variable_has_units_position_and_source(tmp_path):
                     "method"} <= set(attributes), name
     manifest = json.loads((tmp_path / "a" / "manifest.json").read_text())
     assert manifest["network"]["units"]["reaches"]["length"] == "m"
-    assert manifest["sources"]["dem"]["licence"] == "public domain"
+    assert manifest["sources"]["dem"]["license"] == "public domain"
 
 
 # ----------------------------- reserved options ------------------------
@@ -222,7 +222,7 @@ def table(name, column, values):
     (put("flow_direction", at(0, 0, 7)), r"\[7\] are not ESRI codes"),
     (lambda c: c.sources.pop("polygon"), "source 'polygon' is not described"),
     (lambda c: c.sources.update({"my dem": c.sources["dem"]}), "hold spaces"),
-    (table("reaches", "colour", 1), "reaches.colour: unknown column"),
+    (table("reaches", "color", 1), "reaches.color: unknown column"),
     (table("reaches", "length", [1, 2, 3]), "reaches.length: type int64"),
     (table("reaches", "slope", [0.1, np.nan, 0.1]), "missing values"),
     (table("reaches", "reach_id", [1, 1, 3]), "must be unique"),
@@ -312,6 +312,6 @@ def test_other_format_versions_are_refused(tmp_path):
     folder = write_case(case(), tmp_path / "a")
     text = (folder / "manifest.json").read_text()
     (folder / "manifest.json").write_text(
-        text.replace('"format_version": 1', '"format_version": 2'))
-    with pytest.raises(CaseError, match="format version 2"):
+        text.replace('"format_version": 2', '"format_version": 1'))
+    with pytest.raises(CaseError, match="format version 1"):
         read_case(folder)

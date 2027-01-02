@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
 import paths
 
 # Reference (QGIS) and standalone output roots, from paths.py. Subpaths are
-# joined below; both roots honour DHSVM_REF / DHSVM_OUT.
+# joined below; both roots honor DHSVM_REF / DHSVM_OUT.
 REF = str(paths.REF)
 STD = str(paths.OUT)
 

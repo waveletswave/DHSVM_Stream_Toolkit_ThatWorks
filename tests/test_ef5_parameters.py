@@ -172,7 +172,7 @@ def test_the_slope_of_a_cell():
 
 
 def test_the_slope_that_ef5_takes():
-    """EF5 cuts the elevations to whole metres before it takes the
+    """EF5 cuts the elevations to whole meters before it takes the
     difference, and takes 1 m where that is less."""
     slope = ef5_slopes(hollow())
     assert slope[AT[0, 0]] == pytest.approx(20 / DIAGONAL)
@@ -495,7 +495,7 @@ def test_a_raster_of_the_user(tmp_path):
         60, 60, 70, 60, 60, 70, 80, 80]
 
 
-def test_a_nought_in_a_raster_stays_one(tmp_path):
+def test_a_naught_in_a_raster_stays_one(tmp_path):
     """EF5 reads 0 in a grid as 0.01."""
     path = raster(tmp_path / "im.tif", [[0, 50, 100]] * 3)
     found = made(im=Raster(path, 1.0))["IM"]
@@ -516,9 +516,9 @@ def test_a_raster_that_cannot_be_used(tmp_path):
     made(wm=Raster(raster(tmp_path / "out.tif", values), 1.0))
     path = raster(tmp_path / "far.tif", np.full((3, 3), 50.0), west=9e5)
     refused("wm", "8 cells of the basin", wm=Raster(path, 1.0))
-    # metres in place of mm; the factor puts it right
-    path = raster(tmp_path / "metres.tif", np.full((3, 3), 0.12))
-    refused("wm", "metres.tif", "0.12 to 0.12", "1 to 5000 mm",
+    # meters in place of mm; the factor puts it right
+    path = raster(tmp_path / "meters.tif", np.full((3, 3), 0.12))
+    refused("wm", "meters.tif", "0.12 to 0.12", "1 to 5000 mm",
             wm=Raster(path, 1.0))
     made(wm=Raster(path, 1000.0))
     path = raster(tmp_path / "nowhere.tif", np.full((3, 3), 50.0), crs=None)

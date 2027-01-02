@@ -99,7 +99,10 @@ What `t11_chiwawa_flows.py` and `t15_aorc.py` have left in the folder
 - A model adapter never changes terrain, soil or forcing code.
 - Forktail does not import wader, and wader does not depend on Forktail:
   the checker has to stay independent of what it checks.
-- Documents and comments in this repository are in English.
+- Documents, comments and names in this repository are in English, in American
+  spelling: neighbor, center, meter, license, vapor, gray. The words of others
+  stay as they are, such as a title, or what wader prints.
+  `tests/test_spelling.py` looks for British words.
 
 ## Rules for tests
 
@@ -127,7 +130,7 @@ lost 85 to 99.7% of their water. So:
 
 ## Sources
 
-| source | licence | what is allowed |
+| source | license | what is allowed |
 |---|---|---|
 | WW-DHSVM | MIT, parts BSD | Nothing is taken from it: do not clone or open it for work on this package, and do not use its code, parameter tables, land-cover tables, tests or comments. This is an independent implementation. |
 | DHSVM-PNNL | BSD 2-clause | Read, cite, adapt. Adapted code keeps the notice in `LICENSES/DHSVM-PNNL.txt` and a line in PROVENANCE.md |

@@ -78,7 +78,7 @@ violated (below about 100 cells) more firmly than where it holds.
   inputs, and their pipeline outputs remain valid input sets at a
   threshold that is simply no longer called objective.
 - Not affected: the manuscript networks for CA and AR (both use the 60-cell
-  default, 47571.5 m2, a modelling choice) and the Tier E audit (network
+  default, 47571.5 m2, a modeling choice) and the Tier E audit (network
   topology at a fixed threshold).
 
 ## Fix
@@ -87,7 +87,7 @@ violated (below about 100 cells) more firmly than where it holds.
 `pyflwdir.streams.strahler_order(flw.idxs_ds, flw.idxs_seq, mask=...)` for
 every threshold (`strahler_order()` helper); nothing else in the method
 changed. `standalone_CA/tests/test_drop_analysis.py` pins the corrected
-behaviour on the CA fixture: the maximum order falls along the sweep (4, 3,
+behavior on the CA fixture: the maximum order falls along the sweep (4, 3,
 3, 2 at 10, 60, 120, 300 cells) and the objective is 120 cells. The
 [dev] extras now include pyflwdir and scipy so the test runs in CI.
 

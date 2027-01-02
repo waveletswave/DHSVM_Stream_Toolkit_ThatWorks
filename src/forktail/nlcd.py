@@ -126,7 +126,7 @@ ADDRESS = ("https://www.mrlc.gov/geoserver/"
            "mrlc_Land-Cover-Native_conus_year_data/wcs")
 COVERAGE = "Land-Cover-Native_conus_year_data"
 VERSION = "Collection 1; the server does not name its version"
-LICENCE = "CC0 1.0; the U.S. Geological Survey asks to be cited"
+LICENSE = "CC0 1.0; the U.S. Geological Survey asks to be cited"
 FIRST_YEAR = 1985
 
 # How the map is laid out.
@@ -404,7 +404,7 @@ def land_cover(grid, year, cache):
         "columns": [window.col_off, window.col_off + window.width]},
         lambda folder: _fetch(window, year, folder))
     return LandCover(found.folder / KEPT, Source(
-        f"Annual NLCD (USGS): the land cover of {year}", VERSION, LICENCE,
+        f"Annual NLCD (USGS): the land cover of {year}", VERSION, LICENSE,
         found.record["server"]["address"], found.day,
         found.record["files"][KEPT]))
 

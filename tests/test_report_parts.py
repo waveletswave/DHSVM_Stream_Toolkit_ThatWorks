@@ -1007,7 +1007,7 @@ def test_how_far_the_water_of_the_channels_may_be_apart(into, out, lost):
 
 # --------------------------------- flow --------------------------------
 def test_the_curve_of_the_days_is_a_flow(found, monkeypatch):
-    """m3/s, the mean of each whole day; a flow beside it has the colour of
+    """m3/s, the mean of each whole day; a flow beside it has the color of
     another one."""
     steps = pd.date_range("2016-05-31T19:00", periods=60, freq=HOUR)
     for name, own, height in (("dhsvm", "outlet_1", 2), ("ef5", "outlet",
@@ -1176,15 +1176,15 @@ def test_a_flow_on_another_clock_for_a_part_of_the_time(found):
 
 # ------------------------------- the origin ----------------------------
 def test_what_is_said_of_a_source(found):
-    item = {"title": "a map", "version": "", "licence": "", "url": "",
+    item = {"title": "a map", "version": "", "license": "", "url": "",
             "retrieved": "", "sha256": "", "files": {}}
-    known = {**item, "version": "1", "licence": "CC0"}
+    known = {**item, "version": "1", "license": "CC0"}
     found.manifest["sources"] = {
         "configuration": item,
         "a": {**known, "url": "s3://bucket/a.zarr"},
         "b": {**known, "url": "https://example.org/b", "retrieved":
               "2026-12-28", "sha256": "abc", "files": {"x": "1", "y": "2"}},
-        "c": {**known, "licence": "not stated"},
+        "c": {**known, "license": "not stated"},
         "d": {**item, "version": "2", "title": "another"}}
     made = "".join(origin.sources(found))
     text, tables = read([made])
@@ -2327,12 +2327,12 @@ def test_how_many_warnings_the_first_page_tells(found):
 
 def test_the_flow_of_a_run_that_ended_early_is_no_sum(found):
     area = float(found.case.network.outlets.drainage_area.max())
-    millimetres = f"{1000 * WAVE.sum() / area:,.0f} mm"
-    assert f"The flow at the outlet is {millimetres} with DHSVM and " \
-        f"{millimetres} with EF5." in whole._result(found)
+    millimeters = f"{1000 * WAVE.sum() / area:,.0f} mm"
+    assert f"The flow at the outlet is {millimeters} with DHSVM and " \
+        f"{millimeters} with EF5." in whole._result(found)
     found.runs["dhsvm"].finished = False
     assert whole._result(found).endswith(
-        f"The flow at the outlet is {millimetres} with EF5.")
+        f"The flow at the outlet is {millimeters} with EF5.")
 
 
 def test_the_time_of_a_case_is_on_the_clock_of_the_report(found):

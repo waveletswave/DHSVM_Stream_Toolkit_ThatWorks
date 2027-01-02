@@ -69,7 +69,7 @@ ARCHIVES = {            # its name here, its address, and what is read of it
          "Catchment.prj"))}
 OLD, NEW = "prism_1971_2000", "prism_1991_2020"
 PRISM = [f"{mean}_{unit}" for unit in ("mm", "degc") for mean in (OLD, NEW)]
-NEAR = 100                              # of a station, in metres
+NEAR = 100                              # of a station, in meters
 YEARS = runs.LAST - runs.FIRST + 1
 
 
@@ -198,10 +198,10 @@ def main():
         ).to_crs(grid.crs)
     for name, point, here in zip(runs.STATIONS, points, aorc[size:]):
         away = catchments.distance(point)
-        rows += [{"place": name, "catchment": number, "metres_away": metres,
+        rows += [{"place": name, "catchment": number, "meters_away": meters,
                   **catchments.loc[number, PRISM], "aorc_mm": here}
-                 for number, metres in away[away < NEAR].sort_values().items()]
-    places = pd.DataFrame(rows)[["place", "catchment", "metres_away", *PRISM,
+                 for number, meters in away[away < NEAR].sort_values().items()]
+    places = pd.DataFrame(rows)[["place", "catchment", "meters_away", *PRISM,
                                  "aorc_mm"]]
     places["catchment"] = places["catchment"].astype("Int64")
     for column in PRISM[:2]:

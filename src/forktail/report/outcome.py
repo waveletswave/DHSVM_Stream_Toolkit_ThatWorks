@@ -11,7 +11,7 @@ from forktail.ef5.check import LOG
 from forktail.forcing import clock_name
 from forktail.report import figures
 from forktail.report import wader as rules
-from forktail.report.flow import marks, millimetres
+from forktail.report.flow import marks, millimeters
 from forktail.report.look import (MEASURED, MODEL, MODELS,
                                   beside_the_build, names_of)
 from forktail.report.page import (NOTHING, SQUARE, count, items, join,
@@ -423,7 +423,7 @@ def in_the_channels(found, run):
     area = case.grid.dx * case.grid.dy * int(
         (case.fields["basin_mask"].values == 1).sum())
     return Channels(run.of_balance(INTO), *(
-        None if volume is None else millimetres(volume, area)
+        None if volume is None else millimeters(volume, area)
         for volume in (out, run.first, run.more)))
 
 
@@ -599,7 +599,7 @@ def _measures(found):
 def _beside(found, item, number_):
     """The flow of a model beside another one."""
     yield tag("h3", f"{item.model or 'A model'} beside {item.name}")
-    title, version, licence = item.described
+    title, version, license = item.described
     what = {MODEL: "the result of a model and was not measured",
             MEASURED: "measured at a gauge"}[item.kind]
     if not item.named:
@@ -610,7 +610,7 @@ def _beside(found, item, number_):
             f"It comes from {found.clean(title)}" if title else
             "The configuration does not say where it comes from")
             + (f" ({found.clean(version)})" if version else "")
-            + (f"; its terms: {found.clean(licence)}" if licence else "")
+            + (f"; its terms: {found.clean(license)}" if license else "")
             + ".")
     if item.problem:
         yield para(tag("strong", "Not compared: "), found.clean(item.problem),

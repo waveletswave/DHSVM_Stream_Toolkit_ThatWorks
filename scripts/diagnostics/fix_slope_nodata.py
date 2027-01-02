@@ -5,15 +5,15 @@ fix_slope_nodata.py  --  repair the boundary-ring NoData in stream_slope.tif
 Problem
 -------
 r.slope.aspect cannot compute slope on the outermost ring of the clipped DEM
-(no full 3x3 neighbourhood), so those cells are NoData in stream_slope.tif
+(no full 3x3 neighborhood), so those cells are NoData in stream_slope.tif
 while the DEM is valid. soildepthscript.py fills that NoData with 0, and
 slope=0 gets the MAXIMUM slope bonus (term_slope = WT_SLOPE), producing a
 spurious ~5 m depth ring. This is the 3.3 artifact.
 
-Fix (neighbour interpolation)
+Fix (neighbor interpolation)
 -----------------------------
 Treat the ring as real terrain whose slope was simply not computable at the
-edge: fill each missing-slope cell with the mean of its valid 8-neighbours
+edge: fill each missing-slope cell with the mean of its valid 8-neighbors
 (iterated inward for any multi-cell gaps). This is deterministic, transparent,
 and leaves the depth formula and its parameters untouched, so it is orthogonal
 to the uniform-vs-variable decision. Writes a NEW raster (stream_slope_filled.tif);
@@ -60,8 +60,8 @@ def autoresolve():
     return dem, slope
 
 
-def neighbour_mean_fill(arr, fillable, max_iters):
-    """Fill `fillable` cells with the mean of their valid 8-neighbours,
+def neighbor_mean_fill(arr, fillable, max_iters):
+    """Fill `fillable` cells with the mean of their valid 8-neighbors,
     iterating inward. `arr` uses NaN for all invalid cells. Returns the
     filled array and the boolean mask of cells that were actually filled."""
     work = arr.copy()
@@ -155,7 +155,7 @@ def main():
         print("Nothing to fill. stream_slope has no boundary-ring NoData.")
         return
 
-    # boundary vs interior: a missing cell touching an outside-basin neighbour
+    # boundary vs interior: a missing cell touching an outside-basin neighbor
     outside = ~valid_dem
     touch_out = np.zeros_like(missing)
     for dy in (-1,0,1):
@@ -175,12 +175,12 @@ def main():
 
     # --- fill ----------------------------------------------------------------
     work = np.where(slope_valid, slope, np.nan)
-    filled, filled_mask, still = neighbour_mean_fill(work, missing, a.max_iters)
+    filled, filled_mask, still = neighbor_mean_fill(work, missing, a.max_iters)
     n_filled = int(filled_mask.sum()); n_left = int((still & missing).sum())
-    print(f"filled {n_filled} cells by neighbour mean "
+    print(f"filled {n_filled} cells by neighbor mean "
           f"({a.max_iters} passes); {n_left} still unfilled")
     if n_left:
-        print("  (unfilled cells had no valid neighbour within range; "
+        print("  (unfilled cells had no valid neighbor within range; "
               "raise --max-iters or check the slope footprint)")
     fv = filled[filled_mask]
     iv = slope[slope_valid]

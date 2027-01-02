@@ -32,7 +32,7 @@ RAMP = ("#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced",
         "#0e3d7e")
 WIDTH = 780                     # of a figure, in its own units
 POINTS = 900                    # at most along one side of a picture
-GREYS = 24                      # of a shaded relief
+GRAYS = 24                      # of a shaded relief
 LEAST = 0.0002                  # m3/s, mm or degC along an axis: a flow far
 #                               # below that is next to nothing, and its
 #                               # numbers have no room beside the axis
@@ -87,7 +87,7 @@ def _shade(elevation, dx, dy):
     return np.where(known, np.clip(light, 0, 1), np.nan)
 
 
-def _grey(level):
+def _gray(level):
     return "#" + f"{round(255 * level):02x}" * 3
 
 
@@ -202,10 +202,10 @@ def terrain_map(case, stations):
                    grid.dy)
     known = np.isfinite(light)
     level = np.zeros(light.shape, dtype=np.uint8)
-    level[known] = np.minimum(light[known] * GREYS, GREYS - 1).astype(int)
-    index = np.where(known, level + np.where(inside, 0, GREYS), 2 * GREYS)
-    greys = [_grey(0.42 + 0.56 * i / (GREYS - 1)) for i in range(GREYS)]
-    pale = [_grey(0.80 + 0.18 * i / (GREYS - 1)) for i in range(GREYS)]
+    level[known] = np.minimum(light[known] * GRAYS, GRAYS - 1).astype(int)
+    index = np.where(known, level + np.where(inside, 0, GRAYS), 2 * GRAYS)
+    grays = [_gray(0.42 + 0.56 * i / (GRAYS - 1)) for i in range(GRAYS)]
+    pale = [_gray(0.80 + 0.18 * i / (GRAYS - 1)) for i in range(GRAYS)]
     marks, seen = [], 0
     for name, x, y in stations:
         if drawn.holds(x, y):
@@ -236,7 +236,7 @@ def terrain_map(case, stations):
         key.append(_text(x + 13, foot, words))
         at += 34 + 7 * len(words)
     return _svg(foot + 8, "Map of the basin", drawn.picture(
-        index, [*greys, *pale, None]), drawn.outline(inside),
+        index, [*grays, *pale, None]), drawn.outline(inside),
         drawn.channels(case.network), *marks, drawn.scale_bar(foot), *key)
 
 

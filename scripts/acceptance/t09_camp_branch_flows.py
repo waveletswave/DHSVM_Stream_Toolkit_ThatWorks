@@ -147,7 +147,7 @@ def configuration(folder, engine):
         "basin": {"polygon": str(FIXTURE / "basin.geojson")},
         "grid": {"crs": "EPSG:32617", "resolution": CELL},
         "dem": {"path": str(FIXTURE / "dem.tif"), "source": "3DEP",
-                "version": "2022-07-25", "licence": "public domain"},
+                "version": "2022-07-25", "license": "public domain"},
         "routing": {"channel_area_m2": 47571.5, "engine": engine},
         "channels": {"hydraulic_geometry": REGION},
         "period": {"start": "2016-01-01", "end": "2018-12-31",

@@ -4,11 +4,11 @@
 # PURPOSE:
 #   Condition the slope raster before any consumer reads it. r.slope.aspect
 #   leaves NoData on the outermost ring of the clipped DEM (no full 3x3
-#   neighbourhood), and on cells ringing former interior DEM voids. Those
+#   neighborhood), and on cells ringing former interior DEM voids. Those
 #   cells are valid in the DEM. soildepthscript previously filled them with
 #   slope=0, and slope=0 receives the MAXIMUM slope bonus (term_slope=WT_SLOPE),
 #   producing a spurious deep ring. This module fills the missing-slope cells
-#   with the mean of their valid 8-neighbours instead, recovering a physically
+#   with the mean of their valid 8-neighbors instead, recovering a physically
 #   reasonable slope and leaving the depth formula untouched.
 #
 #   Portable: pure GDAL + NumPy, no QGIS. Callable from the QGIS orchestrator
@@ -21,8 +21,8 @@ import numpy as np
 from osgeo import gdal
 
 
-def _neighbour_mean_fill(arr, fillable, max_iters=8):
-    """Fill `fillable` cells with the mean of valid 8-neighbours, iterating
+def _neighbor_mean_fill(arr, fillable, max_iters=8):
+    """Fill `fillable` cells with the mean of valid 8-neighbors, iterating
     inward. `arr` uses NaN for invalid cells. Returns (filled_array,
     filled_mask, still_unfilled_mask)."""
     work = arr.copy()
@@ -52,7 +52,7 @@ def _neighbour_mean_fill(arr, fillable, max_iters=8):
 
 
 def fill_slope_nodata(slope_path, dem_path, out_path=None, max_iters=8, verbose=True):
-    """Read slope + DEM, fill (DEM-valid AND slope-NoData) cells by neighbour
+    """Read slope + DEM, fill (DEM-valid AND slope-NoData) cells by neighbor
     interpolation, write the result. If out_path is None, overwrites slope_path.
     Returns a dict of counts. Pure GDAL + NumPy.
 
@@ -92,7 +92,7 @@ def fill_slope_nodata(slope_path, dem_path, out_path=None, max_iters=8, verbose=
         return {"missing": 0, "filled": 0, "unfilled": 0}
 
     work = np.where(slope_valid, slope, np.nan)
-    filled, filled_mask, still = _neighbour_mean_fill(work, missing, max_iters)
+    filled, filled_mask, still = _neighbor_mean_fill(work, missing, max_iters)
     n_filled = int(filled_mask.sum())
     n_left = int((still & missing).sum())
 

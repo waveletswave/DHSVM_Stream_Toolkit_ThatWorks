@@ -135,7 +135,7 @@ def as_configured(written):
                       ("MAXIMUM RESISTANCE", "maximum_resistance"),
                       ("MINIMUM RESISTANCE", "minimum_resistance"),
                       ("MOISTURE THRESHOLD", "moisture_threshold"),
-                      ("VAPOR PRESSURE DEFICIT", "vapour_pressure_deficit"),
+                      ("VAPOR PRESSURE DEFICIT", "vapor_pressure_deficit"),
                       ("RPC", "rpc")):
         over[name], under[name] = numbers(key)
     for key, name in (
@@ -265,14 +265,14 @@ def test_own_values_replace_the_defaults():
             "overstory": [name for name in EVERY_CLASS["overstory"]
                           if name not in ("rpc", "moisture_threshold",
                                           "wind_attenuation")],
-            "understory": ["maximum_resistance", "vapour_pressure_deficit",
+            "understory": ["maximum_resistance", "vapor_pressure_deficit",
                            "rpc"]},
         "grass": {"understory": ["maximum_resistance",
-                                 "vapour_pressure_deficit", "rpc"]}}
+                                 "vapor_pressure_deficit", "rpc"]}}
     assert uncalibrated_notes((forest, grass))[1] == (
         "note: vegetation class grass: defaults of the package, not "
         "calibrated for this basin: understory maximum_resistance, "
-        "vapour_pressure_deficit, rpc")
+        "vapor_pressure_deficit, rpc")
 
 
 def test_classes_with_one_canopy_layer_or_none():
@@ -480,9 +480,9 @@ def test_classes_from_a_raster_on_another_grid(tmp_path, capsys):
     # 100 m cells that start beside the grid: number 42 west of the middle,
     # 71 east of it, and none at all in the east of the grid
     west = grid.west - 250
-    centres = west + (np.arange(60) + 0.5) * 100
-    row = np.where(centres < middle, 42, 71)
-    row[centres > limit] = 0
+    centers = west + (np.arange(60) + 0.5) * 100
+    row = np.where(centers < middle, 42, 71)
+    row[centers > limit] = 0
     class_raster(tmp_path / "cover.tif", np.tile(row, (50, 1)), west,
                  grid.north + 700, 100, nodata=0, dtype="uint8")
     path = with_vegetation(
@@ -496,19 +496,19 @@ def test_classes_from_a_raster_on_another_grid(tmp_path, capsys):
     out = capsys.readouterr().out
     built = read_case(tmp_path / "out" / "standard_case")
     found = built.fields["vegetation_class"].values
-    x, _ = grid.centres(0, np.arange(grid.cols))
+    x, _ = grid.centers(0, np.arange(grid.cols))
     # classes are numbered in the order of the numbers of the raster
     assert [c.name for c in built.vegetation.classes] == [
         "forest", "grass", "rock"]
-    centre = west + (np.floor((x - west) / 100) + 0.5) * 100
-    assert (found[:, centre < middle] == 1).all()
-    assert (found[:, centre > middle] == 2).all()
-    assert (centre < middle).any() and (centre > middle).any()
+    center = west + (np.floor((x - west) / 100) + 0.5) * 100
+    assert (found[:, center < middle] == 1).all()
+    assert (found[:, center > middle] == 2).all()
+    assert (center < middle).any() and (center > middle).any()
     assert built.sources["vegetation"].title == "cover.tif"
     assert built.sources["vegetation"].version == "2016"
     assert len(built.sources["vegetation"].sha256) == 64
     mask = built.fields["basin_mask"].values == 1
-    empty = centre > limit
+    empty = center > limit
     assert built.vegetation.filled == (int((~mask[:, empty]).sum()),
                                        int(mask[:, empty].sum()))
     assert min(built.vegetation.filled) > 0
@@ -994,7 +994,7 @@ def test_the_vegetation_section():
     ({"date": 2016}, "vegetation.date: must be a day such as 2016-01-01"),
     ({"date": "2016-11-24T06:00"}, "vegetation.date: must be a day such"),
     ({"path": "cover.tif"}, "vegetation.path: is not used with map: unifo"),
-    ({"licence": "CC0"}, "vegetation.licence: is not used with map: unifo"),
+    ({"license": "CC0"}, "vegetation.license: is not used with map: unifo"),
     ({"classes": None}, "vegetation.class: 'forest' has no values under"),
     ({"classes": {"forest": but(FOREST, "overstory.cover", 1.5)}},
      "vegetation.classes.forest.overstory.cover: 1.5 is outside 0.001"),

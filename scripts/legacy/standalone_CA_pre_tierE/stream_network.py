@@ -4,7 +4,7 @@
 #
 # Sub-step C of the #6 vector-IO rebuild. Reproduces:
 #   _build_directed_by_FA   (prep line 434): FA-directed topology, spatial-index
-#       nearest-neighbour linking, sink resolution, Shreve + propagated order +
+#       nearest-neighbor linking, sink resolution, Shreve + propagated order +
 #       topological sort + new_id renumbering.
 #   _write_stream_network_FA (prep line 578) -> stream.network.dat
 #   _write_stream_map        (prep line 612) -> stream.map.dat
@@ -167,7 +167,7 @@ def build_directed_by_FA(gdf, facc_arr, facc_inv, px, py, diag):
             # reverse-engineer QGIS's R-tree order (it has no ground truth here);
             # the k-NN is distance-sorted, so on a d=0 tie the first-seen
             # candidate wins, which happens to be the straighter (lower-
-            # deflection) neighbour -- consistent with flow momentum. The
+            # deflection) neighbor -- consistent with flow momentum. The
             # resulting network still satisfies DHSVM's requirements (single
             # outlet, all-reachable, dense order); see validation_log.
             if d < best_d:

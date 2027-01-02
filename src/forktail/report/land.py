@@ -36,7 +36,7 @@ def basin(found):
                                                ascending=False)
     rows = []
     for row in outlets.itertuples():
-        x, y = grid.centres(row.row, row.col)
+        x, y = grid.centers(row.row, row.col)
         rows.append([row.reach_id, row.row, row.col, number(x, 1),
                      number(y, 1), number(row.elevation, 2),
                      number(row.drainage_area / KM2, 3)])
@@ -275,7 +275,7 @@ def _classes(case, field, classes, name, *more):
                 else "")
         yield figures.figure(
             figures.class_maps(case, field, [c.name for c in classes], MAPS),
-            "Each class in blue, the rest of the basin in grey." + kept)
+            "Each class in blue, the rest of the basin in gray." + kept)
     yield table(
         name, ["Class", "Cells", "Share of the basin, %",
                *(heading for heading, _ in more)],

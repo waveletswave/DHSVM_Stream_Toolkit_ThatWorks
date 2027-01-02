@@ -46,7 +46,7 @@ def channelclassfun(streamnet_path,
     classifies every segment into one of 18 (slope_band x area_bin) classes,
     writes new attribute fields back to the file, and emits stream.class.dat.
 
-    Output behaviour (chanclass / Class / hydwidth / hyddepth fields, the
+    Output behavior (chanclass / Class / hydwidth / hyddepth fields, the
     table of class IDs, the stream.class.dat byte content) is preserved
     relative to qgis/channelclass.py for the same input.
     """
@@ -85,7 +85,7 @@ def channelclassfun(streamnet_path,
         )
 
     # ---------------------------
-    # 1) Helpers: unit normalisation
+    # 1) Helpers: unit normalization
     # ---------------------------
     def _to_float(x):
         """Coerce to float, returning None for NaN / non-numeric."""
@@ -192,7 +192,7 @@ def channelclassfun(streamnet_path,
     # ---------------------------
     # 3) Per-segment classification
     #     (loop kept row-by-row for 1:1 parity with QGIS version; the data
-    #     is small enough that vectorising buys nothing meaningful)
+    #     is small enough that vectorizing buys nothing meaningful)
     # ---------------------------
     n = len(gdf)
     chanclass = np.zeros(n, dtype=np.int32)

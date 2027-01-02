@@ -45,7 +45,7 @@ The place. The elevation of a station is kept as the user gave it; the build
 says so when the DEM differs from it by more than ELEVATION_NOTE. It also
 says how far a station lies from the grid of the case, above FAR. Of a grid
 the case holds the cells that are the nearest one to at least one cell of the
-basin. A basin that no cell centre lies in gets the cells around it.
+basin. A basin that no cell center lies in gets the cells around it.
 """
 
 from dataclasses import dataclass
@@ -679,7 +679,7 @@ def _height_notes(case, file, rows, cols):
     coarse grid are for: its temperature then hangs on the lapse rate."""
     inside = case.fields["basin_mask"].values == 1
     nearest, _ = needed_cells(
-        np.stack(case.grid.centres(*np.nonzero(inside)), axis=1),
+        np.stack(case.grid.centers(*np.nonzero(inside)), axis=1),
         np.stack(_moved(file.crs, case.grid.crs, file.x[cols], file.y[rows]),
                  axis=1), np.ones(len(rows), dtype=bool))
     land = case.fields["elevation"].values[inside].mean(dtype="float64")
@@ -774,7 +774,7 @@ def _cells_of_basin(file, case, options, has_data):
     rows and columns, and notes. Only the part of the grid around the basin
     is looked at; the file may cover a continent. ``has_data(window)`` says
     which cells of a window can be taken."""
-    x, y = case.grid.centres(*np.nonzero(
+    x, y = case.grid.centers(*np.nonzero(
         case.fields["basin_mask"].values == 1))
     basin = np.stack([x, y], axis=1)
     gx, gy = _moved(case.grid.crs, file.crs, x, y)
@@ -1170,7 +1170,7 @@ def add_forcing(case, options, period, most=None, dem=None, cache=None,
             return prism.Totals(
                 *(np.datetime64(v.replace(tzinfo=None), "s")
                   for v in (period.start, period.end)),
-                *case.grid.centres(*np.nonzero(
+                *case.grid.centers(*np.nonzero(
                     case.fields["basin_mask"].values == 1)), case.grid.crs,
                 options.missing_in_basin == "nearest", cache, say)
     if form == FORCING_FORMS[0]:

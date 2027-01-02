@@ -43,7 +43,7 @@ class Relief:
         # east and north of a step to the right, and of one away from the eye
         self.across = np.array([np.sin(turn), np.cos(turn)])
         self.away = np.array([-np.cos(turn), np.sin(turn)])
-        x, y = self.grid.centres(*np.nonzero(self.inside))
+        x, y = self.grid.centers(*np.nonzero(self.inside))
         u, v = (x * way[0] + y * way[1] for way in (self.across, self.away))
         rim = 0.004 * np.ptp(u) + self.grid.dx
         self.u0, self.v0 = u.min() - rim, v.min() - rim

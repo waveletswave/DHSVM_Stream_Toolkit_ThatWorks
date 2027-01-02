@@ -112,6 +112,11 @@ from forktail.standard_case import read_case  # noqa: E402
 ROOT = HERE.parents[1]
 AUDIT = ROOT / "docs" / "audit"
 BEFORE = "52c2a94"              # the last merge with the season of Noah-MP
+# What has another name since then: the package, two keys, and for these keys
+# the format of a case
+RENAMED = (("written by casewright", "written by Forktail"),
+           ("casewright", "forktail"), ("licence", "license"),
+           ("vapour", "vapor"), ("FORMAT_VERSION = 1", "FORMAT_VERSION = 2"))
 PARTS = "files", "winter", "public_winter", "weather"
 TASK = "t14_leaf_area"
 LEAFLESS = 11, 12, 1, 2, 3
@@ -151,18 +156,20 @@ class PresentCase(t14.CampBranch):
 
 
 def the_package_before(folder):
-    """The environment in which Python takes the package as it was. It was
-    called casewright then, and gets the name that it has now: so the same
-    command starts it, and it writes the same first line into its files."""
+    """The environment in which Python takes the package as it was. It gets
+    the names of now: so the same command starts it, it reads the same
+    configuration, it writes the same first line into its files, and its cases
+    can be read."""
     packed = subprocess.run(["git", "archive", BEFORE, "src"], cwd=ROOT,
                             check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", t16.empty(folder)], input=packed,
                    check=True)
     package = folder / "src" / "casewright"
     for path in (*package.rglob("*.py"), *package.rglob("*.yaml")):
-        path.write_text(path.read_text(encoding="utf-8").replace(
-            "written by casewright", "written by Forktail").replace(
-            "casewright", "forktail"), encoding="utf-8")
+        text = path.read_text(encoding="utf-8")
+        for then, now in RENAMED:
+            text = text.replace(then, now)
+        path.write_text(text, encoding="utf-8")
     package.rename(package.with_name("forktail"))
     environment = {"PYTHONPATH": str(folder / "src")}
     used = subprocess.run(

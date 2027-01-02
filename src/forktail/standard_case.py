@@ -6,7 +6,7 @@ A case is a folder that no model is assumed in:
     network.gpkg    reaches, channel cells and outlets
     forcing.nc      the weather, by station or by the cells of a grid of its
                     own (NetCDF-4, CF names)
-    manifest.json   sources, licences, parameters, what the checks for a
+    manifest.json   sources, licenses, parameters, what the checks for a
                     model counted, the soil classes and how they and the soil
                     depth were made, the vegetation classes, how the forcing
                     was read, versions, checksums
@@ -48,7 +48,7 @@ from forktail.commit import of_the_code
 from forktail.grid import (REGULAR, SAME_RESOLUTION, RegularGrid,
                            check_discretization, check_routing_resolution)
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 MANIFEST = "manifest.json"
 # What a build writes into its folder besides the input of the models: the
 # standard case, and for the report what it said, the configuration that it
@@ -193,8 +193,8 @@ VEGETATION_VALUES = {
     "maximum_resistance": ("s m-1", ONE, 0.1, 1e6),
     # soil moisture below which the stomata begin to close
     "moisture_threshold": ("m3 m-3", ONE, 0.0001, 0.999),
-    # vapour pressure deficit at which they are closed
-    "vapour_pressure_deficit": ("Pa", ONE, 100.0, 1e5),
+    # vapor pressure deficit at which they are closed
+    "vapor_pressure_deficit": ("Pa", ONE, 100.0, 1e5),
     # visible light at which their resistance is twice the minimum
     "rpc": ("W m-2", ONE, 0.001, 1e4),
     # share of the roots in each soil layer; the shares add up to 1
@@ -212,7 +212,7 @@ OVERSTORY_VALUES = {
     "radiation_attenuation": ("1", ONE, 0.0, 100.0),
     # share of the diffuse light that passes the canopy
     "diffuse_transmittance": ("1", ONE, 0.0, 1.0),
-    # of the direct beam, for each metre of its way through the canopy
+    # of the direct beam, for each meter of its way through the canopy
     "light_extinction": ("m-1", MONTHLY, 0.0, 100.0),
     # sky that the canopy hides, as a multiple of the cover
     "canopy_view_adjustment": ("1", ONE, 0.0, 100.0),
@@ -304,7 +304,7 @@ class Source:
 
     title: str
     version: str
-    licence: str
+    license: str
     url: str = ""
     retrieved: str = ""
     sha256: str = ""
@@ -559,7 +559,7 @@ class Forcing:
     FORCING_VALUES, and may have those of COMPUTED_VALUES, as (time, station)
     or (time, y, x). A station has a name,
     a position in the coordinate system of the case and an elevation. A grid
-    has a coordinate system of its own; ``x`` and ``y`` are the centres of
+    has a coordinate system of its own; ``x`` and ``y`` are the centers of
     its columns and rows, and ``needed`` marks the cells that serve the
     basin. The other cells have no values.
 
@@ -835,7 +835,7 @@ def _soil_depth_problems(soil, fields):
     deep = int((values > MAX_SOIL_DEPTH).sum())
     if deep:
         found.append(f"soil_depth: {deep} cells are deeper than "
-                     f"{MAX_SOIL_DEPTH:g} m; is the depth in metres?")
+                     f"{MAX_SOIL_DEPTH:g} m; is the depth in meters?")
     # as they are stored: the depth in 4 bytes against the layers in 8
     inside = values[mask.values == 1].astype("float64")
     total = sum(soil.layers)
@@ -1289,8 +1289,8 @@ def _write_terrain(case, path):
         nc.title = case.name
         nc.createDimension("y", grid.rows)
         nc.createDimension("x", grid.cols)
-        x, _ = grid.centres(0, np.arange(grid.cols))
-        _, y = grid.centres(np.arange(grid.rows), 0)
+        x, _ = grid.centers(0, np.arange(grid.cols))
+        _, y = grid.centers(np.arange(grid.rows), 0)
         for axis, values in (("x", x), ("y", y)):
             var = nc.createVariable(axis, "f8", (axis,))
             var.units = "m"
@@ -1414,7 +1414,7 @@ def _write_network(case, path):
     cells = network.channel_cells
     where = {}
     for reach, part in cells.sort_values("sequence").groupby("reach_id"):
-        points = list(zip(*grid.centres(part.row, part.col)))
+        points = list(zip(*grid.centers(part.row, part.col)))
         # the last step ends at the cell of the next reach, or leaves
         last, angle = part.iloc[-1], np.radians(part.iloc[-1].azimuth)
         points.append((points[-1][0] + last.length * np.sin(angle),
@@ -1425,7 +1425,7 @@ def _write_network(case, path):
     for name in ("channel_cells", "outlets"):
         table = getattr(network, name)
         geometry[name] = [Point(p) for p in
-                          zip(*grid.centres(table.row, table.col))]
+                          zip(*grid.centers(table.row, table.col))]
     for name in TABLES:
         gpd.GeoDataFrame(getattr(network, name), geometry=geometry[name],
                          crs=grid.crs).to_file(path, layer=name,
@@ -1608,10 +1608,10 @@ def _read_vegetation(described):
 
 def file_source(path, described):
     """The Source of an input file or folder; ``described`` is its title,
-    version and licence, "" where the configuration does not give one."""
-    title, version, licence = described
+    version and license, "" where the configuration does not give one."""
+    title, version, license = described
     return Source(title or path.name, version or "not stated",
-                  licence or "not stated", sha256=checksum(path))
+                  license or "not stated", sha256=checksum(path))
 
 
 def checksum(path):

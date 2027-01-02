@@ -1,7 +1,7 @@
 # =====================================================================
 # ef5_uniform_rain.py  -  can EF5 route on the UTM grids DHSVM uses?
 #
-# Ten millimetres of rain fall on an impervious basin in one hour; EF5
+# Ten millimeters of rain fall on an impervious basin in one hour; EF5
 # (CREST, kinematic wave, 15-minute steps, ten days) must deliver that
 # volume at the outlet, and every basin cell must drain to it. D8 comes
 # from pyflwdir on the clipped DEM; the DEM, direction and accumulation

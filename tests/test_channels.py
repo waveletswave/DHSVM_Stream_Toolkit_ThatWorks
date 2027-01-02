@@ -22,7 +22,7 @@ CELL = 10.0
 
 
 def forked(shortest=0.0, to="south"):
-    """A river in column 10 that flows south, one metre per cell. A channel
+    """A river in column 10 that flows south, one meter per cell. A channel
     enters it from both sides in almost every row, so that each of its
     reaches is one cell long. ``to`` turns it."""
     rows, cols = np.mgrid[0:41, 0:21].astype(float)
@@ -183,7 +183,7 @@ def test_stream_files(tmp_path):
     _, _, network = forked()
     sized(network)
     network.reaches["bank_height"] = 0.301
-    network.reaches.loc[0, "bank_height"] = 0.299       # the same centimetre
+    network.reaches.loc[0, "bank_height"] = 0.299       # the same centimeter
     network.reaches.loc[1, "bank_height"] = 0.5
     soil = soil_of(network)
     network.channel_cells["cut_depth"] = cut_depths(network, soil)

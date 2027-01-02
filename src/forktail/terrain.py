@@ -141,15 +141,15 @@ def read_polygon(path, crs):
 
 
 def check_elevations(dem, inside, path):
-    """Stop at elevations in the basin that cannot be metres."""
+    """Stop at elevations in the basin that cannot be meters."""
     values = dem[inside]
     wrong = values[(values < LOWEST) | (values > HIGHEST)]
     if wrong.size:
         raise InputError(
             f"{path}: {wrong.size} cells of the basin have elevations from "
-            f"{wrong.min():g} to {wrong.max():g}, which cannot be metres. "
+            f"{wrong.min():g} to {wrong.max():g}, which cannot be meters. "
             "Does the file declare its value for missing data, and is its "
-            "unit the metre?")
+            "unit the meter?")
 
 
 def check_covered(dem, inside):
@@ -203,9 +203,9 @@ def check_true_to_area(geometries, crs):
     The models take the area of a cell from its size, so a coordinate system
     that stretches the basin gives wrong volumes without a message.
     """
-    centre = gpd.GeoSeries(geometries, crs=crs).union_all().centroid
+    center = gpd.GeoSeries(geometries, crs=crs).union_all().centroid
     lon, lat = Transformer.from_crs(crs, 4326, always_xy=True).transform(
-        centre.x, centre.y)
+        center.x, center.y)
     # projection factors are for a point given in the system's own datum
     scale = Proj(crs).get_factors(lon, lat).areal_scale
     if not abs(scale - 1) <= AREA_ERROR:

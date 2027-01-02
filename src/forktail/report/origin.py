@@ -71,14 +71,14 @@ def sources(found):
             # the configuration itself, which part 10 has
             rows.append([name, found.clean(item["title"]), NOTHING, NOTHING])
             continue
-        if item["licence"] in ("", NOT_STATED):
+        if item["license"] in ("", NOT_STATED):
             open_.append(name)
         title = found.clean(item["title"])
         rows.append([
             name, join(SAME if title == before else title,
                        *_address(item["url"]), *_fetched(item), by=BREAK),
             found.clean(item["version"]) or NOTHING,
-            found.clean(item["licence"]) or NOT_STATED])
+            found.clean(item["license"]) or NOT_STATED])
         before = title
     yield table(
         "data", ["Data", "What it is", "Version", "Terms"], rows,
@@ -89,7 +89,7 @@ def sources(found):
     if open_:
         yield para(
             tag("strong", "Terms that nobody stated: "),
-            f"{_shortened(open_)}. The configuration names no licence for "
+            f"{_shortened(open_)}. The configuration names no license for "
             "them, so this report cannot say whether they may be used "
             "elsewhere or passed on. Whoever gave the file knows.")
     flows = found.config.report.flows
@@ -103,11 +103,11 @@ def sources(found):
 
 
 def _flow(found, flow):
-    title, version, licence = map(found.clean, flow.described)
+    title, version, license = map(found.clean, flow.described)
     return [found.clean(flow.name), join(
         title or NOT_STATED, tag("code", checksum(flow.path), class_="sum")
         if flow.path.is_file() else "the file is not there", by=BREAK),
-        version or NOTHING, licence or NOT_STATED]
+        version or NOTHING, license or NOT_STATED]
 
 
 def _address(url):

@@ -6,7 +6,7 @@ stream.map.dat      col  row  ID  length  cut depth  width  aspect
 
 DHSVM routes a reach with its slope and length and with the bank height and
 Manning's n of its class; the width of a class is not used (channel.c:304-319
-at e6f333d). Reaches whose bank heights agree to the centimetre and whose
+at e6f333d). Reaches whose bank heights agree to the centimeter and whose
 Manning's n is the same share a class.
 
 The width in stream.map.dat is not used for routing. With the length it

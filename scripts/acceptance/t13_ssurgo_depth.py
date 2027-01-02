@@ -6,7 +6,7 @@
 
 A comparison only: no map is made from it. For the cells of both basins the
 script asks Soil Data Access of the USDA NRCS for the map units of SSURGO,
-takes for each cell the map unit at its centre and of that map unit the
+takes for each cell the map unit at its center and of that map unit the
 component with the largest share, and reads
 
 - the depth to bedrock: the shallowest restriction of that component whose
@@ -21,7 +21,7 @@ described, so its soil is at least that deep.
 Needs the network (sdmdataaccess.sc.egov.usda.gov). The answers are kept in
 $CHI_WORK/ssurgo and read from there the next time; --again asks anew. Forty
 cells of each basin are also sent as points, and the map unit that the
-service finds for each must be the one of the rasterised polygons.
+service finds for each must be the one of the rasterized polygons.
 
 Exit status 1 if fewer than 36 of the 40 are.
 """
@@ -116,12 +116,12 @@ def basins():
 
 
 def map_units(grid, mask, again):
-    """The key of the SSURGO map unit at the centre of every basin cell, 0
+    """The key of the SSURGO map unit at the center of every basin cell, 0
     where there is none; the survey area of each key; and how many of
     POINTS cells get the same key from the service itself."""
     rows, cols = np.nonzero(mask)
     lon, lat = Transformer.from_crs(grid.crs, 4326, always_xy=True).transform(
-        *grid.centres(rows, cols))
+        *grid.centers(rows, cols))
     west, east = lon.min() - MARGIN, lon.max() + MARGIN
     south, north = lat.min() - MARGIN, lat.max() + MARGIN
     box = (f"geometry::STGeomFromText('POLYGON(({west:.5f} {south:.5f}, "
@@ -229,7 +229,7 @@ def main():
         keys, areas, same = map_units(grid, mask, args.again)
         if same < 0.9 * POINTS:
             failed.append(f"{basin}: only {same} of {POINTS} cells have the "
-                          "map unit that the service finds at their centre")
+                          "map unit that the service finds at their center")
         inside = keys[mask]
         table = components(set(inside[inside > 0].tolist()), args.again)
         cells = inside.size

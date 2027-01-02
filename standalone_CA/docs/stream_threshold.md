@@ -77,7 +77,7 @@ script is wrong (see the next section) and must not be used for it. The check
 report of Forktail has the constant drop test as the papers define it. It says
 whether the area of a case passes and from which area on the test finds nothing
 against it, and leaves the choice to the user. On a basin of a few square
-kilometres it can say little, because there are few streams. NHD serves as a
+kilometers it can say little, because there are few streams. NHD serves as a
 sanity check where available, confirming the extracted channel heads sit near
 the observed ones.
 
@@ -104,7 +104,7 @@ pipeline consumes.
 Corrected on 2026-09-23 (docs/audit/drop_analysis_strahler_cache_2026_09_23.md):
 the sweep had reused the Strahler orders of its first threshold for every
 later one, through a cache in pyflwdir's stream_order, and the objective it
-reported (50 cells, band 50 to 100) was an artefact. With the order recomputed
+reported (50 cells, band 50 to 100) was an artifact. With the order recomputed
 per threshold, the objective threshold, the start of the first band of three
 consecutive thresholds with absolute t below 2, is 120 cells, 0.0951 km
 square, and every threshold from 120 to 600 cells passes. Absolute t falls

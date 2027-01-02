@@ -59,7 +59,7 @@ def moment(text):
 
 
 def place(row, col):
-    """The centre of a cell of NLDAS-2, in degrees north and east."""
+    """The center of a cell of NLDAS-2, in degrees north and east."""
     return 25.0625 + np.asarray(row) / 8, -124.9375 + np.asarray(col) / 8
 
 
@@ -222,8 +222,8 @@ def expected(name, hour, row, col):
 
     def humidity(at):
         q, p, t = at["Qair"], at["PSurf"], at["Tair"] - 273.15
-        vapour = q * p / (0.62198 + 0.37802 * q)
-        return min(100, 100 * vapour / (
+        vapor = q * p / (0.62198 + 0.37802 * q)
+        return min(100, 100 * vapor / (
             611.2 * np.exp(17.62 * t / (243.12 + t))))
     made = {"air_temperature": lambda at: at["Tair"] - 273.15,
             "wind_speed": lambda at: np.hypot(at["Wind_E"], at["Wind_N"]),
@@ -305,7 +305,7 @@ def test_air_above_saturation_counts_as_saturated(service, tmp_path):
 def nearest_cells(case, without=()):
     """The cell of NLDAS-2, as a row and a column, that is the nearest to each
     cell of the basin, apart from those ``without`` data."""
-    x, y = case.grid.centres(*np.nonzero(
+    x, y = case.grid.centers(*np.nonzero(
         case.fields["basin_mask"].values == 1))
     cells = [tuple(cell) for cell in np.stack(np.mgrid[
         70:95, 320:345]).reshape(2, -1).T.tolist() if tuple(cell)
@@ -711,7 +711,7 @@ def test_where_the_weather_came_from(service, tmp_path):
     source = case.sources["nldas2_2016"]
     assert source.title == "NLDAS-2 (NASA): the weather of 2016"
     assert source.version == "2.0" and source.url == nldas2.ADDRESS
-    assert "10.5067/THUF4J1RLSYG" in source.licence
+    assert "10.5067/THUF4J1RLSYG" in source.license
     assert len(source.sha256) == 64 and source.retrieved
     assert source.sha256 != case.sources["nldas2_2015"].sha256
     assert case.sources["nldas2_heights"].url == nldas2.HEIGHTS
@@ -1064,7 +1064,7 @@ def test_the_rain_is_brought_to_the_months_of_prism(service, tmp_path,
                                monthly_precipitation="prism")
     plain, _ = weathered(tmp_path, case=wide_case())
     hours = np.arange(moment("2015-12-31T13"), moment("2016-01-31T12") + STEP)
-    x, y = case.grid.centres(*np.nonzero(
+    x, y = case.grid.centers(*np.nonzero(
         case.fields["basin_mask"].values == 1))
     lon, lat = Transformer.from_crs(case.grid.crs, 4269, always_xy=True
                                     ).transform(x, y)

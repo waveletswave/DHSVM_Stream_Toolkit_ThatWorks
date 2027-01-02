@@ -1,4 +1,4 @@
-basin,year,hours,hours_without_a_value,neighbours_the_same_pct,coarse_hours,from
+basin,year,hours,hours_without_a_value,neighbors_the_same_pct,coarse_hours,from
 chiwawa,2016,8784,0,2,3,2016-03-25T21 3 h
 chiwawa,2017,8760,0,1,0,
 chiwawa,2018,8760,0,71,315,2018-01-01T00 168 h; 2018-02-01T00 1 h; 2018-03-07T13 48 h; 2018-03-10T00 48 h; 2018-04-06T01 1 h; 2018-04-06T17 1 h; 2018-05-26T13 48 h

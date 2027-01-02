@@ -100,7 +100,7 @@ def part(found):
         yield figures.figure(
             figures.drops(drops),
             "t at each area, below 0 where the streams of order 1 drop less "
-            "than the others. In the grey band the test is passed."
+            "than the others. In the gray band the test is passed."
             + ("" if drops.own.enough else " The area of this case is not "
                "there, for it leaves too few streams."))
         yield table(
@@ -121,7 +121,7 @@ def part(found):
         tag("strong", "a map of the streams is the better judge."),
         f" The test was tried in {BASINS} basins of 25 to 60 {SQUARE} in the "
         f"United States. In {TOO_FEW} of them the area that this report "
-        "suggests gives fewer kilometres of channel than the USGS has mapped "
+        "suggests gives fewer kilometers of channel than the USGS has mapped "
         f"as streams, and in {SMALLEST_TOO_FEW} of these the smallest area "
         "that passes does so too. And the test has nothing against channels "
         "in dunes and on karst, where hardly any streams are mapped. So "

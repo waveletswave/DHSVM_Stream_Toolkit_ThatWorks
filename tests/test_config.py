@@ -90,7 +90,7 @@ def test_the_elevations_of_the_template(tmp_path):
     assert load_config(path) == plain
     assert plain.dem_path is None and plain.dem_as_of is None
     assert given("as_of").dem_as_of == "2026-12-18"
-    own = given("map", "path", "source", "licence")
+    own = given("map", "path", "source", "license")
     assert own.dem_path == tmp_path / "data" / "dem.tif"
     assert own.dem_source[0] and own.dem_source[2]
 
@@ -130,7 +130,7 @@ def test_where_the_elevations_come_from(tmp_path):
     ("basin.huc", "170200110101", "basin.huc: HUC codes are not supported"),
     ("grid.crs", "EPSG:999999", "grid.crs: not a coordinate system"),
     ("grid.crs", "EPSG:4326", "longitude/latitude grids are not supported"),
-    ("grid.crs", "EPSG:2264", "only metres are supported"),
+    ("grid.crs", "EPSG:2264", "only meters are supported"),
     ("grid.discretization", "unstructured_mesh",
      "unstructured meshes are not supported yet"),
     ("grid.discretization", ["regular_grid"], "unknown discretization ["),
@@ -162,7 +162,7 @@ def test_where_the_elevations_come_from(tmp_path):
     ("channels", "bieger", "channels: must be a mapping"),
     ("routing.max_outlet_distance", 0,
      "max_outlet_distance: must be a positive number"),
-    ("dem.licence", 3, "dem.licence: must be text"),
+    ("dem.license", 3, "dem.license: must be text"),
     ("dem", REMOVE, "dem: section is missing"),
     ("dem", {}, "dem.map: is missing"),
     ("dem", {"source": "USGS"}, "dem.map: is missing"),
@@ -171,8 +171,8 @@ def test_where_the_elevations_come_from(tmp_path):
     ("dem", {"map": "file"}, "dem.path: is missing"),
     ("dem", {"map": "3dep", "path": "a.tif"},
      "dem.path: is not used with map: 3dep"),
-    ("dem", {"map": "3dep", "licence": "public domain"},
-     "dem.licence: is not used with map: 3dep"),
+    ("dem", {"map": "3dep", "license": "public domain"},
+     "dem.license: is not used with map: 3dep"),
     ("dem.as_of", "2026-12-18", "dem.as_of: is not used with map: file"),
     ("dem.margin_m", 100, "dem.margin_m: is not used with map: file"),
     ("dem", {"map": "3dep", "as_of": 2026},

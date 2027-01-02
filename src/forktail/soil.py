@@ -4,7 +4,7 @@ Where the class of a cell comes from, ``soil.map`` in the configuration:
 
     uniform   one class for the whole grid
     file      a raster of class numbers on any grid; a cell takes the class
-              at its centre
+              at its center
     solus100  the texture class of the sand, silt and clay of SOLUS100, as
               the mean from 0 to 100 cm and over the area of the cell; they
               are fetched for the grid (solus100.py) and stay in the case
@@ -118,10 +118,10 @@ TEXTURE_VALUES = tuple(name for name in SOIL_VALUES
 # What rounding to 4 bytes does to the sum of three shares, at most, percent.
 ROUNDING = 1e-4
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
-# The order in which a cell without a class looks at its neighbours, as
+# The order in which a cell without a class looks at its neighbors, as
 # (row step, column step): north, east, south, west, then the corners.
-_NEIGHBOURS = ((-1, 0), (0, 1), (1, 0), (0, -1),
-               (-1, 1), (1, 1), (1, -1), (-1, -1))
+_NEIGHBORS = ((-1, 0), (0, 1), (1, 0), (0, -1),
+              (-1, 1), (1, 1), (1, -1), (-1, -1))
 
 
 class SoilError(Exception):
@@ -362,7 +362,7 @@ def uncalibrated_notes(classes):
 # ----------------------------- the map ---------------------------------
 def read_numbers(path, grid, error=SoilError, one_band="A class for each "
                  "layer is not supported yet; give a raster with one band"):
-    """The numbers of a raster at the cell centres of ``grid``; NaN where it
+    """The numbers of a raster at the cell centers of ``grid``; NaN where it
     has none. A raster that cannot be used raises ``error``."""
     with rasterio.open(path) as src:
         if src.crs is None:
@@ -392,9 +392,9 @@ def nearest_with_a_value(has):
     """For every cell, the place of the nearest cell where ``has`` is true,
     as a position in the flattened grid; None if there is no such cell.
 
-    Near is counted in steps to any of the eight neighbours: the cells next
+    Near is counted in steps to any of the eight neighbors: the cells next
     to a value are served first, then the cells next to those. Where several
-    neighbours have a value, the first of north, east, south, west and then
+    neighbors have a value, the first of north, east, south, west and then
     the four corners gives its own.
     """
     has = np.asarray(has, dtype=bool)
@@ -404,7 +404,7 @@ def nearest_with_a_value(has):
     place = np.where(has, np.arange(has.size).reshape(has.shape), -1)
     while (place < 0).any():
         known = np.pad(place, 1, constant_values=-1)
-        for row, col in _NEIGHBOURS:
+        for row, col in _NEIGHBORS:
             near = known[1 + row:1 + row + rows, 1 + col:1 + col + cols]
             take = (place < 0) & (near >= 0)
             place[take] = near[take]
@@ -441,7 +441,7 @@ def add_soil(case, options, cache=None):
         numbers, filled = classes_from_file(options, case.grid, mask)
         case.sources["soil"] = file_source(options.path, options.described)
         case.fields["soil_class"] = Field(
-            numbers, ("soil",), "the class at the centre of each cell; cells "
+            numbers, ("soil",), "the class at the center of each cell; cells "
             "without one take that of the nearest cell that has one")
         case.soil = Soil(options.layers, options.classes, filled)
         notes = [f"soil: {count_of(options.classes)} from "
@@ -562,7 +562,7 @@ def _add_texture_classes(case, options, mask, cache):
 
 def _how_made(found, grid, mask):
     """How the means of SOLUS100 were made, and how many cells of the map had
-    no value of their own at a depth: of those whose centre lies on the grid
+    no value of their own at a depth: of those whose center lies on the grid
     outside the basin, and of those in it."""
     outside, basin, beside = 0, 1, 2
     where = warped(mask.astype("uint8"), grid.transform, grid.crs,

@@ -7,13 +7,13 @@ configuration:
     formula   from the slope, the drainage area and the elevation of the
               cell
     file      a raster of depths in m on any grid; a cell takes the value at
-              its centre
+              its center
     uniform   one depth for the whole grid
 
 The formula and its numbers are adapted from
 CreateStreamNetwork_PythonV/soildepthscript.py of
 https://github.com/pnnl/DHSVM-PNNL (lines 41-52 and 67-78 at e6f333d).
-Copyright Battelle Memorial Institute 2020, BSD 2-clause licence; the text
+Copyright Battelle Memorial Institute 2020, BSD 2-clause license; the text
 is in LICENSES/DHSVM-PNNL.txt.
 
     depth = least + (greatest - least)
@@ -36,11 +36,11 @@ What differs from the script:
       Proceedings of the IEEE 69(1), 14-47, doi:10.1109/PROC.1981.11918.
 
   The script calls the Slope tool of ArcGIS, whose help gives the same
-  3 x 3 differences (reported, ArcGIS 10.2, "How Slope works"). A neighbour
+  3 x 3 differences (reported, ArcGIS 10.2, "How Slope works"). A neighbor
   without elevation, beyond the edge of the DEM or in a hole of it, counts
   as high as the cell itself, as that help says the tool does. The slope
   then comes out too gentle where the terrain goes on; where the missing
-  neighbour lies beyond a divide the rule was the best of four that were
+  neighbor lies beyond a divide the rule was the best of four that were
   tried on Chiwawa and Camp Branch (docs/audit/soil_depth_2026_12_27.md).
   The cells it was used for are counted and reported.
 - The area is the drainage area in km2. The script takes a count of cells
@@ -128,7 +128,7 @@ class Formula:
 # ----------------------------- the slope -------------------------------
 def horn_slope(elevation, dx, dy):
     """Slope in degrees by Horn's formula, and the cells that lack a
-    neighbour.
+    neighbor.
 
     ``elevation`` has rows from north to south and NaN where there is none;
     ``dx`` and ``dy`` are the cell sizes in its unit. With the cells around
@@ -142,8 +142,8 @@ def horn_slope(elevation, dx, dy):
     dz/dy = ((g + 2h + i) - (a + 2b + c)) / (8 dy),
     slope = atan(sqrt(dz/dx^2 + dz/dy^2)).
 
-    A neighbour without elevation takes that of e. The second array is true
-    for the cells that have an elevation and at least one such neighbour.
+    A neighbor without elevation takes that of e. The second array is true
+    for the cells that have an elevation and at least one such neighbor.
     Cells without elevation have no slope.
     """
     if not (dx > 0 and dy > 0 and math.isfinite(dx) and math.isfinite(dy)):
@@ -278,7 +278,7 @@ def formula_from(section, prefix="soil.depth"):
 
 def too_deep(depth):
     return (f"{depth:g} m is deeper than {MAX_SOIL_DEPTH:g} m; is it in "
-            "metres?")
+            "meters?")
 
 
 def _is_number(value):
@@ -337,12 +337,12 @@ def _from_formula(case, options, mask):
     elevation = case.fields["elevation"].values.astype("float64")
     with np.errstate(invalid="ignore"):
         wrong = elevation[(elevation < LOWEST) | (elevation > HIGHEST)]
-    if wrong.size:      # a neighbour of a basin cell may be one of them
+    if wrong.size:      # a neighbor of a basin cell may be one of them
         raise SoilDepthError(
             f"soil depth: {wrong.size} cells have elevations from "
-            f"{wrong.min():g} to {wrong.max():g}, which cannot be metres. "
+            f"{wrong.min():g} to {wrong.max():g}, which cannot be meters. "
             "Does the DEM declare its value for missing data, and is its "
-            "unit the metre?")
+            "unit the meter?")
     slope, lacking = horn_slope(elevation, grid.dx, grid.dy)
     area, sources = None, case.fields["elevation"].sources
     if formula.drainage_area.weight:
@@ -365,7 +365,7 @@ def _from_formula(case, options, mask):
     counted = {
         "share_at_the_maximum": {name: float(where[mask].mean())
                                  for name, where in ended.items()},
-        "cells_with_a_neighbour_without_elevation": int(
+        "cells_with_a_neighbor_without_elevation": int(
             (lacking & mask).sum()) if formula.slope.weight else 0,
         "cells_below_sea_level": int((elevation[mask] < 0).sum())
         if formula.elevation.weight else 0}
@@ -382,12 +382,12 @@ def _from_formula(case, options, mask):
                  + shares[-1] + (", where the terms of the formula end"
                                  if shares[1:] else
                                  ", where that term of the formula ends"))
-    lack = counted["cells_with_a_neighbour_without_elevation"]
+    lack = counted["cells_with_a_neighbor_without_elevation"]
     if lack:
         notes.append(
             f"note: {lack} cells of the basin ({_share(lack, mask.sum())}) "
-            "have a neighbour without elevation. Their slope is computed as "
-            "if that neighbour were as high as the cell, which is too "
+            "have a neighbor without elevation. Their slope is computed as "
+            "if that neighbor were as high as the cell, which is too "
             "gentle where the terrain goes on. A DEM that reaches beyond "
             "the basin on every side has none")
     if counted["cells_below_sea_level"]:
@@ -401,7 +401,7 @@ def _from_formula(case, options, mask):
             "and took the soil depth of the nearest cell that has one")
     method = (f"{SCRIPT}: least + (greatest - least) x the weighted terms "
               "of slope, drainage area and elevation; slope by Horn's "
-              "formula on the elevation of the case, a neighbour without "
+              "formula on the elevation of the case, a neighbor without "
               "elevation counted as high as the cell; cells without "
               "elevation from the nearest cell")
     return (depth, (sources, method),
@@ -424,7 +424,7 @@ def _from_file(case, options, mask):
             f"{path}: {wrong.size} cells of the grid hold depths from "
             f"{wrong.min():g} to {wrong.max():g} m. A depth is above 0 and "
             f"at most {MAX_SOIL_DEPTH:g} m. Is the value for missing data "
-            "declared in the file, and is its unit the metre?")
+            "declared in the file, and is its unit the meter?")
     filled = (int((~has & ~mask).sum()), int((~has & mask).sum()))
     if filled[1] and options.missing_in_basin == "stop":
         raise SoilDepthError(
@@ -439,7 +439,7 @@ def _from_file(case, options, mask):
             f"note: {filled[0]} cells outside the basin and {filled[1]} "
             "inside it have no depth in the file and took that of the "
             "nearest cell that has one")
-    method = ("the depth at the centre of each cell; cells without one take "
+    method = ("the depth at the center of each cell; cells without one take "
               "that of the nearest cell that has one")
     return (depth, (("soil_depth",), method),
             SoilDepth("file", {}, {}, filled),

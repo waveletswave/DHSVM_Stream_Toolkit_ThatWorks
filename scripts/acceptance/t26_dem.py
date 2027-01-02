@@ -247,7 +247,7 @@ def row_of(data):
         "stays_pct": round(100 * (place[mask] > 0).mean(), 2),
         "places": len(np.unique(place[mask & (place > 0)])),
         "tiles_apart_m": round(tiles.found["largest"], 3) if tiles else None,
-        }, grid.centres(int(outlet.row), int(outlet.col))
+        }, grid.centers(int(outlet.row), int(outlet.col))
 
 
 def basins(work, given, _):
@@ -455,7 +455,7 @@ def like(first, second):
         cells = case.network.channel_cells
         area = case.network.reaches.set_index("reach_id").drainage_area
         last = cells.groupby("reach_id").tail(1)
-        x, y = case.grid.centres(last.row.to_numpy(), last.col.to_numpy())
+        x, y = case.grid.centers(last.row.to_numpy(), last.col.to_numpy())
         return pd.DataFrame({"x": x, "y": y, "area": area[
             last.reach_id].to_numpy()}, index=last.reach_id.to_numpy())
     a, b = ends(first), ends(second)

@@ -21,7 +21,7 @@ that has values above and below.
 
 The mean from 0 to 100 cm takes the values to change in a straight line from
 one depth to the next, so each depth counts by half the soil between its two
-neighbours. A depth without a value takes that of the nearest depth above, and
+neighbors. A depth without a value takes that of the nearest depth above, and
 the surface that of the first depth below.
 """
 
@@ -64,7 +64,7 @@ MD5 = {
 }
 TITLE = ("SOLUS100, Soil Landscapes of the United States 100 m (USDA-NRCS): "
          "sand, silt and clay")
-LICENCE = ("public domain; USDA-NRCS asks to be named as the source of what "
+LICENSE = ("public domain; USDA-NRCS asks to be named as the source of what "
            "is made from it")
 
 DEPTHS = (0, 5, 15, 30, 60, 100)        # cm
@@ -111,7 +111,7 @@ def texture(grid, cache):
     md5 = {name: said["md5"] for name, said in found.record["server"].items()}
     return Texture(means, lacking, where, MAP_CRS, Source(
         TITLE, VERSION if md5 == MD5 else f"not {VERSION}: the server had "
-        f"other files on {found.day}", LICENCE, ADDRESS, found.day,
+        f"other files on {found.day}", LICENSE, ADDRESS, found.day,
         found.record["files"][KEPT],
         {name: f"md5:{value}" for name, value in md5.items()}))
 

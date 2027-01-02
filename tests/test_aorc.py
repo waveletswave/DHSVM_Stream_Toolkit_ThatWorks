@@ -61,7 +61,7 @@ def since_1970(moment):
 
 
 def place(row, col):
-    """The centre of a cell of AORC, in degrees north and east."""
+    """The center of a cell of AORC, in degrees north and east."""
     return 20 + np.asarray(row) / 120, -130 + np.asarray(col) / 120
 
 
@@ -257,8 +257,8 @@ def expected(name, hour, row, col):
     def humidity(at):
         q, p, t = (at["SPFH_2maboveground"], at["PRES_surface"],
                    at["TMP_2maboveground"] - 273.15)
-        vapour = q * p / (0.62198 + 0.37802 * q)
-        return min(100, 100 * vapour / (
+        vapor = q * p / (0.62198 + 0.37802 * q)
+        return min(100, 100 * vapor / (
             611.2 * np.exp(17.62 * t / (243.12 + t))))
     made = {"air_temperature": lambda at: at["TMP_2maboveground"] - 273.15,
             "wind_speed": lambda at: np.hypot(at["UGRD_10maboveground"],
@@ -331,7 +331,7 @@ def test_an_hour_before_sunrise_is_dark(own, tmp_path):
 
 def test_the_cells_are_those_of_the_true_grid(server, tmp_path):
     """The axes of the store count in steps of 0.008333 degrees, which is a
-    hundred metres and more short of the 30 arc seconds by then."""
+    hundred meters and more short of the 30 arc seconds by then."""
     case, _ = weathered(tmp_path)
     forcing = case.forcing
     for values, first in ((forcing.y, 20), (forcing.x, -130)):
@@ -341,10 +341,10 @@ def test_the_cells_are_those_of_the_true_grid(server, tmp_path):
     # each cell of the basin has the nearest cell of AORC
     grid = case.grid
     rows, cols = np.nonzero(case.fields["basin_mask"].values == 1)
-    x, y = grid.centres(rows, cols)
-    to_metres = Transformer.from_crs(4326, grid.crs, always_xy=True)
+    x, y = grid.centers(rows, cols)
+    to_meters = Transformer.from_crs(4326, grid.crs, always_xy=True)
     lat, lon = place(ROWS[:, None], COLS)
-    cx, cy = to_metres.transform(*np.broadcast_arrays(lon, lat))
+    cx, cy = to_meters.transform(*np.broadcast_arrays(lon, lat))
     nearest = {np.hypot(cx - a, cy - b).argmin() for a, b in zip(x, y)}
     wanted = {(int(ROWS[n // len(COLS)]), int(COLS[n % len(COLS)]))
               for n in nearest}
@@ -467,13 +467,13 @@ def test_impossible_elevations_beside_the_basin_stop_the_build(server,
                                                                tmp_path):
     """A cell of AORC reaches beyond the basin, where nobody else looks at
     the DEM. Values that stand for missing data there, which the file does not
-    declare, moved the height of the cell by hundreds of metres."""
+    declare, moved the height of the cell by hundreds of meters."""
     dem = with_border(tmp_path / "dem.tif", -9999)
     with pytest.raises(InputError) as said:
         weathered(tmp_path, dem=dem)
     text = str(said.value)
     assert text.startswith(f"{dem}: ")
-    assert "-9999" in text and "cannot be metres" in text
+    assert "-9999" in text and "cannot be meters" in text
     assert "declare its value for missing data" in text
     # and before anything is fetched
     assert asked(server) == []
@@ -490,7 +490,7 @@ def test_impossible_elevations_beside_the_basin_stop_the_build(server,
 
 
 def test_the_dem_under_a_cell_that_takes_over(own, server, tmp_path):
-    """Where a cell of AORC has no data its nearest neighbour serves, and
+    """Where a cell of AORC has no data its nearest neighbor serves, and
     the DEM under that one is looked at as well."""
     case, _ = weathered(tmp_path)
     used = (case.forcing.y[case.forcing.needed.any(axis=1)] - 20) * 120
@@ -510,7 +510,7 @@ def test_the_dem_under_a_cell_that_takes_over(own, server, tmp_path):
         around[:, np.round(used).astype(int) - ROWS[0]] = NONE
     for name in SCALE:
         write_piece(own, 2016, name, 0, sea)
-    with pytest.raises(InputError, match="-9999, which cannot be metres"):
+    with pytest.raises(InputError, match="-9999, which cannot be meters"):
         weathered(tmp_path / "sea", dem=dem, missing_in_basin="nearest")
 
 

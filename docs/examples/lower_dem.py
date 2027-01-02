@@ -12,7 +12,7 @@ passes a dam at the height of the pond. No other cell changes.
 
 The DEM of the configuration stays as it is. The new one is on the grid of the
 case, and a second file beside it, here data/dem_lowered_by.tif, has how far
-each cell was lowered, in metres. No file is ever overwritten. At its end the
+each cell was lowered, in meters. No file is ever overwritten. At its end the
 program prints the section `dem` for the new DEM, with what it was made of.
 
 --leave is for a place where the water stays in the field too, a sinkhole or a
@@ -136,7 +136,7 @@ def lowered(config, leave=()):
     for cell in leave:
         if not home[cell]:
             sys.exit("no water stays at x {:.1f} y {:.1f}".format(
-                *grid.centres(*np.unravel_index(cell, grid.shape))))
+                *grid.centers(*np.unravel_index(cell, grid.shape))))
     fall = np.nan_to_num(before - height)
     for number, place in enumerate(places, 1):
         cells = np.unique(np.array(place.pop("way"), int))
@@ -186,9 +186,9 @@ def section(config, path, count, deepest):
     are lower, by ``deepest`` m at most. For the package it is a file of the
     user, so a case can know only from here what it was made of."""
     old = elevations(config)
-    _, version, licence = config.dem_source
+    _, version, license = config.dem_source
     if old.map is not None:
-        licence = old.source.licence
+        license = old.source.license
         version = ", ".join(f"{tile} of {day}"
                             for tile, day in old.map.days.items())
     said = {"map": "file", "path": str(path),
@@ -196,7 +196,7 @@ def section(config, path, count, deepest):
                       f"{config.resolution:g} m, {count} of them lowered by "
                       f"up to {deepest:.3f} m with docs/examples/lower_dem.py "
                       "of Forktail",
-            "version": version, "licence": licence}
+            "version": version, "license": license}
     return textwrap.indent(yaml.safe_dump(
         {key: value for key, value in said.items() if value},
         sort_keys=False, allow_unicode=True, width=1000), "  ")

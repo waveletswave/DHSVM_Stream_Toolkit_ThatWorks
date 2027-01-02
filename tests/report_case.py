@@ -213,7 +213,7 @@ def channels(folder, outlets, lost=0.0):
     hold then what ran into them and not out of them, m3, but for ``lost``,
     mm."""
     first = sum(flow[0] for flow in outlets.values())
-    kept = (INTO - lost) * square_metres(folder) / 1000 - sum(
+    kept = (INTO - lost) * square_meters(folder) / 1000 - sum(
         np.nansum(flow) for flow in outlets.values())
     state, = (folder / "state").glob("Channel.State.*")
     water = [line.split() for line in state.read_text().splitlines()]
@@ -230,7 +230,7 @@ def channels(folder, outlets, lost=0.0):
         '            1   "reach_1"\n')
 
 
-def square_metres(folder):
+def square_meters(folder):
     """The area of the basin by the input of DHSVM."""
     size = re.search(r"(?m)^Grid Spacing = (\S+)", (
         folder / "INPUT").read_text())[1]

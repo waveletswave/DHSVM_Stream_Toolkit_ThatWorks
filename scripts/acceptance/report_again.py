@@ -101,7 +101,7 @@ PLANTS = {          # what DHSVM calls the numbers of a canopy layer
     "albedo": "{} Monthly Alb", "minimum resistance": "Minimum Resistance",
     "maximum resistance": "Maximum Resistance",
     "moisture threshold": "Moisture Threshold",
-    "vapour pressure deficit": "Vapor Pressure Deficit",
+    "vapor pressure deficit": "Vapor Pressure Deficit",
     "light at which the stomata are half open": "Rpc",
     "root fraction": "{} Root Fraction"}
 OF_THE_OVERSTORY = tuple(PLANTS)[:10]
@@ -439,10 +439,10 @@ class Case:
 
     # -------------------------- the basin ------------------------------
     def at_the_edge(self):
-        """The cells of the basin that have a neighbour without an elevation,
+        """The cells of the basin that have a neighbor without an elevation,
         so that they lie where the map of the user ends: a text for the sides
         on which they have it, and the numbers in it, or nothing. A cell with
-        several such neighbours counts for the first side that is there, and
+        several such neighbors counts for the first side that is there, and
         one with a corner alone for the side above or below it."""
         ground = np.pad(self.terrain["elevation"][:].astype("float64"), 1,
                         constant_values=np.nan)
@@ -1521,7 +1521,7 @@ class Case:
                 found[name] = section["path"], section
         forcing = self.read.get("forcing") or {}
         for station in forcing.get("stations", ()):
-            own = station if {"source", "version", "licence"} & set(station) \
+            own = station if {"source", "version", "license"} & set(station) \
                 else forcing            # what holds for all of them
             found[f"forcing_{station['name']}"] = station["path"], own
         return found
@@ -1539,7 +1539,7 @@ class Case:
                 yield [name, ("as the one above" if title == before else title)
                        + "\n" + digest(path),
                        said.get("version") or "not stated",
-                       said.get("licence") or "not stated"]
+                       said.get("license") or "not stated"]
                 before = title
             elif not item["sha256"]:        # one class for the whole grid
                 yield [name, item["title"], NONE, NONE]
@@ -1552,14 +1552,14 @@ class Case:
                     if number else ".")
                 yield [name, "\n".join([item["title"], item["url"], fetched,
                                         item["sha256"]]),
-                       item["version"], item["licence"]]
+                       item["version"], item["license"]]
 
     def given_flows(self):
         for flow in self.report.get("flows", ()):
             yield [flow["name"], f"{flow.get('source') or 'not stated'}\n"
                    + digest(self.path.parent / flow["path"]),
                    flow.get("version") or NONE,
-                   flow.get("licence") or "not stated"]
+                   flow.get("license") or "not stated"]
 
     def records(self, product="*"):
         """{folder: its record} of each download in the cache. A map of 3DEP
@@ -2841,7 +2841,7 @@ def in_the_record():
     yield "network", (
         f"The test was tried in {{}} basins of {{}} to {{}} {SQUARE} in the "
         "United States. In {} of them the area that this report suggests "
-        "gives fewer kilometres of channel than the USGS has mapped as "
+        "gives fewer kilometers of channel than the USGS has mapped as "
         "streams, and in {} of these the smallest area that passes does so "
         "too."), len(basins), min(sizes), max(sizes), \
         with_fewer_km("least"), with_fewer_km("smallest")
@@ -2898,16 +2898,16 @@ def sun(seconds):
     anomaly = np.radians(357.52911 + century * (
         35999.05029 - 0.0001537 * century))
     oval = 0.016708634 - century * (0.000042037 + 0.0000001267 * century)
-    centre = (np.sin(anomaly) * (1.914602 - century * 0.004817)
+    center = (np.sin(anomaly) * (1.914602 - century * 0.004817)
               + np.sin(2 * anomaly) * (0.019993 - 0.000101 * century)
               + np.sin(3 * anomaly) * 0.000289)
     node = np.radians(125.04 - 1934.136 * century)
-    seen = np.radians(mean + centre - 0.00569 - 0.00478 * np.sin(node))
+    seen = np.radians(mean + center - 0.00569 - 0.00478 * np.sin(node))
     tilt = np.radians(23.439291 - 0.0130042 * century
                       + 0.00256 * np.cos(node))
     decline = np.arcsin(np.sin(tilt) * np.sin(seen))
     away = 1.000001018 * (1 - oval ** 2) / (
-        1 + oval * np.cos(anomaly + np.radians(centre)))
+        1 + oval * np.cos(anomaly + np.radians(center)))
     y, twice = np.tan(tilt / 2) ** 2, np.radians(2 * mean)
     late = np.degrees(                          # the equation of time
         y * np.sin(twice) - 2 * oval * np.sin(anomaly)
