@@ -43,6 +43,9 @@ Pushing a tag and publishing a release need the maintainer's explicit yes.
 
 What a user notices gets a line in the first section of `CHANGELOG.md`, in the
 pull request that brings it. The version ends in `.dev0` between releases.
+Before the first release the maintainer turns this repository on at zenodo.org,
+under GitHub: Zenodo takes the releases that come after that. What PyPI and
+GitHub need once is at the head of `.github/workflows/publish.yml`.
 
 1. One pull request sets the version in `pyproject.toml`, `CITATION.cff` and
    the quick start, and the day in `CITATION.cff` and `CHANGELOG.md`.
@@ -52,7 +55,8 @@ pull request that brings it. The version ends in `.dev0` between releases.
    the version as the tag, such as `v0.1.0`. Zenodo makes its copy from that,
    with what `CITATION.cff` says, and `.github/workflows/publish.yml` builds
    the files for PyPI and waits.
-3. The maintainer looks at both and approves the upload to PyPI.
+3. The maintainer looks at both, writes the DOI into the text of the release
+   and approves the upload to PyPI.
 4. The next pull request sets the next version, with `.dev0`, in the same
    three files and opens its section in `CHANGELOG.md`.
 
@@ -71,7 +75,7 @@ name, and `git pull` leaves a part of that in the clone. These lines set both
 right:
 
 ```bash
-python -m pip uninstall casewright
+python -m pip uninstall -y casewright
 rm -r src/casewright*
 python -m pip install -e ".[dev]"
 ```

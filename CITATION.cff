@@ -5,10 +5,10 @@
 # tests/test_release.py holds it beside pyproject.toml and CHANGELOG.md.
 cff-version: 1.2.0
 message: >-
-  If you use Forktail, please cite it as below, and with it the model that you
-  ran and the data of your case. The check report of a case names the data.
+  If you use Forktail, please cite it as below, together with the model you ran
+  and the datasets you used. The check report of a case lists the datasets.
 type: software
-title: "Forktail: a preprocessor for distributed hydrological models"
+title: "Forktail: a preprocessor for distributed hydrologic models"
 version: 0.1.0.dev0
 # TO FILL IN on the day of the release:
 # date-released: YYYY-MM-DD
@@ -21,19 +21,20 @@ authors:
     affiliation: Duke University
     # orcid: https://orcid.org/0000-0000-0000-0000
 abstract: >-
-  Forktail prepares the input of distributed hydrological models. From the
-  boundary of a basin and one configuration file it builds a model-neutral
-  case: terrain, channel network, soil, vegetation and weather, each with its
-  units, its source and its license. From this case it writes the whole input
-  of DHSVM and of EF5/CREST. In the conterminous United States it downloads the
-  elevations (USGS 3DEP), the soil (SOLUS100), the land cover (Annual NLCD) and
-  the hourly weather (AORC); files of your own will do as well. A report on
-  each case shows how it was made, what was checked and what was not. Forktail
-  calibrates nothing: its default values come from published tables, papers and
-  example cases. It grew out of the DHSVM Stream Toolkit (That Works).
+  Forktail prepares input for distributed hydrologic models. From a basin
+  boundary and one configuration file, it builds a model-independent case with
+  terrain, a channel network, soils, vegetation, and meteorological forcing,
+  each with its units, source, and license. From this case it writes the
+  complete input for DHSVM and EF5/CREST. In the conterminous United States, it
+  downloads elevation (USGS 3DEP), soil (SOLUS100), land cover (Annual NLCD),
+  and hourly meteorological forcing (AORC or NLDAS-2). Local files can be used
+  instead. A check report documents how each case was built and which checks
+  were done. Forktail does not calibrate parameters: the default values come
+  from published tables, papers, and example cases. Forktail grew out of the
+  DHSVM Stream Toolkit (That Works).
 keywords:
   - hydrology
-  - distributed hydrological model
+  - distributed hydrologic model
   - preprocessing
   - DHSVM
   - EF5

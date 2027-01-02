@@ -61,7 +61,7 @@ jobs:
       - name: Compare its version with the tag
         if: github.event_name == 'release'
         working-directory: ${{ runner.temp }}
-        run: test "$(cat version.txt)" = "forktail ${GITHUB_REF_NAME#v}"
+        run: test "v$(cut -d' ' -f2 version.txt)" = "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@v5
         with:
           name: dist

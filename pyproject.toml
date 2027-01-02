@@ -16,7 +16,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "forktail"
 version = "0.1.0.dev0"
-description = "Input cases for distributed hydrological models (DHSVM, EF5/CREST) from one configuration file"
+description = "A preprocessor for distributed hydrologic models (DHSVM and EF5/CREST)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT AND BSD-2-Clause"
@@ -24,7 +24,7 @@ license-files = ["LICENSE", "LICENSES/DHSVM-PNNL.txt", "LICENSES/WRF.txt"]
 # TO FILL IN before the release: the same names in the same order as in
 # CITATION.cff
 authors = [{name = "Yiyun Song"}]
-keywords = ["hydrology", "distributed hydrological model", "preprocessing",
+keywords = ["hydrology", "distributed hydrologic model", "preprocessing",
             "DHSVM", "EF5", "CREST", "watershed", "stream network"]
 classifiers = [
     "Development Status :: 4 - Beta",
