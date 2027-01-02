@@ -13,7 +13,7 @@
 #     Class 2 (moderate)       Class 1
 #     Class 3 (severe)         Class 2 (severe burn isolated)
 #
-#   Rationale (from Brad's discussion):
+#   Rationale:
 #     - 'Severe burn' (~21% of basin, NW headwater cluster) is the
 #       physical analog of CA-TO sub-basin (~100% severe burn).
 #     - Merging Class 1 + 2 reduces a degree of freedom and lets us

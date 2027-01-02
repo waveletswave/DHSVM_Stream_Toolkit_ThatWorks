@@ -136,7 +136,7 @@ So the network moves the AR figure by 0.001 to 0.003, as on CA. The conditioned 
 
 ## Consequences for the manuscript (decision pending)
 
-Two ways to carry this into the manuscript are on the table; Song and Brad decide.
+Two ways to carry this into the manuscript are on the table.
 
 1. Keep the April runs as published and cite this audit: the network could not have changed any reported number beyond the third decimal, and the simulated Q never depended on routing.
 2. Rerun the CA trio and AR S4h on the current pipeline outputs (conditioned soil depth, Tier E network) and refresh Fig 2 (CA 0.683 / 0.842 / 2.305 / +0.4; AR overall 0.604 / 0.779 / 1.954 / -3.3, with the AR 2017 box moving from 0.30 / +14.1% to 0.26 / +10.7%). Recommended: the published numbers then come from inputs the released toolkit reproduces. The AR soil-depth change is large enough that the S4h selection among the calibration candidates should be re-checked on the new inputs before the figure is refreshed.
