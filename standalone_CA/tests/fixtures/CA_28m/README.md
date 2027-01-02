@@ -2,7 +2,7 @@
 
 The five rasters are the GRASS-stage outputs of the standalone pipeline
 on Camp Branch at 28 m (74 x 82 cells, EPSG:32617, 28.158 m), taken from
-the Tier E run `/work/ys451/dhsvm_ca/tierE/fixed_CA_28m` on DCC
+the Tier E run `/path/to/scratch/dhsvm_ca/tierE/fixed_CA_28m` on DCC
 (2026-09-22, feature branch `feat-tierE-raster-network` at 71b8a4c, merged
 as main 8173bee). They are what `segments_from_raster.py` reads:
 

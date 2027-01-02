@@ -486,7 +486,9 @@ the weather whole. Its elevations have to be in meters. Some states publish
 theirs in feet, North Carolina
 [for one](https://www.fisheries.noaa.gov/inport/item/66487). The build cannot
 tell the two apart: it stops only at values below -500 and above 9,000. With
-feet every slope comes out 3.28 times too steep.
+feet every slope comes out 3.28 times too steep. A DEM in NAD27 comes to lie 2
+to 6 m off, because Forktail fetches no corrections for it. Bring it to NAD83
+first.
 
 **The settings:**
 
@@ -729,7 +731,7 @@ and `ldas.gsfc.nasa.gov`. Then put `form: nldas2` in the place of `form: aorc`.
   "What to know before the first run". Where snow lies, hold the snow against a
   station too: on the Chiwawa DHSVM has about half as much of it as with AORC.
 - **Look at the line on the heights.** The temperature is that at the mean height
-  of a cell of 12 km. DHSVM and EF5 bring it to the ground by
+  of a cell of about 12 km. DHSVM and EF5 bring it to the ground by
   `temperature_lapse_rate`. The build says how far the basin lies from there,
   and how much each degC per km is worth.
 - **Do not trust the rain of single hours too far.** Its days are measured at
@@ -864,8 +866,9 @@ conda create -n forktail -c conda-forge python=3.12 git make cmake gcc gxx binut
 conda activate forktail
 ```
 
-In a new window, activate it again with the second line. For EF5, in place of
-the first line of section 6:
+In a new window, activate it again with the second line. Do not add the package
+`proj-data`: it gives a slightly other case. For EF5, in place of the first line
+of section 6:
 
 ```console
 conda install -c conda-forge autoconf automake libtiff geotiff zlib

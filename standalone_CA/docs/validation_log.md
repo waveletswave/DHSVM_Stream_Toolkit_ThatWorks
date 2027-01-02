@@ -1,6 +1,6 @@
 # standalone_CA validation log
 
-Validation of the standalone (no-QGIS, DCC) DHSVM preprocessing pipeline against the Tier A/B audited `qgis_CA` reference, on the CA (Camp Branch) test case. Each stage is checked before the next is ported (the inventory's validation gate). Reference outputs live in `/hpc/group/abmurraylab/ys451/dhsvm_ca/qgis_CA_ref/`; standalone development outputs in `/work/ys451/dhsvm_ca/standalone_dev/outputs/`.
+Validation of the standalone (no-QGIS, DCC) DHSVM preprocessing pipeline against the Tier A/B audited `qgis_CA` reference, on the CA (Camp Branch) test case. Each stage is checked before the next is ported (the inventory's validation gate). Reference outputs live in `/path/to/group/dhsvm_ca/qgis_CA_ref/`; standalone development outputs in `/path/to/scratch/dhsvm_ca/standalone_dev/outputs/`.
 
 CRS: EPSG:32617 (UTM 17N). Grid: 74 rows x 82 cols = 6068 cells, of which 4334 are inside the watershed (data) and 1734 are nodata.
 
@@ -238,7 +238,7 @@ Note 2026-09-23: the drop-analysis objectives used as A_c in this section (220 c
 
 The pipeline was run end to end on a second watershed, AR (Arrowwood), the unburned basin next to Camp Branch in the Nantahala National Forest, at 10 m and 30 m. The aim is a portability check on the general entry point, fetch_dem and prep_dem, rather than a reproduction of the QGIS reference, so the acceptance criterion is a valid DHSVM input set on an arbitrary basin, not byte-identity against CA. The reference-comparison stages still run and still report no match against the CA reference, which is diagnostic only on a different basin and a different resolution.
 
-Source DEMs were fetched natively per resolution from 3DEP, with no resampling between resolutions: AR_src_3dep_10m.tif (EPSG:5070, 351 x 309, 9.12 m) and AR_src_3dep_30m.tif (EPSG:5070, 117 x 104, 27.43 m). prep_dem reprojects each to clean UTM 17N (EPSG:32617) at the target resolution and masks to arwd_watershed_UTM17.shp. Outputs are in /work/ys451/dhsvm_ca/standalone_dev/outputs_AR_10m and outputs_AR_30m. The basin sits at 35.181 N, 83.516 W.
+Source DEMs were fetched natively per resolution from 3DEP, with no resampling between resolutions: AR_src_3dep_10m.tif (EPSG:5070, 351 x 309, 9.12 m) and AR_src_3dep_30m.tif (EPSG:5070, 117 x 104, 27.43 m). prep_dem reprojects each to clean UTM 17N (EPSG:32617) at the target resolution and masks to arwd_watershed_UTM17.shp. Outputs are in /path/to/scratch/dhsvm_ca/standalone_dev/outputs_AR_10m and outputs_AR_30m. The basin sits at 35.181 N, 83.516 W.
 
 ### Tight DEM clip (prep_dem PAD_CELLS = 0)
 
@@ -291,3 +291,7 @@ No result of a model changes. `diagnostics/drop_analysis.py` was held against th
 ## The new package is called Forktail (2027-01-01)
 
 No result changes. `casewright`, as the entry above calls the package in `src/`, is the name that Forktail had until this day.
+
+## Placeholders instead of one user's folders (2027-01-02)
+
+No result changes. The folders named in this log, in `paths.py` and in the other files of the earlier pipeline belonged to one computer and one account on the cluster. They now read `/path/to/...`, with `group`, `scratch` and `home` for the three kinds of storage on the cluster. The defaults of `DHSVM_INPUTS`, `DHSVM_REF`, `DHSVM_OUT`, `DHSVM_GRASS_SHIM`, `DHSVM_RUN_OUT`, `DHSVM_MET_FILE` and `DHSVM_BIN` therefore no longer reproduce the CA case on DCC: set these variables first.

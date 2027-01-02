@@ -259,7 +259,7 @@ Mannings n             1 = 0.013
 [VEGETATION]
 
 Vegetation Map File = @VEG_BIN@
-# Canopy Gap Map File = /Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/TestCase/Chiwawa/input/CanopyGap.bin
+# Canopy Gap Map File = /path/to/DHSVM-PNNL-2025/TestCase/Chiwawa/input/CanopyGap.bin
 
 Number of Vegetation Types = 1
 

@@ -50,7 +50,7 @@ import pandas as pd
 
 CASE = Path(os.environ.get(
     "TIERE_CASE",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/TestCase/CA"))
+    "/path/to/DHSVM-PNNL-2025/TestCase/CA"))
 RUNS = ["CA_S4h", "CA_LAI70", "CA_LAI20"]
 MANUSCRIPT = {"CA_S4h": ["CA_S4h"],
               "CA_LAI70": ["CA_LAI70"],

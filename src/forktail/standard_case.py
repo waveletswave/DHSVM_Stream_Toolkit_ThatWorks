@@ -1443,7 +1443,7 @@ def read_case(folder):
     found = manifest.get("format_version")
     if found != FORMAT_VERSION:
         raise CaseError(f"{folder}: format version {found!r}; this version "
-                        f"reads {FORMAT_VERSION}")
+                        f"reads {FORMAT_VERSION}. Build the case again")
     # before any file is opened: they may be laid out in another way
     check_discretization(manifest.get("discretization"))
     check_routing_resolution(manifest.get("routing_resolution"))

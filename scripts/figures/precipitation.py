@@ -182,11 +182,11 @@ def precipitation():
         "PRISM uses all four: no independent test of PRISM")), color=SOFT,
         wide=WIDE - 2 * EDGE)
     sheet.text(LEFT + 4, top + tall + 26, "\n".join((
-        "(a)\N{EN DASH}(c) Basin means (447 km²). AORC v1.1 (NOAA), 800 m; "
-        "NLDAS-2 (NASA), 12 km; PRISM (Oregon State",
-        "University), 800 m, monthly. Scaled: each hourly value is multiplied "
-        "by the ratio of the PRISM monthly total to the",
-        "source monthly total in its grid cell")),
+        "(a)\N{EN DASH}(c) Basin means (447 km²). AORC v1.1 (NOAA), about "
+        "800 m; NLDAS-2 (NASA), about 12 km; PRISM",
+        "(Oregon State University), about 800 m, monthly. Scaled: each hourly "
+        "value is multiplied by the ratio of the",
+        "PRISM monthly total to the source monthly total in its grid cell")),
         color=SOFT, wide=WIDTH - 2 * LEFT - 8)
     return sheet
 

@@ -36,7 +36,7 @@ from qgis.core import (
 # ----------------------------------------------------------------------
 # 1. Set the path to your DEM raster
 # ----------------------------------------------------------------------
-DEM_PATH = "/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_AR/Reprojected_DEM/elev_clipped.tif"
+DEM_PATH = "/path/to/DEM_AR/Reprojected_DEM/elev_clipped.tif"
 
 # If you prefer to use the currently selected raster layer in QGIS,
 # you can comment out DEM_PATH above and uncomment the following lines:

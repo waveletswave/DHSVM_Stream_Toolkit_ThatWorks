@@ -21,11 +21,11 @@
 #       3-class (Exp B) frameworks.
 #
 # INPUTS:
-#   /Users/.../DEM_CA_0406/DHSVM_input_binaries/veg_bs.bin  (int8, 74x82)
+#   /path/to/DEM_CA_0406/DHSVM_input_binaries/veg_bs.bin  (int8, 74x82)
 #
 # OUTPUTS:
-#   /Users/.../DEM_CA_0406/DHSVM_input_binaries/veg_bs_2c.bin  (int8, 74x82)
-#   /Users/.../DEM_CA_0406/DHSVM_input_binaries/veg_bs_2c.tif  (for visual check)
+#   /path/to/DEM_CA_0406/DHSVM_input_binaries/veg_bs_2c.bin  (int8, 74x82)
+#   /path/to/DEM_CA_0406/DHSVM_input_binaries/veg_bs_2c.tif  (for visual check)
 #   make_2class_veg_map_summary.txt
 #
 # VERIFICATION:
@@ -48,11 +48,11 @@ import rasterio
 # Configuration
 # ==============================================================
 
-INPUT_BIN  = Path("/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_CA_0406/DHSVM_input_binaries/veg_bs.bin")
-INPUT_TIF  = Path("/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_CA_0406/DHSVM_input_binaries/veg_bs.tif")
+INPUT_BIN  = Path("/path/to/DEM_CA_0406/DHSVM_input_binaries/veg_bs.bin")
+INPUT_TIF  = Path("/path/to/DEM_CA_0406/DHSVM_input_binaries/veg_bs.tif")
 
-OUTPUT_BIN = Path("/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_CA_0406/DHSVM_input_binaries/veg_bs_2c.bin")
-OUTPUT_TIF = Path("/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_CA_0406/DHSVM_input_binaries/veg_bs_2c.tif")
+OUTPUT_BIN = Path("/path/to/DEM_CA_0406/DHSVM_input_binaries/veg_bs_2c.bin")
+OUTPUT_TIF = Path("/path/to/DEM_CA_0406/DHSVM_input_binaries/veg_bs_2c.tif")
 
 # Where to put the summary
 SUMMARY_TXT = Path(__file__).resolve().parent / "make_2class_veg_map_summary.txt" \

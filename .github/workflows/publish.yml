@@ -54,6 +54,7 @@ jobs:
         run: python -m twine check --strict dist/*
       - name: Install the wheel alone and run it outside the checkout
         working-directory: ${{ runner.temp }}
+        shell: bash                # stops at an error in front of a pipe too
         run: |
           python -m venv clean
           clean/bin/pip install "$GITHUB_WORKSPACE"/dist/*.whl
@@ -61,7 +62,7 @@ jobs:
       - name: Compare its version with the tag
         if: github.event_name == 'release'
         working-directory: ${{ runner.temp }}
-        run: test "$(cat version.txt)" = "forktail ${GITHUB_REF_NAME#v}"
+        run: test "v$(cut -d' ' -f2 version.txt)" = "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@v5
         with:
           name: dist

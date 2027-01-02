@@ -50,7 +50,7 @@ from lower_dem import lowered  # noqa: E402
 
 # What the section `forcing` can take besides AORC. Set these when the package
 # has it, and draw `overview` and `forcing` again
-NLDAS2 = PRISM = False
+NLDAS2 = PRISM = True
 
 WIDTH = 900
 # the upper edge of the frames, and the maps of a figure of one step: the left
@@ -111,7 +111,7 @@ def overview(folder):
     case = read_case(config.output_dir / "standard_case")
     sources = "AORC (NOAA), hourly, about 800 m"
     if NLDAS2:
-        sources += ",\nor NLDAS-2 (NASA), hourly, 12 km"
+        sources += ",\nor NLDAS-2 (NASA), hourly, about 12 km"
     if PRISM:
         sources += ";\noptional PRISM adjustment of precipitation"
     more = GAP * sources.count("\n")
@@ -418,8 +418,8 @@ def forcing(folder):
     a.scale_bar(5)
     sheet.color_bar(COLUMNS[0], LOW + 10, WIDE, RAIN, low, high,
                     (200, 400, 600, 800), "Total precipitation (mm)")
-    sheet.text(COLUMNS[0], LOW + 80, "AORC (NOAA), 800 m grid:\n"
-               f"{len(total)} cells, each a DHSVM\nstation. Total of October"
+    sheet.text(COLUMNS[0], LOW + 80, f"AORC (NOAA): {len(total)} cells of\n"
+               "about 800 m, each a DHSVM\nstation. Total of October"
                "\nand November 2012", color=SOFT, wide=WIDE + 4)
 
     # one of them, in the middle, as DHSVM gets it
@@ -470,7 +470,7 @@ def forcing(folder):
         "variables at stations. EF5 input:",
         "grids of precipitation, reference evapotranspiration and, with snow, "
         "air temperature.",
-        "Alternatives to AORC: " + "NLDAS-2 (NASA), 12 km; " * NLDAS2
+        "Alternatives to AORC: " + "NLDAS-2 (NASA), about 12 km; " * NLDAS2
         + "station records; NetCDF grids.",
         *["Optional: hourly precipitation scaled to PRISM monthly totals."]
         * PRISM]), color=SOFT, wide=WIDTH - 12 - COLUMNS[1])

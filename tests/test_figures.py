@@ -13,7 +13,8 @@ from forktail.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
 FIGURES = ROOT / "scripts" / "figures"
-ADDRESS = "https://raw.githubusercontent.com/waveletswave/forktail/main/"
+ADDRESS = re.compile(r"https://raw\.githubusercontent\.com/waveletswave/"
+                     r"forktail/(main|v[0-9.]+)/")
 
 
 @pytest.fixture
@@ -70,8 +71,8 @@ def test_the_pages_show_the_figures():
             assert len(words.split()) > 10, link
             path = page.parent / link
             if page.name == "README.md":
-                assert link.startswith(ADDRESS)
-                path = ROOT / link.removeprefix(ADDRESS)
+                assert ADDRESS.match(link)
+                path = ROOT / ADDRESS.sub("", link)
             assert path.resolve().parent == ROOT / "docs" / "figures", link
             shown.append(path.stem)
     drawn = re.search(r"\nFIGURES = .*?\(\n(.*?)\)\}", (FIGURES / "draw.py")
