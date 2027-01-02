@@ -50,7 +50,7 @@ from lower_dem import lowered  # noqa: E402
 
 # What the section `forcing` can take besides AORC. Set these when the package
 # has it, and draw `overview` and `forcing` again
-NLDAS2 = PRISM = False
+NLDAS2 = PRISM = True
 
 WIDTH = 900
 # the upper edge of the frames, and the maps of a figure of one step: the left
