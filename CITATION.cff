@@ -9,12 +9,10 @@ message: >-
   and the datasets you used. The check report of a case lists the datasets.
 type: software
 title: "Forktail: a preprocessor for distributed hydrologic models"
-version: 0.1.0.dev0
-# TO FILL IN on the day of the release:
-# date-released: YYYY-MM-DD
-# TO FILL IN before the release: who the authors are, and in which order. Each
-# with affiliation and, if there is one, ORCID iD; the same names in the same
-# order in pyproject.toml, and with their affiliations at the end of README.md.
+version: 0.1.0
+date-released: 2027-01-07
+# The same names in the same order are in pyproject.toml, and with their
+# affiliations at the end of README.md.
 authors:
   - given-names: Yiyun
     family-names: Song

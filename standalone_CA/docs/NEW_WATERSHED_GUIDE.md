@@ -74,7 +74,11 @@ Set the shared environment first. Replace the placeholders with your values.
 export DHSVM_EPSG=32617                                 # your basin's UTM zone EPSG
 export DHSVM_WATERSHED=/shared/path/your_watershed.shp  # absolute path overrides the default
 export DHSVM_CASE=YOURBASIN                              # a short tag
+export DHSVM_GRASS_SHIM=/path/to/grass76_py3.py         # the script that starts GRASS
+export DHSVM_REF=/path/to/reference                     # a folder, see below
 ```
+
+The defaults of the last two are placeholders, so the run stops without them. `DHSVM_GRASS_SHIM` is the shim for GRASS 7.6, or the launcher of a newer GRASS itself, such as `/usr/bin/grass`. `DHSVM_REF` is a folder with a raster `stream_slope_filled.tif`, which the slope stage compares its result with. On a new basin the comparison has no meaning and the output does not depend on it, but the file has to be there. Any GeoTIFF will do.
 
 ### Step 1: fetch the DEM at the target resolution (fetch env, networked node)
 
@@ -148,6 +152,8 @@ scp /path/to/arwd_watershed_UTM17.* user@cluster:/path/to/scratch/dhsvm_ca/stand
 export DHSVM_EPSG=32617
 export DHSVM_WATERSHED=/path/to/scratch/dhsvm_ca/standalone_dev/arwd_watershed_UTM17.shp
 export DHSVM_CASE=AR
+export DHSVM_GRASS_SHIM=/path/to/group/bin/grass76_py3.py
+export DHSVM_REF=/path/to/group/dhsvm_ca/qgis_CA_ref
 
 # ---- fetch both resolutions natively (fetch venv, login node) ----
 source ~/fetch3dep/bin/activate

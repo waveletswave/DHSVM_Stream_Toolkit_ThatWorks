@@ -33,7 +33,7 @@
 # INPUTS:
 #   1. The DHSVM grid template (use veg_bs.bin's GeoTIFF for georeference)
 #        veg_bs.tif  (74 x 82, EPSG:??, DHSVM grid)
-#   2. The RdNBR raster (from Pete's GIS data)
+#   2. The RdNBR raster (from the GIS data of the burn)
 #        RdNBR_20160609_20170726.tif  (10 m, EPSG:32617, much finer)
 #
 # OUTPUTS:
