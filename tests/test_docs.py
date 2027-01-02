@@ -43,7 +43,7 @@ from forktail.terrain import terrain_case
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
-README = ROOT / "README.md"
+README, CHANGES = ROOT / "README.md", ROOT / "CHANGELOG.md"
 QUICK, MODEL = DOCS / "quick_start.md", DOCS / "adding_a_model.md"
 PAGES = {path.name: path.read_text(encoding="utf-8")
          for path in (QUICK, MODEL)}
@@ -72,19 +72,20 @@ def commands(boxes):
 
 
 # ------------------------------- the pages -----------------------------
-@pytest.mark.parametrize("path", (README, QUICK, MODEL),
+@pytest.mark.parametrize("path", (README, CHANGES, QUICK, MODEL),
                          ids=lambda path: path.name)
 def test_a_link_leads_somewhere(path):
     """To a file that is there and, if it names one, to a heading in it. The
-    links of README.md have the address of the repository in front, because
-    PyPI shows that page too and has no files beside it."""
+    links of README.md and CHANGELOG.md have the address of the repository in
+    front: PyPI shows the one and the page of a release the other, and neither
+    has files beside it."""
     links = re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8"))
     assert links
     for link in links:
         ours = re.match(re.escape(ADDRESS) + "/(blob|tree)/main/", link)
         if link.startswith("http") and not ours:
             continue
-        assert ours or path != README, link
+        assert ours or path not in (README, CHANGES), link
         name, _, wanted = link[ours.end() if ours else 0:].partition("#")
         there = (ROOT if ours else path.parent) / name if name else path
         assert there.exists(), link

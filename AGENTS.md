@@ -106,7 +106,9 @@ What `t11_chiwawa_flows.py` and `t15_aorc.py` have left in the folder
 - Documents, comments and names in this repository are in English, in American
   spelling: neighbor, center, meter, license, vapor, gray. The words of others
   stay as they are, such as a title, or what wader prints.
-  `tests/test_spelling.py` looks for British words.
+- A folder of your own, on your computer or on a cluster, is `/path/to/...` in
+  a file of this repository. `tests/test_spelling.py` looks for such folders
+  and for British words.
 
 ## Rules for tests
 

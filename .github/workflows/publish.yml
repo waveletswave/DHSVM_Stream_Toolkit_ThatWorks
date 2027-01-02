@@ -54,6 +54,7 @@ jobs:
         run: python -m twine check --strict dist/*
       - name: Install the wheel alone and run it outside the checkout
         working-directory: ${{ runner.temp }}
+        shell: bash                # stops at an error in front of a pipe too
         run: |
           python -m venv clean
           clean/bin/pip install "$GITHUB_WORKSPACE"/dist/*.whl

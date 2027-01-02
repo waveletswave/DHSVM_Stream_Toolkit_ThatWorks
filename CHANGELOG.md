@@ -37,15 +37,15 @@ First release.
 - **A check report for each case**, one HTML page that shows how the case was
   built, which checks were done and which were not, the source of every value, and
   how to reproduce the case.
-- [A quick start](docs/quick_start.md), from installation to a completed DHSVM
+- [A quick start](https://github.com/waveletswave/forktail/blob/main/docs/quick_start.md), from installation to a completed DHSVM
   simulation, with figures of the build steps, and
-  [a guide to adding a model](docs/adding_a_model.md).
+  [a guide to adding a model](https://github.com/waveletswave/forktail/blob/main/docs/adding_a_model.md).
 
 Version 0.1 does not include roads, impervious surfaces in DHSVM, terrain shading,
 calibration, a graphical interface, or automatic downloads outside the conterminous
 United States. The default soil and vegetation parameters and the EF5 parameters
 that Forktail derives are not calibrated. The README explains
-[what to know before the first run](README.md#what-to-know-before-the-first-run).
+[what to know before the first run](https://github.com/waveletswave/forktail/blob/main/README.md#what-to-know-before-the-first-run).
 
 ## Before 0.1.0
 

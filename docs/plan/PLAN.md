@@ -1409,11 +1409,13 @@ folder of its own there, the commands make it, for nobody else does.
 
 A version that is not out yet has one number for many commits, so the manifest
 keeps the commit of the code (`commit.py`). git says it in a clone, and pip
-where it took the package from a repository; where neither can, the page says
-that it is not known. Both also know whether a file was changed since, and
-whether the commit is one of this repository, where others can get it, or one
-of a fork or of somebody's own. The acceptance takes a page and the files that
-its configuration names, types what part 10 says, and compares every file.
+where it took the package from a repository. A release from PyPI has the tag of
+its version instead, such as `v0.1.0`. Where none of them is there, the page
+says that the commit is not known. The manifest also says whether a file was
+changed since, and whether the commit is one of this repository, where others
+can get it, or one of a fork or of somebody's own. The acceptance takes a page
+and the files that its configuration names, types what part 10 says, and
+compares every file.
 
 **What it leaves out.** No path from the root of a disk, no name of a user, and
 no password or key in an address, because they name a person or a machine or
