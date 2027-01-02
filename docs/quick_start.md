@@ -731,7 +731,7 @@ and `ldas.gsfc.nasa.gov`. Then put `form: nldas2` in the place of `form: aorc`.
   "What to know before the first run". Where snow lies, hold the snow against a
   station too: on the Chiwawa DHSVM has about half as much of it as with AORC.
 - **Look at the line on the heights.** The temperature is that at the mean height
-  of a cell of 12 km. DHSVM and EF5 bring it to the ground by
+  of a cell of about 12 km. DHSVM and EF5 bring it to the ground by
   `temperature_lapse_rate`. The build says how far the basin lies from there,
   and how much each degC per km is worth.
 - **Do not trust the rain of single hours too far.** Its days are measured at
