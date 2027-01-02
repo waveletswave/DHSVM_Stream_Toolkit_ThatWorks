@@ -87,7 +87,7 @@ This document describes an end-to-end, pure Python workflow for preparing all re
 
 All paths in this document use the example project directory:
 \begin{quote}
-\texttt{/Users/benthosyy/Desktop/CreateStreamNetwork\_PythonV/DEM\_AR\_0406}
+\texttt{/path/to/DEM\_AR\_0406}
 \end{quote}
 
 \section{Directory Structure and Prerequisites}
@@ -150,7 +150,7 @@ The transition from legacy methods (ASCII exports, \texttt{myconvert}, \texttt{M
 All spatial preprocessing, binary generation, and state initialization are executed via a single call to the master script in the QGIS Python Console.
 
 \begin{lstlisting}[style=pythonstyle,caption={Run \texttt{prep\_dhsvm\_inputs.py} in the QGIS Python Console.}]
-exec(compile(Path('/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_AR_0406/scripts/prep_dhsvm_inputs.py').read_text(), '/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_AR_0406/scripts/prep_dhsvm_inputs.py', 'exec'))
+exec(compile(Path('/path/to/DEM_AR_0406/scripts/prep_dhsvm_inputs.py').read_text(), '/path/to/DEM_AR_0406/scripts/prep_dhsvm_inputs.py', 'exec'))
 \end{lstlisting}
 
 \subsection{Execution Stages and Console Output}
@@ -308,7 +308,7 @@ The following log demonstrates the successful execution of the single-step maste
 # Python Console
 # Use iface to access QGIS API interface or type '?' for more info
 # Security warning: typing commands from an untrusted source can harm your computer
-exec(compile(Path('/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_AR_0406/scripts/prep_dhsvm_inputs.py').read_text(), '/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_AR_0406/scripts/prep_dhsvm_inputs.py', 'exec'))
+exec(compile(Path('/path/to/DEM_AR_0406/scripts/prep_dhsvm_inputs.py').read_text(), '/path/to/DEM_AR_0406/scripts/prep_dhsvm_inputs.py', 'exec'))
 
 =======================================================
   DHSVM SPATIAL PIPELINE INITIALIZING
@@ -323,7 +323,7 @@ exec(compile(Path('/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_AR_0
 [step] GRASS r.stream.extract -> extracting streams...
 [step] GRASS r.slope.aspect -> calculating slope...
 [step] Routing classifications to DHSVM_input_streams/...
-stream.class.dat written: /Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_AR_0406/DHSVM_input_streams/stream.class.dat
+stream.class.dat written: /path/to/DEM_AR_0406/DHSVM_input_streams/stream.class.dat
 Class counts: {13: 30}
 [info] Slope mode auto-detected as: tan (converted to tan for binning)
 [step] Writing topologic stream files to DHSVM_input_streams/...

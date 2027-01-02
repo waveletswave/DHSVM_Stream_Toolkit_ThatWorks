@@ -7,7 +7,7 @@ persistent source at any time.
 
 ## Source
 
-Source tree: `/hpc/group/abmurraylab/ys451/dhsvm/DHSVM-26`
+Source tree: `/path/to/group/dhsvm/DHSVM-26`
 
 The source lives in group space, which is snapshotted and persistent. The build
 output goes to `/work`, which has no backup and a 75-day auto-purge. Binary

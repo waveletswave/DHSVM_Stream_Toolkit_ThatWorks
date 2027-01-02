@@ -12,20 +12,21 @@ a different case or machine by setting environment variables -- no code edits:
     export DHSVM_SRC_DEM=USGS_..._UTM17.tif       # input DEM filename (in INPUTS)
     export DHSVM_WATERSHED=cabr_watershed_UTM17.shp
     export DHSVM_CASE=CA                          # watershed tag; drives RUN_OUT
-    export DHSVM_RUN_OUT=/work/ys451/dhsvm/CA     # DHSVM run dir (config + output)
+    export DHSVM_RUN_OUT=/path/to/dhsvm/CA        # DHSVM run dir (config + output)
     export DHSVM_MET_FILE=/path/to/met.txt        # met forcing, given in full
-    export DHSVM_BIN=/work/ys451/dhsvm/bin/DHSVM  # compiled DHSVM binary
+    export DHSVM_BIN=/path/to/dhsvm/bin/DHSVM     # compiled DHSVM binary
 
-Defaults reproduce the CA case on DCC.
+File names and numbers default to the CA case. Folders do not: their defaults
+below, /path/to/..., are placeholders, so set the variables first.
 """
 import os
 from pathlib import Path
 
 # ----------------------------- roots (env-overridable) ----------------------
-INPUTS = Path(os.environ.get("DHSVM_INPUTS", "/hpc/group/abmurraylab/ys451/dhsvm_ca/inputs"))
-REF    = Path(os.environ.get("DHSVM_REF",    "/hpc/group/abmurraylab/ys451/dhsvm_ca/qgis_CA_ref"))
-OUT    = Path(os.environ.get("DHSVM_OUT",    "/work/ys451/dhsvm_ca/standalone_dev/outputs"))
-SHIM   = Path(os.environ.get("DHSVM_GRASS_SHIM", "/hpc/group/abmurraylab/ys451/bin/grass76_py3.py"))
+INPUTS = Path(os.environ.get("DHSVM_INPUTS", "/path/to/group/dhsvm_ca/inputs"))
+REF    = Path(os.environ.get("DHSVM_REF",    "/path/to/group/dhsvm_ca/qgis_CA_ref"))
+OUT    = Path(os.environ.get("DHSVM_OUT",    "/path/to/scratch/dhsvm_ca/standalone_dev/outputs"))
+SHIM   = Path(os.environ.get("DHSVM_GRASS_SHIM", "/path/to/group/bin/grass76_py3.py"))
 EPSG   = int(os.environ.get("DHSVM_EPSG", "32617"))
 
 OUT.mkdir(parents=True, exist_ok=True)
@@ -74,10 +75,10 @@ REF_MODELSTATE   = REF / "modelstate"
 # derived: some adjacent watersheds share one met file, so the name stays
 # explicit rather than following a {CASE} convention.
 CASE      = os.environ.get("DHSVM_CASE", "CA")               # CA / AR / AR_UP / CA_TO ...
-RUN_OUT   = Path(os.environ.get("DHSVM_RUN_OUT", f"/work/ys451/dhsvm/{CASE}"))
+RUN_OUT   = Path(os.environ.get("DHSVM_RUN_OUT", f"/path/to/scratch/dhsvm/{CASE}"))
 MET_FILE  = Path(os.environ.get("DHSVM_MET_FILE",
-    "/hpc/group/abmurraylab/ys451/dhsvm/met/DHSVM_met_input_CS01_hourly_0411_mean_wind_interpolation.txt"))
-DHSVM_BIN = Path(os.environ.get("DHSVM_BIN", "/work/ys451/dhsvm/bin/DHSVM"))
+    "/path/to/group/dhsvm/met/DHSVM_met_input_CS01_hourly_0411_mean_wind_interpolation.txt"))
+DHSVM_BIN = Path(os.environ.get("DHSVM_BIN", "/path/to/scratch/dhsvm/bin/DHSVM"))
 
 # Stream initiation: critical support area at the channel head, as a physical
 # area so the cell threshold scales with DEM resolution. Default is the CA

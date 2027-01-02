@@ -67,7 +67,7 @@ from rasterio.warp import reproject, Resampling
 
 # DHSVM input directory (where veg_bs.bin lives)
 DHSVM_INPUT_DIR = Path(
-    "/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_CA_0406/DHSVM_input_binaries"
+    "/path/to/DEM_CA_0406/DHSVM_input_binaries"
 )
 
 # Existing veg_bs files (used as the DHSVM grid template + active mask)
@@ -76,7 +76,7 @@ TEMPLATE_TIF = DHSVM_INPUT_DIR / "veg_bs.tif"
 
 # Source RdNBR raster
 RDNBR_TIF = Path(
-    "/Users/benthosyy/Desktop/DHSVM-Pete/WILDFIRE_DATA_from Pete/"
+    "/path/to/WILDFIRE_DATA/"
     "GIS/burn_severity/RdNBR_20160609_20170726.tif"
 )
 

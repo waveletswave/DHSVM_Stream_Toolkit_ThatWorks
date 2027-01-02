@@ -1,4 +1,5 @@
-"""The repository is in American spelling, inside names too (AGENTS.md)."""
+"""What no file of the repository has: a British spelling, inside names too
+(AGENTS.md), and the path of a folder that is somebody's own."""
 
 import re
 import subprocess
@@ -25,6 +26,10 @@ KEPT = re.compile(
 # texts that are not ours, and the pages that `forktail report` wrote
 LEFT_OUT = re.compile(
     r"LICENSES/|docs/reports/.*\.html$|tests/test_spelling\.py$")
+# on a Mac, and of an account such as ab123 on a cluster
+OWN_FOLDER = re.compile(
+    r"/Users/\w+/(?:Desktop|Documents|Downloads|Projects)/|"
+    r"/(?:group/\w+|home|scratch|work)/[a-z]{2,3}\d{1,4}\b")
 
 
 def british(text):
@@ -37,16 +42,35 @@ def test_a_british_word_is_found_in_a_name_and_not_in_a_quotation():
     assert not british("ReadMetRecord.c:61-82")
 
 
-@pytest.mark.skipif(not (ROOT / ".git").exists(), reason="git says which "
-                    "files to look at, and the archive of a release has none")
-def test_the_repository_is_in_american_spelling():
+def test_a_folder_of_somebody_is_found_and_not_an_example():
+    for path in "/Users/ann/Desktop/a.tif", "/group/lab/ab123/x", "/work/ab1":
+        assert OWN_FOLDER.search(path), path
+    assert not OWN_FOLDER.search("/path/to/dem.tif, /home/you/first/cache")
+
+
+@pytest.fixture(scope="module")
+def texts():
+    """Every text of the repository, by the name of its file."""
+    if not (ROOT / ".git").exists():
+        pytest.skip("git says which files to look at, and the archive of a "
+                    "release has none")
     names = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True,
                            capture_output=True, text=True).stdout.split("\0")
-    found = {}
-    for name in filter(None, names):
-        path = ROOT / name
-        data = path.read_bytes() if path.is_file() else b"\0"
-        if not LEFT_OUT.match(name) and b"\0" not in data:
-            found[name] = british(f"{name}\n{data.decode('utf-8')}")
+    files = {name: (ROOT / name).read_bytes() for name in names
+             if (ROOT / name).is_file()}
+    found = {name: data.decode("utf-8") for name, data in files.items()
+             if b"\0" not in data}
     assert len(found) > 100
+    return found
+
+
+def test_the_repository_is_in_american_spelling(texts):
+    found = {name: british(f"{name}\n{text}") for name, text in texts.items()
+             if not LEFT_OUT.match(name)}
     assert not {name: words for name, words in found.items() if words}
+
+
+def test_no_file_names_a_folder_of_somebody(texts):
+    assert not [name for name, text in texts.items()
+                if name != "tests/test_spelling.py"
+                and OWN_FOLDER.search(text)]

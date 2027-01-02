@@ -44,18 +44,18 @@ A true standalone (no QGIS) pipeline for the cluster. The decision is to keep GR
 
 ### Cluster basics
 
-DCC uses Slurm for jobs and classic Tcl environment modules (not Lmod, so `module spider` is unavailable; use `module avail`). Modules are per-shell and per-node: after reconnecting, or on a newly allocated node, reload them. Relevant storage quotas for user ys451:
+DCC uses Slurm for jobs and classic Tcl environment modules (not Lmod, so `module spider` is unavailable; use `module avail`). Modules are per-shell and per-node: after reconnecting, or on a newly allocated node, reload them. Relevant storage quotas for one user:
 
-- `/hpc/home/ys451` — 25 GiB. Too small for conda environments.
-- `/hpc/group/abmurraylab` — 1 TiB, ~616 GiB free. Persistent lab space. Put environments and data here.
-- `/work/ys451` — 20 TiB. Scratch, purgeable. Not for persistent environments.
+- `/path/to/home` — 25 GiB. Too small for conda environments.
+- `/path/to/group` — 1 TiB, ~616 GiB free. Persistent lab space. Put environments and data here.
+- `/path/to/scratch` — 20 TiB. Scratch, purgeable. Not for persistent environments.
 
 ### Resume quick reference
 
 To get a working shell with both the geo stack and GRASS after a fresh login, one command:
 
 ```bash
-source /hpc/group/abmurraylab/ys451/env.sh
+source /path/to/group/env.sh
 ```
 
 which runs:
@@ -63,7 +63,7 @@ which runs:
 ```bash
 module load Anaconda3/2024.02
 source "$(conda info --base)/etc/profile.d/conda.sh"
-conda activate /hpc/group/abmurraylab/ys451/envs/dhsvm_geo
+conda activate /path/to/group/envs/dhsvm_geo
 module load GRASS/7.6.0
 export LC_ALL=C
 ```
@@ -73,7 +73,7 @@ Use `source`, not `bash` (conda activate and module load must affect the current
 All GRASS calls go through the Python 3 shim, not `grass76` directly:
 
 ```bash
-python /hpc/group/abmurraylab/ys451/bin/grass76_py3.py -c <crs_raster.tif> <loc> --exec <module> ...
+python /path/to/group/bin/grass76_py3.py -c <crs_raster.tif> <loc> --exec <module> ...
 ```
 
 The shim patches the running launcher (lgettext, `file()`, collections ABCs) then runs it as `__main__`. See Step B for what it fixes. Login-node `--help` / `g.version` calls are light and fine without an allocation; a real `r.watershed` on a full DEM should use tmux + `srun --pty` to survive an SSH drop.
@@ -88,14 +88,14 @@ srun -p common --mem=16G -c 4 -t 2:00:00 --pty bash -i   # partition/limits per 
 module load Anaconda3/2024.02
 source "$(conda info --base)/etc/profile.d/conda.sh"
 
-ENVDIR=/hpc/group/abmurraylab/ys451/envs/dhsvm_geo
+ENVDIR=/path/to/group/envs/dhsvm_geo
 conda create -y --prefix $ENVDIR -c conda-forge --strict-channel-priority --solver=libmamba \
     python=3.10 rasterio geopandas pyproj shapely networkx numpy gdal
 
 $ENVDIR/bin/python -c "import rasterio, geopandas, pyproj, shapely, networkx, numpy; print('geo stack ok')"
 ```
 
-This is done. The environment exists at `/hpc/group/abmurraylab/ys451/envs/dhsvm_geo` and the import check prints `geo stack ok`. The env lives in shared group space, so the import check can be run from a login node without an allocation. Python is 3.10, which matters for GRASS (next step).
+This is done. The environment exists at `/path/to/group/envs/dhsvm_geo` and the import check prints `geo stack ok`. The env lives in shared group space, so the import check can be run from a login node without an allocation. Python is 3.10, which matters for GRASS (next step).
 
 ### Step B — GRASS 7.6  [VERIFIED]
 
@@ -113,15 +113,15 @@ Facts established about this GRASS:
 **Location creation.** Building a location from an EPSG code fails on this install: GRASS 7.6 wants the old GDAL 2.x CSV EPSG files (`gcs.csv`) to translate `EPSG:32617`, but the conda GDAL ships modern PROJ (`proj.db`) with no `gcs.csv`, so `--tmp-location EPSG:32617` errors with `Unable to translate EPSG code`. Resolved with option (b): build the location from a CRS-bearing GeoTIFF, which bypasses the EPSG lookup entirely. Option (a) (point GDAL_DATA at a bundled `gcs.csv`) was not needed, and is closer to real usage anyway since the pipeline starts from a projected DEM.
 
 ```bash
-python /hpc/group/abmurraylab/ys451/bin/grass76_py3.py -c /path/to/projected_dem.tif /tmp/gloc --exec g.version
+python /path/to/group/bin/grass76_py3.py -c /path/to/projected_dem.tif /tmp/gloc --exec g.version
 ```
 
-**Launcher shim.** Python 3.10 clears the startup `lgettext` abort, but two further Python 2/3 incompatibilities surface and corrupt `--exec` runs. Both are patched by a shim at `/hpc/group/abmurraylab/ys451/bin/grass76_py3.py`, which patches the running process then runs the real launcher as `__main__`:
+**Launcher shim.** Python 3.10 clears the startup `lgettext` abort, but two further Python 2/3 incompatibilities surface and corrupt `--exec` runs. Both are patched by a shim at `/path/to/group/bin/grass76_py3.py`, which patches the running process then runs the real launcher as `__main__`:
 
 1. `lgettext()` returns bytes in Python 3, so the launcher's `_("Executing <%s> ...") % batch_job_string` is `bytes % str` and raises TypeError on every `--exec`. The shim forces the lgettext family to delegate to `gettext()` (str).
 2. Python 2's `file()` builtin is gone; `grass/script/db.py` calls `file(os.devnull, 'w')` during post-exec cleanup (`clean_all` -> `clean_default_db`), which crashes after the job finishes and corrupts the exit code. The shim maps `file` -> `open`. It also aliases the collections ABCs (Iterable, Mapping, etc.) back onto `collections`, which Python 3.10 moved to `collections.abc`.
 
-All pipeline GRASS calls go through the shim: `python /hpc/group/abmurraylab/ys451/bin/grass76_py3.py ... --exec ...`.
+All pipeline GRASS calls go through the shim: `python /path/to/group/bin/grass76_py3.py ... --exec ...`.
 
 **Two harmless `r.out.gdal` quirks (raster data unaffected).** Every export on this install prints two errors that do not change the pixel values:
 
@@ -132,7 +132,7 @@ All pipeline GRASS calls go through the shim: `python /hpc/group/abmurraylab/ys4
 
 ### Key insight: one env serves both
 
-The same Python 3.10 conda env both launches `grass76` (clearing the lgettext crash) and runs rasterio/geopandas. There is no need for a separate GRASS Python or for grass-session, and no two-interpreter conflict to manage. The standalone architecture stays as file passing: run the GRASS stages via the shim with `--exec ... r.out.gdal` to write GeoTIFFs, then read those with rasterio in the same env. Rebuild scripts should activate `dhsvm_geo`, `module load GRASS/7.6.0`, and `export LC_ALL=C` (or just `source /hpc/group/abmurraylab/ys451/env.sh`), invoke GRASS through the `grass76_py3` shim, and stamp the CRS back onto exports with rasterio in `r+` mode (see Step B).
+The same Python 3.10 conda env both launches `grass76` (clearing the lgettext crash) and runs rasterio/geopandas. There is no need for a separate GRASS Python or for grass-session, and no two-interpreter conflict to manage. The standalone architecture stays as file passing: run the GRASS stages via the shim with `--exec ... r.out.gdal` to write GeoTIFFs, then read those with rasterio in the same env. Rebuild scripts should activate `dhsvm_geo`, `module load GRASS/7.6.0`, and `export LC_ALL=C` (or just `source /path/to/group/env.sh`), invoke GRASS through the `grass76_py3` shim, and stamp the CRS back onto exports with rasterio in `r+` mode (see Step B).
 
 ## 4. Standalone rebuild — next steps
 

@@ -142,29 +142,29 @@ Concrete commands, fetching each resolution natively from the AR polygon, with t
 
 ```bash
 # get the AR polygon onto shared storage (all shapefile parts)
-scp /path/to/arwd_watershed_UTM17.* user@cluster:/work/ys451/dhsvm_ca/standalone_dev/
+scp /path/to/arwd_watershed_UTM17.* user@cluster:/path/to/scratch/dhsvm_ca/standalone_dev/
 
 # shared environment
 export DHSVM_EPSG=32617
-export DHSVM_WATERSHED=/work/ys451/dhsvm_ca/standalone_dev/arwd_watershed_UTM17.shp
+export DHSVM_WATERSHED=/path/to/scratch/dhsvm_ca/standalone_dev/arwd_watershed_UTM17.shp
 export DHSVM_CASE=AR
 
 # ---- fetch both resolutions natively (fetch venv, login node) ----
 source ~/fetch3dep/bin/activate
-cd /hpc/group/abmurraylab/ys451/dhsvm_ca/DHSVM_Stream_Toolkit_ThatWorks
-python3 standalone_CA/prep/fetch_dem.py /work/ys451/dhsvm_ca/standalone_dev/AR_src_3dep_10m.tif \
+cd /path/to/group/dhsvm_ca/DHSVM_Stream_Toolkit_ThatWorks
+python3 standalone_CA/prep/fetch_dem.py /path/to/scratch/dhsvm_ca/standalone_dev/AR_src_3dep_10m.tif \
         --res 10 --watershed "$DHSVM_WATERSHED"
-python3 standalone_CA/prep/fetch_dem.py /work/ys451/dhsvm_ca/standalone_dev/AR_src_3dep_30m.tif \
+python3 standalone_CA/prep/fetch_dem.py /path/to/scratch/dhsvm_ca/standalone_dev/AR_src_3dep_30m.tif \
         --res 30 --watershed "$DHSVM_WATERSHED"
 deactivate
 
 # ---- process both (geometry env) ----
-source /hpc/group/abmurraylab/ys451/env.sh
-cd /hpc/group/abmurraylab/ys451/dhsvm_ca/DHSVM_Stream_Toolkit_ThatWorks
+source /path/to/group/env.sh
+cd /path/to/group/dhsvm_ca/DHSVM_Stream_Toolkit_ThatWorks
 
 # AR at 10 m
-export DHSVM_OUT=/work/ys451/dhsvm_ca/standalone_dev/outputs_AR_10m
-export DHSVM_DEM_SOURCE=/work/ys451/dhsvm_ca/standalone_dev/AR_src_3dep_10m.tif
+export DHSVM_OUT=/path/to/scratch/dhsvm_ca/standalone_dev/outputs_AR_10m
+export DHSVM_DEM_SOURCE=/path/to/scratch/dhsvm_ca/standalone_dev/AR_src_3dep_10m.tif
 export DHSVM_DEM_RES=10
 python3 standalone_CA/prep/prep_dem.py "$DHSVM_DEM_SOURCE"
 export DHSVM_STREAM_SOURCE_AREA_M2=22000        # of these runs, not a proposal
@@ -175,8 +175,8 @@ python3 standalone_CA/diagnostics/quicklook.py --run-dir "$DHSVM_OUT" \
         --title "AR (Arrowwood)  10 m  pipeline quick-look"
 
 # AR at 30 m
-export DHSVM_OUT=/work/ys451/dhsvm_ca/standalone_dev/outputs_AR_30m
-export DHSVM_DEM_SOURCE=/work/ys451/dhsvm_ca/standalone_dev/AR_src_3dep_30m.tif
+export DHSVM_OUT=/path/to/scratch/dhsvm_ca/standalone_dev/outputs_AR_30m
+export DHSVM_DEM_SOURCE=/path/to/scratch/dhsvm_ca/standalone_dev/AR_src_3dep_30m.tif
 export DHSVM_DEM_RES=30
 python3 standalone_CA/prep/prep_dem.py "$DHSVM_DEM_SOURCE"
 export DHSVM_STREAM_SOURCE_AREA_M2=90000        # of these runs, not a proposal

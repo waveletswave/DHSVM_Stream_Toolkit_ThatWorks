@@ -31,7 +31,7 @@ import pandas as pd
 
 CASE = Path(os.environ.get(
     "TIERE_CASE",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/TestCase/AR"))
+    "/path/to/DHSVM-PNNL-2025/TestCase/AR"))
 MANUSCRIPT = "S4h"
 WORDS = {"ctrl": "oA", "tierE": "nA", "new": "new", "ww": "wA"}
 

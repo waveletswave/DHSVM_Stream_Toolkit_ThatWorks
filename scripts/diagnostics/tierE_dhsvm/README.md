@@ -4,7 +4,8 @@ The three scripts that produced the DHSVM-side numbers in
 `docs/audit/tier_e_network_orientation_2026_09_22.md`. They ran on the
 Mac from `DHSVM-PNNL-2025/TestCase/CA/`, against the DHSVM3.2 build of
 2025-01-13; every path is a default that `TIERE_*` environment variables
-override.
+override. Since January 2, 2027 the defaults are placeholders
+(`/path/to/...`), so set the variables first.
 
 - `tierE_rerun_CA.py`: writes one configuration per run and network
   from the manuscript templates (`CA_prefire_S4h.dhs`, `CA_LAI70.dhs`,

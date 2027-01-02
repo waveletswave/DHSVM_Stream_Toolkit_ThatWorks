@@ -35,10 +35,10 @@ import pandas as pd
 
 CASE = Path(os.environ.get(
     "TIERE_CASE",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/TestCase/CA"))
+    "/path/to/DHSVM-PNNL-2025/TestCase/CA"))
 EVAL_SCRIPT = Path(os.environ.get(
     "TIERE_EVAL_SCRIPT",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/TestCase/LAI/"
+    "/path/to/DHSVM-PNNL-2025/TestCase/LAI/"
     "SpongeBurn/10_CA_Calib/DHSVM_CA_Stitch_Optimal_LAI_V2.py"))
 
 BASES = {

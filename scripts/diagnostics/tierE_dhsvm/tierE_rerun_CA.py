@@ -72,27 +72,27 @@ from pathlib import Path
 
 DHSVM_EXE = Path(os.environ.get(
     "TIERE_DHSVM_EXE",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/DHSVM/sourcecode/"
+    "/path/to/DHSVM-PNNL-2025/DHSVM/sourcecode/"
     "DHSVM3.2"))
 CASE = Path(os.environ.get(
     "TIERE_CASE",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/TestCase/CA"))
+    "/path/to/DHSVM-PNNL-2025/TestCase/CA"))
 OLD_ROOT = Path(os.environ.get(
     "TIERE_OLD_ROOT",
-    "/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_CA_0406"))
+    "/path/to/DEM_CA_0406"))
 NEW_ROOT = Path(os.environ.get(
     "TIERE_NEW_ROOT",
-    "/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_CA_tierE"))
+    "/path/to/DEM_CA_tierE"))
 APR_ROOT = Path(os.environ.get(
     "TIERE_APR_ROOT",
-    "/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_CA_apr"))
+    "/path/to/DEM_CA_apr"))
 # the WW-DHSVM network built on the same grid, DEM and A_c (cross-engine
 # comparison, scripts/diagnostics/cross_engine/compare_engines.py,
 # 2026-09-23): three stream files, its Channel.State, and copies of the
 # grid states
 WW_ROOT = Path(os.environ.get(
     "TIERE_WW_ROOT",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/TestCase/CA/DEM_CA_ww"))
+    "/path/to/DHSVM-PNNL-2025/TestCase/CA/DEM_CA_ww"))
 
 RUNS = {"CA_S4h": "CA_prefire_S4h.dhs",
         "CA_LAI70": "CA_LAI70.dhs",

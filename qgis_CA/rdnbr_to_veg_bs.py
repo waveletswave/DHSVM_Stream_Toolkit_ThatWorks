@@ -67,7 +67,7 @@ WS         = SCRIPT_DIR.parent
 DEM_IN  = WS / "Reprojected_DEM" / "elev_clipped.tif"
 
 # Input RdNBR (Sentinel-2 derived, fixed location outside WS)
-RDNBR_IN = Path("/Users/benthosyy/Desktop/DHSVM-Pete/WILDFIRE_DATA_from Pete/GIS/burn_severity/RdNBR_20160609_20170726.tif")
+RDNBR_IN = Path("/path/to/WILDFIRE_DATA/GIS/burn_severity/RdNBR_20160609_20170726.tif")
 
 # Output directory (matches existing toolkit convention)
 OUT_DIR = WS / "DHSVM_input_binaries"

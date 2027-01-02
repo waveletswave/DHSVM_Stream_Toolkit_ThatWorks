@@ -44,24 +44,24 @@ from pathlib import Path
 
 DHSVM_EXE = Path(os.environ.get(
     "TIERE_DHSVM_EXE",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/DHSVM/sourcecode/"
+    "/path/to/DHSVM-PNNL-2025/DHSVM/sourcecode/"
     "DHSVM3.2"))
 CASE = Path(os.environ.get(
     "TIERE_CASE",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/TestCase/AR"))
+    "/path/to/DHSVM-PNNL-2025/TestCase/AR"))
 OLD_ROOT = Path(os.environ.get(
     "TIERE_OLD_ROOT",
-    "/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_AR_0406"))
+    "/path/to/DEM_AR_0406"))
 NEW_ROOT = Path(os.environ.get(
     "TIERE_NEW_ROOT",
-    "/Users/benthosyy/Desktop/CreateStreamNetwork_PythonV/DEM_AR_tierE"))
+    "/path/to/DEM_AR_tierE"))
 # the WW-DHSVM network built on the same grid, DEM and A_c (cross-engine
 # comparison, scripts/diagnostics/cross_engine/compare_engines.py,
 # 2026-09-23): three stream files, its Channel.State, and copies of the
 # grid states
 WW_ROOT = Path(os.environ.get(
     "TIERE_WW_ROOT",
-    "/Users/benthosyy/Desktop/CodeBits/DHSVM-PNNL-2025/TestCase/AR/DEM_AR_ww"))
+    "/path/to/DHSVM-PNNL-2025/TestCase/AR/DEM_AR_ww"))
 
 RUNS = {"AR_S4h": "AR_0416_S4h_UA.dhs"}
 TAGS = {"AR_S4h": "S4h"}
@@ -113,7 +113,7 @@ EXPECTED_SHA_OLD = {
         "aa84ca0a0d7bd8c67c4eedaacac1102a95c5d26f97baef28f85f495cf8918a30",
 }
 # sha256 of the pipeline rerun on the April AR grid (DCC
-# /work/ys451/dhsvm_ca/tierE/fixed_AR_28m, main at eecd961, 2026-09-23):
+# /path/to/scratch/dhsvm_ca/tierE/fixed_AR_28m, main at eecd961, 2026-09-23):
 # dem, mask, soil, veg and the grid states equal the April files;
 # soildepth.bin, the three stream files and Channel.State are new
 EXPECTED_SHA_NEW = dict(EXPECTED_SHA_OLD)
