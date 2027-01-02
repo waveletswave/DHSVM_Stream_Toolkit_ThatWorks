@@ -4,6 +4,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).parents[1]
 BRITISH = re.compile(
     r"neighbour|centre|licence|metre|vapour|grey|nought|colour|behaviour|"
@@ -35,6 +37,8 @@ def test_a_british_word_is_found_in_a_name_and_not_in_a_quotation():
     assert not british("ReadMetRecord.c:61-82")
 
 
+@pytest.mark.skipif(not (ROOT / ".git").exists(), reason="git says which "
+                    "files to look at, and the archive of a release has none")
 def test_the_repository_is_in_american_spelling():
     names = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True,
                            capture_output=True, text=True).stdout.split("\0")
