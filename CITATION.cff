@@ -18,8 +18,8 @@ version: 0.1.0.dev0
 authors:
   - given-names: Yiyun
     family-names: Song
-    affiliation: Duke University
-    # orcid: https://orcid.org/0000-0000-0000-0000
+    affiliation: Earth and Climate Sciences, Duke University
+    orcid: https://orcid.org/0009-0007-8032-1750
 abstract: >-
   Forktail prepares input for distributed hydrologic models. From a basin
   boundary and one configuration file, it builds a model-independent case with

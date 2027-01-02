@@ -392,6 +392,6 @@ Please cite Forktail, the model you ran, and the datasets you used. [`CITATION.c
 
 ---
 
-**Author:** Yiyun Song (Duke University)
+**Author:** Yiyun Song (Earth and Climate Sciences, Duke University)
 
 **DHSVM reference:** Wigmosta et al. (1994), *Water Resour. Res.* 30(6), 1665-1679
